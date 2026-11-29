@@ -41,6 +41,9 @@ struct RootView: View {
                 PhTabBar(tab: $navigation.tab, timerRunning: !running.isEmpty)
             }
 
+            // Wisselen van onderdeel: het vorige scherm klapt hierboven naar achter.
+            PhFoldOverlay()
+
             // Verstuurd of gearchiveerd, met ongedaan maken: boven de tabbalk.
             if outbox.pending != nil || PhoneUndo.shared.pending != nil {
                 VStack(spacing: 8) {
@@ -67,6 +70,7 @@ struct RootView: View {
             }
         }
         .phScreen()
+        .background(PhWindowReader().frame(width: 0, height: 0))
         .preferredColorScheme(Ph.isDark ? .dark : .light)
         .scrollIndicators(.never)
         .phFlipCover(item: $state.timeEntry) { start in

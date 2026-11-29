@@ -6,71 +6,108 @@ import UIKit
 // achter naar voren; sluiten klapt het weer naar achter.
 
 /// Een foto van het scherm die naar achter klapt (scharnier onderaan). Alles eronder is dan al het nieuwe scherm.
+/// De foto staat in de SwiftUI-weergave zelf (`PhFoldOverlay` in `RootView`), niet los op het venster: zo lag hij
+/// eerst, en op de telefoon verscheen hij niet (opname 29 nov, 37c6c75 en 915f7fb).
 @MainActor
 enum PhFold {
     /// De bovenkant van de tabbalk in schermpunten (gezet door `PhTabBar`); wat eronder ligt klapt niet mee.
     static var tabBarTop: CGFloat?
+    /// Het venster waarin de app staat (gezet door `PhWindowReader`).
+    static weak var window: UIWindow?
 
     static let duration: TimeInterval = 0.3
 
     /// - Parameter bottom: tot waar de foto loopt (de tabbalk blijft staan); nil = het hele scherm.
     static func foldAway(above bottom: CGFloat? = nil) {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        let windows = scenes.filter { $0.activationState == .foregroundActive }.flatMap(\.windows)
-            + scenes.flatMap(\.windows)
-        guard let window = windows.first(where: \.isKeyWindow) ?? windows.first(where: { !$0.isHidden }),
-              window.bounds.width > 0, window.bounds.height > 0 else { return }
-        // Een gewone afbeelding van wat er nu staat (geen live kopie van het venster).
+        guard let window = window ?? fallbackWindow, window.bounds.width > 0, window.bounds.height > 0 else { return }
+        // Een afbeelding van wat er nu staat, voordat het nieuwe scherm getekend wordt.
         let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
         }
-        let snapshot = UIImageView(image: image)
         // Een onzinnige maat van de tabbalk (nog niet gemeten, of 0) betekent: het hele scherm.
         let measured = bottom.flatMap { $0 > window.bounds.height * 0.5 ? $0 : nil }
         let height = min(measured ?? window.bounds.height, window.bounds.height)
-        let clip = UIView(frame: CGRect(x: 0, y: 0, width: window.bounds.width, height: height))
-        clip.clipsToBounds = true
-        clip.isUserInteractionEnabled = false
-        snapshot.frame = window.bounds
-        clip.addSubview(snapshot)
-        let shade = UIView(frame: clip.bounds)
-        shade.backgroundColor = .black
-        shade.alpha = 0
-        clip.addSubview(shade)
-        // Scharnier onderaan; het perspectief van het filmpje: 1100 punten, gezien vanaf het scharnier.
-        clip.layer.anchorPoint = CGPoint(x: 0.5, y: 1)
-        clip.layer.position = CGPoint(x: window.bounds.midX, y: height)
-        var start = CATransform3DIdentity
-        start.m34 = -1 / 1100
-        var end = CATransform3DRotate(start, 88 * .pi / 180, 1, 0, 0)
-        end = CATransform3DTranslate(end, 0, 0, -40)
-        window.addSubview(clip)
-
-        // Expliciet met Core Animation (niet `UIView.animate`, dat de 3D-draai van een laag niet altijd animeert en
-        // hem dan meteen op 88° zet: onzichtbaar). Kubisch versnellend, 0,3 s, zoals in het filmpje.
-        CATransaction.begin()
-        CATransaction.setCompletionBlock { clip.removeFromSuperview() }
-        let turn = CABasicAnimation(keyPath: "transform")
-        turn.fromValue = NSValue(caTransform3D: start)
-        turn.toValue = NSValue(caTransform3D: end)
-        let dark = CABasicAnimation(keyPath: "opacity")
-        dark.fromValue = 0
-        dark.toValue = 0.55
-        for animation in [turn, dark] {
-            animation.duration = duration
-            animation.timingFunction = easeInCubic
-            animation.fillMode = .forwards
-            animation.isRemovedOnCompletion = false
-        }
-        clip.layer.transform = end
-        clip.layer.add(turn, forKey: "fold")
-        shade.layer.opacity = 0.55
-        shade.layer.add(dark, forKey: "fold")
-        CATransaction.commit()
+        PhFoldState.shared.fold = PhFoldState.Fold(image: image, height: height, size: window.bounds.size)
     }
 
-    /// x³ (de "ease in" van het filmpje).
-    static let easeInCubic = CAMediaTimingFunction(controlPoints: 0.32, 0, 0.67, 0)
+    private static var fallbackWindow: UIWindow? {
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        return windows.first(where: \.isKeyWindow) ?? windows.first(where: { !$0.isHidden })
+    }
+}
+
+/// De foto die op dit moment wegklapt.
+@Observable
+@MainActor
+final class PhFoldState {
+    static let shared = PhFoldState()
+
+    struct Fold: Identifiable {
+        let id = UUID()
+        let image: UIImage
+        let height: CGFloat
+        let size: CGSize
+    }
+
+    var fold: Fold?
+}
+
+/// Bovenop de inhoud in `RootView`: de foto die naar achter klapt.
+struct PhFoldOverlay: View {
+    private let state = PhFoldState.shared
+
+    var body: some View {
+        if let fold = state.fold {
+            PhFoldingImage(fold: fold).id(fold.id)
+        }
+    }
+}
+
+/// Zoals in het filmpje: rotateX 0 → 88° om de onderrand, perspectief 1100 punten, 0,3 s versnellend (x³), en de
+/// foto wordt donkerder (0 → 0,55).
+private struct PhFoldingImage: View {
+    let fold: PhFoldState.Fold
+    @State private var progress = 0.0
+
+    var body: some View {
+        Image(uiImage: fold.image)
+            .resizable()
+            .frame(width: fold.size.width, height: fold.size.height)
+            .frame(width: fold.size.width, height: fold.height, alignment: .top)
+            .clipped()
+            .overlay(Color.black.opacity(0.55 * progress))
+            .rotation3DEffect(.degrees(88 * progress), axis: (x: 1, y: 0, z: 0), anchor: .bottom,
+                              perspective: max(fold.height, fold.size.width) / 1100)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onAppear {
+                withAnimation(.timingCurve(0.32, 0, 0.67, 0, duration: PhFold.duration)) {
+                    progress = 1
+                } completion: {
+                    if PhFoldState.shared.fold?.id == fold.id { PhFoldState.shared.fold = nil }
+                }
+            }
+    }
+}
+
+/// Legt het venster van de app vast voor `PhFold` (de foto wordt van precies dit venster gemaakt).
+struct PhWindowReader: UIViewRepresentable {
+    final class Probe: UIView {
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if let window { PhFold.window = window }
+        }
+    }
+
+    func makeUIView(context: Context) -> Probe {
+        let probe = Probe()
+        probe.isUserInteractionEnabled = false
+        return probe
+    }
+
+    func updateUIView(_ uiView: Probe, context: Context) {}
 }
 
 /// Sluiten van een opstelscherm met de klap terug (`phFlipCover`). Opstelschermen roepen dit aan in plaats van

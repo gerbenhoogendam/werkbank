@@ -795,6 +795,12 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
       nil en dan gewoon `dismiss`): alleen de kaart klapt terug, het dimmen trekt weg, daarna gaat het scherm zonder
       animatie dicht. (3) Openen faadde mee en het perspectief was zwakker; nu alleen draaien, perspectief 1100 en
       de curve van het filmpje (`timingCurve(0.34, 1.4, 0.64, 1)`), met de inktlijn bovenaan de kaart.
+    - 29 nov, schermopname van de eigenaar (120 bps) met 37c6c75* en daarna 915f7fb*: bij wisselen verschijnt geen
+      enkel beeld van de foto (ook geen donker vlak); Mail springt in één beeld naar Agenda. Dus niet de animatie
+      maar de plek: een `UIView` los op het venster kwam niet in beeld. Nu staat de foto in SwiftUI zelf:
+      `PhFold.foldAway` maakt de afbeelding (van het venster dat `PhWindowReader` vastlegt) en zet `PhFoldState.fold`;
+      `PhFoldOverlay` in de `ZStack` van `RootView` tekent hem en draait hem met `rotation3DEffect` (0 → 88°,
+      perspectief 1100, x³ in 0,3 s, donkerder tot 0,55).
 78. **iPhone: bouwversie rechtsboven** (29 nov). `PhBuildStamp` (`iOS/Phone/PhoneBuildStamp.swift`) toont heel klein
     rechtsboven het commit en de tijd van het uitvoerbare bestand ("5436d0d · 29-11 17:02"; `*` = gebouwd met lokale
     wijzigingen). Het commit komt uit de bouwstap "Bouwversie" (`postBuildScripts` in project.yml), die
