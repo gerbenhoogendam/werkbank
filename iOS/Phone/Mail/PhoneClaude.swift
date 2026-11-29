@@ -159,8 +159,8 @@ struct PhoneClaudeSheet: View {
         }
         .phScreen()
         .task { await analyze() }
-        .sheet(item: $compose) { request in
-            PhoneComposeView(request: request).presentationBackground(Ph.paper)
+        .phFlipCover(item: $compose) { request in
+            PhoneComposeView(request: request)
         }
     }
 

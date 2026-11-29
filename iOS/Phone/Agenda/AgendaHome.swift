@@ -51,7 +51,7 @@ struct AgendaHome: View {
                 openEvent = nil
             }
         }
-        .sheet(isPresented: $creating) {
+        .phFlipCover(isPresented: $creating) {
             AgendaEventEditor(day: selected)
         }
     }

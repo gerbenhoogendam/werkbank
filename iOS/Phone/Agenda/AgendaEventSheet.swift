@@ -85,6 +85,8 @@ struct AgendaEventSheet: View {
             if savedInEditor { dismiss() }
         }) { start in
             AgendaEventEditor(mode: start.mode) { savedInEditor = true }
+                .presentationDetents([.large])
+                .presentationBackground(Ph.paper)
         }
         .confirmationDialog("Afspraak verwijderen?", isPresented: $confirmDelete, titleVisibility: .visible) {
             if event.isRecurring {

@@ -9,9 +9,6 @@ struct TijdAddSheet: View {
 
     @State private var manual = false
 
-    private var detents: Set<PresentationDetent> {
-        manual ? [.large] : [.height(250)]
-    }
 
     var body: some View {
         Group {
@@ -21,9 +18,6 @@ struct TijdAddSheet: View {
                 chooser
             }
         }
-        .presentationDetents(detents)
-        .presentationBackground(Ph.paper)
-        .presentationDragIndicator(manual ? .hidden : .visible)
     }
 
     private var chooser: some View {

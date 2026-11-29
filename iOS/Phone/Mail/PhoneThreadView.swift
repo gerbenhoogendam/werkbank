@@ -63,8 +63,8 @@ struct PhoneThreadView: View {
         .phScreen()
         .toolbar(.hidden, for: .navigationBar)
         .task { await load() }
-        .sheet(item: $compose) { request in
-            PhoneComposeView(request: request).presentationBackground(Ph.paper)
+        .phFlipCover(item: $compose) { request in
+            PhoneComposeView(request: request)
         }
         .sheet(item: $action) { action in
             PhoneMailActionSheet(action: action)

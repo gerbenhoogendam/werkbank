@@ -80,8 +80,6 @@ struct BoardNewTaskSheet: View {
             buttons
         }
         .background(Ph.paper.ignoresSafeArea())
-        .presentationDetents([.large])
-        .presentationBackground(Ph.paper)
         .tint(Ph.ink)
         .task {
             if start.dictate && canDictate {

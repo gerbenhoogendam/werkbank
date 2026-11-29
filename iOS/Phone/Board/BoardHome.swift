@@ -71,7 +71,7 @@ struct BoardHome: View {
         .sheet(isPresented: $showsDone) {
             BoardDoneView()
         }
-        .sheet(item: $newTask) { start in
+        .phFlipCover(item: $newTask) { start in
             BoardNewTaskSheet(start: start, columns: columns)
         }
     }

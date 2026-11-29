@@ -67,9 +67,8 @@ struct RootView: View {
         .phScreen()
         .preferredColorScheme(.light)
         .scrollIndicators(.never)
-        .sheet(item: $state.timeEntry) { start in
+        .phFlipCover(item: $state.timeEntry) { start in
             TimeEntrySheet(start: start) { appState.timeEntry = nil }
-                .presentationDetents([.large])
         }
         .sheet(item: $feedback) { start in
             FeedbackDictationSheet(screenshot: start.screenshot)
@@ -82,13 +81,11 @@ struct RootView: View {
             }
         }
         // Ongedaan maken (of versturen mislukt): het opstelscherm weer open met dezelfde inhoud.
-        .sheet(item: $mailOutbox.reopen) { request in
+        .phFlipCover(item: $mailOutbox.reopen) { request in
             PhoneComposeView(request: request)
-                .presentationBackground(Ph.paper)
         }
-        .sheet(item: $linkCompose) { request in
+        .phFlipCover(item: $linkCompose) { request in
             PhoneComposeView(request: request)
-                .presentationBackground(Ph.paper)
         }
         .sheet(item: $linkInvite) { invite in
             AgendaEventEditor(mode: .invite(invite.event))
@@ -266,6 +263,9 @@ struct PhTabBar: View {
             ForEach(PhTab.allCases, id: \.self) { item in
                 let on = item == tab
                 Button {
+                    guard item != tab else { return }
+                    // Het huidige scherm klapt naar achter; het nieuwe staat er al (de tabbalk blijft staan).
+                    PhFold.foldAway(above: PhFold.tabBarTop)
                     tab = item
                 } label: {
                     VStack(spacing: 4) {
@@ -304,6 +304,12 @@ struct PhTabBar: View {
                 .ignoresSafeArea(edges: .bottom)
         }
         .overlay(alignment: .top) { Rectangle().fill(Ph.ink).frame(height: 2) }
+        // Waar de tabbalk begint: tot daar klapt het scherm weg bij wisselen.
+        .background(GeometryReader { proxy in
+            Color.clear
+                .onAppear { PhFold.tabBarTop = proxy.frame(in: .global).minY }
+                .onChange(of: proxy.frame(in: .global).minY) { _, top in PhFold.tabBarTop = top }
+        })
     }
 }
 

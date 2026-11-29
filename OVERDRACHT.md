@@ -776,6 +776,13 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     naar Gedaan) en, bij een taak uit een mail, archiveren (afvinken én de mail uit de inbox), plus KLAAR (klaar met
     bewerken). Na afvinken de balk om het ongedaan te maken (ook de mail terug). Nieuwe taak (`BoardNewTaskSheet`)
     was al in Etiket.
+77. **iPhone: klapanimaties** (29 nov; video "klapanimatie" goedgekeurd). Wisselen tussen Mail/Agenda/Tijd/Board:
+    `PhFold.foldAway` neemt een foto van het scherm boven de tabbalk en klapt die in 0,3 s naar achter (scharnier
+    onderaan, wordt donkerder); het nieuwe onderdeel staat er al. Nieuwe mail/afspraak/tijd/taak (en antwoorden):
+    `phFlipCover` toont het opstelscherm als kaart die van achter naar voren klapt (veer 0,34 s, scherm erachter
+    gedimd) in plaats van als blad; sluiten (knop, `dismiss`, greepje omlaag trekken of item op nil) klapt het weer
+    naar achter via dezelfde foto. Detents en papier-achtergrond zijn uit de opstelschermen gehaald (de kaart tekent
+    het papier). Niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

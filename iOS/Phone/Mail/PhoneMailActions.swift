@@ -372,8 +372,8 @@ private struct PhoneSenderSheet: View {
         .sheet(isPresented: $addingContact) {
             PhoneNewContact(card: card)
         }
-        .sheet(item: $compose) { request in
-            PhoneComposeView(request: request).presentationBackground(Ph.paper)
+        .phFlipCover(item: $compose) { request in
+            PhoneComposeView(request: request)
         }
     }
 }

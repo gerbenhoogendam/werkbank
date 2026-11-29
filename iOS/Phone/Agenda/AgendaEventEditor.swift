@@ -133,8 +133,6 @@ struct AgendaEventEditor: View {
             buttons
         }
         .background(Ph.paper.ignoresSafeArea())
-        .presentationDetents([.large])
-        .presentationBackground(Ph.paper)
         .environment(\.locale, Locale(identifier: "nl_NL"))
         .tint(Ph.ink)
         .onAppear(perform: load)

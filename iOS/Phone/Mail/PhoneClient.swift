@@ -147,8 +147,8 @@ struct PhoneClientView: View {
             }
         }
         .task { await load() }
-        .sheet(item: $compose) { request in
-            PhoneComposeView(request: request).presentationBackground(Ph.paper)
+        .phFlipCover(item: $compose) { request in
+            PhoneComposeView(request: request)
         }
     }
 

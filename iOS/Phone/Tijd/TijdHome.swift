@@ -84,7 +84,7 @@ struct TijdHome: View {
                 appState.showToast("Tijdregel verwijderd")
             }
         }
-        .sheet(isPresented: $adding, onDismiss: {
+        .phFlipCover(isPresented: $adding, onDismiss: {
             guard voiceAfterAdd else { return }
             voiceAfterAdd = false
             appState.timeEntry = .voice

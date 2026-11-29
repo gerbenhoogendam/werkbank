@@ -151,9 +151,8 @@ struct MailHome: View {
         .onChange(of: gmail.accounts.isEmpty) { _, empty in
             if empty { welcomeActive = true }
         }
-        .sheet(item: $compose) { request in
+        .phFlipCover(item: $compose) { request in
             PhoneComposeView(request: request)
-                .presentationBackground(Ph.paper)
         }
         .sheet(isPresented: $showSearch) {
             PhoneSearchView()
