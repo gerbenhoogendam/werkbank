@@ -152,6 +152,18 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         INFOPLIST_FILE: iOS/Info.plist
         CODE_SIGN_ENTITLEMENTS: iOS/Werkbank.entitlements
+        # De bouwstap hieronder leest .git en schrijft in de Info.plist van de build.
+        ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+    # Het commit waaruit gebouwd is, in de Info.plist van de build (klein rechtsboven in de app, `PhBuildStamp`).
+    postBuildScripts:
+      - name: Bouwversie
+        basedOnDependencyAnalysis: false
+        script: |
+          commit=$(git -C "$SRCROOT" rev-parse --short HEAD 2>/dev/null || echo "?")
+          if ! git -C "$SRCROOT" diff --quiet HEAD 2>/dev/null; then commit="$commit*"; fi
+          plist="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
+          /usr/libexec/PlistBuddy -c "Delete :WerkbankCommit" "$plist" >/dev/null 2>&1 || true
+          /usr/libexec/PlistBuddy -c "Add :WerkbankCommit string $commit" "$plist" || true
     info:
       path: iOS/Info.plist
       properties:

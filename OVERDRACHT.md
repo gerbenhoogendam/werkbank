@@ -783,6 +783,14 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     gedimd) in plaats van als blad; sluiten (knop, `dismiss`, greepje omlaag trekken of item op nil) klapt het weer
     naar achter via dezelfde foto. Detents en papier-achtergrond zijn uit de opstelschermen gehaald (de kaart tekent
     het papier). Niet op een toestel gezien.
+    - 29 nov: de eigenaar ziet op de telefoon geen klap (na update-and-run.sh en ⌘R op de iPhone). Daarom: de foto
+      is nu een gewone afbeelding (`drawHierarchy` in een `UIImageView`, eerst `snapshotView`) en het venster wordt
+      ook gevonden als geen enkel venster "key" is. Oorzaak nog niet vastgesteld.
+78. **iPhone: bouwversie rechtsboven** (29 nov). `PhBuildStamp` (`iOS/Phone/PhoneBuildStamp.swift`) toont heel klein
+    rechtsboven het commit en de tijd van het uitvoerbare bestand ("5436d0d · 29-11 17:02"; `*` = gebouwd met lokale
+    wijzigingen). Het commit komt uit de bouwstap "Bouwversie" (`postBuildScripts` in project.yml), die
+    `WerkbankCommit` in de Info.plist van de build zet; daarvoor staat `ENABLE_USER_SCRIPT_SANDBOXING` uit voor
+    Werkbank-iOS. Niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

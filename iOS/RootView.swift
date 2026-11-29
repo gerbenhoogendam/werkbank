@@ -59,6 +59,8 @@ struct RootView: View {
 
             ToastOverlay(message: appState.toast)
 
+            PhBuildStamp()
+
             if lock.isLocked {
                 PhoneLockScreen()
                     .transition(.opacity)

@@ -15,11 +15,16 @@ enum PhFold {
 
     /// - Parameter bottom: tot waar de foto loopt (de tabbalk blijft staan); nil = het hele scherm.
     static func foldAway(above bottom: CGFloat? = nil) {
-        guard let window = UIApplication.shared.connectedScenes
-            .compactMap({ $0 as? UIWindowScene })
-            .flatMap(\.windows)
-            .first(where: \.isKeyWindow),
-              let snapshot = window.snapshotView(afterScreenUpdates: false) else { return }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let windows = scenes.filter { $0.activationState == .foregroundActive }.flatMap(\.windows)
+            + scenes.flatMap(\.windows)
+        guard let window = windows.first(where: \.isKeyWindow) ?? windows.first(where: { !$0.isHidden }),
+              window.bounds.width > 0, window.bounds.height > 0 else { return }
+        // Een gewone afbeelding van wat er nu staat (geen live kopie van het venster).
+        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in
+            window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
+        }
+        let snapshot = UIImageView(image: image)
         let height = min(bottom ?? window.bounds.height, window.bounds.height)
         let clip = UIView(frame: CGRect(x: 0, y: 0, width: window.bounds.width, height: height))
         clip.clipsToBounds = true
