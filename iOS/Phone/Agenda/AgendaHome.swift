@@ -7,7 +7,10 @@ struct AgendaHome: View {
     private let service = CalendarService.shared
 
     @Environment(\.scenePhase) private var scenePhase
-    @State private var mode: AgendaMode = .dag
+    /// Liggend (iPhone): de hele week met het weekend smal, een uur lager.
+    @Environment(\.verticalSizeClass) private var verticalSize
+    /// De werkweek is de hoofdweergave (zoals op de Mac).
+    @State private var mode: AgendaMode = .week
     @State private var selected = AgendaDates.startOfDay(.now)
     @State private var openEvent: AgendaEvent?
     @State private var creating = false
@@ -16,25 +19,32 @@ struct AgendaHome: View {
     /// Waar de nieuwe dag of week vandaan schuift: rechts bij vooruit, links bij terug.
     @State private var slideEdge: Edge = .trailing
 
-    private var modeItems: [PhSegmented<AgendaMode>.Item] {
-        [PhSegmented<AgendaMode>.Item(value: .dag, title: "Dag"),
-         PhSegmented<AgendaMode>.Item(value: .drie, title: "3 dagen"),
-         PhSegmented<AgendaMode>.Item(value: .week, title: "Week")]
-    }
+    private var landscape: Bool { verticalSize == .compact }
+    private var hourHeight: CGFloat { landscape ? 31 : AgendaDates.hourHeight }
 
     var body: some View {
         let _ = service.revision   // live meebewegen met EKEventStoreChanged
-        VStack(alignment: .leading, spacing: 10) {
-            header
-            controls
+        VStack(alignment: .leading, spacing: 0) {
+            topLine
             if service.hasAccess {
+                if mode != .lijst && !(landscape && mode != .dag) {
+                    AgendaDayStrip(days: AgendaDates.weekDays(of: selected), selected: selected, shown: shownDays,
+                                   onSelect: select, onShiftWeek: shiftWeek)
+                        .contentShape(Rectangle())
+                        .simultaneousGesture(weekSwipe)
+                        .padding(.horizontal, 8)
+                        .padding(.bottom, 6)
+                }
                 content
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .background(Ph.card.ignoresSafeArea(edges: .bottom))
+                    .overlay(alignment: .top) { Rectangle().fill(Ph.line).frame(height: 1) }
+                    .clipped()
             } else {
                 AgendaAccessCard(service: service)
                 Spacer(minLength: 0)
             }
         }
-        .padding(.top, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .phScreen()
         // Nieuwe afspraak: de grote knop rechtsonder, zoals de pen in Mail.
@@ -70,108 +80,162 @@ struct AgendaHome: View {
 
     // MARK: Kop
 
-    private var eyebrow: String {
+    /// Eén regel: de dag of de dagen, het weeknummer, (liggend) vorige/volgende, en rechts de weergave.
+    private var topLine: some View {
+        HStack(alignment: .center, spacing: 10) {
+            Button {
+                slideEdge = AgendaDates.startOfDay(.now) > selected ? .trailing : .leading
+                withAnimation(.easeOut(duration: 0.2)) { selected = AgendaDates.startOfDay(.now) }
+            } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(title)
+                        .font(Ph.poster(30))
+                        .foregroundStyle(Ph.ink)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                    if mode != .lijst {
+                        Text("WK \(AgendaDates.week(selected))")
+                            .font(Ph.text(10, .semibold))
+                            .tracking(1.6)
+                            .foregroundStyle(Ph.olive)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Naar vandaag")
+            Spacer(minLength: 6)
+            if landscape && mode != .lijst {
+                arrowButton("chevron.left", label: "Vorige") { shift(-1) }
+                arrowButton("chevron.right", label: "Volgende") { shift(1) }
+            }
+            modeMenu
+        }
+        .padding(.leading, 16)
+        .padding(.trailing, 12)
+        .frame(height: 44)
+        .padding(.top, landscape ? 0 : 4)
+    }
+
+    private func arrowButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Ph.ink2)
+                .frame(width: 32, height: 30)
+                .phWell()
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    /// Het knopje rechts: kies de weergave (werkweek, dag, 3 dagen, lijst) of ga naar vandaag.
+    private var modeMenu: some View {
+        Menu {
+            Picker("Weergave", selection: $mode.animation(.easeOut(duration: 0.15))) {
+                Text("Werkweek").tag(AgendaMode.week)
+                Text("Dag").tag(AgendaMode.dag)
+                Text("3 dagen").tag(AgendaMode.drie)
+                Text("Lijst").tag(AgendaMode.lijst)
+            }
+            Divider()
+            Button("Vandaag") {
+                withAnimation(.easeOut(duration: 0.2)) { selected = AgendaDates.startOfDay(.now) }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(modeTitle.uppercased())
+                    .font(Ph.text(11, .semibold))
+                    .tracking(1.3)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .bold))
+            }
+            .foregroundStyle(Ph.ink)
+            .padding(.leading, 11)
+            .padding(.trailing, 9)
+            .frame(height: 32)
+            .background(Rectangle().fill(Ph.card).shadow(color: Ph.shade.opacity(0.1), radius: 0, y: 1))
+            .overlay(Rectangle().strokeBorder(Ph.edge, lineWidth: 1))
+            .background(Rectangle().fill(Ph.bar).offset(y: 2))
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel("Weergave: \(modeTitle)")
+    }
+
+    private var modeTitle: String {
         switch mode {
-        case .dag:
-            return "WEEK \(AgendaDates.week(selected)) · \(AgendaDates.monthName(selected))"
-        case .drie:
-            return AgendaDates.range(threeDays)
-        case .week:
-            return AgendaDates.workweekRange(selected)
-        case .lijst:
-            return "KOMEND · \(upcoming.count) AFSPRAKEN"
+        case .week: "Werkweek"
+        case .dag: "Dag"
+        case .drie: "3 dagen"
+        case .lijst: "Lijst"
         }
     }
 
     private var title: String {
         switch mode {
-        case .dag: return AgendaDates.dayTitle(selected)
-        case .drie: return AgendaDates.dayTitle(threeDays.first ?? selected)
-        case .week: return "WEEK \(AgendaDates.week(selected))"
+        case .dag: return "\(AgendaDates.weekdayShort(selected)) \(AgendaDates.dayMonthShort(selected))"
+        case .drie: return AgendaDates.shortRange(threeDays)
+        case .week: return AgendaDates.shortRange(landscape ? AgendaDates.weekDays(of: selected) : AgendaDates.workdays(of: selected))
         case .lijst: return "Agenda"
         }
     }
 
-    private var header: some View {
-        PhHeader(eyebrow: eyebrow, title: title, size: 46)
-        .contentShape(Rectangle())
-        // Op de titel tikken: terug naar vandaag.
-        .onTapGesture {
-            withAnimation(.easeOut(duration: 0.15)) { selected = AgendaDates.startOfDay(.now) }
+    // MARK: Navigeren
+
+    /// 3 dagen: drie werkdagen vanaf de gekozen dag; vanaf zaterdag of zondag zaterdag, zondag en maandag.
+    private var threeDays: [Date] { AgendaDates.threeDays(from: selected) }
+
+    /// De dagen die het raster nu toont (voor de lijn onder de strook).
+    private var shownDays: [Date] {
+        switch mode {
+        case .dag: [selected]
+        case .drie: threeDays
+        case .week: AgendaDates.workdays(of: selected)
+        case .lijst: []
         }
     }
 
-    private var controls: some View {
-        HStack(spacing: 6) {
-            PhSegmented(items: modeItems, selection: $mode)
-            if mode != .lijst {
-                Button {
-                    shift(-1)
-                } label: {
-                    Image(systemName: "chevron.left")
-                }
-                .buttonStyle(PhIconButtonStyle())
-                .accessibilityLabel("Vorige")
-                Button {
-                    shift(1)
-                } label: {
-                    Image(systemName: "chevron.right")
-                }
-                .buttonStyle(PhIconButtonStyle())
-                .accessibilityLabel("Volgende")
+    /// Een dag kiezen (strook of kop boven de kolommen): zaterdag of zondag opent 3 dagen (za, zo, ma); in de
+    /// werkweek opent een werkdag die dag; anders wordt het de gekozen dag in dezelfde weergave.
+    private func select(_ day: Date) {
+        slideEdge = day > selected ? .trailing : .leading
+        withAnimation(.easeOut(duration: 0.2)) {
+            if AgendaDates.isWeekend(day) {
+                mode = .drie
+            } else if mode == .week {
+                mode = .dag
             }
-            listButton
+            selected = AgendaDates.startOfDay(day)
         }
-        .padding(.horizontal, 16)
     }
 
-    /// De lijst: inkt met een limoen icoon als hij gekozen is (ingedrukt), anders wit.
-    private var listButton: some View {
-        let on = mode == .lijst
-        return Button {
-            withAnimation(.easeOut(duration: 0.15)) { mode = on ? .dag : .lijst }
-        } label: {
-            Image(systemName: "list.bullet")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(on ? Ph.lime : Ph.ink)
-                .frame(width: 44, height: 44)
-                .background {
-                    if on {
-                        Rectangle().fill(Ph.bar.shadow(.inner(color: .black.opacity(0.4), radius: 1.5, y: 2)))
-                    } else {
-                        Rectangle().fill(Ph.card)
-                            .shadow(color: Ph.shade.opacity(0.08), radius: 0, y: 1)
-                            .shadow(color: Ph.shade.opacity(0.06), radius: 3, y: 2)
-                    }
-                }
-                .overlay(Rectangle().strokeBorder(Ph.edge, lineWidth: 1))
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Lijst")
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-
-    /// De drie werkdagen vanaf de gekozen dag.
-    private var threeDays: [Date] { AgendaDates.workdays(from: selected, count: 3) }
-
-    /// Dag: vorige of volgende werkdag; 3 dagen: drie werkdagen; week: een week.
+    /// Dag: een dag verder of terug (ook het weekend); 3 dagen: de volgende of vorige drie; week: een week.
     private func shift(_ step: Int) {
         slideEdge = step > 0 ? .trailing : .leading
         withAnimation(.easeOut(duration: 0.22)) {
             switch mode {
-            case .dag: selected = AgendaDates.workday(after: selected, by: step)
+            case .dag: selected = AgendaDates.adding(days: step, to: selected)
             case .drie:
-                var day = threeDays.first ?? selected
-                for _ in 0..<3 { day = AgendaDates.workday(after: day, by: step) }
-                selected = day
+                let days = threeDays
+                if step > 0 {
+                    selected = AgendaDates.adding(days: 1, to: days.last ?? selected)
+                } else {
+                    selected = AgendaDates.adding(days: -3, to: days.first ?? selected)
+                }
             case .week: selected = AgendaDates.adding(days: 7 * step, to: selected)
             case .lijst: break
             }
         }
     }
 
-    /// Vegen over de dag, de band of het grid: naar links vooruit, naar rechts terug (zoals de pijltjes).
+    private func shiftWeek(_ step: Int) {
+        slideEdge = step > 0 ? .trailing : .leading
+        withAnimation(.easeOut(duration: 0.22)) {
+            selected = AgendaDates.adding(days: 7 * step, to: selected)
+        }
+    }
+
+    /// Vegen over het raster: naar links vooruit, naar rechts terug.
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 20)
             .onEnded { value in
@@ -185,10 +249,7 @@ struct AgendaHome: View {
         DragGesture(minimumDistance: 20)
             .onEnded { value in
                 guard let step = Self.swipeStep(value) else { return }
-                slideEdge = step > 0 ? .trailing : .leading
-                withAnimation(.easeOut(duration: 0.22)) {
-                    selected = AgendaDates.adding(days: 7 * step, to: selected)
-                }
+                shiftWeek(step)
             }
     }
 
@@ -199,14 +260,6 @@ struct AgendaHome: View {
         let flick = value.predictedEndTranslation.width
         guard abs(dx) > abs(dy) * 1.4, abs(dx) > 50 || abs(flick) > 140 else { return nil }
         return dx < 0 ? 1 : -1
-    }
-
-    /// Een dag kiezen in de strook schuift ook van de goede kant.
-    private var stripSelection: Binding<Date> {
-        Binding(get: { selected }, set: { day in
-            slideEdge = day > selected ? .trailing : .leading
-            withAnimation(.easeOut(duration: 0.22)) { selected = day }
-        })
     }
 
     // MARK: Inhoud
@@ -227,41 +280,46 @@ struct AgendaHome: View {
     @ViewBuilder private var content: some View {
         switch mode {
         case .dag:
-            let monday = AgendaDates.monday(of: selected)
-            let weekEvents = fetch(from: monday, to: AgendaDates.adding(days: 7, to: monday))
-            let dayEvents = weekEvents.filter { $0.overlaps(day: selected) }
-            AgendaDayStrip(days: AgendaDates.workdays(of: selected), selected: stripSelection,
-                           events: weekEvents)
-                .contentShape(Rectangle())
-                .simultaneousGesture(weekSwipe)
-            VStack(alignment: .leading, spacing: 10) {
-                AgendaPersonalBand(events: dayEvents.filter(\.isAllDay), onOpen: open)
-                AgendaDayGrid(day: selected, events: dayEvents.filter { !$0.isAllDay }, onOpen: open)
+            let dayEvents = fetch(from: selected, to: AgendaDates.adding(days: 1, to: selected))
+                .filter { $0.overlaps(day: selected) }
+            VStack(alignment: .leading, spacing: 0) {
+                if dayEvents.contains(where: \.isAllDay) {
+                    AgendaPersonalBand(events: dayEvents.filter(\.isAllDay), onOpen: open)
+                        .padding(.top, 6)
+                }
+                AgendaDayGrid(day: selected, events: dayEvents.filter { !$0.isAllDay }, hourHeight: hourHeight,
+                              onOpen: open)
             }
             .id(selected)
             .transition(.push(from: slideEdge))
             .contentShape(Rectangle())
             .simultaneousGesture(swipe)
         case .drie:
-            columns(threeDays)
+            columns(threeDays, header: true)
         case .week:
-            columns(AgendaDates.workdays(of: selected))
+            if landscape {
+                // Liggend: de hele week, zaterdag en zondag smal erachter.
+                columns(AgendaDates.weekDays(of: selected), header: true, weights: [1, 1, 1, 1, 1, 0.42, 0.42])
+            } else {
+                columns(AgendaDates.workdays(of: selected), header: false)
+            }
         case .lijst:
             AgendaListView(events: upcoming, onOpen: open)
         }
     }
 
-    /// 3 dagen en Week: dagen als kolommen; GH-afspraken gewoon in het grid, alleen hele dagen bovenaan.
-    @ViewBuilder private func columns(_ days: [Date]) -> some View {
+    /// 3 dagen en Werkweek: dagen als kolommen; alleen afspraken van een hele dag bovenaan.
+    @ViewBuilder private func columns(_ days: [Date], header: Bool, weights: [CGFloat]? = nil) -> some View {
         let first = days.first ?? selected
         let end = AgendaDates.adding(days: 1, to: days.last ?? selected)
         let events = fetch(from: first, to: end).filter { event in days.contains { event.overlaps(day: $0) } }
-        AgendaPersonalBand(events: events.filter(\.isAllDay), onOpen: open)
-        AgendaWeekGrid(days: days, events: events.filter { !$0.isAllDay }, onOpen: open) { day in
-            withAnimation(.easeOut(duration: 0.15)) {
-                selected = day
-                mode = .dag
+        VStack(spacing: 0) {
+            if events.contains(where: \.isAllDay) {
+                AgendaPersonalBand(events: events.filter(\.isAllDay), onOpen: open)
+                    .padding(.top, 6)
             }
+            AgendaWeekGrid(days: days, events: events.filter { !$0.isAllDay }, weights: weights, showsHeader: header,
+                           hourHeight: hourHeight, onOpen: open, onSelectDay: select)
         }
         .id(first)
         .transition(.push(from: slideEdge))

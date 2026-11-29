@@ -826,6 +826,23 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     `forcesDark`: `AppearanceSetting.applyToApp` zet de app dan op donker, ook als macOS licht staat; een ander thema
     kiezen zet de eigen instelling terug. Lichte korrel over het hele venster (`EtiketGrain` als overlay in
     `MainView`). Dock-icoon "Donker" (`DockIconDonker`). Niet op de Mac gezien.
+82. **iPhone: agenda met meer ruimte, ook liggend; filterknopje in Mail** (29 nov; schetsen op het canvas, pagina
+    "Agenda en filter", voorstel A goedgekeurd). Agenda (`AgendaHome`):
+    - De werkweek is de hoofdweergave. Bovenin één regel: de dag(en) ("23 – 27 NOV", tik = vandaag), "WK 48" en
+      rechts een knopje met een menu (Werkweek, Dag, 3 dagen, Lijst, Vandaag). De oude rij met keuzes, pijlen en de
+      lijstknop is weg.
+    - De strook (`AgendaDayStrip`) toont maandag t/m zondag (weekend zachter) met pijltjes per week; de dagen die het
+      raster toont hebben een lijn eronder. Tik op een werkdag: in de werkweek naar die dag, anders die dag. Tik op
+      zaterdag of zondag: 3 dagen za, zo, ma (`AgendaDates.threeDays`; vanaf een werkdag blijft het drie werkdagen).
+      Dag-vegen gaat nu ook door het weekend.
+    - Het raster loopt van rand tot rand op de kaartkleur, met een urenkolom van 24 pt met alleen "08".
+    - Liggend (`verticalSizeClass == .compact`): de tabbalk wordt een strook links (`PhTabRail`, in `RootView` via één
+      `AnyLayout`, zodat de onderdelen bij draaien hun stand houden), de werkweek toont de hele week met zaterdag en
+      zondag smal (gewicht 0,42; te smal voor tekst = alleen een blokje), vorige/volgende staan in de kopregel en
+      een uur is 31 pt (`hourHeight` door `AgendaDayGrid`/`AgendaWeekGrid` en `AgendaDates.offset`).
+    Mail: Ongelezen, Met bijlage en Vandaag zitten in een menu achter een trechterknopje naast de mailboxen; staat er
+    een filter aan, dan is het knopje accentkleur en staat er per filter een knopje "ONGELEZEN ×" boven de lijst.
+    Niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

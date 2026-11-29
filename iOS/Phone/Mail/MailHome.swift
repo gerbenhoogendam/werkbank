@@ -199,25 +199,79 @@ struct MailHome: View {
                     }
                 }
             }
-            if gmail.accounts.count > 1 {
-                PhSegmented(items: boxItems, selection: $box,
-                            isOn: { value in
-                                let set = chosenBoxes.intersection(gmail.accounts)
-                                return value.isEmpty ? set.isEmpty : set.contains(value)
-                            },
-                            onLongPress: toggleBox)
-                    .padding(.horizontal, 16)
-            }
-            HStack(spacing: 5) {
-                PhChip(title: "Ongelezen", isOn: filterUnread) { filterUnread.toggle() }
-                PhChip(title: "Bijlage", isOn: filterAttachment) { filterAttachment.toggle() }
-                PhChip(title: "Vandaag", isOn: filterToday) { filterToday.toggle() }
-                Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                if gmail.accounts.count > 1 {
+                    PhSegmented(items: boxItems, selection: $box,
+                                isOn: { value in
+                                    let set = chosenBoxes.intersection(gmail.accounts)
+                                    return value.isEmpty ? set.isEmpty : set.contains(value)
+                                },
+                                onLongPress: toggleBox)
+                } else {
+                    Spacer(minLength: 0)
+                }
+                filterMenu
             }
             .padding(.horizontal, 16)
+            // Alleen als er een filter aan staat: per filter een knopje om hem weer uit te zetten.
+            if filtersOn {
+                HStack(spacing: 6) {
+                    if filterUnread { activeFilter("Ongelezen") { filterUnread = false } }
+                    if filterAttachment { activeFilter("Bijlage") { filterAttachment = false } }
+                    if filterToday { activeFilter("Vandaag") { filterToday = false } }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 16)
+            }
         }
         .padding(.top, 8)
         .padding(.bottom, 10)
+    }
+
+    /// Ongelezen, Bijlage en Vandaag achter één klein knopje (trechter) naast de mailboxen; oranje/limoen als er een
+    /// filter aan staat.
+    private var filterMenu: some View {
+        Menu {
+            Toggle("Ongelezen", isOn: $filterUnread.animation(.easeOut(duration: 0.15)))
+            Toggle("Met bijlage", isOn: $filterAttachment.animation(.easeOut(duration: 0.15)))
+            Toggle("Vandaag", isOn: $filterToday.animation(.easeOut(duration: 0.15)))
+        } label: {
+            Image(systemName: "line.3.horizontal.decrease")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(filtersOn ? Ph.onAccent : Ph.ink2)
+                .frame(width: 38, height: 38)
+                .background {
+                    if filtersOn {
+                        Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
+                            .shadow(color: Ph.shade.opacity(0.18), radius: 0, y: 1)
+                    }
+                }
+                .padding(3)
+                .phWell()
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel(filtersOn ? "Filter, aan" : "Filter")
+    }
+
+    private func activeFilter(_ title: String, off: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.15)) { off() }
+        } label: {
+            HStack(spacing: 7) {
+                Text(title.uppercased())
+                    .font(Ph.text(10.5, .semibold))
+                    .tracking(1.3)
+                Image(systemName: "xmark")
+                    .font(.system(size: 9, weight: .bold))
+            }
+            .foregroundStyle(Ph.onAccent)
+            .padding(.horizontal, 10)
+            .frame(height: 26)
+            .background(Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1))))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(title) uitzetten")
     }
 
     private var eyebrow: String {

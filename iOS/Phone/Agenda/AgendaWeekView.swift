@@ -1,26 +1,32 @@
 import SwiftUI
 
-/// Kolommen naast elkaar: de werkweek (vijf, heel kleine tekst) of drie werkdagen (gewone tekst).
+/// Dagen als kolommen van rand tot rand: de werkweek (vijf, kleine tekst), drie dagen, of liggend de hele week met
+/// zaterdag en zondag smal erachter. Links een smalle kolom met alleen het uur ("08").
 struct AgendaWeekGrid: View {
     let days: [Date]
     /// Afspraken met een tijd (zonder hele dagen; GH staat hier gewoon tussen).
     let events: [AgendaEvent]
+    /// Breedte per kolom ten opzichte van elkaar (nil = gelijk); liggend het weekend smal.
+    var weights: [CGFloat]? = nil
+    /// Een rij met de dagen boven de kolommen (3 dagen, liggend); de werkweek staand heeft de strook erboven al.
+    var showsHeader = true
+    var hourHeight: CGFloat = AgendaDates.hourHeight
     let onOpen: (AgendaEvent) -> Void
-    /// Tik op een dag: die dag openen in de dagweergave.
+    /// Tik op een dag in de kop.
     let onSelectDay: (Date) -> Void
 
-    private let labelWidth: CGFloat = 34
+    private let labelWidth: CGFloat = 24
     private let gap: CGFloat = 4
-    private let columnGap: CGFloat = 3
+    private let columnGap: CGFloat = 1
 
     var body: some View {
-        VStack(spacing: 4) {
-            dayHeaders
+        VStack(spacing: 0) {
+            if showsHeader { dayHeaders }
             ScrollViewReader { proxy in
                 ScrollView {
                     grid
                         .padding(.top, 8)
-                        .padding(.bottom, 24)
+                        .padding(.bottom, 80)
                 }
                 .onAppear {
                     let target = AgendaDates.scrollHour(events: events)
@@ -28,49 +34,78 @@ struct AgendaWeekGrid: View {
                 }
             }
         }
-        .padding(.trailing, 12)
+    }
+
+    // MARK: Breedtes
+
+    private var columnWeights: [CGFloat] {
+        if let weights, weights.count == days.count { return weights }
+        return Array(repeating: 1, count: days.count)
+    }
+
+    /// Links en breedte van elke kolom binnen `width` (zonder de urenkolom).
+    private func layout(_ width: CGFloat) -> [(x: CGFloat, width: CGFloat)] {
+        let weights = columnWeights
+        let available = max(0, width - columnGap * CGFloat(max(0, days.count - 1)))
+        let unit = available / max(1, weights.reduce(0, +))
+        var x: CGFloat = 0
+        return weights.map { weight in
+            defer { x += weight * unit + columnGap }
+            return (x, weight * unit)
+        }
     }
 
     private var dayHeaders: some View {
-        HStack(spacing: columnGap) {
-            ForEach(days, id: \.self) { day in
-                let today = AgendaDates.isToday(day)
-                Button {
-                    onSelectDay(day)
-                } label: {
-                    VStack(spacing: 0) {
-                        Text(AgendaDates.weekdayShort(day))
-                            .font(Ph.text(9, .semibold))
-                            .tracking(1.2)
-                            .foregroundStyle(today ? Ph.onAccent : Ph.ink2)
-                        Text("\(AgendaDates.dayNumber(day))")
-                            .font(Ph.poster(18))
-                            .foregroundStyle(today ? Ph.onAccent : Ph.ink)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 34)
-                    .background {
-                        if today {
-                            Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
-                                .shadow(color: Ph.shade.opacity(0.18), radius: 0, y: 1)
-                        } else {
-                            Rectangle().fill(Ph.card).shadow(color: Ph.shade.opacity(0.06), radius: 0, y: 1)
-                        }
-                    }
-                    .contentShape(Rectangle())
+        GeometryReader { geo in
+            let columns = layout(max(0, geo.size.width - labelWidth - gap))
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(days.enumerated()), id: \.offset) { index, day in
+                    header(day, narrow: columns[index].width < 56)
+                        .frame(width: columns[index].width, height: 26)
+                        .offset(x: labelWidth + gap + columns[index].x)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(AgendaDates.dayAndMonth(day))
             }
         }
-        .padding(.leading, labelWidth + gap)
-        .padding(.top, 4)
+        .frame(height: 26)
+        .overlay(alignment: .bottom) { Rectangle().fill(Ph.line).frame(height: 1) }
     }
+
+    private func header(_ day: Date, narrow: Bool) -> some View {
+        let today = AgendaDates.isToday(day)
+        let weekend = AgendaDates.isWeekend(day)
+        return Button {
+            onSelectDay(day)
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(AgendaDates.weekdayShort(day))
+                    .font(Ph.text(narrow ? 8 : 9, .semibold))
+                    .tracking(narrow ? 0.4 : 1.1)
+                    .foregroundStyle(today ? Ph.onAccent : weekend ? Ph.ink3 : Ph.ink2)
+                Text("\(AgendaDates.dayNumber(day))")
+                    .font(Ph.poster(narrow ? 14 : 17))
+                    .foregroundStyle(today ? Ph.onAccent : weekend ? Ph.ink2 : Ph.ink)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+                if today {
+                    Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(AgendaDates.dayAndMonth(day))
+    }
+
+    // MARK: Raster
 
     private var grid: some View {
         VStack(spacing: 0) {
             ForEach(AgendaDates.startHour..<AgendaDates.endHour, id: \.self) { hour in
                 hourRow(hour)
-                    .frame(height: AgendaDates.hourHeight, alignment: .top)
+                    .frame(height: hourHeight, alignment: .top)
                     .id(hour)
             }
             hourRow(AgendaDates.endHour)
@@ -78,12 +113,11 @@ struct AgendaWeekGrid: View {
         }
         .overlay(alignment: .topLeading) {
             GeometryReader { geo in
-                let available = max(0, geo.size.width - labelWidth - gap)
-                let columnWidth = max(0, (available - columnGap * CGFloat(max(0, days.count - 1))) / CGFloat(max(1, days.count)))
+                let columns = layout(max(0, geo.size.width - labelWidth - gap))
                 ZStack(alignment: .topLeading) {
                     ForEach(Array(days.enumerated()), id: \.offset) { index, day in
-                        column(day, width: columnWidth)
-                            .offset(x: labelWidth + gap + CGFloat(index) * (columnWidth + columnGap))
+                        column(day, width: columns[index].width)
+                            .offset(x: labelWidth + gap + columns[index].x)
                     }
                     nowLine
                 }
@@ -93,12 +127,12 @@ struct AgendaWeekGrid: View {
 
     private func hourRow(_ hour: Int) -> some View {
         HStack(alignment: .top, spacing: gap) {
-            Text(String(format: "%02d:00", hour))
-                .font(Ph.text(9))
+            Text(String(format: "%02d", hour))
+                .font(Ph.text(9.5))
                 .monospacedDigit()
-                .foregroundStyle(Ph.ink2)
+                .foregroundStyle(Ph.ink3)
                 .frame(width: labelWidth, alignment: .trailing)
-                .offset(y: -5)
+                .offset(y: -6)
             Rectangle().fill(Ph.hair).frame(height: 1)
         }
     }
@@ -106,27 +140,38 @@ struct AgendaWeekGrid: View {
     private func column(_ day: Date, width: CGFloat) -> some View {
         let dayEvents = events.filter { $0.overlaps(day: day) }
         let today = AgendaDates.isToday(day)
+        let height = AgendaDates.gridHeight(hourHeight)
         return ZStack(alignment: .topLeading) {
             Rectangle()
                 .fill((today ? (Ph.isDark ? Ph.lime.opacity(0.07) : Color.white.opacity(0.55)) : Color.clear)
                     .shadow(.inner(color: Ph.shade.opacity(0.05), radius: 1, y: 1)))
-                .frame(width: width, height: AgendaDates.gridHeight)
+                .frame(width: width, height: height)
             ForEach(AgendaPlacedEvent.place(dayEvents)) { placed in
                 let event = placed.event
-                let top = AgendaDates.offset(of: event.start, on: day)
-                let bottom = AgendaDates.offset(of: event.end, on: day)
-                let height = max(16, bottom - top - 2)
+                let top = AgendaDates.offset(of: event.start, on: day, hourHeight: hourHeight)
+                let bottom = AgendaDates.offset(of: event.end, on: day, hourHeight: hourHeight)
+                let blockHeight = max(14, bottom - top - 2)
                 let laneWidth = width / CGFloat(placed.lanes)
+                Group {
+                    if laneWidth < 34 {
+                        // Te smal voor tekst (liggend het weekend): alleen het blokje met de kleur van de agenda.
+                        Rectangle().fill(Ph.card)
+                            .overlay(alignment: .leading) { Rectangle().fill(event.color).frame(width: 3) }
+                            .opacity(event.end <= .now ? 0.55 : 1)
+                    } else {
+                        AgendaBlock(event: event, height: blockHeight, small: width < 110)
+                    }
+                }
                 // Een tik opent de afspraak; een veeg niet.
-                AgendaBlock(event: event, height: height, small: days.count > 3)
-                    .contentShape(Rectangle())
-                    .onTapGesture { onOpen(event) }
-                    .accessibilityAddTraits(.isButton)
-                .frame(width: max(0, laneWidth - 2), height: height)
+                .contentShape(Rectangle())
+                .onTapGesture { onOpen(event) }
+                .accessibilityLabel(event.title)
+                .accessibilityAddTraits(.isButton)
+                .frame(width: max(0, laneWidth - 2), height: blockHeight)
                 .offset(x: 1 + laneWidth * CGFloat(placed.lane), y: top + 1)
             }
         }
-        .frame(width: width, height: AgendaDates.gridHeight, alignment: .topLeading)
+        .frame(width: width, height: height, alignment: .topLeading)
     }
 
     @ViewBuilder private var nowLine: some View {
@@ -141,7 +186,7 @@ struct AgendaWeekGrid: View {
                     }
                     .frame(height: 6)
                     .padding(.leading, labelWidth - 2)
-                    .offset(y: AgendaDates.offset(of: now, on: now) - 3)
+                    .offset(y: AgendaDates.offset(of: now, on: now, hourHeight: hourHeight) - 3)
                     .allowsHitTesting(false)
                 }
             }

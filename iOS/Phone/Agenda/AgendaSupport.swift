@@ -120,14 +120,48 @@ enum AgendaDates {
         event.isAllDay ? "HELE DAG" : "\(DutchDate.time(event.start)) – \(DutchDate.time(event.end))"
     }
 
-    /// Positie in het grid (07:00 = 0), begrensd op het grid.
-    static func offset(of date: Date, on day: Date) -> CGFloat {
+    /// Positie in het grid (00:00 = 0), begrensd op het grid. `hourHeight`: liggend is een uur lager.
+    static func offset(of date: Date, on day: Date, hourHeight: CGFloat = hourHeight) -> CGFloat {
         let hours = date.timeIntervalSince(startOfDay(day)) / 3600
         let clamped = min(max(hours, Double(startHour)), Double(endHour))
         return CGFloat(clamped - Double(startHour)) * hourHeight
     }
 
-    static var gridHeight: CGFloat { CGFloat(endHour - startHour) * hourHeight }
+    static var gridHeight: CGFloat { gridHeight(hourHeight) }
+
+    static func gridHeight(_ hourHeight: CGFloat) -> CGFloat { CGFloat(endHour - startHour) * hourHeight }
+
+    /// Maandag tot en met zondag van de week van `date`.
+    static func weekDays(of date: Date) -> [Date] {
+        let first = monday(of: date)
+        return (0..<7).map { adding(days: $0, to: first) }
+    }
+
+    /// 3 dagen: vanaf een werkdag drie werkdagen; vanaf zaterdag of zondag zaterdag, zondag en maandag.
+    static func threeDays(from date: Date) -> [Date] {
+        let day = startOfDay(date)
+        if isWeekend(day) {
+            let saturday = calendar.component(.weekday, from: day) == 7 ? day : adding(days: -1, to: day)
+            return (0..<3).map { adding(days: $0, to: saturday) }
+        }
+        return workdays(from: day, count: 3)
+    }
+
+    /// "26 NOV"
+    static func dayMonthShort(_ date: Date) -> String {
+        "\(dayNumber(date)) \(shortMonth.string(from: date).replacingOccurrences(of: ".", with: ""))".uppercased()
+    }
+
+    /// "23 – 27 NOV", of "30 NOV – 4 DEC".
+    static func shortRange(_ days: [Date]) -> String {
+        guard let first = days.first, let last = days.last else { return "" }
+        if calendar.component(.month, from: first) == calendar.component(.month, from: last) {
+            return "\(dayNumber(first)) – \(dayMonthShort(last))"
+        }
+        return "\(dayMonthShort(first)) – \(dayMonthShort(last))"
+    }
+
+    private static let shortMonth = formatter("MMM")
 
     /// Het uur om bij openen naartoe te scrollen: een uur voor nu (niet voor 07:00), maar nooit voorbij de eerste
     /// afspraak met een tijd, zodat een vroege afspraak in beeld is.

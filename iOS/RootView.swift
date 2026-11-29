@@ -9,6 +9,7 @@ struct RootView: View {
     @Environment(\.modelContext) private var context
     @Environment(AppState.self) private var appState
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.verticalSizeClass) private var verticalSize
     @Query(filter: #Predicate<TimeEntry> { $0.statusRaw == "running" }) private var running: [TimeEntry]
 
     private let outbox = PhoneOutbox.shared
@@ -22,13 +23,21 @@ struct RootView: View {
     @State private var linkCompose: PhoneComposeRequest?
     @State private var linkInvite: LinkInvite?
 
+    /// Liggend op de iPhone.
+    private var landscape: Bool { verticalSize == .compact }
+
     var body: some View {
         @Bindable var state = appState
         @Bindable var mailOutbox = outbox
 
         ZStack {
-            // De tabbalk onder de inhoud, niet eroverheen: dan valt niets (zoals de pen van Mail) erachter.
-            VStack(spacing: 0) {
+            // De tabbalk onder de inhoud, niet eroverheen: dan valt niets (zoals de pen van Mail) erachter. Liggend een
+            // smalle strook links. Eén `AnyLayout`, zodat de onderdelen bij draaien niet opnieuw beginnen.
+            let layout = landscape ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+            layout {
+                if landscape {
+                    PhTabRail(tab: $navigation.tab, timerRunning: !running.isEmpty)
+                }
                 Group {
                     switch navigation.tab {
                     case .mail: MailHome()
@@ -38,7 +47,9 @@ struct RootView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                PhTabBar(tab: $navigation.tab, timerRunning: !running.isEmpty)
+                if !landscape {
+                    PhTabBar(tab: $navigation.tab, timerRunning: !running.isEmpty)
+                }
             }
 
             // Wisselen van onderdeel: het vorige scherm klapt hierboven naar achter.
@@ -316,6 +327,53 @@ struct PhTabBar: View {
                 .onAppear { PhFold.tabBarTop = proxy.frame(in: .global).minY }
                 .onChange(of: proxy.frame(in: .global).minY) { _, top in PhFold.tabBarTop = top }
         })
+    }
+}
+
+/// Liggend: de tabbalk als smalle strook links, alleen iconen, met een inktlijn rechts.
+struct PhTabRail: View {
+    @Binding var tab: PhTab
+    let timerRunning: Bool
+
+    var body: some View {
+        VStack(spacing: 10) {
+            ForEach(PhTab.allCases, id: \.self) { item in
+                let on = item == tab
+                Button {
+                    guard item != tab else { return }
+                    PhFold.foldAway()
+                    tab = item
+                } label: {
+                    Image(systemName: item.symbol)
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(on ? Ph.onAccent : Ph.ink2)
+                        .frame(width: 44, height: 44)
+                        .background {
+                            if on {
+                                Rectangle().fill(Ph.lime.shadow(.inner(color: Ph.shade.opacity(0.22), radius: 1.5, y: 2)))
+                            }
+                        }
+                        .overlay(alignment: .topTrailing) {
+                            if item == .tijd && timerRunning {
+                                Circle().fill(Ph.isDark ? Ph.lime : Ph.late).frame(width: 7, height: 7)
+                                    .overlay(Circle().stroke(Ph.paper, lineWidth: 2))
+                                    .padding(4)
+                                    .accessibilityLabel("Tijd loopt")
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.title)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .frame(width: 58)
+        .frame(maxHeight: .infinity)
+        .background(Ph.paper.ignoresSafeArea())
+        .overlay(alignment: .trailing) { Rectangle().fill(Ph.bar).frame(width: 2).ignoresSafeArea() }
+        // Liggend klapt het hele scherm weg (er is geen tabbalk onderin).
+        .onAppear { PhFold.tabBarTop = nil }
     }
 }
 

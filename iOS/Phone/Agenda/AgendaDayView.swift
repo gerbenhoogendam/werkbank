@@ -1,59 +1,68 @@
 import SwiftUI
 
-/// De vijf werkdagen van de week als knoppen: weekdag, dagnummer en een blokje per afspraak.
+/// De week als strook: maandag tot en met zondag (het weekend iets zachter), de gekozen dag in het accent, de dagen
+/// die het raster toont met een lijn eronder. Pijltjes (en vegen) bladeren een week verder.
 struct AgendaDayStrip: View {
     let days: [Date]
-    @Binding var selected: Date
-    /// Afspraken van de week (zonder GH).
-    let events: [AgendaEvent]
+    let selected: Date
+    /// De dagen die het raster nu toont (werkweek, drie dagen of één dag).
+    let shown: [Date]
+    let onSelect: (Date) -> Void
+    let onShiftWeek: (Int) -> Void
 
     var body: some View {
-        HStack(spacing: 3) {
-            ForEach(days, id: \.self) { day in
-                chip(day)
-            }
+        HStack(spacing: 2) {
+            arrow("chevron.left", label: "Vorige week") { onShiftWeek(-1) }
+            ForEach(days, id: \.self) { day in chip(day) }
+            arrow("chevron.right", label: "Volgende week") { onShiftWeek(1) }
         }
-        .padding(3)
+        .padding(2)
         .phWell()
-        .padding(.horizontal, 16)
+    }
+
+    private func arrow(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Ph.ink2)
+                .frame(width: 22, height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 
     private func chip(_ day: Date) -> some View {
-        let on = AgendaDates.sameDay(day, selected)
+        let on = AgendaDates.sameDay(day, selected) && shown.count == 1
+        let inView = shown.contains { AgendaDates.sameDay($0, day) }
         let today = AgendaDates.isToday(day)
-        let past = day < AgendaDates.startOfDay(.now)
-        let marks = events.filter { !$0.isAllDay && $0.overlaps(day: day) }.prefix(5)
+        let weekend = AgendaDates.isWeekend(day)
         return Button {
-            withAnimation(.easeOut(duration: 0.15)) { selected = day }
+            onSelect(day)
         } label: {
-            VStack(spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(AgendaDates.weekdayShort(day))
-                    .font(Ph.text(9.5, .semibold))
-                    .tracking(1.2)
-                    .foregroundStyle(on ? Ph.onAccent : Ph.ink2)
+                    .font(Ph.text(9, .semibold))
+                    .tracking(0.9)
+                    .foregroundStyle(on ? Ph.onAccent : weekend ? Ph.ink3 : Ph.ink2)
                 Text("\(AgendaDates.dayNumber(day))")
-                    .font(Ph.poster(21))
-                    .foregroundStyle(on ? Ph.onAccent : past ? Ph.ink3 : Ph.ink)
-                HStack(spacing: 2) {
-                    ForEach(Array(marks), id: \.id) { event in
-                        Rectangle()
-                            .fill(on ? Ph.onAccent : event.color)
-                            .frame(width: 4, height: 4)
-                    }
-                }
-                .frame(height: 4)
+                    .font(Ph.poster(19))
+                    .foregroundStyle(on ? Ph.onAccent : weekend ? Ph.ink2 : Ph.ink)
             }
-            .frame(maxWidth: .infinity, minHeight: 50)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity, minHeight: 32)
             .background {
                 if on {
                     Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
                         .shadow(color: Ph.shade.opacity(0.18), radius: 0, y: 1)
-                        .shadow(color: Ph.shade.opacity(0.12), radius: 2, y: 2)
                 }
             }
             .overlay(alignment: .bottom) {
-                if today && !on {
-                    Rectangle().fill(Ph.ink).frame(width: 16, height: 2).padding(.bottom, 2)
+                if inView && !on {
+                    Rectangle().fill(Ph.lime).frame(height: 2)
+                } else if today && !on {
+                    Rectangle().fill(Ph.ink).frame(width: 14, height: 2).padding(.bottom, 2)
                 }
             }
             .contentShape(Rectangle())
@@ -64,23 +73,24 @@ struct AgendaDayStrip: View {
     }
 }
 
-/// Het uurgrid van één dag (07:00–19:00, 52 pt per uur) met de afspraken en de lijn van nu.
+/// Het uurgrid van één dag, van rand tot rand: links een smalle kolom met alleen het uur ("08"), dan de afspraken.
 struct AgendaDayGrid: View {
     let day: Date
-    /// Afspraken met een tijd (zonder GH en zonder hele dagen).
+    /// Afspraken met een tijd (zonder hele dagen).
     let events: [AgendaEvent]
+    var hourHeight: CGFloat = AgendaDates.hourHeight
     let onOpen: (AgendaEvent) -> Void
 
-    private let labelWidth: CGFloat = 44
-    private let gap: CGFloat = 8
+    private let labelWidth: CGFloat = 24
+    private let gap: CGFloat = 4
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
                 grid
-                    .padding(.top, 10)
-                    .padding(.trailing, 16)
-                    .padding(.bottom, 24)
+                    .padding(.top, 8)
+                    .padding(.trailing, 2)
+                    .padding(.bottom, 80)
             }
             .onAppear {
                 let target = AgendaDates.scrollHour(events: events)
@@ -93,7 +103,7 @@ struct AgendaDayGrid: View {
         VStack(spacing: 0) {
             ForEach(AgendaDates.startHour..<AgendaDates.endHour, id: \.self) { hour in
                 hourRow(hour)
-                    .frame(height: AgendaDates.hourHeight, alignment: .top)
+                    .frame(height: hourHeight, alignment: .top)
                     .id(hour)
             }
             hourRow(AgendaDates.endHour)
@@ -114,20 +124,20 @@ struct AgendaDayGrid: View {
 
     private func hourRow(_ hour: Int) -> some View {
         HStack(alignment: .top, spacing: gap) {
-            Text(String(format: "%02d:00", hour))
-                .font(Ph.text(10.5))
+            Text(String(format: "%02d", hour))
+                .font(Ph.text(10))
                 .monospacedDigit()
-                .foregroundStyle(Ph.ink2)
+                .foregroundStyle(Ph.ink3)
                 .frame(width: labelWidth, alignment: .trailing)
-                .offset(y: -7)
-            Rectangle().fill(Ph.line).frame(height: 1)
+                .offset(y: -6)
+            Rectangle().fill(Ph.hair).frame(height: 1)
         }
     }
 
     private func block(_ placed: AgendaPlacedEvent, width: CGFloat) -> some View {
         let event = placed.event
-        let top = AgendaDates.offset(of: event.start, on: day)
-        let bottom = AgendaDates.offset(of: event.end, on: day)
+        let top = AgendaDates.offset(of: event.start, on: day, hourHeight: hourHeight)
+        let bottom = AgendaDates.offset(of: event.end, on: day, hourHeight: hourHeight)
         let height = max(20, bottom - top - 2)
         let laneWidth = width / CGFloat(placed.lanes)
         // Een tik opent de afspraak; een veeg die op de afspraak begint niet (dan gaat de agenda een dag verder).
@@ -147,18 +157,19 @@ struct AgendaDayGrid: View {
                 if hours >= Double(AgendaDates.startHour) && hours <= Double(AgendaDates.endHour) {
                     HStack(spacing: 0) {
                         Text(DutchDate.time(now))
-                            .font(Ph.text(10.5, .semibold))
+                            .font(Ph.text(8.5, .bold))
                             .monospacedDigit()
                             .foregroundStyle(Ph.paper)
-                            .padding(.horizontal, 4)
+                            .padding(.horizontal, 1)
                             .padding(.vertical, 1)
                             .background(Ph.ink)
+                            .fixedSize()
                             .frame(width: labelWidth, alignment: .trailing)
                         Rectangle().fill(Ph.ink).frame(width: 8, height: 8)
                         Rectangle().fill(Ph.ink).frame(height: 2)
                     }
                     .frame(height: 16)
-                    .offset(y: AgendaDates.offset(of: now, on: now) - 8)
+                    .offset(y: AgendaDates.offset(of: now, on: now, hourHeight: hourHeight) - 8)
                     .allowsHitTesting(false)
                 }
             }
