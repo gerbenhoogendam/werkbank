@@ -801,6 +801,7 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
       `PhFold.foldAway` maakt de afbeelding (van het venster dat `PhWindowReader` vastlegt) en zet `PhFoldState.fold`;
       `PhFoldOverlay` in de `ZStack` van `RootView` tekent hem en draait hem met `rotation3DEffect` (0 → 88°,
       perspectief 1100, x³ in 0,3 s, donkerder tot 0,55).
+    - 29 nov: op de telefoon gezien met ad5a84a: het wegklappen bij wisselen werkt.
 78. **iPhone: bouwversie rechtsboven** (29 nov). `PhBuildStamp` (`iOS/Phone/PhoneBuildStamp.swift`) toont heel klein
     rechtsboven het commit en de tijd van het uitvoerbare bestand ("5436d0d · 29-11 17:02"; `*` = gebouwd met lokale
     wijzigingen). Het commit komt uit de bouwstap "Bouwversie" (`postBuildScripts` in project.yml), die
