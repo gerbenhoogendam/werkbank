@@ -37,47 +37,98 @@ enum PhFold {
         shade.backgroundColor = .black
         shade.alpha = 0
         clip.addSubview(shade)
+        // Scharnier onderaan; het perspectief van het filmpje: 1100 punten, gezien vanaf het scharnier.
         clip.layer.anchorPoint = CGPoint(x: 0.5, y: 1)
         clip.layer.position = CGPoint(x: window.bounds.midX, y: height)
         var start = CATransform3DIdentity
         start.m34 = -1 / 1100
-        clip.layer.transform = start
+        var end = CATransform3DRotate(start, 88 * .pi / 180, 1, 0, 0)
+        end = CATransform3DTranslate(end, 0, 0, -40)
         window.addSubview(clip)
-        UIView.animate(withDuration: duration, delay: 0, options: [.curveEaseIn]) {
-            var end = CATransform3DIdentity
-            end.m34 = -1 / 1100
-            end = CATransform3DRotate(end, 88 * .pi / 180, 1, 0, 0)
-            end = CATransform3DTranslate(end, 0, 0, -40)
-            clip.layer.transform = end
-            shade.alpha = 0.55
-        } completion: { _ in
-            clip.removeFromSuperview()
+
+        // Expliciet met Core Animation (niet `UIView.animate`, dat de 3D-draai van een laag niet altijd animeert en
+        // hem dan meteen op 88° zet: onzichtbaar). Kubisch versnellend, 0,3 s, zoals in het filmpje.
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { clip.removeFromSuperview() }
+        let turn = CABasicAnimation(keyPath: "transform")
+        turn.fromValue = NSValue(caTransform3D: start)
+        turn.toValue = NSValue(caTransform3D: end)
+        let dark = CABasicAnimation(keyPath: "opacity")
+        dark.fromValue = 0
+        dark.toValue = 0.55
+        for animation in [turn, dark] {
+            animation.duration = duration
+            animation.timingFunction = easeInCubic
+            animation.fillMode = .forwards
+            animation.isRemovedOnCompletion = false
         }
+        clip.layer.transform = end
+        clip.layer.add(turn, forKey: "fold")
+        shade.layer.opacity = 0.55
+        shade.layer.add(dark, forKey: "fold")
+        CATransaction.commit()
+    }
+
+    /// x³ (de "ease in" van het filmpje).
+    static let easeInCubic = CAMediaTimingFunction(controlPoints: 0.32, 0, 0.67, 0)
+}
+
+/// Sluiten van een opstelscherm met de klap terug (`phFlipCover`). Opstelschermen roepen dit aan in plaats van
+/// `dismiss`; buiten `phFlipCover` (bijvoorbeeld als gewoon blad) is het nil en sluiten ze zoals altijd.
+struct PhCloseAction {
+    let run: () -> Void
+    func callAsFunction() { run() }
+}
+
+private struct PhCloseKey: EnvironmentKey {
+    static let defaultValue: PhCloseAction? = nil
+}
+
+extension EnvironmentValues {
+    var phClose: PhCloseAction? {
+        get { self[PhCloseKey.self] }
+        set { self[PhCloseKey.self] = newValue }
     }
 }
 
-/// Het opstelscherm als kaart die van achter naar voren klapt, met het scherm erachter licht gedimd. Omlaag trekken aan
-/// het greepje bovenaan sluit (net als bij een blad).
+/// Het opstelscherm als kaart die van achter naar voren klapt (scharnier onderaan, 0,34 s met een klein naveren),
+/// met het scherm erachter gedimd. Sluiten klapt alleen de kaart terug (0,3 s, versnellend) en het dimmen trekt weg;
+/// daarna gaat het scherm zonder animatie dicht. Omlaag trekken aan het greepje bovenaan sluit ook.
 struct PhFlipIn<Content: View>: View {
+    let closing: Bool
+    let close: () -> Void
+    let closed: () -> Void
     @ViewBuilder var content: () -> Content
-    @Environment(\.dismiss) private var dismiss
     @State private var up = false
 
     var body: some View {
-        ZStack(alignment: .top) {
-            Ph.shade.opacity(up ? 0.35 : 0).ignoresSafeArea()
-            content()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(PhPaper())
-                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14))
-                .overlay(alignment: .top) { grabber }
-                .padding(.top, 8)
-                .ignoresSafeArea(edges: .bottom)
-                .rotation3DEffect(.degrees(up ? 0 : 90), axis: (x: 1, y: 0, z: 0), anchor: .bottom, perspective: 0.45)
-                .opacity(up ? 1 : 0)
+        GeometryReader { proxy in
+            ZStack(alignment: .top) {
+                Ph.shade.opacity(up ? 0.35 : 0).ignoresSafeArea()
+                content()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(PhPaper())
+                    .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
+                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14))
+                    .overlay(alignment: .top) { grabber }
+                    .padding(.top, 8)
+                    .ignoresSafeArea(edges: .bottom)
+                    // Perspectief als in het filmpje (1100 punten): SwiftUI rekent relatief tot de grootste maat.
+                    .rotation3DEffect(.degrees(up ? 0 : 90), axis: (x: 1, y: 0, z: 0), anchor: .bottom,
+                                      perspective: max(proxy.size.height, proxy.size.width, 1) / 1100)
+            }
         }
         .onAppear {
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.72)) { up = true }
+            // Van achter naar voren met een klein naveren ("back", 0,34 s).
+            withAnimation(.timingCurve(0.34, 1.4, 0.64, 1, duration: 0.34)) { up = true }
+        }
+        .onChange(of: closing) { _, isClosing in
+            guard isClosing else { return }
+            withAnimation(.timingCurve(0.32, 0, 0.67, 0, duration: PhFold.duration)) {
+                up = false
+            } completion: {
+                closed()
+            }
         }
     }
 
@@ -89,7 +140,7 @@ struct PhFlipIn<Content: View>: View {
             .frame(maxWidth: .infinity, minHeight: 22, alignment: .top)
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 10).onEnded { value in
-                if value.translation.height > 70 { dismiss() }
+                if value.translation.height > 70 { close() }
             })
             .accessibilityHidden(true)
     }
@@ -102,6 +153,7 @@ private struct PhFlipCover<Item: Identifiable, CoverContent: View>: ViewModifier
     var onDismiss: (() -> Void)?
     let cover: (Item) -> CoverContent
     @State private var shown: Item?
+    @State private var closing = false
 
     func body(content: Content) -> some View {
         content
@@ -110,14 +162,18 @@ private struct PhFlipCover<Item: Identifiable, CoverContent: View>: ViewModifier
             .fullScreenCover(item: Binding(get: { shown }, set: { value in
                 if value == nil { close() }
             }), onDismiss: onDismiss) { value in
-                PhFlipIn { cover(value) }
-                    .presentationBackground(.clear)
+                PhFlipIn(closing: closing, close: close, closed: finish) {
+                    cover(value)
+                        .environment(\.phClose, PhCloseAction(run: close))
+                }
+                .presentationBackground(.clear)
             }
     }
 
     private func sync() {
         if let item {
             guard shown?.id != item.id else { return }
+            closing = false
             var transaction = Transaction()
             transaction.disablesAnimations = true
             withTransaction(transaction) { shown = item }
@@ -126,12 +182,17 @@ private struct PhFlipCover<Item: Identifiable, CoverContent: View>: ViewModifier
         }
     }
 
+    /// De kaart klapt terug; `finish` haalt daarna het scherm weg.
     private func close() {
-        guard shown != nil else { return }
-        PhFold.foldAway()
+        guard shown != nil, !closing else { return }
+        closing = true
+    }
+
+    private func finish() {
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) { shown = nil }
+        closing = false
         if item != nil { item = nil }
     }
 }

@@ -786,6 +786,15 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     - 29 nov: de eigenaar ziet op de telefoon geen klap (na update-and-run.sh en ⌘R op de iPhone). Daarom: de foto
       is nu een gewone afbeelding (`drawHierarchy` in een `UIImageView`, eerst `snapshotView`) en het venster wordt
       ook gevonden als geen enkel venster "key" is. Oorzaak nog niet vastgesteld.
+    - 29 nov, opnieuw naast het filmpje gelegd (`scratchpad/anim/index.html`: FOLD 0,3 s x³, rotateX 88° +
+      translateZ −40, schaduw 0,55, perspectief 1100 vanaf het scharnier; openen 0,34 s "back", dim 0,35; sluiten
+      kaart terug in 0,3 s x³). Wat afweek: (1) de draai liep via `UIView.animate` op `layer.transform`; animeert UIKit
+      die niet, dan staat de foto meteen op 88° (onzichtbaar). Nu expliciet `CABasicAnimation` met x³
+      (`PhFold.easeInCubic`). (2) Sluiten ging via `dismiss`: iOS schoof het scherm omlaag en daarna klapte nog het hele
+      scherm weg. Nu roepen de opstelschermen `phClose` aan (omgeving, gezet door `phFlipCover`; buiten een klapkaart
+      nil en dan gewoon `dismiss`): alleen de kaart klapt terug, het dimmen trekt weg, daarna gaat het scherm zonder
+      animatie dicht. (3) Openen faadde mee en het perspectief was zwakker; nu alleen draaien, perspectief 1100 en
+      de curve van het filmpje (`timingCurve(0.34, 1.4, 0.64, 1)`), met de inktlijn bovenaan de kaart.
 78. **iPhone: bouwversie rechtsboven** (29 nov). `PhBuildStamp` (`iOS/Phone/PhoneBuildStamp.swift`) toont heel klein
     rechtsboven het commit en de tijd van het uitvoerbare bestand ("5436d0d · 29-11 17:02"; `*` = gebouwd met lokale
     wijzigingen). Het commit komt uit de bouwstap "Bouwversie" (`postBuildScripts` in project.yml), die

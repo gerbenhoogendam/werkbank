@@ -57,7 +57,13 @@ struct TijdAddSheet: View {
 /// voorkeuren) en wat er gedaan is. Bewaart een afgeronde regel.
 struct TijdManualEntry: View {
     @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismiss) private var systemDismiss
+    /// In `phFlipCover`: de kaart klapt terug in plaats van weg te schuiven.
+    @Environment(\.phClose) private var phClose
+
+    private func dismiss() {
+        if let phClose { phClose() } else { systemDismiss() }
+    }
     @Environment(AppState.self) private var appState
 
     @State private var client = ""

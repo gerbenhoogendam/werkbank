@@ -18,7 +18,13 @@ struct AgendaEventEditor: View {
     /// Na bewaren (het blad sluit zichzelf).
     private let onSaved: () -> Void
 
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismiss) private var systemDismiss
+    /// In `phFlipCover`: de kaart klapt terug in plaats van weg te schuiven.
+    @Environment(\.phClose) private var phClose
+
+    private func dismiss() {
+        if let phClose { phClose() } else { systemDismiss() }
+    }
     @Environment(AppState.self) private var appState
 
     /// De velden zoals ze in EventKit stonden (wijzigen, dupliceren); nil bij een nieuwe afspraak.

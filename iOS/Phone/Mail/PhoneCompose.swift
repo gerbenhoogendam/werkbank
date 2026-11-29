@@ -29,7 +29,13 @@ struct PhoneComposeRequest: Identifiable {
 /// Handtekening en afzendernaam komen uit de voorkeuren van de Mac (via iCloud).
 struct PhoneComposeView: View {
     let request: PhoneComposeRequest
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dismiss) private var systemDismiss
+    /// In `phFlipCover`: de kaart klapt terug in plaats van weg te schuiven.
+    @Environment(\.phClose) private var phClose
+
+    private func dismiss() {
+        if let phClose { phClose() } else { systemDismiss() }
+    }
     @Environment(AppState.self) private var appState
     private let gmail = PhoneGmail.shared
 
