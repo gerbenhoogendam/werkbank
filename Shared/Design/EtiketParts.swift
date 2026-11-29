@@ -10,12 +10,15 @@ enum Etiket {
     /// Etiket blauw: blauw in plaats van limoen, donkerblauw in plaats van olijf.
     static let blueHex: UInt32 = 0x2EC5FF
     static let navyHex: UInt32 = 0x004E73
+    /// Etiket donker: oranje, als vlak en als tekst op het bruin.
+    static let orangeHex: UInt32 = 0xFF6A01
     static let inkHex: UInt32 = 0x0B0B0B
     static var isBlue: Bool { ThemeStore.shared.theme.id == WerkbankTheme.etiketBlauw.id }
-    /// Het limoen (of blauw) als vlak; wat erop staat is altijd `ink`.
-    static var lime: Color { Color(hex: isBlue ? blueHex : limeHex) }
-    /// Olijf (of donkerblauw): het accent als tekst of lijn op licht.
-    static var olive: Color { Color(hex: isBlue ? navyHex : oliveHex) }
+    static var isDonker: Bool { ThemeStore.shared.theme.id == WerkbankTheme.etiketDonker.id }
+    /// Het limoen (of blauw, of oranje) als vlak; wat erop staat is altijd `ink`.
+    static var lime: Color { Color(hex: isDonker ? orangeHex : isBlue ? blueHex : limeHex) }
+    /// Olijf (of donkerblauw): het accent als tekst of lijn op licht; in Etiket donker het oranje zelf.
+    static var olive: Color { Color(hex: isDonker ? orangeHex : isBlue ? navyHex : oliveHex) }
     static var ink: Color { Color(hex: inkHex) }
     /// De rand van een knopje of veld: iets sterker dan de haarlijn.
     static var edge: Color { ThingsColor.textPrimary.opacity(0.18) }
@@ -90,5 +93,31 @@ struct EtiketCorners: View {
         Rectangle().fill(Etiket.lime)
             .overlay(Rectangle().strokeBorder(Etiket.olive, lineWidth: scheme == .dark ? 0 : 1))
             .frame(width: size, height: size)
+    }
+}
+
+/// Lichte korrel over Etiket donker (zoals `PhGrain` op de iPhone): een tegel met willekeurige grijze pixels, sterkte
+/// als in het voorbeeld (standaardafwijking ongeveer 3,5 op 255). Klikt niet mee.
+struct EtiketGrain: View {
+    private static let tile: Image? = {
+        let side = 192
+        var pixels = [UInt8](repeating: 0, count: side * side)
+        for index in pixels.indices { pixels[index] = UInt8.random(in: 0...64) }
+        guard let provider = CGDataProvider(data: Data(pixels) as CFData),
+              let image = CGImage(width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: side,
+                                  space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: 0),
+                                  provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+        else { return nil }
+        return Image(decorative: image, scale: 2)
+    }()
+
+    var body: some View {
+        if let tile = Self.tile {
+            Rectangle()
+                .fill(ImagePaint(image: tile.interpolation(.none), scale: 1))
+                .opacity(0.12)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 }

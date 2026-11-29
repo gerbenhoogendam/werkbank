@@ -804,6 +804,12 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
 80. **iPhone: Agenda met de grote plus rechtsonder** (29 nov), zoals de pen in Mail (`PhFabStyle`); de plus in de kop
     is weg. Verder kiest `PhFold.foldAway` het hele scherm als de gemeten tabbalk onzinnig is (nog 0 of hoger dan de
     helft van het scherm: dan zou er niets wegklappen).
+81. **Donker ook als icoon en op de Mac** (29 nov). iPhone: icoon "Donker" (`AppIconDonker`: bruin met korrel, oranje
+    kolom, crème tekst; gemaakt met Playwright uit het SVG van het canvasbord "Icoon") in Voorkeuren › Icoon. Mac:
+    thema "Etiket donker" (`WerkbankTheme.etiketDonker`, vorm van Etiket, `Etiket.lime`/`olive` worden #FF6A01) met
+    `forcesDark`: `AppearanceSetting.applyToApp` zet de app dan op donker, ook als macOS licht staat; een ander thema
+    kiezen zet de eigen instelling terug. Lichte korrel over het hele venster (`EtiketGrain` als overlay in
+    `MainView`). Dock-icoon "Donker" (`DockIconDonker`). Niet op de Mac gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

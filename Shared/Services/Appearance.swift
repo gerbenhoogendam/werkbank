@@ -34,6 +34,10 @@ enum AppearanceSetting: String, CaseIterable, Identifiable {
     /// Zet het uiterlijk voor de hele app (alle vensters, het menubalkpaneel en de snelle invoer).
     @MainActor
     func applyToApp() {
+        if ThemeStore.shared.theme.forcesDark {
+            NSApp.appearance = NSAppearance(named: .darkAqua)
+            return
+        }
         switch self {
         case .system: NSApp.appearance = nil
         case .light:  NSApp.appearance = NSAppearance(named: .aqua)

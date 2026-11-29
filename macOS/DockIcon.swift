@@ -4,7 +4,7 @@ import AppKit
 /// draait; Finder, Launchpad en de app-wisselaar tonen het app-icoon (Papier). Ook Papier wordt hier gezet: het Dock
 /// houdt anders soms een oud icoon uit de cache van macOS vast.
 enum DockIcon: String, CaseIterable, Identifiable {
-    case papier, limoen, oranje, blauw
+    case papier, limoen, oranje, blauw, donker
 
     static let key = "dockIcon"
 
@@ -16,6 +16,7 @@ enum DockIcon: String, CaseIterable, Identifiable {
         case .limoen: "Limoen"
         case .oranje: "Oranje"
         case .blauw: "Blauw"
+        case .donker: "Donker"
         }
     }
 
@@ -25,6 +26,7 @@ enum DockIcon: String, CaseIterable, Identifiable {
         case .limoen: "DockIconLimoen"
         case .oranje: "DockIconOranje"
         case .blauw: "DockIconBlauw"
+        case .donker: "DockIconDonker"
         }
     }
 

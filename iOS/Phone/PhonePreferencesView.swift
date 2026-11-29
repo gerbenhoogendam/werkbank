@@ -301,7 +301,7 @@ struct PhonePreferencesView: View {
                 }), options: PhAccent.allCases.map { ($0.rawValue, $0.title) })
                 choice("App-icoon", selection: Binding(get: { icon }, set: setIcon),
                        options: [("", "Papier"), ("AppIconLimoen", "Limoen"), ("AppIconOranje", "Oranje"),
-                                ("AppIconBlauw", "Blauw")])
+                                ("AppIconBlauw", "Blauw"), ("AppIconDonker", "Donker")])
                 if let iconError {
                     Text(iconError)
                         .font(Ph.text(13))

@@ -142,14 +142,18 @@ struct WerkbankTheme: Identifiable, Equatable {
     /// De agenda altijd donker getekend (Karmijn: zwart tussen de crème panelen); de agendakleur zelf volgt wel licht
     /// of donker.
     var darkAgenda = false
+    /// Altijd donker, ook als macOS licht staat (Etiket donker): zet het uiterlijk van de app (`AppearanceSetting`).
+    var forcesDark = false
 
     func color(_ role: ThemeRole) -> ThemeColor { colors[role] ?? Self.standaard.colors[role] ?? ThemeColor(0, 0) }
 
     /// Etiket blauw heeft dezelfde vorm als Etiket.
-    var look: ThemeLook { id == "etiketblauw" ? .etiket : (ThemeLook(rawValue: id) ?? .standaard) }
+    var look: ThemeLook {
+        id == "etiketblauw" || id == "etiketdonker" ? .etiket : (ThemeLook(rawValue: id) ?? .standaard)
+    }
 
     static let all: [WerkbankTheme] = [standaard, wandklok, tischsuper, principes, sneeuwwitje, rekenmachine, drukproef, spark,
-                                       karmijn, telemetrie, viertakt, puls, diskette, etiket, etiketBlauw]
+                                       karmijn, telemetrie, viertakt, puls, diskette, etiket, etiketBlauw, etiketDonker]
 
     static func named(_ id: String) -> WerkbankTheme { all.first { $0.id == id } ?? standaard }
 }
@@ -391,6 +395,25 @@ extension WerkbankTheme {
                                            colors: etiketColors(light: Etiket.navyHex, dark: Etiket.blueHex),
                                            numberFamily: "Bebas Neue", cardRadius: 0)
 
+    /// Etiket donker, zoals het thema Donker op de iPhone: bruin met lichte korrel (`EtiketGrain`), crème tekst en
+    /// oranje (#FF6A01). Altijd donker, ook als macOS licht staat.
+    static let etiketDonker = WerkbankTheme(id: "etiketdonker", name: "Etiket donker", colors: etiketDonkerColors,
+                                            numberFamily: "Bebas Neue", cardRadius: 0, forcesDark: true)
+
+    private static let etiketDonkerColors: [ThemeRole: ThemeColor] = {
+        func both(_ hex: UInt32) -> ThemeColor { ThemeColor(hex, hex) }
+        return [
+        .window: both(0x161410), .mail: both(0x1B1914), .mailHeader: both(0x1B1914), .board: both(0x1B1914),
+        .column: both(0x211E19), .card: both(0x25221C), .agenda: both(0x1B1914), .timeList: both(0x1B1914),
+        .surface: both(0x1B1914), .surfaceAlt: both(0x211E19),
+        .text: both(0xEDE8DC), .textSecondary: both(0xA9A296), .textTertiary: both(0x7A7468),
+        .fieldLabel: both(Etiket.orangeHex), .separator: both(0x2C2822), .checkbox: both(0x6E675C),
+        .accent: both(Etiket.orangeHex), .selection: both(0x2A251E), .running: both(Etiket.orangeHex),
+        .today: both(Etiket.orangeHex), .deadline: both(0xFF4F6D), .tag: both(0x2C2822), .tagText: both(0xBDB6A8),
+        .shadow: ThemeColor(0x000000, 0x000000, lightOpacity: 0, darkOpacity: 0),
+        ]
+    }()
+
     /// De kleuren van Etiket; `light` is het accent als tekst op licht (olijf), `dark` het felle accent (limoen).
     private static func etiketColors(light: UInt32, dark: UInt32) -> [ThemeRole: ThemeColor] {
         [
@@ -496,6 +519,10 @@ final class ThemeStore: @unchecked Sendable {
     func select(_ id: String) {
         UserDefaults.standard.set(id, forKey: Key.theme)
         reload()
+        #if os(macOS)
+        // Etiket donker zet de app op donker; een ander thema volgt weer de eigen instelling.
+        Task { @MainActor in AppearanceSetting.applyStored() }
+        #endif
     }
 
     func setColor(_ role: ThemeRole, light: UInt32? = nil, dark: UInt32? = nil) {

@@ -212,6 +212,8 @@ struct MainView: View {
         // Letter en grootte van het thema voor tekst zonder eigen stijl.
         .font(.werk(size: 13))
         .background(ThingsColor.window)
+        // Etiket donker: lichte korrel over het hele venster.
+        .overlay { if ThemeStore.shared.theme.forcesDark { EtiketGrain().ignoresSafeArea() } }
         .onDrop(of: [.emailMessage, .fileURL, .gmailMessage], isTargeted: $state.isDropTargeted) { providers in
             if GmailDrop.accepts(providers) {
                 return GmailDrop.handle(providers: providers, column: .inbox, archive: false, context: context, appState: appState)
