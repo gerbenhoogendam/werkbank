@@ -855,6 +855,11 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     (`iOS/Phone/PhoneSwipeBack.swift`) staat als achtergrond van die schermen (Mail, gesprek, mappen, klant,
     voorkeuren) en zet `interactivePopGestureRecognizer` weer aan, met een delegate (`PhPopDelegate`) die vegen
     alleen toestaat als er een scherm is om naar terug te gaan. Niet op een toestel gezien.
+85. **iPhone: zwiepen over een mail** (29 nov). `PhSwipeRow`: één snelle zwiep vanuit een dichte rij (snelheid meer dan
+    650 pt/s en minstens 24 pt) doet meteen de eerste handeling: naar rechts gelezen/ongelezen, naar links archiveren
+    (of wat in Voorkeuren › Vegen vooraan staat), met een tik van de trilmotor. Rustiger vegen toont de knoppen.
+    Helemaal doorvegen doet nog steeds de eerste, nu pas vanaf driekwart van de breedte (was 60%), zodat rustig vegen
+    niet per ongeluk archiveert. Niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

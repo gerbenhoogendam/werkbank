@@ -11,7 +11,8 @@ struct PhSwipeAction: Identifiable {
 
 /// Vegen over een rij, in de stijl van de app: vierkante knoppen (wit, of limoen voor de eerste) met een inktrand en
 /// het zwarte balkje eronder, alleen een icoon. iOS tekent eigen veegknoppen als rondjes; daarom doet de app het zelf.
-/// Naar links vegen toont `trailing` rechts, naar rechts vegen `leading` links. Helemaal doorvegen doet de eerste.
+/// Naar links vegen toont `trailing` rechts, naar rechts vegen `leading` links. Een snelle zwiep (of helemaal
+/// doorvegen) doet meteen de eerste.
 /// Er staat er één tegelijk open (`openID`); een tik op een open rij sluit hem.
 struct PhSwipeRow<Content: View>: View {
     let id: String
@@ -105,15 +106,22 @@ struct PhSwipeRow<Content: View>: View {
             .onEnded { value in
                 defer { horizontal = nil }
                 guard horizontal == true else { return }
-                let predicted = start + value.predictedEndTranslation.width
-                let full = width * 0.6
+                // Eén snelle zwiep vanuit dicht: meteen de eerste handeling (naar rechts gelezen/ongelezen, naar links
+                // archiveren, of wat in Voorkeuren vooraan staat). Rustiger vegen toont de knoppen. Heel ver doorvegen
+                // (driekwart van de breedte) doet ook de eerste.
+                let speed = value.velocity.width
+                let moved = value.translation.width
+                let flickLeft = start <= 0 && speed < -650 && moved < -24
+                let flickRight = start >= 0 && speed > 650 && moved > 24
+                let full = width * 0.75
+                var action: PhSwipeAction?
                 withAnimation(.easeOut(duration: 0.2)) {
-                    if fullTrailing, offset < -full || predicted < -width, let first = trailing.first {
+                    if fullTrailing, flickLeft || offset < -full, let first = trailing.first {
                         offset = 0
-                        first.run()
-                    } else if fullLeading, offset > full || predicted > width, let first = leading.first {
+                        action = first
+                    } else if fullLeading, flickRight || offset > full, let first = leading.first {
                         offset = 0
-                        first.run()
+                        action = first
                     } else if offset < -reveal(trailing.count) / 2 {
                         offset = -reveal(trailing.count)
                     } else if offset > reveal(leading.count) / 2 {
@@ -121,6 +129,10 @@ struct PhSwipeRow<Content: View>: View {
                     } else {
                         offset = 0
                     }
+                }
+                if let action {
+                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                    action.run()
                 }
                 if offset == 0, openID == id { openID = nil }
             }
