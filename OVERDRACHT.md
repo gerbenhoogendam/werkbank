@@ -843,6 +843,13 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     Mail: Ongelezen, Met bijlage en Vandaag zitten in een menu achter een trechterknopje naast de mailboxen; staat er
     een filter aan, dan is het knopje accentkleur en staat er per filter een knopje "ONGELEZEN ×" boven de lijst.
     Niet op een toestel gezien.
+83. **iPhone Mail: traag na een handeling** (29 nov, melding: na een mail openen en terug, een ster, enzovoort soms
+    seconden niet kunnen scrollen). Oorzaak nog niet vastgesteld. Wel verbeterd in `MailHome`: (1) de lijsten (alle,
+    ster, zonder ster, gefilterd, aantal ongelezen) worden één keer per tekening uitgerekend (`MailLists`); eerder
+    voegde elke tekening de inbox van alle mailboxen tientallen keren samen en sorteerde hem; (2) de schaduw staat op
+    een vlak achter de lijst in plaats van op de `List` zelf (een schaduw op een lijst wordt bij elk beeld buiten beeld
+    getekend); (3) `PhoneMail ==` vergelijkt ook de labels, zodat een rij ververst als een mail gelezen wordt.
+    Volgende stap als het niet weg is: in Xcode tijdens het vastlopen pauzeren en de stapel van Thread 1 bekijken.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

@@ -77,40 +77,57 @@ struct MailHome: View {
 
     private var filtersOn: Bool { filterUnread || filterAttachment || filterToday }
 
-    /// De mails in de lijst: zonder filter alles zonder ster (die staan in de band), met filter alles wat past.
-    private var visible: [PhoneMail] {
-        guard filtersOn else { return others }
-        return all.filter { mail in
-            if filterUnread && !mail.item.isUnread { return false }
-            if filterAttachment && !mail.item.mayHaveAttachment { return false }
-            if filterToday && !(mail.item.date.map { Calendar.current.isDateInToday($0) } ?? false) { return false }
-            return true
-        }
+    /// De mails zoals ze nu getoond worden, één keer uitgerekend per keer dat het scherm tekent (eerder werd de hele
+    /// inbox van alle mailboxen per tekening tientallen keren opnieuw samengevoegd en gesorteerd).
+    private struct MailLists {
+        /// Alle mails van de getoonde mailboxen, nieuwste eerst.
+        let all: [PhoneMail]
+        /// Met ster, oudste eerst (de band).
+        let starred: [PhoneMail]
+        /// Zonder ster.
+        let others: [PhoneMail]
+        /// In de lijst: zonder filter alles zonder ster, met filter alles wat past.
+        let visible: [PhoneMail]
+        let unreadCount: Int
     }
 
-    private var listIsEmpty: Bool { filtersOn ? visible.isEmpty : (others.isEmpty && starred.isEmpty) }
-
-    /// Alle mails van de getoonde mailboxen, nieuwste eerst.
-    private var all: [PhoneMail] {
-        shownAccounts.flatMap { account in (gmail.inbox[account] ?? []).map { PhoneMail(item: $0, account: account) } }
+    private var lists: MailLists {
+        let all = shownAccounts
+            .flatMap { account in (gmail.inbox[account] ?? []).map { PhoneMail(item: $0, account: account) } }
             .sorted { ($0.item.date ?? .distantPast) > ($1.item.date ?? .distantPast) }
+        let starredIDs = stars.threads
+        var starred: [PhoneMail] = []
+        var others: [PhoneMail] = []
+        for mail in all {
+            if starredIDs.contains(mail.item.threadID) { starred.append(mail) } else { others.append(mail) }
+        }
+        starred.reverse()
+        let visible: [PhoneMail]
+        if filtersOn {
+            let calendar = Calendar.current
+            visible = all.filter { mail in
+                if filterUnread && !mail.item.isUnread { return false }
+                if filterAttachment && !mail.item.mayHaveAttachment { return false }
+                if filterToday && !(mail.item.date.map { calendar.isDateInToday($0) } ?? false) { return false }
+                return true
+            }
+        } else {
+            visible = others
+        }
+        return MailLists(all: all, starred: starred, others: others, visible: visible,
+                         unreadCount: all.reduce(0) { $0 + ($1.item.isUnread ? 1 : 0) })
     }
-
-    private var starred: [PhoneMail] {
-        all.filter { stars.contains($0.item.threadID) }.sorted { ($0.item.date ?? .distantPast) < ($1.item.date ?? .distantPast) }
-    }
-    private var others: [PhoneMail] { all.filter { !stars.contains($0.item.threadID) } }
-    private var unreadCount: Int { all.filter(\.item.isUnread).count }
 
     var body: some View {
+        let current = lists
         NavigationStack(path: $path) {
             VStack(spacing: 0) {
                 if gmail.accounts.isEmpty || welcomeActive {
                     PhoneWelcomeView { welcomeActive = false }
                 } else {
-                    header
-                    if !filtersOn && !starred.isEmpty { starBand }
-                    list
+                    header(unread: current.unreadCount)
+                    if !filtersOn && !current.starred.isEmpty { starBand(current.starred) }
+                    list(current)
                 }
             }
             .phScreen()
@@ -134,7 +151,7 @@ struct MailHome: View {
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if selecting { selectionBar }
+                if selecting { selectionBar(current.all) }
             }
         }
         .task {
@@ -171,9 +188,9 @@ struct MailHome: View {
 
     // MARK: Kop
 
-    private var header: some View {
+    private func header(unread: Int) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            PhHeader(eyebrow: selecting ? "\(chosen.count) gekozen" : eyebrow,
+            PhHeader(eyebrow: selecting ? "\(chosen.count) gekozen" : eyebrow(unread: unread),
                      title: selecting ? "Kiezen" : "Mail") {
                 HStack(spacing: 6) {
                     if selecting {
@@ -274,8 +291,8 @@ struct MailHome: View {
         .accessibilityLabel("\(title) uitzetten")
     }
 
-    private var eyebrow: String {
-        var parts = ["\(unreadCount) ongelezen"]
+    private func eyebrow(unread: Int) -> String {
+        var parts = ["\(unread) ongelezen"]
         if shownAccounts.count > 1 && (filterUnread || !chosenBoxes.isEmpty) { parts.append("\(shownAccounts.count) mailboxen") }
         if density == "compact" { parts.append("compact") }
         return parts.joined(separator: " · ")
@@ -299,7 +316,7 @@ struct MailHome: View {
 
     // MARK: Ster
 
-    private var starBand: some View {
+    private func starBand(_ starred: [PhoneMail]) -> some View {
         let rowHeight: CGFloat = 46
         let visible = max(1, starRows)
         let hidden = max(0, starred.count - visible)
@@ -382,8 +399,9 @@ struct MailHome: View {
 
     // MARK: Lijst
 
-    private var list: some View {
-        List {
+    private func list(_ current: MailLists) -> some View {
+        let visible = current.visible
+        return List {
             if filterUnread && shownAccounts.count > 1 {
                 ForEach(shownAccounts, id: \.self) { account in
                     let mails = visible.filter { $0.account == account }
@@ -401,16 +419,17 @@ struct MailHome: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(Ph.card)
+        // De schaduw hoort bij het vlak erachter, niet bij de lijst zelf: een schaduw op een lijst laat iOS de hele
+        // lijst bij elk beeld apart (buiten beeld) tekenen.
+        .background(Rectangle().fill(Ph.card).shadow(color: Ph.shade.opacity(0.06), radius: 6, y: 4))
         .overlay(Rectangle().strokeBorder(Ph.line, lineWidth: 1).allowsHitTesting(false))
-        .shadow(color: Ph.shade.opacity(0.06), radius: 6, y: 4)
         .padding(.horizontal, 16)
         .padding(.top, 10)
         .refreshable { await gmail.reloadAll() }
         .overlay {
-            if all.isEmpty && !gmail.loading.isEmpty {
+            if current.all.isEmpty && !gmail.loading.isEmpty {
                 ProgressView().tint(Ph.ink)
-            } else if listIsEmpty {
+            } else if filtersOn ? visible.isEmpty : (current.others.isEmpty && current.starred.isEmpty) {
                 emptyState
             }
         }
@@ -531,7 +550,7 @@ struct MailHome: View {
         }
     }
 
-    private var selectionBar: some View {
+    private func selectionBar(_ all: [PhoneMail]) -> some View {
         let picked = all.filter { chosen.contains($0.id) }
         let anyUnread = picked.contains(where: \.item.isUnread)
         return HStack(spacing: 6) {
@@ -579,7 +598,7 @@ struct MailHome: View {
     /// terug naar de lijst.
     private func openNext(after mail: PhoneMail) {
         guard !path.isEmpty else { return }
-        let list = visible
+        let list = lists.visible
         guard let index = list.firstIndex(of: mail) else {
             path.removeLast()
             return
@@ -621,7 +640,10 @@ struct PhoneMail: Identifiable, Hashable {
     let account: String
     var id: String { item.id }
 
-    static func == (a: PhoneMail, b: PhoneMail) -> Bool { a.item.id == b.item.id && a.account == b.account }
+    /// Ook de labels tellen mee: anders ziet SwiftUI een gelezen mail als "hetzelfde" en blijft de rij oud.
+    static func == (a: PhoneMail, b: PhoneMail) -> Bool {
+        a.item.id == b.item.id && a.account == b.account && a.item.labels == b.item.labels
+    }
     func hash(into hasher: inout Hasher) { hasher.combine(item.id) }
 }
 
