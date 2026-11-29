@@ -94,6 +94,7 @@ struct PhoneFoldersView: View {
         }
         .phScreen()
         .toolbar(.hidden, for: .navigationBar)
+        .background(PhSwipeBack())
         .task(id: account) { await load() }
     }
 
@@ -255,6 +256,7 @@ struct PhoneFolderView: View {
         }
         .phScreen()
         .toolbar(.hidden, for: .navigationBar)
+        .background(PhSwipeBack())
         .task(id: box) { await load() }
         .onChange(of: outbox.sentCount) { _, _ in
             if isDrafts { Task { await load() } }

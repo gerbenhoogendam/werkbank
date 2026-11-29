@@ -132,6 +132,7 @@ struct MailHome: View {
             }
             .phScreen()
             .toolbar(.hidden, for: .navigationBar)
+            .background(PhSwipeBack())
             .navigationDestination(for: PhoneMailRoute.self) { route in
                 switch route {
                 case .thread(let mail): PhoneThreadView(mail: mail, onArchived: { openNext(after: $0) })

@@ -62,6 +62,7 @@ struct PhoneThreadView: View {
         }
         .phScreen()
         .toolbar(.hidden, for: .navigationBar)
+        .background(PhSwipeBack())
         .task { await load() }
         .phFlipCover(item: $compose) { request in
             PhoneComposeView(request: request)

@@ -142,6 +142,7 @@ struct PhoneClientView: View {
             }
             .phScreen()
             .toolbar(.hidden, for: .navigationBar)
+            .background(PhSwipeBack())
             .navigationDestination(for: PhoneMail.self) { mail in
                 PhoneThreadView(mail: mail)
             }

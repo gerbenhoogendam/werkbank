@@ -850,6 +850,11 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     een vlak achter de lijst in plaats van op de `List` zelf (een schaduw op een lijst wordt bij elk beeld buiten beeld
     getekend); (3) `PhoneMail ==` vergelijkt ook de labels, zodat een rij ververst als een mail gelezen wordt.
     Volgende stap als het niet weg is: in Xcode tijdens het vastlopen pauzeren en de stapel van Thread 1 bekijken.
+84. **iPhone: terugvegen vanaf de linkerrand** (29 nov). De app verbergt de navigatiebalk van iOS
+    (`.toolbar(.hidden, for: .navigationBar)`), en dan zet iOS het terugvegen uit. `PhSwipeBack`
+    (`iOS/Phone/PhoneSwipeBack.swift`) staat als achtergrond van die schermen (Mail, gesprek, mappen, klant,
+    voorkeuren) en zet `interactivePopGestureRecognizer` weer aan, met een delegate (`PhPopDelegate`) die vegen
+    alleen toestaat als er een scherm is om naar terug te gaan. Niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

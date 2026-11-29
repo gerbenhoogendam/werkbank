@@ -60,6 +60,7 @@ struct PhonePreferencesView: View {
             }
             .phScreen()
             .toolbar(.hidden, for: .navigationBar)
+            .background(PhSwipeBack())
             .navigationDestination(for: String.self) { account in
                 PhoneMailboxPreferences(account: account)
             }
@@ -441,6 +442,7 @@ struct PhoneMailboxPreferences: View {
         }
         .phScreen()
         .toolbar(.hidden, for: .navigationBar)
+        .background(PhSwipeBack())
         .onAppear {
             let names = UserDefaults.standard.dictionary(forKey: PhoneGmail.displayNamesKey) as? [String: String] ?? [:]
             shortName = names[account] ?? ""
