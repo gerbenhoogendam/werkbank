@@ -68,7 +68,7 @@ struct PhoneThreadView: View {
         }
         .sheet(item: $action) { action in
             PhoneMailActionSheet(action: action)
-                .presentationBackground(Ph.paper)
+                .presentationBackground { PhPaper() }
                 .presentationDetents([.medium, .large])
         }
         .confirmationDialog("Meer", isPresented: $showActions) {
@@ -145,7 +145,7 @@ struct PhoneThreadView: View {
         .padding(.top, 10)
         .padding(.bottom, 8)
         .background(Ph.paper)
-        .overlay(alignment: .top) { Rectangle().fill(Ph.ink).frame(height: 2) }
+        .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
     }
 
     // MARK: Mails
@@ -396,6 +396,8 @@ private struct PhoneMailWebRepresentable: UIViewRepresentable {
     let html: String
     let remoteImages: Bool
     @Binding var height: CGFloat
+    /// Donker: de mail zelf blijft op licht papier (mails hebben hun eigen, meestal donkere, tekstkleuren).
+    var dark: Bool = Ph.isDark
 
     func makeCoordinator() -> Coordinator { Coordinator(height: $height) }
 
@@ -416,6 +418,7 @@ private struct PhoneMailWebRepresentable: UIViewRepresentable {
         <html><head><meta name="viewport" content="width=device-width, initial-scale=1">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src \(images); style-src 'unsafe-inline'; font-src data: https:">
         <style>body{margin:6px;font:15px/1.5 Helvetica,Arial,sans-serif;color:#0B0B0B;word-wrap:break-word}
+        \(dark ? "html{background:#F6F6F1}body{margin:0;padding:10px 12px}" : "")
         img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap;font:inherit}
         blockquote{margin:0 0 0 8px;padding-left:8px;border-left:2px solid #DADAD2;color:#55554F}</style></head>
         <body>\(html)</body></html>

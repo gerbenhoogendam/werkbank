@@ -379,7 +379,7 @@ struct TijdWeekView: View {
                             .fill(today ? Ph.lime : Ph.ink)
                             .frame(height: max(2, 120 * CGFloat(day.seconds / maxValue)))
                             .overlay {
-                                if today { Rectangle().strokeBorder(Ph.ink, lineWidth: 1) }
+                                if today { Rectangle().strokeBorder(Ph.bar, lineWidth: 1) }
                             }
                         Text(DutchDate.weekdayShort(day.date).uppercased())
                             .font(Ph.text(9.5, .semibold))

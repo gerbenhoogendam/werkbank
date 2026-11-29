@@ -39,7 +39,7 @@ struct PhoneTaskDetailView: View {
                         .lineLimit(1...5)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 12)
-                        .phCard(border: Ph.ink)
+                        .phCard(border: Ph.edge)
                     HStack(spacing: 6) {
                         field("Klant") {
                             TextField("Geen klant", text: $label)
@@ -199,17 +199,17 @@ struct PhoneTaskDetailView: View {
         .padding(.top, 10)
         .padding(.bottom, 10)
         .background(Ph.paper)
-        .overlay(alignment: .top) { Rectangle().fill(Ph.ink).frame(height: 2) }
+        .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
     }
 
     private func iconFace(_ symbol: String, primary: Bool) -> some View {
         Image(systemName: symbol)
             .font(.system(size: 18, weight: .semibold))
-            .foregroundStyle(Ph.ink)
+            .foregroundStyle(primary ? Ph.onAccent : Ph.ink)
             .frame(width: 58, height: 47)
             .background(primary ? Ph.lime : Ph.card)
-            .overlay(Rectangle().strokeBorder(Ph.ink, lineWidth: 2))
-            .background(Rectangle().fill(Ph.ink).offset(y: 3))
+            .overlay(Rectangle().strokeBorder(Ph.bar, lineWidth: 2))
+            .background(Rectangle().fill(Ph.bar).offset(y: 3))
             .padding(.bottom, 3)
     }
 

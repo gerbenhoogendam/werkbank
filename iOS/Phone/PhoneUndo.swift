@@ -53,12 +53,12 @@ struct PhoneUndoBar: View {
                 HStack(spacing: 11) {
                     Image(systemName: item.icon)
                         .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(Ph.ink)
+                        .foregroundStyle(Ph.onAccent)
                         .frame(width: 30, height: 30)
                         .background(Ph.lime)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(item.title).font(Ph.text(14, .semibold)).foregroundStyle(Ph.paper)
+                        Text(item.title).font(Ph.text(14, .semibold)).foregroundStyle(Ph.onBar)
                         if !item.detail.isEmpty {
                             Text(item.detail).font(Ph.text(12)).foregroundStyle(Color(hex: 0xB5B5AC)).lineLimit(1)
                         }
@@ -72,7 +72,7 @@ struct PhoneUndoBar: View {
                             Text("\(Int(left.rounded(.up)))").monospacedDigit()
                         }
                         .font(Ph.text(11, .semibold))
-                        .foregroundStyle(Ph.ink)
+                        .foregroundStyle(Ph.onAccent)
                         .padding(.horizontal, 12)
                         .frame(height: 40)
                         .background(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
@@ -93,9 +93,9 @@ struct PhoneUndoBar: View {
                 .frame(height: 3)
                 .accessibilityHidden(true)
             }
-            .background(Ph.ink)
+            .background(Ph.bar)
             .shadow(color: .black.opacity(0.5), radius: 0, y: 2)
-            .shadow(color: Ph.ink.opacity(0.32), radius: 12, y: 10)
+            .shadow(color: Ph.shade.opacity(0.32), radius: 12, y: 10)
         }
     }
 }

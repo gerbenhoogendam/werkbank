@@ -78,11 +78,11 @@ struct PhSwipeRow<Content: View>: View {
         } label: {
             Image(systemName: action.symbol)
                 .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(Ph.ink)
+                .foregroundStyle(action.primary ? Ph.onAccent : Ph.ink)
                 .frame(width: size, height: size - 4)
                 .background(action.primary ? Ph.lime : Ph.card)
-                .overlay(Rectangle().strokeBorder(Ph.ink, lineWidth: 2))
-                .background(Rectangle().fill(Ph.ink).offset(y: 3))
+                .overlay(Rectangle().strokeBorder(Ph.bar, lineWidth: 2))
+                .background(Rectangle().fill(Ph.bar).offset(y: 3))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(action.label)

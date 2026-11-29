@@ -67,7 +67,7 @@ struct RootView: View {
             }
         }
         .phScreen()
-        .preferredColorScheme(.light)
+        .preferredColorScheme(Ph.isDark ? .dark : .light)
         .scrollIndicators(.never)
         .phFlipCover(item: $state.timeEntry) { start in
             TimeEntrySheet(start: start) { appState.timeEntry = nil }
@@ -91,7 +91,7 @@ struct RootView: View {
         }
         .sheet(item: $linkInvite) { invite in
             AgendaEventEditor(mode: .invite(invite.event))
-                .presentationBackground(Ph.paper)
+                .presentationBackground { PhPaper() }
         }
         .onReceive(NotificationCenter.default.publisher(for: WidgetShare.requestNotification)) { _ in
             takeWidgetRequest()
@@ -277,16 +277,16 @@ struct PhTabBar: View {
                             .font(Ph.text(10, .semibold))
                             .tracking(1.6)
                     }
-                    .foregroundStyle(on ? Ph.ink : Ph.ink2)
+                    .foregroundStyle(on ? Ph.onAccent : Ph.ink2)
                     .frame(maxWidth: .infinity, minHeight: 49)
                     .background {
                         if on {
-                            Rectangle().fill(Ph.lime.shadow(.inner(color: Ph.ink.opacity(0.22), radius: 1.5, y: 2)))
+                            Rectangle().fill(Ph.lime.shadow(.inner(color: Ph.shade.opacity(0.22), radius: 1.5, y: 2)))
                         }
                     }
                     .overlay(alignment: .topTrailing) {
                         if item == .tijd && timerRunning {
-                            Circle().fill(Ph.late).frame(width: 7, height: 7)
+                            Circle().fill(Ph.isDark ? Ph.lime : Ph.late).frame(width: 7, height: 7)
                                 .overlay(Circle().stroke(Ph.paper, lineWidth: 2))
                                 .padding(.top, 6).padding(.trailing, 14)
                                 .accessibilityLabel("Tijd loopt")
@@ -302,10 +302,10 @@ struct PhTabBar: View {
         .padding(.top, 7)
         .padding(.bottom, 4)
         .background {
-            Rectangle().fill(Ph.paper.shadow(.drop(color: Ph.ink.opacity(0.05), radius: 7, y: -4)))
+            Rectangle().fill(Ph.paper.shadow(.drop(color: Ph.shade.opacity(0.05), radius: 7, y: -4)))
                 .ignoresSafeArea(edges: .bottom)
         }
-        .overlay(alignment: .top) { Rectangle().fill(Ph.ink).frame(height: 2) }
+        .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
         // Waar de tabbalk begint: tot daar klapt het scherm weg bij wisselen.
         .background(GeometryReader { proxy in
             Color.clear

@@ -140,7 +140,7 @@ struct TijdManualEntry: View {
                             .foregroundStyle(Ph.ink)
                             .padding(.horizontal, 12)
                             .frame(minHeight: 46)
-                            .phCard(border: Ph.ink)
+                            .phCard(border: Ph.edge)
                     }
                     labeled("Datum") { dayStrip }
                     times
@@ -194,7 +194,7 @@ struct TijdManualEntry: View {
                     .autocorrectionDisabled()
                     .padding(.horizontal, 12)
                     .frame(minHeight: 46)
-                    .phCard(border: Ph.ink)
+                    .phCard(border: Ph.edge)
                 let list = suggestions
                 if !list.isEmpty {
                     ScrollView(.horizontal) {
@@ -228,19 +228,19 @@ struct TijdManualEntry: View {
                         Text(today ? "VANDAAG" : DutchDate.weekdayShort(date).uppercased())
                             .font(Ph.text(9.5, .semibold))
                             .tracking(1.2)
-                            .foregroundStyle(Ph.ink2)
+                            .foregroundStyle(on ? Ph.onAccent : Ph.ink2)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
                         Text("\(TijdDates.calendar.component(.day, from: date))")
                             .font(Ph.poster(20))
-                            .foregroundStyle(Ph.ink)
+                            .foregroundStyle(on ? Ph.onAccent : Ph.ink)
                     }
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .background {
                         if on {
                             Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
-                                .shadow(color: Ph.ink.opacity(0.18), radius: 0, y: 1)
-                                .shadow(color: Ph.ink.opacity(0.12), radius: 2, y: 2)
+                                .shadow(color: Ph.shade.opacity(0.18), radius: 0, y: 1)
+                                .shadow(color: Ph.shade.opacity(0.12), radius: 2, y: 2)
                         }
                     }
                     .contentShape(Rectangle())
@@ -299,7 +299,7 @@ struct TijdManualEntry: View {
             }
             Text(Billing.formatHM(billed))
                 .font(Ph.poster(34))
-                .foregroundStyle(Ph.ink)
+                .foregroundStyle(Ph.onAccent)
                 .padding(.horizontal, 12)
                 .frame(height: 42)
                 .background(Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1))))
@@ -326,7 +326,7 @@ struct TijdManualEntry: View {
         .padding(.top, 12)
         .padding(.bottom, 8)
         .background(Ph.paper)
-        .overlay(alignment: .top) { Rectangle().fill(Ph.ink).frame(height: 2) }
+        .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
     }
 
     /// Een afgeronde regel van begin tot einde op de gekozen dag. De gemeten duur wordt bewaard; afronden gebeurt

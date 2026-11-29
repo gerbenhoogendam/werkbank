@@ -66,10 +66,10 @@ struct BoardKanban<MenuContent: View>: View {
                 .lineLimit(1)
             Text("\(cards.count)")
                 .font(Ph.poster(16))
-                .foregroundStyle(Ph.paper)
+                .foregroundStyle(Ph.onBar)
                 .padding(.horizontal, 5)
                 .frame(minWidth: 22, minHeight: 20)
-                .background(Ph.ink)
+                .background(Ph.bar)
             Spacer(minLength: 4)
             if total > 0 {
                 Text(Billing.formatHM(TimeInterval(total * 60)))
@@ -84,14 +84,14 @@ struct BoardKanban<MenuContent: View>: View {
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(Ph.ink)
                     .frame(width: 28, height: 28)
-                    .background(Rectangle().fill(Ph.card).shadow(color: Ph.ink.opacity(0.1), radius: 1, y: 1))
+                    .background(Rectangle().fill(Ph.card).shadow(color: Ph.shade.opacity(0.1), radius: 1, y: 1))
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Taak toevoegen aan \(column.title)")
         }
         .frame(height: 40)
-        .overlay(alignment: .bottom) { Rectangle().fill(Ph.ink).frame(height: 2) }
+        .overlay(alignment: .bottom) { Rectangle().fill(Ph.bar).frame(height: 2) }
     }
 }
 

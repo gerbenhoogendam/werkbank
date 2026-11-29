@@ -66,7 +66,7 @@ struct BoardHome: View {
         .sheet(item: $editing) { card in
             PhoneTaskDetailView(card: card)
                 .presentationDetents([.medium, .large])
-                .presentationBackground(Ph.paper)
+                .presentationBackground { PhPaper() }
         }
         .sheet(isPresented: $showsDone) {
             BoardDoneView()
@@ -101,9 +101,9 @@ struct BoardHome: View {
                 .padding(.horizontal, 11)
                 .frame(height: 44)
                 .background(Rectangle().fill(Ph.card)
-                    .shadow(color: Ph.ink.opacity(0.08), radius: 0, y: 1)
-                    .shadow(color: Ph.ink.opacity(0.06), radius: 3, y: 2))
-                .overlay(Rectangle().strokeBorder(Ph.ink, lineWidth: 1))
+                    .shadow(color: Ph.shade.opacity(0.08), radius: 0, y: 1)
+                    .shadow(color: Ph.shade.opacity(0.06), radius: 3, y: 2))
+                .overlay(Rectangle().strokeBorder(Ph.edge, lineWidth: 1))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -124,13 +124,13 @@ struct BoardHome: View {
         } label: {
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(on ? Ph.ink : Ph.ink2)
+                .foregroundStyle(on ? Ph.onAccent : Ph.ink2)
                 .frame(width: 36, height: 32)
                 .background {
                     if on {
                         Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
-                            .shadow(color: Ph.ink.opacity(0.18), radius: 0, y: 1)
-                            .shadow(color: Ph.ink.opacity(0.12), radius: 2, y: 2)
+                            .shadow(color: Ph.shade.opacity(0.18), radius: 0, y: 1)
+                            .shadow(color: Ph.shade.opacity(0.12), radius: 2, y: 2)
                     }
                 }
                 .contentShape(Rectangle())

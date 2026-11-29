@@ -118,11 +118,11 @@ struct BoardNewTaskSheet: View {
                 .font(Ph.text(10.5, .semibold))
                 .tracking(1.4)
                 .monospacedDigit()
-                .foregroundStyle(Ph.paper)
+                .foregroundStyle(Ph.onBar)
         }
         .padding(.horizontal, 9)
         .frame(height: 26)
-        .background(Ph.ink)
+        .background(Ph.bar)
     }
 
     /// Het geluid van de laatste seconden als staafjes in een putje.
@@ -182,7 +182,7 @@ struct BoardNewTaskSheet: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
-        .phCard(border: Ph.ink)
+        .phCard(border: Ph.edge)
     }
 
     private var columnChips: some View {
@@ -218,7 +218,7 @@ struct BoardNewTaskSheet: View {
         .padding(.top, 12)
         .padding(.bottom, 8)
         .background(Ph.paper)
-        .overlay(alignment: .top) { Rectangle().fill(Ph.ink).frame(height: 2) }
+        .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
     }
 
     /// Inkt met limoen terwijl hij luistert (ingedrukt), anders wit.
@@ -235,12 +235,12 @@ struct BoardNewTaskSheet: View {
                 .frame(width: 52, height: 52)
                 .background {
                     if on {
-                        Rectangle().fill(Ph.ink.shadow(.inner(color: .black.opacity(0.4), radius: 1.5, y: 2)))
+                        Rectangle().fill(Ph.bar.shadow(.inner(color: .black.opacity(0.4), radius: 1.5, y: 2)))
                     } else {
-                        Rectangle().fill(Ph.card).shadow(color: Ph.ink.opacity(0.08), radius: 0, y: 1)
+                        Rectangle().fill(Ph.card).shadow(color: Ph.shade.opacity(0.08), radius: 0, y: 1)
                     }
                 }
-                .overlay(Rectangle().strokeBorder(Ph.ink, lineWidth: 2))
+                .overlay(Rectangle().strokeBorder(Ph.bar, lineWidth: 2))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

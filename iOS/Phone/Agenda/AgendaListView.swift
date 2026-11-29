@@ -76,17 +76,17 @@ struct AgendaListView: View {
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(label(group.day))
                 .font(Ph.poster(20))
-                .foregroundStyle(Ph.ink)
-            PhCaps(text: sub(group.day), size: 10.5, color: today ? Ph.ink : Ph.ink2)
+                .foregroundStyle(today ? Ph.onAccent : Ph.ink)
+            PhCaps(text: sub(group.day), size: 10.5, color: today ? Ph.onAccent : Ph.ink2)
             Spacer(minLength: 8)
-            PhCaps(text: "\(group.events.count)", size: 10.5, color: today ? Ph.ink : Ph.ink2)
+            PhCaps(text: "\(group.events.count)", size: 10.5, color: today ? Ph.onAccent : Ph.ink2)
         }
         .padding(.horizontal, 10)
         .frame(height: 30)
         .background {
             if today {
                 Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
-                    .shadow(color: Ph.ink.opacity(0.14), radius: 3, y: 2)
+                    .shadow(color: Ph.shade.opacity(0.14), radius: 3, y: 2)
             } else {
                 Rectangle().fill(Ph.paper)
             }

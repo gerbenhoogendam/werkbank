@@ -120,7 +120,7 @@ struct BoardDoneView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .phScreen()
         .presentationDetents([.large])
-        .presentationBackground(Ph.paper)
+        .presentationBackground { PhPaper() }
     }
 
     // MARK: Vandaag
@@ -138,7 +138,7 @@ struct BoardDoneView: View {
                     Text("TOTAAL · \(list.count) \(list.count == 1 ? "TAAK" : "TAKEN")")
                         .font(Ph.text(11, .semibold))
                         .tracking(1.8)
-                        .foregroundStyle(Ph.paper)
+                        .foregroundStyle(Ph.onBar)
                     Spacer(minLength: 8)
                     Text(Billing.formatHM(total))
                         .font(Ph.poster(30))
@@ -146,7 +146,7 @@ struct BoardDoneView: View {
                 }
                 .padding(.horizontal, 12)
                 .frame(height: 48)
-                .background(Ph.ink)
+                .background(Ph.bar)
             }
         }
         .phCard()
@@ -156,7 +156,7 @@ struct BoardDoneView: View {
         let fromMail = card.mailThreadID != nil || card.senderLine != nil
         return HStack(spacing: 10) {
             ZStack {
-                Rectangle().fill(Ph.ink)
+                Rectangle().fill(Ph.bar)
                 Image(systemName: "checkmark")
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(Ph.lime)

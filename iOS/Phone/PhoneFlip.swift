@@ -25,7 +25,9 @@ enum PhFold {
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: false)
         }
         let snapshot = UIImageView(image: image)
-        let height = min(bottom ?? window.bounds.height, window.bounds.height)
+        // Een onzinnige maat van de tabbalk (nog niet gemeten, of 0) betekent: het hele scherm.
+        let measured = bottom.flatMap { $0 > window.bounds.height * 0.5 ? $0 : nil }
+        let height = min(measured ?? window.bounds.height, window.bounds.height)
         let clip = UIView(frame: CGRect(x: 0, y: 0, width: window.bounds.width, height: height))
         clip.clipsToBounds = true
         clip.isUserInteractionEnabled = false
@@ -63,10 +65,10 @@ struct PhFlipIn<Content: View>: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            Ph.ink.opacity(up ? 0.35 : 0).ignoresSafeArea()
+            Ph.shade.opacity(up ? 0.35 : 0).ignoresSafeArea()
             content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Ph.paper)
+                .background(PhPaper())
                 .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14))
                 .overlay(alignment: .top) { grabber }
                 .padding(.top, 8)

@@ -42,18 +42,18 @@ struct AgendaWeekGrid: View {
                         Text(AgendaDates.weekdayShort(day))
                             .font(Ph.text(9, .semibold))
                             .tracking(1.2)
-                            .foregroundStyle(today ? Ph.ink : Ph.ink2)
+                            .foregroundStyle(today ? Ph.onAccent : Ph.ink2)
                         Text("\(AgendaDates.dayNumber(day))")
                             .font(Ph.poster(18))
-                            .foregroundStyle(Ph.ink)
+                            .foregroundStyle(today ? Ph.onAccent : Ph.ink)
                     }
                     .frame(maxWidth: .infinity, minHeight: 34)
                     .background {
                         if today {
                             Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
-                                .shadow(color: Ph.ink.opacity(0.18), radius: 0, y: 1)
+                                .shadow(color: Ph.shade.opacity(0.18), radius: 0, y: 1)
                         } else {
-                            Rectangle().fill(Ph.card).shadow(color: Ph.ink.opacity(0.06), radius: 0, y: 1)
+                            Rectangle().fill(Ph.card).shadow(color: Ph.shade.opacity(0.06), radius: 0, y: 1)
                         }
                     }
                     .contentShape(Rectangle())
@@ -108,8 +108,8 @@ struct AgendaWeekGrid: View {
         let today = AgendaDates.isToday(day)
         return ZStack(alignment: .topLeading) {
             Rectangle()
-                .fill((today ? Color.white.opacity(0.55) : Color.clear)
-                    .shadow(.inner(color: Ph.ink.opacity(0.05), radius: 1, y: 1)))
+                .fill((today ? (Ph.isDark ? Ph.lime.opacity(0.07) : Color.white.opacity(0.55)) : Color.clear)
+                    .shadow(.inner(color: Ph.shade.opacity(0.05), radius: 1, y: 1)))
                 .frame(width: width, height: AgendaDates.gridHeight)
             ForEach(AgendaPlacedEvent.place(dayEvents)) { placed in
                 let event = placed.event

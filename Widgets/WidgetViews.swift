@@ -4,25 +4,33 @@ import WidgetKit
 
 /// De kleuren en letters van Etiket (zoals `Ph` in de app; de extensie kan die niet gebruiken).
 enum W {
-    static let paper = Color(red: 0xF6 / 255, green: 0xF6 / 255, blue: 0xF1 / 255)
-    static let card = Color.white
-    static let ink = Color(red: 0x0B / 255, green: 0x0B / 255, blue: 0x0B / 255)
-    static let ink2 = Color(red: 0x55 / 255, green: 0x55 / 255, blue: 0x4F / 255)
-    static let ink3 = Color(red: 0x7A / 255, green: 0x7A / 255, blue: 0x72 / 255)
-    static let faint = Color(red: 0xA8 / 255, green: 0xA8 / 255, blue: 0x9E / 255)
-    static let line = Color(red: 0xDA / 255, green: 0xDA / 255, blue: 0xD2 / 255)
-    static let well = Color(red: 0xEC / 255, green: 0xEC / 255, blue: 0xE5 / 255)
-    /// Accent en bijschriftkleur volgen het thema van de app (Limoen of Blauw, via de gedeelde map).
-    static var isBlue: Bool { WidgetShare.defaults?.string(forKey: "phone.theme") == "blauw" }
-    static var lime: Color {
-        isBlue ? Color(red: 0x2E / 255, green: 0xC5 / 255, blue: 0xFF / 255)
-               : Color(red: 0xD4 / 255, green: 0xFF / 255, blue: 0x1E / 255)
+    /// Het thema van de app (Limoen, Blauw of Donker, via de gedeelde map).
+    static var theme: String { WidgetShare.defaults?.string(forKey: "phone.theme") ?? "" }
+    static var isBlue: Bool { theme == "blauw" }
+    /// Donker: bruin met korrel, crème tekst, oranje accent.
+    static var isDark: Bool { theme == "donker" }
+
+    private static func rgb(_ hex: UInt32) -> Color {
+        Color(red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
     }
-    static var olive: Color {
-        isBlue ? Color(red: 0x00 / 255, green: 0x4E / 255, blue: 0x73 / 255)
-               : Color(red: 0x4F / 255, green: 0x5E / 255, blue: 0x00 / 255)
-    }
-    static let late = Color(red: 0xFF / 255, green: 0x6A / 255, blue: 0x00 / 255)
+    private static func pick(_ light: UInt32, _ dark: UInt32) -> Color { rgb(isDark ? dark : light) }
+
+    static var paper: Color { pick(0xF6F6F1, 0x1B1914) }
+    static var card: Color { pick(0xFFFFFF, 0x2E2A23) }
+    static var ink: Color { pick(0x0B0B0B, 0xEDE8DC) }
+    static var ink2: Color { pick(0x55554F, 0xA9A296) }
+    static var ink3: Color { pick(0x7A7A72, 0x7A7468) }
+    static var faint: Color { pick(0xA8A89E, 0x7A7468) }
+    static var line: Color { pick(0xDADAD2, 0x3D372E) }
+    static var well: Color { pick(0xECECE5, 0x131110) }
+    /// Zwart dat zwart blijft (het balkje onder knoppen en etiketten).
+    static var bar: Color { pick(0x0B0B0B, 0x0B0A08) }
+    /// Tekst op het accent.
+    static let onAccent = Color(red: 0x0B / 255, green: 0x0B / 255, blue: 0x0B / 255)
+    static var lime: Color { rgb(isDark ? 0xFF6A01 : isBlue ? 0x2EC5FF : 0xD4FF1E) }
+    static var olive: Color { rgb(isDark ? 0xFF6A01 : isBlue ? 0x004E73 : 0x4F5E00) }
+    /// Loopt (stop, stip): oranje; in Donker is oranje het accent, dan crème.
+    static var late: Color { pick(0xFF6A00, 0xEDE8DC) }
 
     static func poster(_ size: CGFloat) -> Font { .custom("BebasNeue-Regular", size: size) }
     static func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight) }
@@ -52,6 +60,30 @@ enum W {
     }
 }
 
+/// De achtergrond van een widget: het papier, in Donker met lichte korrel (zoals `PhGrain` in de app).
+struct WPaper: View {
+    private static let tile: Image? = {
+        let side = 192
+        var pixels = [UInt8](repeating: 0, count: side * side)
+        for index in pixels.indices { pixels[index] = UInt8.random(in: 0...64) }
+        guard let provider = CGDataProvider(data: Data(pixels) as CFData),
+              let image = CGImage(width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: side,
+                                  space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: 0),
+                                  provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+        else { return nil }
+        return Image(decorative: image, scale: 3)
+    }()
+
+    var body: some View {
+        ZStack {
+            W.paper
+            if W.isDark, let tile = Self.tile {
+                Rectangle().fill(ImagePaint(image: tile.interpolation(.none), scale: 1)).opacity(0.19)
+            }
+        }
+    }
+}
+
 /// Bijschrift met een streepje ervoor, in olijf.
 struct WEyebrow: View {
     let text: String
@@ -72,7 +104,7 @@ struct WGoalBar: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Rectangle().fill(W.well.shadow(.inner(color: W.ink.opacity(0.16), radius: 1.5, y: 1.5)))
+                Rectangle().fill(W.well.shadow(.inner(color: .black.opacity(W.isDark ? 0.55 : 0.16), radius: 1.5, y: 1.5)))
                 Rectangle().fill(W.ink)
                     .frame(width: proxy.size.width * min(1, seconds / WidgetSnapshot.dayGoal))
             }
@@ -121,7 +153,7 @@ struct WTimeButtons: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(W.card)
         .overlay(Rectangle().strokeBorder(border, lineWidth: 3))
-        .background(Rectangle().fill(W.ink).offset(y: 3))
+        .background(Rectangle().fill(W.bar).offset(y: 3))
     }
 }
 
@@ -134,7 +166,7 @@ struct WHours: View {
         VStack(alignment: .leading, spacing: 0) {
             if let running = entry.running {
                 HStack(spacing: 4) {
-                    Rectangle().fill(W.late).frame(width: 6, height: 6)
+                    Rectangle().fill(W.isDark ? W.lime : W.late).frame(width: 6, height: 6)
                     Text(running.client.isEmpty ? "LOOPT" : running.client.uppercased())
                         .font(W.text(9, .semibold)).tracking(1.2).foregroundStyle(W.ink).lineLimit(1)
                 }
@@ -209,12 +241,12 @@ struct TodayView: View {
                 Spacer(minLength: 0)
             }
             .font(W.text(12))
-            .foregroundStyle(W.ink)
+            .foregroundStyle(W.onAccent)
             .padding(.horizontal, 6)
             .frame(height: 25)
             .background(W.lime)
-            .background(Rectangle().fill(W.ink).offset(y: 2))
-            .overlay(Rectangle().strokeBorder(W.ink, lineWidth: 1.5))
+            .background(Rectangle().fill(W.bar).offset(y: 2))
+            .overlay(Rectangle().strokeBorder(W.bar, lineWidth: 1.5))
             .padding(.horizontal, -6)
         } else {
             HStack(spacing: 8) {
@@ -247,10 +279,10 @@ struct TimeView: View {
     @ViewBuilder private var next: some View {
         if let event = entry.next {
             HStack(spacing: 6) {
-                Text(W.time(event.start)).font(W.poster(18)).foregroundStyle(W.ink)
+                Text(W.time(event.start)).font(W.poster(18)).foregroundStyle(W.onAccent)
                     .padding(.horizontal, 4).padding(.top, 1)
                     .background(W.lime)
-                    .background(Rectangle().fill(W.ink).offset(y: 2))
+                    .background(Rectangle().fill(W.bar).offset(y: 2))
                 let day = W.day(event.start, from: entry.date)
                 Text(day.isEmpty ? event.title : "\(day.lowercased()) · \(event.title)")
                     .font(W.text(11, .semibold)).foregroundStyle(W.ink).lineLimit(1)
@@ -285,10 +317,10 @@ struct TimeNextView: View {
                 .font(W.text(8.5, .semibold)).tracking(1.4).foregroundStyle(W.ink2).lineLimit(1)
             if let event = entry.next {
                 // Ontwerp D3: de tijd op een limoen etiket met een balkje eronder.
-                Text(W.time(event.start)).font(W.poster(32)).foregroundStyle(W.ink)
+                Text(W.time(event.start)).font(W.poster(32)).foregroundStyle(W.onAccent)
                     .padding(.horizontal, 5).padding(.top, 2)
                     .background(W.lime)
-                    .background(Rectangle().fill(W.ink).offset(y: 2))
+                    .background(Rectangle().fill(W.bar).offset(y: 2))
                     .padding(.top, 6)
                 Text(event.title).font(W.text(12, .semibold)).foregroundStyle(W.ink).lineLimit(1).padding(.top, 6)
                 Spacer(minLength: 4)
@@ -313,7 +345,7 @@ struct TimeNextView: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Rectangle().fill(W.well.shadow(.inner(color: W.ink.opacity(0.16), radius: 2, y: 2))))
+        .background(Rectangle().fill(W.well.shadow(.inner(color: .black.opacity(W.isDark ? 0.55 : 0.16), radius: 2, y: 2))))
     }
 }
 

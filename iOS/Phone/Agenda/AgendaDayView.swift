@@ -30,14 +30,14 @@ struct AgendaDayStrip: View {
                 Text(AgendaDates.weekdayShort(day))
                     .font(Ph.text(9.5, .semibold))
                     .tracking(1.2)
-                    .foregroundStyle(on ? Ph.ink : Ph.ink2)
+                    .foregroundStyle(on ? Ph.onAccent : Ph.ink2)
                 Text("\(AgendaDates.dayNumber(day))")
                     .font(Ph.poster(21))
-                    .foregroundStyle(past && !on ? Ph.ink3 : Ph.ink)
+                    .foregroundStyle(on ? Ph.onAccent : past ? Ph.ink3 : Ph.ink)
                 HStack(spacing: 2) {
                     ForEach(Array(marks), id: \.id) { event in
                         Rectangle()
-                            .fill(on ? Ph.ink : event.color)
+                            .fill(on ? Ph.onAccent : event.color)
                             .frame(width: 4, height: 4)
                     }
                 }
@@ -47,8 +47,8 @@ struct AgendaDayStrip: View {
             .background {
                 if on {
                     Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
-                        .shadow(color: Ph.ink.opacity(0.18), radius: 0, y: 1)
-                        .shadow(color: Ph.ink.opacity(0.12), radius: 2, y: 2)
+                        .shadow(color: Ph.shade.opacity(0.18), radius: 0, y: 1)
+                        .shadow(color: Ph.shade.opacity(0.12), radius: 2, y: 2)
                 }
             }
             .overlay(alignment: .bottom) {

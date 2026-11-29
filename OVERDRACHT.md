@@ -791,6 +791,19 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     wijzigingen). Het commit komt uit de bouwstap "Bouwversie" (`postBuildScripts` in project.yml), die
     `WerkbankCommit` in de Info.plist van de build zet; daarvoor staat `ENABLE_USER_SCRIPT_SANDBOXING` uit voor
     Werkbank-iOS. Niet op een toestel gezien.
+79. **iPhone: thema Donker** (29 nov; ontwerp: pagina "Donker" op het canvas, accent #FF6A01 op verzoek). Derde keuze
+    in Voorkeuren › Weergave naast Limoen en Blauw (`PhAccent.donker`). De kleuren van `Ph` zijn nu berekend uit het
+    thema: papier #1B1914 met korrel (`PhPaper`/`PhGrain`: tegel met willekeurige grijze pixels, sterkte als in het
+    voorbeeld), kaart #25221C, putje #131110, tekst #EDE8DC/#A9A296/#7A7468, accent en bijschrift #FF6A01. Nieuwe
+    namen: `Ph.bar` (zwart dat zwart blijft: balkjes onder knoppen, inktranden van wat naar voren komt, zwarte balken),
+    `Ph.onBar` (tekst daarop), `Ph.onAccent` (tekst op het accent, altijd inkt), `Ph.shade` (schaduwen), `Ph.edge`
+    (rand van een witte knop; in Donker een lijn). In Donker is "laat" crème en urgent #FF4F6D, want oranje is het
+    accent. `preferredColorScheme` volgt het thema (toetsenbord, menu's). Een HTML-mail blijft in Donker op licht
+    papier (mails hebben hun eigen kleuren). Widgets volgen het thema (`W.isDark`, `WPaper` met korrel). Nog niet:
+    app-icoon en de Mac. Niet op een toestel gezien.
+80. **iPhone: Agenda met de grote plus rechtsonder** (29 nov), zoals de pen in Mail (`PhFabStyle`); de plus in de kop
+    is weg. Verder kiest `PhFold.foldAway` het hele scherm als de gemeten tabbalk onzinnig is (nog 0 of hoger dan de
+    helft van het scherm: dan zou er niets wegklappen).
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

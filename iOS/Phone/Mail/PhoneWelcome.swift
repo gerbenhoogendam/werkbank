@@ -66,7 +66,7 @@ struct PhoneWelcomeView: View {
             .padding(.horizontal, 16)
             .padding(.top, 12)
             .padding(.bottom, 12)
-            .overlay(alignment: .top) { Rectangle().fill(Ph.ink).frame(height: 2) }
+            .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
         }
         .phScreen()
         .task { await sync.pull() }
@@ -122,7 +122,7 @@ struct PhoneWelcomeView: View {
         HStack(spacing: 12) {
             Image(systemName: sync.isAvailable ? "icloud" : "icloud.slash")
                 .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(Ph.ink)
+                .foregroundStyle(sync.lastSource != nil ? Ph.onAccent : Ph.ink)
                 .frame(width: 36, height: 36)
                 .background(sync.lastSource != nil ? Ph.lime : Ph.well)
                 .accessibilityHidden(true)

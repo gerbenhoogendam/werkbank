@@ -70,14 +70,14 @@ struct PhoneSearchView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
                 .padding(.bottom, 8)
-                .overlay(alignment: .top) { Rectangle().fill(Ph.ink).frame(height: 2) }
+                .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
             }
         }
         .phScreen()
         .onAppear { if boxes.isEmpty { boxes = Set(gmail.accounts) } }
         .sheet(item: $opened) { mail in
             PhoneThreadView(mail: mail)
-                .presentationBackground(Ph.paper)
+                .presentationBackground { PhPaper() }
                 .presentationDragIndicator(.visible)
         }
     }
@@ -99,8 +99,8 @@ struct PhoneSearchView: View {
         .foregroundStyle(Ph.ink)
         .padding(.horizontal, 14)
         .frame(height: 50)
-        .background(Rectangle().fill(Ph.card.shadow(.inner(color: Ph.ink.opacity(0.08), radius: 1.5, y: 2))))
-        .overlay(Rectangle().strokeBorder(Ph.ink, lineWidth: 2))
+        .background(Rectangle().fill(Ph.card.shadow(.inner(color: Ph.shade.opacity(0.08), radius: 1.5, y: 2))))
+        .overlay(Rectangle().strokeBorder(Ph.bar, lineWidth: 2))
     }
 
     // MARK: Criteria
@@ -199,7 +199,7 @@ struct PhoneSearchView: View {
                         }
                         .padding(14)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .phWell(Color(hex: 0xFBFBF8))
+                        .phWell(Ph.isDark ? Ph.card : Color(hex: 0xFBFBF8))
                     }
                 }
                 .modifier(PhResultCard(isOpen: isOpen))

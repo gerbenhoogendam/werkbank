@@ -205,7 +205,7 @@ struct AgendaPersonalBand: View {
                 }
             }
             .phWell(Ph.band)
-            .overlay(alignment: .bottom) { Rectangle().fill(Ph.ink).frame(height: 2) }
+            .overlay(alignment: .bottom) { Rectangle().fill(Ph.bar).frame(height: 2) }
             .padding(.horizontal, 16)
         }
     }
@@ -225,8 +225,8 @@ struct AgendaBlock: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Rectangle().fill(Ph.card).shadow(color: Ph.ink.opacity(0.12), radius: 1, y: 1))
-            .overlay(Rectangle().strokeBorder(Ph.ink, lineWidth: 1))
+            .background(Rectangle().fill(Ph.card).shadow(color: Ph.shade.opacity(0.12), radius: 1, y: 1))
+            .overlay(Rectangle().strokeBorder(Ph.edge, lineWidth: 1))
             .overlay(alignment: small ? .top : .leading) {
                 if small {
                     Rectangle().fill(event.color).frame(height: 3)

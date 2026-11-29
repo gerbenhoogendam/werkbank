@@ -156,15 +156,15 @@ struct MailHome: View {
         }
         .sheet(isPresented: $showSearch) {
             PhoneSearchView()
-                .presentationBackground(Ph.paper)
+                .presentationBackground { PhPaper() }
         }
         .sheet(isPresented: $showSettings) {
             PhonePreferencesView()
-                .presentationBackground(Ph.paper)
+                .presentationBackground { PhPaper() }
         }
         .sheet(item: $action) { action in
             PhoneMailActionSheet(action: action)
-                .presentationBackground(Ph.paper)
+                .presentationBackground { PhPaper() }
                 .presentationDetents([.medium, .large])
         }
     }
@@ -277,15 +277,15 @@ struct MailHome: View {
                     }
                     .font(Ph.text(10.5, .semibold))
                     .tracking(1.4)
-                    .foregroundStyle(Ph.paper)
+                    .foregroundStyle(Ph.onBar)
                     .padding(.horizontal, 10)
                     .frame(height: 22)
-                    .background(Ph.ink)
+                    .background(Ph.bar)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Nog \(hidden) met ster, waarvan \(urgent) urgent")
             } else {
-                Rectangle().fill(Ph.ink).frame(height: 2)
+                Rectangle().fill(Ph.bar).frame(height: 2)
             }
         }
         .phWell(Ph.band)
@@ -349,7 +349,7 @@ struct MailHome: View {
         .scrollContentBackground(.hidden)
         .background(Ph.card)
         .overlay(Rectangle().strokeBorder(Ph.line, lineWidth: 1).allowsHitTesting(false))
-        .shadow(color: Ph.ink.opacity(0.06), radius: 6, y: 4)
+        .shadow(color: Ph.shade.opacity(0.06), radius: 6, y: 4)
         .padding(.horizontal, 16)
         .padding(.top, 10)
         .refreshable { await gmail.reloadAll() }
@@ -444,8 +444,8 @@ struct MailHome: View {
             Text("0")
                 .font(Ph.poster(200))
                 .foregroundStyle(Ph.ink)
-                .shadow(color: .white.opacity(0.9), radius: 0, y: 1)
-                .shadow(color: Ph.ink.opacity(0.10), radius: 4, y: 4)
+                .shadow(color: Ph.isDark ? .clear : .white.opacity(0.9), radius: 0, y: 1)
+                .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.5 : 0.10), radius: 4, y: 4)
             HStack(spacing: 10) {
                 Rectangle().fill(Ph.olive).frame(width: 24, height: 1)
                 Text(filtersOn ? "GEEN MAILS" : "INBOX LEEG")
@@ -508,7 +508,7 @@ struct MailHome: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background(Ph.paper)
-        .overlay(alignment: .top) { Rectangle().fill(Ph.ink).frame(height: 2) }
+        .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
     }
 
     // MARK: Handelingen
@@ -626,14 +626,14 @@ struct PhFabStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let pressed = configuration.isPressed
         return configuration.label
-            .foregroundStyle(Ph.ink)
+            .foregroundStyle(Ph.onAccent)
             .frame(width: 58, height: 58)
             .background(
                 Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
-                    .background(Rectangle().fill(Ph.ink).offset(y: pressed ? 0 : 3))
-                    .shadow(color: Ph.ink.opacity(0.18), radius: 8, y: 6)
+                    .background(Rectangle().fill(Ph.bar).offset(y: pressed ? 0 : 3))
+                    .shadow(color: Ph.shade.opacity(0.18), radius: 8, y: 6)
             )
-            .overlay(Rectangle().strokeBorder(Ph.ink, lineWidth: 2))
+            .overlay(Rectangle().strokeBorder(Ph.bar, lineWidth: 2))
             .offset(y: pressed ? 2 : 0)
     }
 }

@@ -61,10 +61,10 @@ struct PhoneLockScreen: View {
             Spacer()
             Image(systemName: "lock")
                 .font(.system(size: 26, weight: .medium))
-                .foregroundStyle(Ph.ink)
+                .foregroundStyle(Ph.onAccent)
                 .frame(width: 58, height: 58)
                 .background(Ph.lime)
-                .overlay(Rectangle().strokeBorder(Ph.ink, lineWidth: 2))
+                .overlay(Rectangle().strokeBorder(Ph.bar, lineWidth: 2))
             Text("WERKBANK").font(Ph.poster(72)).foregroundStyle(Ph.ink)
             Spacer()
             Button {

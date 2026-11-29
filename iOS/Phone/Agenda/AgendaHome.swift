@@ -37,6 +37,18 @@ struct AgendaHome: View {
         .padding(.top, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .phScreen()
+        // Nieuwe afspraak: de grote knop rechtsonder, zoals de pen in Mail.
+        .overlay(alignment: .bottomTrailing) {
+            if service.hasAccess {
+                Button { creating = true } label: {
+                    Image(systemName: "plus").font(.system(size: 22, weight: .medium))
+                }
+                .buttonStyle(PhFabStyle())
+                .accessibilityLabel("Nieuwe afspraak")
+                .padding(.trailing, 22)
+                .padding(.bottom, 18)
+            }
+        }
         .onAppear { service.refreshStatus() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { service.refreshStatus() }
@@ -81,16 +93,7 @@ struct AgendaHome: View {
     }
 
     private var header: some View {
-        PhHeader(eyebrow: eyebrow, title: title, size: 46) {
-            Button {
-                creating = true
-            } label: {
-                Image(systemName: "plus")
-            }
-            .buttonStyle(PhIconButtonStyle())
-            .disabled(!service.hasAccess)
-            .accessibilityLabel("Nieuwe afspraak")
-        }
+        PhHeader(eyebrow: eyebrow, title: title, size: 46)
         .contentShape(Rectangle())
         // Op de titel tikken: terug naar vandaag.
         .onTapGesture {
@@ -134,14 +137,14 @@ struct AgendaHome: View {
                 .frame(width: 44, height: 44)
                 .background {
                     if on {
-                        Rectangle().fill(Ph.ink.shadow(.inner(color: .black.opacity(0.4), radius: 1.5, y: 2)))
+                        Rectangle().fill(Ph.bar.shadow(.inner(color: .black.opacity(0.4), radius: 1.5, y: 2)))
                     } else {
                         Rectangle().fill(Ph.card)
-                            .shadow(color: Ph.ink.opacity(0.08), radius: 0, y: 1)
-                            .shadow(color: Ph.ink.opacity(0.06), radius: 3, y: 2)
+                            .shadow(color: Ph.shade.opacity(0.08), radius: 0, y: 1)
+                            .shadow(color: Ph.shade.opacity(0.06), radius: 3, y: 2)
                     }
                 }
-                .overlay(Rectangle().strokeBorder(Ph.ink, lineWidth: 1))
+                .overlay(Rectangle().strokeBorder(Ph.edge, lineWidth: 1))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

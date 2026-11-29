@@ -145,7 +145,7 @@ struct PhoneClaudeSheet: View {
                     .padding(.horizontal, 12)
                     .frame(height: 46)
                     .phWell(Ph.card)
-                    .overlay(Rectangle().strokeBorder(Ph.ink, lineWidth: 1))
+                    .overlay(Rectangle().strokeBorder(Ph.edge, lineWidth: 1))
                     .submitLabel(.send)
                     .onSubmit { Task { await follow() } }
                 Button { Task { await follow() } } label: { Image(systemName: "arrow.up") }
@@ -155,7 +155,7 @@ struct PhoneClaudeSheet: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .overlay(alignment: .top) { Rectangle().fill(Ph.ink).frame(height: 2) }
+            .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
         }
         .phScreen()
         .task { await analyze() }

@@ -79,14 +79,14 @@ struct AgendaEventSheet: View {
         }
         .background(Ph.paper.ignoresSafeArea())
         .presentationDetents([.medium, .large])
-        .presentationBackground(Ph.paper)
+        .presentationBackground { PhPaper() }
         .presentationDragIndicator(.visible)
         .sheet(item: $editor, onDismiss: {
             if savedInEditor { dismiss() }
         }) { start in
             AgendaEventEditor(mode: start.mode) { savedInEditor = true }
                 .presentationDetents([.large])
-                .presentationBackground(Ph.paper)
+                .presentationBackground { PhPaper() }
         }
         .confirmationDialog("Afspraak verwijderen?", isPresented: $confirmDelete, titleVisibility: .visible) {
             if event.isRecurring {
@@ -261,6 +261,6 @@ struct AgendaEventSheet: View {
         .padding(.top, 12)
         .padding(.bottom, 8)
         .background(Ph.paper)
-        .overlay(alignment: .top) { Rectangle().fill(Ph.ink).frame(height: 2) }
+        .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
     }
 }

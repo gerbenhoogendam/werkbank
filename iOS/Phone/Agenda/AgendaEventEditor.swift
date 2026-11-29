@@ -257,7 +257,7 @@ struct AgendaEventEditor: View {
         .padding(.top, 12)
         .padding(.bottom, 8)
         .background(Ph.paper)
-        .overlay(alignment: .top) { Rectangle().fill(Ph.ink).frame(height: 2) }
+        .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
     }
 
     /// Dag uit het datumveld, uur en minuut uit de tijdvelden.

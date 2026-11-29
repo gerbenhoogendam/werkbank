@@ -22,7 +22,7 @@ struct ZwoegWidgets: WidgetBundle {
 struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "ZwoegBank.vandaag", provider: DayProvider()) { entry in
-            TodayView(entry: entry).containerBackground(W.paper, for: .widget)
+            TodayView(entry: entry).containerBackground(for: .widget) { WPaper() }
         }
         .configurationDisplayName("Vandaag")
         .description("De afspraken van vandaag.")
@@ -33,7 +33,7 @@ struct TodayWidget: Widget {
 struct TimeWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "ZwoegBank.tijd", provider: DayProvider()) { entry in
-            TimeView(entry: entry).containerBackground(W.paper, for: .widget)
+            TimeView(entry: entry).containerBackground(for: .widget) { WPaper() }
         }
         .configurationDisplayName("Tijd")
         .description("Uren vandaag, de volgende afspraak; spreken of typen.")
@@ -44,7 +44,7 @@ struct TimeWidget: Widget {
 struct TimeNextWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "ZwoegBank.tijd-volgende", provider: DayProvider()) { entry in
-            TimeNextView(entry: entry).containerBackground(W.paper, for: .widget)
+            TimeNextView(entry: entry).containerBackground(for: .widget) { WPaper() }
         }
         .configurationDisplayName("Tijd en volgende")
         .description("Uren vandaag en de volgende afspraak.")

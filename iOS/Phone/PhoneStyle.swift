@@ -7,24 +7,40 @@ import WidgetKit
 // aan de binnenkant), de gekozen knop in een spoor ligt er weer bovenop. Ontwerp: canvas "Werkbank iOS".
 
 enum Ph {
-    static let paper = Color(hex: 0xF6F6F1)
-    static let card = Color.white
-    static let line = Color(hex: 0xDADAD2)
-    static let hair = Color(hex: 0xECECE6)
-    static let ink = Color(hex: 0x0B0B0B)
-    static let ink2 = Color(hex: 0x55554F)
-    static let ink3 = Color(hex: 0x7A7A72)
+    /// Het thema Donker: crème wordt bruin (met korrel, `PhGrain`), inkt wordt crème, limoen wordt oranje.
+    static var isDark: Bool { PhThemeStore.shared.accent.isDark }
+    private static func pick(_ light: UInt32, _ dark: UInt32) -> Color { Color(hex: isDark ? dark : light) }
+
+    static var paper: Color { pick(0xF6F6F1, 0x1B1914) }
+    static var card: Color { isDark ? Color(hex: 0x25221C) : .white }
+    static var line: Color { pick(0xDADAD2, 0x3D372E) }
+    static var hair: Color { pick(0xECECE6, 0x2C2822) }
+    /// Tekst en iconen (crème in Donker).
+    static var ink: Color { pick(0x0B0B0B, 0xEDE8DC) }
+    static var ink2: Color { pick(0x55554F, 0xA9A296) }
+    static var ink3: Color { pick(0x7A7A72, 0x7A7468) }
+    /// Zwart dat zwart blijft: de harde balkjes onder knoppen, inktranden van wat naar voren komt, donkere balken.
+    static var bar: Color { pick(0x0B0B0B, 0x0B0A08) }
+    /// Tekst op `bar`.
+    static var onBar: Color { pick(0xF6F6F1, 0xEDE8DC) }
+    /// Tekst en iconen op het accent (limoen, blauw, oranje): altijd inkt.
+    static let onAccent = Color(hex: 0x0B0B0B)
+    /// Schaduwen en dimmen.
+    static let shade = Color.black
+    /// De rand van een witte knop of vinkje (in Donker een lijn, geen crème).
+    static var edge: Color { pick(0x0B0B0B, 0x4A443A) }
     /// De accentkleur van het thema (Limoen of Blauw, Voorkeuren › Weergave); de naam blijft `lime`.
     static var lime: Color { PhThemeStore.shared.accent.accent }
     /// De donkere bijschriftkleur die bij het accent hoort (olijf of donkerblauw).
     static var olive: Color { PhThemeStore.shared.accent.dark }
-    static let well = Color(hex: 0xECECE5)
-    static let band = Color(hex: 0xF0F0E9)
+    static var well: Color { pick(0xECECE5, 0x131110) }
+    static var band: Color { pick(0xF0F0E9, 0x1E1B16) }
     static var chosen: Color { PhThemeStore.shared.accent.chosen }
     /// Datum van een mail met ster die blijft liggen: na meer dan 4 dagen, na meer dan 6 dagen.
-    static let late = Color(hex: 0xFF6A00)
-    static let urgent = Color(hex: 0xFF0055)
-    static let danger = Color(hex: 0xC8003F)
+    /// In Donker is oranje het accent: dan is "laat" crème (vet) en urgent roze.
+    static var late: Color { pick(0xFF6A00, 0xEDE8DC) }
+    static var urgent: Color { pick(0xFF0055, 0xFF4F6D) }
+    static var danger: Color { pick(0xC8003F, 0xFF5A6E) }
     static let claude = Color(hex: 0xD97757)
 
     /// Koppen en grote cijfers (Bebas Neue, meegeleverd).
@@ -110,33 +126,71 @@ extension PhHeader where Trailing == EmptyView {
 
 extension View {
     /// Een witte kaart met haarlijn die iets boven het papier ligt.
-    func phCard(border: Color = Ph.line) -> some View {
+    func phCard(border: Color? = nil) -> some View {
         background(
             Rectangle().fill(Ph.card)
-                .shadow(color: Ph.ink.opacity(0.04), radius: 0, y: 1)
-                .shadow(color: Ph.ink.opacity(0.05), radius: 5, y: 3)
+                .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.4 : 0.04), radius: 0, y: 1)
+                .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.35 : 0.05), radius: 5, y: 3)
         )
-        .overlay(Rectangle().strokeBorder(border, lineWidth: 1))
+        .overlay(Rectangle().strokeBorder(border ?? Ph.line, lineWidth: 1))
     }
 
     /// Een kaart die naar voren komt: inktrand en een harde schaduw eronder (de geopende mail).
     func phRaisedCard() -> some View {
         background(
             Rectangle().fill(Ph.card)
-                .background(Rectangle().fill(Ph.ink).offset(y: 3))
-                .shadow(color: Ph.ink.opacity(0.08), radius: 10, y: 8)
+                .background(Rectangle().fill(Ph.bar).offset(y: 3))
+                .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.4 : 0.08), radius: 10, y: 8)
         )
-        .overlay(Rectangle().strokeBorder(Ph.ink, lineWidth: 2))
+        .overlay(Rectangle().strokeBorder(Ph.bar, lineWidth: 2))
     }
 
     /// Een putje: ligt in het papier (velden, sporen van keuzeknoppen, de band met sterren).
-    func phWell(_ color: Color = Ph.well) -> some View {
-        background(Rectangle().fill(color.shadow(.inner(color: Ph.ink.opacity(0.12), radius: 1.5, y: 1))))
+    func phWell(_ color: Color? = nil) -> some View {
+        background(Rectangle().fill((color ?? Ph.well)
+            .shadow(.inner(color: Ph.shade.opacity(Ph.isDark ? 0.55 : 0.12), radius: 1.5, y: 1))))
     }
 
-    /// De achtergrond van elk scherm.
+    /// De achtergrond van elk scherm (in Donker met korrel).
     func phScreen() -> some View {
-        background(Ph.paper.ignoresSafeArea())
+        background(PhPaper().ignoresSafeArea())
+    }
+}
+
+/// Het papier: crème, of bruin met lichte korrel (Donker).
+struct PhPaper: View {
+    var body: some View {
+        ZStack {
+            Ph.paper
+            if Ph.isDark { PhGrain() }
+        }
+    }
+}
+
+/// Lichte korrel over het bruin: een tegel met willekeurige donkere en lichte stipjes van één pixel, zo sterk als in
+/// het voorbeeld (standaardafwijking ongeveer 3,5 op 255).
+struct PhGrain: View {
+    private static let tile: UIImage? = {
+        let side = 192
+        var pixels = [UInt8](repeating: 0, count: side * side)
+        var generator = SystemRandomNumberGenerator()
+        for index in pixels.indices { pixels[index] = UInt8.random(in: 0...64, using: &generator) }
+        guard let provider = CGDataProvider(data: Data(pixels) as CFData),
+              let image = CGImage(width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: side,
+                                  space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: 0),
+                                  provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+        else { return nil }
+        return UIImage(cgImage: image, scale: 3, orientation: .up)
+    }()
+
+    var body: some View {
+        if let tile = Self.tile {
+            Rectangle()
+                .fill(ImagePaint(image: Image(uiImage: tile).interpolation(.none), scale: 1))
+                .opacity(0.19)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 }
 
@@ -151,13 +205,13 @@ struct PhPrimaryStyle: ButtonStyle {
         configuration.label
             .font(Ph.text(13, .semibold))
             .tracking(1.8)
-            .foregroundStyle(Ph.ink)
+            .foregroundStyle(Ph.onAccent)
             .frame(maxWidth: .infinity, minHeight: height)
             .background(
                 Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
-                    .background(Rectangle().fill(Ph.ink).offset(y: pressed ? 0 : 3))
+                    .background(Rectangle().fill(Ph.bar).offset(y: pressed ? 0 : 3))
             )
-            .overlay(Rectangle().strokeBorder(Ph.ink, lineWidth: 2))
+            .overlay(Rectangle().strokeBorder(Ph.bar, lineWidth: 2))
             .offset(y: pressed ? 2 : 0)
             .contentShape(Rectangle())
     }
@@ -166,17 +220,18 @@ struct PhPrimaryStyle: ButtonStyle {
 /// Wit met een inktrand.
 struct PhSecondaryStyle: ButtonStyle {
     var height: CGFloat = 48
-    var tint: Color = Ph.ink
+    /// nil = inkt met de gewone rand.
+    var tint: Color? = nil
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Ph.text(11.5, .semibold))
             .tracking(1.4)
-            .foregroundStyle(tint)
+            .foregroundStyle(tint ?? Ph.ink)
             .frame(maxWidth: .infinity, minHeight: height)
             .background(Rectangle().fill(configuration.isPressed ? Ph.band : Ph.card)
-                .shadow(color: Ph.ink.opacity(0.08), radius: 0, y: 1))
-            .overlay(Rectangle().strokeBorder(tint, lineWidth: 1))
+                .shadow(color: Ph.shade.opacity(0.08), radius: 0, y: 1))
+            .overlay(Rectangle().strokeBorder(tint ?? Ph.edge, lineWidth: 1))
             .contentShape(Rectangle())
     }
 }
@@ -189,9 +244,9 @@ struct PhInkStyle: ButtonStyle {
         configuration.label
             .font(Ph.text(11.5, .semibold))
             .tracking(1.4)
-            .foregroundStyle(Ph.paper)
+            .foregroundStyle(Ph.onBar)
             .frame(maxWidth: .infinity, minHeight: height)
-            .background(Rectangle().fill(Ph.ink)
+            .background(Rectangle().fill(Ph.bar)
                 .shadow(color: Ph.ink.opacity(configuration.isPressed ? 0 : 0.25), radius: 2, y: 2))
             .contentShape(Rectangle())
     }
@@ -209,7 +264,7 @@ struct PhIconButtonStyle: ButtonStyle {
             .background(Rectangle().fill(configuration.isPressed ? Ph.band : Ph.card)
                 .shadow(color: Ph.ink.opacity(0.08), radius: 0, y: 1)
                 .shadow(color: Ph.ink.opacity(0.06), radius: 3, y: 2))
-            .overlay(Rectangle().strokeBorder(Ph.ink, lineWidth: 1))
+            .overlay(Rectangle().strokeBorder(Ph.edge, lineWidth: 1))
             .contentShape(Rectangle())
     }
 }
@@ -285,10 +340,10 @@ struct PhSegmented<Value: Hashable>: View {
             if let count = item.count, count > 0 {
                 Text("\(count)")
                     .font(Ph.text(10.5, .semibold))
-                    .foregroundStyle(on ? Ph.ink : Ph.olive)
+                    .foregroundStyle(on ? Ph.onAccent : Ph.olive)
             }
         }
-        .foregroundStyle(on ? Ph.ink : Ph.ink2)
+        .foregroundStyle(on ? Ph.onAccent : Ph.ink2)
         .frame(maxWidth: .infinity, minHeight: height)
         .background {
             if on {
@@ -310,10 +365,10 @@ struct PhCheck: View {
         ZStack {
             if isOn {
                 Rectangle().fill(Ph.lime).shadow(color: Ph.ink.opacity(0.25), radius: 0, y: 1)
-                Image(systemName: "checkmark").font(.system(size: size * 0.5, weight: .bold)).foregroundStyle(Ph.ink)
+                Image(systemName: "checkmark").font(.system(size: size * 0.5, weight: .bold)).foregroundStyle(Ph.onAccent)
             } else {
-                Rectangle().fill(Ph.card.shadow(.inner(color: Ph.ink.opacity(0.12), radius: 1, y: 1)))
-                Rectangle().strokeBorder(Ph.ink, lineWidth: 1)
+                Rectangle().fill(Ph.card.shadow(.inner(color: Ph.shade.opacity(0.12), radius: 1, y: 1)))
+                Rectangle().strokeBorder(Ph.edge, lineWidth: 1)
             }
         }
         .frame(width: size, height: size)
@@ -332,7 +387,7 @@ struct PhToggleStyle: ToggleStyle {
                 ZStack(alignment: configuration.isOn ? .trailing : .leading) {
                     Rectangle().fill((configuration.isOn ? Ph.lime : Ph.line)
                         .shadow(.inner(color: Ph.ink.opacity(0.25), radius: 1.5, y: 1)))
-                    Rectangle().fill(configuration.isOn ? Ph.ink : Ph.card)
+                    Rectangle().fill(configuration.isOn ? Ph.bar : Ph.card)
                         .frame(width: 20, height: 20)
                         .shadow(color: .black.opacity(0.3), radius: 1, y: 1)
                         .padding(3)
@@ -357,7 +412,7 @@ struct PhChip: View {
             Text(title.uppercased())
                 .font(Ph.text(11, .semibold))
                 .tracking(1.2)
-                .foregroundStyle(isOn ? Ph.ink : Ph.ink3)
+                .foregroundStyle(isOn ? Ph.onAccent : Ph.ink3)
                 .padding(.horizontal, 12)
                 .frame(minHeight: 40)
                 .background {
@@ -368,7 +423,7 @@ struct PhChip: View {
                         Rectangle().fill(Ph.well.shadow(.inner(color: Ph.ink.opacity(0.12), radius: 1.5, y: 1.5)))
                     }
                 }
-                .overlay(Rectangle().strokeBorder(isOn ? Ph.ink : Ph.line, lineWidth: 1))
+                .overlay(Rectangle().strokeBorder(isOn ? Ph.bar : Ph.line, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -426,7 +481,7 @@ struct PhAvatar: View {
             .font(Ph.text(size * 0.32, .semibold))
             .foregroundStyle(isMe ? Ph.lime : Ph.ink)
             .frame(width: size, height: size)
-            .background(Circle().fill((isMe ? Ph.ink : Ph.well)
+            .background(Circle().fill((isMe ? Ph.bar : Ph.well)
                 .shadow(.inner(color: Ph.ink.opacity(0.12), radius: 1, y: 1))))
             .accessibilityHidden(true)
     }
@@ -588,26 +643,33 @@ struct PhSegmentLayout: Layout {
 /// Het kleurthema: alles blijft Etiket, alleen limoen, het olijf van de bijschriften en de tint van een gekozen rij
 /// wisselen. Blauw is B2 van het canvas (bord "Thema Etiket blauw").
 enum PhAccent: String, CaseIterable {
-    case limoen, blauw
+    case limoen, blauw, donker
 
     var title: String {
         switch self {
         case .limoen: "Limoen"
         case .blauw: "Blauw"
+        case .donker: "Donker"
         }
     }
+
+    /// Donker: bruin met korrel en oranje (bord "Donker" op het canvas).
+    var isDark: Bool { self == .donker }
 
     var accent: Color {
         switch self {
         case .limoen: Color(hex: 0xD4FF1E)
         case .blauw: Color(hex: 0x2EC5FF)
+        case .donker: Color(hex: 0xFF6A01)
         }
     }
 
+    /// Het accent als tekst of lijn op het papier (op licht donker, op bruin het oranje zelf).
     var dark: Color {
         switch self {
         case .limoen: Color(hex: 0x4F5E00)
         case .blauw: Color(hex: 0x004E73)
+        case .donker: Color(hex: 0xFF6A01)
         }
     }
 
@@ -615,6 +677,7 @@ enum PhAccent: String, CaseIterable {
         switch self {
         case .limoen: Color(hex: 0xF3F6E4)
         case .blauw: Color(hex: 0xE4F5FC)
+        case .donker: Color(hex: 0x33261A)
         }
     }
 }

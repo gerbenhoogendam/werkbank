@@ -72,7 +72,7 @@ struct TijdEntryEditor: View {
         }
         .background(Ph.paper.ignoresSafeArea())
         .presentationDetents([.large])
-        .presentationBackground(Ph.paper)
+        .presentationBackground { PhPaper() }
         .tint(Ph.ink)
         .confirmationDialog("Tijdregel verwijderen?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Verwijder", role: .destructive, action: onDelete)
@@ -127,7 +127,7 @@ struct TijdEntryEditor: View {
                     .focused($durationFocused)
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .phWell(Ph.card)
-                    .overlay(Rectangle().strokeBorder(Ph.ink, lineWidth: 2))
+                    .overlay(Rectangle().strokeBorder(Ph.bar, lineWidth: 2))
                     .onSubmit(readDuration)
                     .onChange(of: durationFocused) { _, focused in
                         if !focused { readDuration() }
@@ -155,7 +155,7 @@ struct TijdEntryEditor: View {
         .padding(.top, 12)
         .padding(.bottom, 8)
         .background(Ph.paper)
-        .overlay(alignment: .top) { Rectangle().fill(Ph.ink).frame(height: 2) }
+        .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
     }
 
     // MARK: Duur

@@ -234,7 +234,7 @@ struct PhonePreferencesView: View {
                         .padding(.horizontal, 12)
                         .frame(height: 44)
                         .phWell(Ph.card)
-                        .overlay(Rectangle().strokeBorder(Ph.ink, lineWidth: 1))
+                        .overlay(Rectangle().strokeBorder(Ph.edge, lineWidth: 1))
                     Button("BEWAAR") {
                         PhoneClaude.setAPIKey(claudeKey)
                         claudeKey = ""

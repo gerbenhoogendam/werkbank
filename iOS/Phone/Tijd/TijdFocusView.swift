@@ -71,7 +71,7 @@ struct TijdFocusView: View {
         let side: CGFloat = 318
         return ZStack {
             Rectangle()
-                .fill(Ph.well.shadow(.inner(color: Ph.ink.opacity(0.18), radius: 3, y: 2)))
+                .fill(Ph.well.shadow(.inner(color: Ph.shade.opacity(0.18), radius: 3, y: 2)))
             Rectangle()
                 .inset(by: 9)
                 .trim(from: 0, to: max(0.002, fraction))
@@ -115,7 +115,7 @@ struct TijdFocusView: View {
                 .lineLimit(1)
                 .padding(.horizontal, 12)
                 .frame(height: 30)
-                .background(Ph.ink)
+                .background(Ph.bar)
             if !entry.title.isEmpty {
                 Text(entry.title)
                     .font(Ph.text(16, .medium))

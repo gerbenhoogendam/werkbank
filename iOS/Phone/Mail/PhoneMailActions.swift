@@ -63,8 +63,8 @@ struct PhInputField: View {
                 .foregroundStyle(Ph.ink)
                 .padding(.horizontal, 12)
                 .frame(height: 46)
-                .background(Rectangle().fill(Ph.card.shadow(.inner(color: Ph.ink.opacity(0.08), radius: 1.5, y: 2))))
-                .overlay(Rectangle().strokeBorder(Ph.ink, lineWidth: 2))
+                .background(Rectangle().fill(Ph.card.shadow(.inner(color: Ph.shade.opacity(0.08), radius: 1.5, y: 2))))
+                .overlay(Rectangle().strokeBorder(Ph.bar, lineWidth: 2))
         }
     }
 }
@@ -366,7 +366,7 @@ private struct PhoneSenderSheet: View {
         .sheet(isPresented: $showClient) {
             if let address {
                 PhoneClientView(address: address.address, displayName: address.name)
-                    .presentationBackground(Ph.paper)
+                    .presentationBackground { PhPaper() }
             }
         }
         .sheet(isPresented: $addingContact) {
