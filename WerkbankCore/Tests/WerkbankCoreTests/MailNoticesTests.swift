@@ -10,6 +10,13 @@ final class MailNoticesTests: XCTestCase {
                       date: minutesAgo.map { now.addingTimeInterval(-$0 * 60) }, labels: ["INBOX", "UNREAD"])
     }
 
+    func testStarredAlwaysNotifiesOtherwiseOnlyMailboxOnAndNotBundled() {
+        XCTAssertTrue(MailNotices.notifies(starred: true, mailboxOn: false, bundled: true))
+        XCTAssertTrue(MailNotices.notifies(starred: false, mailboxOn: true, bundled: false))
+        XCTAssertFalse(MailNotices.notifies(starred: false, mailboxOn: true, bundled: true))
+        XCTAssertFalse(MailNotices.notifies(starred: false, mailboxOn: false, bundled: false))
+    }
+
     func testOnlyMailSinceTheLastCheckIsNew() {
         let since = now.addingTimeInterval(-60)   // een minuut geleden gekeken
         let items = [mail("nieuw", minutesAgo: 0.5), mail("net", minutesAgo: 2.5), mail("oud", minutesAgo: 30),

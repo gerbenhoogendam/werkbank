@@ -18,6 +18,13 @@ public enum MailNotices {
             .sorted { ($0.date ?? .distantPast) < ($1.date ?? .distantPast) }
     }
 
+    /// Geeft deze ongelezen mail een melding? Een gesprek met ster altijd (ook in een mailbox zonder meldingen en
+    /// in de bundel); anders alleen in een mailbox met meldingen en niet in de bundel (nieuwsbrieven, Gmails Reclame,
+    /// Updates, Sociaal en Forums, automatische afzenders).
+    public static func notifies(starred: Bool, mailboxOn: Bool, bundled: Bool) -> Bool {
+        starred || (mailboxOn && !bundled)
+    }
+
     /// De melding bij één mail: de afzender (met de mailbox erachter als er meer mailboxen meldingen geven), het
     /// onderwerp en het begin van de tekst.
     public static func text(for item: GmailMailItem, mailbox: String?) -> (title: String, subtitle: String, body: String) {

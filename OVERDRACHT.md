@@ -894,6 +894,18 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     donker is, wordt onthouden en pas bij licht gezet. De widgets houden de eigen keuze en volgen donker niet.
     In de simulator gezien: starten in donker (Donker, icoon Donker), terug naar licht na activeren (Limoen, icoon
     Papier). Niet op een toestel gezien.
+90. **Mac: geluid bij meldingen en een eigen geluid voor mail met ster** (30 nov, op verzoek). Voorkeuren › Mail ›
+    Meldingen: "Geluid" (standaard: het geluid van macOS) en "Geluid bij ster" (standaard Glass), te kiezen uit de
+    geluiden van macOS, Standaard of Geen; kiezen laat het geluid horen. Gaat mee naar je andere Macs. Een melding
+    speelt alleen een geluid uit Library/Sounds van de app, dus het gekozen geluid wordt de eerste keer gekopieerd
+    van `/System/Library/Sounds` naar Library/Sounds in de container (`Werkbank-<naam>.aiff`; niet in git).
+    Een gesprek met ster (de ster van Werkbank) meldt altijd met het stergeluid, ook in een mailbox met meldingen uit
+    en ook als het in de bundel valt (`MailNotices.notifies`, met test); zijn er gesprekken met ster, dan bekijkt
+    `MailNotifier` elke minuut alle mailboxen in plaats van alleen die met meldingen. Per mailbox aan of uit en geen
+    melding voor de bundel (Gmails Reclame, Updates, Sociaal en Forums, nieuwsbrieven, automatische afzenders) bestond
+    al (punt 37). iPhone: nog geen meldingen van mail; dat vraagt een server (Gmail-push naar Apple) of
+    achtergrond-ophalen dat iOS zelf plant, besluit van de eigenaar: later. Op de Mac gezien: de keuzes in Voorkeuren.
+    Niet gezien: of een echte melding het gekozen geluid speelt en of het stergeluid klinkt.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

@@ -19,6 +19,8 @@ struct SignaturePreferences: View {
     @State private var preview = ""
     @State private var disconnecting: String?
     @AppStorage(MailSettings.newestAtBottomKey) private var newestAtBottom = true
+    @AppStorage(MailNotifier.soundKey) private var sound = MailNotifier.defaultSound
+    @AppStorage(MailNotifier.starSoundKey) private var starSound = "Glass"
 
     var body: some View {
         Form {
@@ -77,6 +79,11 @@ struct SignaturePreferences: View {
                 }
             } header: {
                 Text("Mailboxen")
+            }
+
+            Section("Meldingen") {
+                soundPicker("Geluid", selection: $sound, star: false)
+                soundPicker("Geluid bij ster", selection: $starSound, star: true)
             }
 
             Section("Gesprekken") {
@@ -156,6 +163,17 @@ struct SignaturePreferences: View {
         notifyAccounts = Set(MailNotifier.accounts)
         Task { notificationsDenied = await MailNotifier.isDenied() }
         logo = MailSignatures.ownLogo(key) ?? MailSignatures.ownLogo(MailSignatures.defaultKey)
+    }
+
+    /// Kiezen laat het geluid meteen horen (`MailNotifier.setSound`).
+    private func soundPicker(_ title: String, selection: Binding<String>, star: Bool) -> some View {
+        Picker(title, selection: Binding(get: { selection.wrappedValue },
+                                         set: { MailNotifier.setSound($0, star: star) })) {
+            Text("Standaard").tag(MailNotifier.defaultSound)
+            Text("Geen").tag(MailNotifier.noSound)
+            Divider()
+            ForEach(MailNotifier.sounds, id: \.self) { Text($0).tag($0) }
+        }
     }
 
     private func senderBinding(_ key: String) -> Binding<String> {

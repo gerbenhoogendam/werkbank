@@ -6,7 +6,7 @@ import WerkbankCore
 /// Op de melding van één mail staat één knop: Archiveer (op de achtergrond, Werkbank komt niet naar voren), zodat die
 /// met één klik werkt (bij twee knoppen zet macOS ze onder "Opties"). Beantwoorden: op de melding klikken opent de mail.
 /// Alleen voor de mailboxen die in Voorkeuren › Mail zijn aangezet, en niet voor nieuwsbrieven en meldingen (wat de
-/// mailmodus in de bundel zet). Kijkt elke minuut, ook als het hoofdvenster dicht is of de mailmodus niet open staat:
+/// mailmodus in de bundel zet); een gesprek met ster meldt altijd, met een eigen geluid (`MailNotices.notifies`). Kijkt elke minuut, ook als het hoofdvenster dicht is of de mailmodus niet open staat:
 /// Gmail stuurt deze app zelf niets.
 @MainActor
 final class MailNotifier {
@@ -14,6 +14,15 @@ final class MailNotifier {
 
     /// De mailboxen met meldingen (Voorkeuren › Mail); gaat mee naar je andere Macs.
     static let accountsKey = "mail.notifyAccounts"
+    /// Het geluid bij nieuwe mail en bij een gesprek met ster (Voorkeuren › Mail); gaat mee naar je andere Macs.
+    static let soundKey = "mail.notifySound"
+    static let starSoundKey = "mail.notifyStarSound"
+    /// Keuzes naast de geluiden van macOS: het meldingsgeluid van macOS, of stil.
+    static let defaultSound = ""
+    static let noSound = "-"
+    /// De geluiden van macOS (`/System/Library/Sounds`).
+    static let sounds = ["Basso", "Blow", "Bottle", "Frog", "Funk", "Glass", "Hero", "Morse", "Ping", "Pop", "Purr",
+                         "Sosumi", "Submarine", "Tink"]
     private static let interval: Duration = .seconds(60)
     /// Komen er meer nieuwe mails tegelijk binnen dan dit (na de slaapstand), dan één melding met het aantal.
     private static let burstLimit = 4
@@ -46,6 +55,36 @@ final class MailNotifier {
         let all = GmailSession.shared.accounts
         if let stored = UserDefaults.standard.stringArray(forKey: accountsKey) { return all.filter(stored.contains) }
         return MailClientSettings.preferred
+    }
+
+    /// Het gekozen geluid; voor de ster standaard Glass, zodat die anders klinkt dan gewone mail.
+    static func sound(star: Bool) -> String {
+        UserDefaults.standard.string(forKey: star ? starSoundKey : soundKey) ?? (star ? "Glass" : defaultSound)
+    }
+
+    /// Kiezen laat het geluid meteen horen.
+    static func setSound(_ name: String, star: Bool) {
+        UserDefaults.standard.set(name, forKey: star ? starSoundKey : soundKey)
+        if sounds.contains(name) { NSSound(named: name)?.play() }
+    }
+
+    /// Een melding speelt alleen een geluid uit de app of uit Library/Sounds van de app; daarom komt het gekozen geluid
+    /// van macOS daar als kopie te staan.
+    private static func notificationSound(star: Bool) -> UNNotificationSound? {
+        let name = sound(star: star)
+        if name == noSound { return nil }
+        guard sounds.contains(name) else { return .default }
+        let file = "Werkbank-\(name).aiff"
+        let fm = FileManager.default
+        guard let folder = fm.urls(for: .libraryDirectory, in: .userDomainMask).first?.appending(path: "Sounds")
+        else { return .default }
+        let target = folder.appending(path: file)
+        if !fm.fileExists(atPath: target.path) {
+            try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            guard (try? fm.copyItem(at: URL(filePath: "/System/Library/Sounds/\(name).aiff"), to: target)) != nil
+            else { return .default }
+        }
+        return UNNotificationSound(named: UNNotificationSoundName(file))
     }
 
     static func set(_ account: String, notifies: Bool) {
@@ -103,7 +142,9 @@ final class MailNotifier {
         guard gmail.state == .signedIn, !isChecking else { return }
         isChecking = true
         defer { isChecking = false }
-        let accounts = Self.accounts
+        let notifying = Self.accounts
+        // Een gesprek met ster meldt in elke mailbox: dan alle mailboxen bekijken.
+        let accounts = MailColumnsStore.shared.starredThreads.isEmpty ? notifying : gmail.accounts
         for account in Array(unread.keys) where !accounts.contains(account) { forget(account) }
         guard !accounts.isEmpty else {
             updateBadge()
@@ -120,7 +161,8 @@ final class MailNotifier {
             for await (account, items) in group {
                 // Niet bereikbaar: laten staan wat er stond.
                 guard let items else { continue }
-                if apply(items, account: account, startedAt: startedAt, mailboxes: accounts.count) { arrived = true }
+                if apply(items, account: account, notifies: notifying.contains(account), startedAt: startedAt,
+                         mailboxes: accounts.count) { arrived = true }
             }
         }
         updateBadge()
@@ -132,11 +174,16 @@ final class MailNotifier {
     }
 
     /// Verwerkt wat er nu ongelezen in de inbox van een mailbox staat. `true`: er is nieuwe mail gemeld.
-    private func apply(_ items: [GmailMailItem], account: String, startedAt: Date, mailboxes: Int) -> Bool {
+    private func apply(_ items: [GmailMailItem], account: String, notifies: Bool, startedAt: Date,
+                       mailboxes: Int) -> Bool {
         known[account] = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let recently = Date().addingTimeInterval(-20)
         handled = handled.filter { $0.value > recently }
-        let wanted = items.filter { !MailModeStore.shared.isNewsletter($0) && handled[$0.threadID] == nil }
+        let wanted = items.filter {
+            handled[$0.threadID] == nil
+                && MailNotices.notifies(starred: MailColumnsStore.shared.isStarred($0), mailboxOn: notifies,
+                                        bundled: MailModeStore.shared.isNewsletter($0))
+        }
         // Elders gelezen of gearchiveerd (telefoon, Gmail): de melding kan uit Berichtencentrum.
         let gone = Set((unread[account] ?? []).map(\.id)).subtracting(wanted.map(\.id))
         if !gone.isEmpty {
@@ -204,7 +251,7 @@ final class MailNotifier {
             let content = UNMutableNotificationContent()
             content.title = summary.title
             content.body = summary.body
-            content.sound = .default
+            content.sound = Self.notificationSound(star: fresh.contains(where: MailColumnsStore.shared.isStarred))
             content.threadIdentifier = account
             content.userInfo = ["account": account, "messageID": newest.id, "threadID": newest.threadID]
             center.add(UNNotificationRequest(identifier: "mail-samen:" + newest.id, content: content, trigger: nil))
@@ -216,7 +263,7 @@ final class MailNotifier {
             content.title = text.title
             content.subtitle = text.subtitle
             content.body = text.body
-            content.sound = .default
+            content.sound = Self.notificationSound(star: MailColumnsStore.shared.isStarred(item))
             content.threadIdentifier = account
             content.categoryIdentifier = Self.category
             content.userInfo = ["account": account, "messageID": item.id, "threadID": item.threadID,
