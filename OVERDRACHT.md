@@ -883,6 +883,17 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     alleen als het hoofdvenster voor is. Gearchiveerd in het losse venster: het venster sluit. ⌘O is gereserveerd in
     `MailModeKeys.reserved`. Op de Mac gezien (30 nov, door Claude): vanuit een paneel in Mail in kolommen en vanuit
     de mailmodus opent het losse venster met de goede mail; archiveren in dat venster niet geprobeerd.
+89. **iPhone: donker systeem is thema en icoon Donker** (30 nov, op verzoek). Staat iOS op donker, dan is de kleur
+    Donker en het app-icoon Donker; terug naar licht zet de eigen keuze uit Voorkeuren terug (`PhThemeStore`: `chosen`
+    is de keuze, `accent` wat getekend wordt; het icoon voor licht onthoudt `phone.icon`). Gekeken wordt naar het
+    scherm (`windowScene.screen.traitCollection`), want de scène en het venster staan via `preferredColorScheme` vast
+    op het thema en melden geen wissel; dat gebeurt bij het starten en elke keer dat de app vooraan komt (ook na het
+    Bedieningspaneel). Wisselt iOS terwijl de app open en vooraan blijft (zonsondergang), dan volgt het pas bij de
+    volgende keer vooraan. Een icoonwissel geeft altijd de melding van iOS ("Je hebt het symbool … gewijzigd"); dat is
+    niet te voorkomen. In Voorkeuren › Weergave kies je de kleur en het icoon voor licht; een icoon kiezen terwijl het
+    donker is, wordt onthouden en pas bij licht gezet. De widgets houden de eigen keuze en volgen donker niet.
+    In de simulator gezien: starten in donker (Donker, icoon Donker), terug naar licht na activeren (Limoen, icoon
+    Papier). Niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

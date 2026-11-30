@@ -97,7 +97,10 @@ struct PhWindowReader: UIViewRepresentable {
     final class Probe: UIView {
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            if let window { PhFold.window = window }
+            if let window {
+                PhFold.window = window
+                PhThemeStore.shared.followSystem()
+            }
         }
     }
 

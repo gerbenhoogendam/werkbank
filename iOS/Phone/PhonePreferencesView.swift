@@ -28,7 +28,7 @@ struct PhonePreferencesView: View {
     @AppStorage(PhoneNavigationApp.key) private var navigationApp = PhoneNavigationApp.waze.rawValue
 
     @State private var claudeKey = ""
-    @State private var icon = UIApplication.shared.alternateIconName ?? ""
+    @State private var icon = PhThemeStore.chosenIcon
     @State private var iconError: String?
     @State private var hasKey = PhoneClaude.apiKey != nil
 
@@ -291,12 +291,13 @@ struct PhonePreferencesView: View {
         .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1) }
     }
 
-    /// Kleur (via iCloud) en het app-icoon (alleen deze telefoon: iOS meldt de wissel zelf).
+    /// Kleur (via iCloud) en het app-icoon (alleen deze telefoon: iOS meldt de wissel zelf). Het is de keuze voor
+    /// licht; staat het systeem op donker, dan is het Donker (`PhThemeStore`).
     private var appIcon: some View {
         VStack(alignment: .leading, spacing: 8) {
             section("Weergave")
             VStack(alignment: .leading, spacing: 0) {
-                choice("Kleur", selection: Binding(get: { PhThemeStore.shared.accent.rawValue }, set: { value in
+                choice("Kleur", selection: Binding(get: { PhThemeStore.shared.chosen.rawValue }, set: { value in
                     PhThemeStore.shared.set(PhAccent(rawValue: value) ?? .limoen)
                     sync.set(value, forKey: PhThemeStore.key)
                 }), options: PhAccent.allCases.map { ($0.rawValue, $0.title) })
@@ -320,10 +321,13 @@ struct PhonePreferencesView: View {
         let previous = icon
         icon = name
         iconError = nil
+        PhThemeStore.chosenIcon = name
+        guard !PhThemeStore.shared.systemDark else { return }   // in donker blijft het icoon Donker
         UIApplication.shared.setAlternateIconName(name.isEmpty ? nil : name) { error in
             guard let error else { return }
             Task { @MainActor in
                 icon = previous
+                PhThemeStore.chosenIcon = previous
                 iconError = error.localizedDescription
             }
         }

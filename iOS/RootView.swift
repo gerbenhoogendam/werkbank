@@ -136,6 +136,7 @@ struct RootView: View {
                 PhoneLock.shared.didEnterBackground()
                 PhoneTimeReminder.update(in: context)
             case .active:
+                PhThemeStore.shared.followSystem()
                 takeWidgetRequest()
                 WidgetBridge.update(in: context)
                 PhoneLock.shared.didBecomeActive()

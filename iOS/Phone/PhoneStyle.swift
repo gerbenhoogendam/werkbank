@@ -683,16 +683,30 @@ enum PhAccent: String, CaseIterable {
 }
 
 /// Het gekozen thema. Views die `Ph.lime` lezen tekenen vanzelf opnieuw als het wisselt (Observation).
+/// Staat het systeem op donker, dan is het altijd Donker, met het donkere app-icoon; terug naar licht zet de eigen keuze
+/// (kleur en icoon) terug.
 @Observable
 final class PhThemeStore {
     static let shared = PhThemeStore()
     static let key = "phone.theme"
+    /// Het icoon dat in Voorkeuren gekozen is ("" is Papier); geldt als het systeem licht is.
+    static let iconKey = "phone.icon"
+    static let darkIcon = "AppIconDonker"
 
-    private(set) var accent: PhAccent = PhAccent(rawValue: UserDefaults.standard.string(forKey: PhThemeStore.key) ?? "")
+    /// De kleur uit Voorkeuren.
+    private(set) var chosen: PhAccent = PhAccent(rawValue: UserDefaults.standard.string(forKey: PhThemeStore.key) ?? "")
         ?? .limoen
+    private(set) var systemDark = false
+
+    var accent: PhAccent { systemDark ? .donker : chosen }
+
+    static var chosenIcon: String {
+        get { UserDefaults.standard.string(forKey: iconKey) ?? (UIApplication.shared.alternateIconName ?? "") }
+        set { UserDefaults.standard.set(newValue, forKey: iconKey) }
+    }
 
     func set(_ accent: PhAccent) {
-        self.accent = accent
+        chosen = accent
         UserDefaults.standard.set(accent.rawValue, forKey: Self.key)
         shareWithWidgets()
     }
@@ -700,14 +714,38 @@ final class PhThemeStore {
     /// Na het ophalen van de voorkeuren via iCloud.
     func reload() {
         let stored = PhAccent(rawValue: UserDefaults.standard.string(forKey: Self.key) ?? "") ?? .limoen
-        if stored != accent { accent = stored }
+        if stored != chosen { chosen = stored }
         shareWithWidgets()
+    }
+
+    /// Licht of donker van het systeem. Het scherm, niet de scène of het venster: die staan via `preferredColorScheme`
+    /// vast op het thema en melden daarom ook geen wissel. Bij het starten en elke keer dat de app vooraan komt
+    /// (ook na het Bedieningspaneel).
+    /// shortcut: wisselt iOS bij zonsondergang terwijl de app open staat, dan volgt het pas bij de volgende keer vooraan.
+    @MainActor
+    func followSystem() {
+        guard let screen = PhFold.window?.windowScene?.screen else { return }
+        let dark = screen.traitCollection.userInterfaceStyle == .dark
+        if dark != systemDark { systemDark = dark }
+        applyIcon()
+    }
+
+    /// Zet het icoon dat bij licht of donker hoort. Kan alleen als de app vooraan staat; iOS meldt de wissel zelf.
+    @MainActor
+    func applyIcon() {
+        let app = UIApplication.shared
+        guard app.supportsAlternateIcons, app.applicationState == .active else { return }
+        if UserDefaults.standard.string(forKey: Self.iconKey) == nil { Self.chosenIcon = Self.chosenIcon }
+        let target = systemDark ? Self.darkIcon : Self.chosenIcon
+        guard target != (app.alternateIconName ?? "") else { return }
+        app.setAlternateIconName(target.isEmpty ? nil : target)
     }
 
     /// De widgets lezen het thema uit de gedeelde map.
     func shareWithWidgets() {
-        guard WidgetShare.defaults?.string(forKey: Self.key) != accent.rawValue else { return }
-        WidgetShare.defaults?.set(accent.rawValue, forKey: Self.key)
+        // shortcut: widgets houden de eigen keuze en volgen donker niet; daarvoor moeten ze zelf het systeem lezen.
+        guard WidgetShare.defaults?.string(forKey: Self.key) != chosen.rawValue else { return }
+        WidgetShare.defaults?.set(chosen.rawValue, forKey: Self.key)
         WidgetCenter.shared.reloadAllTimelines()
     }
 }
