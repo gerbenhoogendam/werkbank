@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// De week als strook: maandag tot en met zondag (het weekend iets zachter), de gekozen dag in het accent, de dagen
+/// De week als strook: maandag tot en met zondag (dagnaam boven het cijfer; het weekend iets zachter), de gekozen dag in het accent, de dagen
 /// die het raster toont met een lijn eronder. Pijltjes (en vegen) bladeren een week verder.
 struct AgendaDayStrip: View {
     let days: [Date]
@@ -25,7 +25,7 @@ struct AgendaDayStrip: View {
             Image(systemName: symbol)
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Ph.ink2)
-                .frame(width: 22, height: 32)
+                .frame(width: 22, height: 50)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -40,18 +40,18 @@ struct AgendaDayStrip: View {
         return Button {
             onSelect(day)
         } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
+            VStack(spacing: 1) {
                 Text(AgendaDates.weekdayShort(day))
-                    .font(Ph.text(9, .semibold))
+                    .font(Ph.text(10, .semibold))
                     .tracking(0.9)
                     .foregroundStyle(on ? Ph.onAccent : weekend ? Ph.ink3 : Ph.ink2)
                 Text("\(AgendaDates.dayNumber(day))")
-                    .font(Ph.poster(19))
+                    .font(Ph.poster(26))
                     .foregroundStyle(on ? Ph.onAccent : weekend ? Ph.ink2 : Ph.ink)
             }
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .frame(maxWidth: .infinity, minHeight: 32)
+            .frame(maxWidth: .infinity, minHeight: 50)
             .background {
                 if on {
                     Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))

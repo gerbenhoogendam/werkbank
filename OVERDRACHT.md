@@ -868,8 +868,11 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     (`CalendarService`, ook maken, wijzigen, verplaatsen en verwijderen), op de iPhone een verzonnen Gmail met vier
     mailboxen in het geheugen (`TestGmail`; `PhoneGmail.api` gaat daarheen in plaats van naar Google, inloggen doet
     niets) en twee mails met ster, en geen uitwisseling van voorkeuren met iCloud Drive. Op de Mac heeft de testmodus
-    geen Gmail-mailboxen. Bouwmappen `build-sim/`, `build-device/`, `build/` staan in `.gitignore`. Niet in de
-    simulator gezien.
+    geen Gmail-mailboxen. Bouwmappen `build-sim/`, `build-device/`, `build/` staan in `.gitignore`. 30 nov in de
+    simulator gezien: Mail, Agenda, Tijd en Board laden met de verzonnen gegevens.
+87. **iPhone Agenda: grotere dagenrij** (30 nov, op verzoek). `AgendaDayStrip`: dagnaam boven het cijfer in plaats van
+    ernaast, dagnaam 10 pt (was 9), cijfer 26 (was 19), rij 50 pt hoog (was 32). In de simulator gezien (werkweek en
+    dag); niet op een toestel gezien, ook niet liggend.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele
