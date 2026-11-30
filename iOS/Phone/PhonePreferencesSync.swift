@@ -33,6 +33,8 @@ final class PhonePreferencesSync {
     /// Een voorkeur zetten die ook naar de Mac moet.
     func set(_ value: Any?, forKey key: String) {
         UserDefaults.standard.set(value, forKey: key)
+        // Testmodus: niets naar iCloud Drive.
+        guard !TestMode.isOn else { return }
         changed.insert(key)
         writeTask?.cancel()
         writeTask = Task { [weak self] in
@@ -53,6 +55,7 @@ final class PhonePreferencesSync {
 
     /// Neemt over wat een Mac nieuwer heeft weggeschreven.
     func pull() async {
+        guard !TestMode.isOn else { return }
         await WerkbankFolder.prepare()
         isAvailable = WerkbankFolder.iCloud != nil
         guard let file = await readFile(), let values = file["values"] as? [String: Any],

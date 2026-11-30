@@ -325,6 +325,9 @@ enum Persistence {
         let schema = Schema([TodoCard.self, TimeEntry.self, ClientMapping.self, ColumnRecord.self, Subtask.self,
                              Client.self, FeatureRequest.self])
 
+        // Testmodus (`-memoryStore`): alleen in het geheugen, met verzonnen gegevens; nooit iCloud.
+        if TestMode.isOn { return TestData.container(schema: schema) }
+
         #if ICLOUD
         if isSyncing {
             SyncMonitor.shared.start()

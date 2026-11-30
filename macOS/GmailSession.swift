@@ -156,7 +156,8 @@ final class GmailSession {
 
     private init() {
         let defaults = UserDefaults.standard
-        accounts = (defaults.stringArray(forKey: Self.accountsKey) ?? []).filter {
+        // Testmodus (`-memoryStore`): op de Mac geen Gmail (er is daar geen verzonnen Gmail), dus geen echte mailboxen.
+        accounts = TestMode.isOn ? [] : (defaults.stringArray(forKey: Self.accountsKey) ?? []).filter {
             Keychain.read(Self.tokenAccount($0)) != nil
         }
         let saved = defaults.string(forKey: Self.activeKey)

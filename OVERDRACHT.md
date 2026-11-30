@@ -860,6 +860,16 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     (of wat in Voorkeuren › Vegen vooraan staat), met een tik van de trilmotor. Rustiger vegen toont de knoppen.
     Helemaal doorvegen doet nog steeds de eerste, nu pas vanaf driekwart van de breedte (was 60%), zodat rustig vegen
     niet per ongeluk archiveert. Niet op een toestel gezien.
+86. **Werken vanuit een sessie op de Mac, met de simulator** (30 nov; naar het voorbeeld van Gist, waar Claude in de
+    Claude-app op de Mac zelf bouwt, in de simulator start, kijkt en tikt). `CLAUDE.md` beschrijft nu bouwen voor de
+    simulator, de telefoon en de Mac, `swift test` en de vaste regels. Nieuw: de testmodus, startargument
+    `-memoryStore` (`TestMode`, `Shared/Services/TestMode.swift`): database alleen in het geheugen met verzonnen
+    kaarten, uren en klanten (`TestData`), een verzonnen agenda in het geheugen in plaats van EventKit
+    (`CalendarService`, ook maken, wijzigen, verplaatsen en verwijderen), op de iPhone een verzonnen Gmail met vier
+    mailboxen in het geheugen (`TestGmail`; `PhoneGmail.api` gaat daarheen in plaats van naar Google, inloggen doet
+    niets) en twee mails met ster, en geen uitwisseling van voorkeuren met iCloud Drive. Op de Mac heeft de testmodus
+    geen Gmail-mailboxen. Bouwmappen `build-sim/`, `build-device/`, `build/` staan in `.gitignore`. Niet in de
+    simulator gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

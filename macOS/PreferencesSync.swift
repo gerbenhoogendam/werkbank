@@ -94,7 +94,7 @@ final class PreferencesSync {
     }
 
     private func push() async {
-        guard let folder = WerkbankFolder.iCloud else { return }
+        guard !TestMode.isOn, let folder = WerkbankFolder.iCloud else { return }
         // Eerst overnemen wat een andere Mac intussen heeft gewijzigd, behalve wat hier net is gewijzigd.
         let changed = changedKeys()
         // Niets van de gesynchroniseerde instellingen gewijzigd (bijvoorbeeld alleen een paneelbreedte of de plek van
@@ -121,6 +121,7 @@ final class PreferencesSync {
 
     /// Neemt de voorkeuren van een andere Mac over als die nieuwer zijn dan wat hier al is overgenomen.
     func pull(keeping kept: Set<String> = []) async {
+        guard !TestMode.isOn else { hasRead = true; return }
         await WerkbankFolder.prepare()
         guard let folder = WerkbankFolder.iCloud else { hasRead = true; return }
         let url = folder.appendingPathComponent(Self.fileName)

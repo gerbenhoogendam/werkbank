@@ -60,11 +60,19 @@ final class CalendarService {
     }
     @ObservationIgnored private var observer: NSObjectProtocol?
 
-    var hasAccess: Bool { status == .fullAccess }
+    var hasAccess: Bool { TestMode.isOn || status == .fullAccess }
     var isDenied: Bool { status == .denied || status == .restricted }
+
+    /// Testmodus (`-memoryStore`): een verzonnen agenda in het geheugen in plaats van EventKit.
+    @ObservationIgnored private var testEvents: [AgendaEvent] = []
 
     private init() {
         status = EKEventStore.authorizationStatus(for: .event)
+        if TestMode.isOn {
+            testEvents = TestData.events()
+            calendars = TestData.calendars
+            return
+        }
         reloadCalendars()
         observer = NotificationCenter.default.addObserver(
             forName: .EKEventStoreChanged, object: store, queue: .main
@@ -76,6 +84,7 @@ final class CalendarService {
     // MARK: Toegang
 
     func requestAccess() async {
+        guard !TestMode.isOn else { return }
         do { _ = try await store.requestFullAccessToEvents() } catch { /* status hieronder bepaalt de UI */ }
         status = EKEventStore.authorizationStatus(for: .event)
         reloadCalendars()
@@ -83,6 +92,7 @@ final class CalendarService {
     }
 
     func refreshStatus() {
+        guard !TestMode.isOn else { return }
         store.refreshSourcesIfNecessary()
         let new = EKEventStore.authorizationStatus(for: .event)
         guard new != status else { return }
@@ -119,7 +129,26 @@ final class CalendarService {
         revision += 1
     }
 
+    // MARK: Testmodus
+
+    private func testCalendar(_ id: String) -> AgendaCalendar {
+        calendars.first { $0.id == id } ?? TestData.calendars[0]
+    }
+
+    private func testEvent(_ edit: EventEdit) -> AgendaEvent {
+        TestData.event(title: edit.title, start: edit.start, end: edit.end, allDay: edit.isAllDay,
+                       place: edit.location.isEmpty ? nil : edit.location, calendar: testCalendar(edit.calendarID),
+                       notes: edit.notes.isEmpty ? nil : edit.notes)
+    }
+
+    private func testReplace(_ event: AgendaEvent, with new: AgendaEvent?) {
+        testEvents.removeAll { $0.eventIdentifier == event.eventIdentifier }
+        if let new { testEvents.append(new) }
+        revision += 1
+    }
+
     private func reloadCalendars() {
+        if TestMode.isOn { calendars = TestData.calendars; return }
         guard hasAccess else { calendars = []; return }
         calendars = store.calendars(for: .event)
             .map { AgendaCalendar(id: $0.calendarIdentifier, title: $0.title,
@@ -174,6 +203,11 @@ final class CalendarService {
     }
 
     private func fetchEvents(from start: Date, to end: Date, hiddenCalendarIDs: Set<String>) -> [AgendaEvent] {
+        if TestMode.isOn {
+            return testEvents
+                .filter { $0.start < end && $0.end > start && !hiddenCalendarIDs.contains($0.calendarID) }
+                .sorted { $0.start < $1.start }
+        }
         let visible = store.calendars(for: .event).filter { !hiddenCalendarIDs.contains($0.calendarIdentifier) }
         guard !visible.isEmpty else { return [] }
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: visible)
@@ -214,6 +248,12 @@ final class CalendarService {
     }
 
     func createEvent(title: String, start: Date, end: Date, calendarID: String) throws {
+        if TestMode.isOn {
+            testEvents.append(TestData.event(title: title, start: start, end: end, place: nil,
+                                             calendar: testCalendar(calendarID)))
+            revision += 1
+            return
+        }
         guard let calendar = store.calendar(withIdentifier: calendarID) else {
             throw CalendarError.calendarNotFound
         }
@@ -231,6 +271,12 @@ final class CalendarService {
     /// dit voorkomen verhuist of ook alle volgende. EventKit weigert dit soms (andere account, uitnodiging van
     /// iemand anders); die fout komt ongewijzigd terug, en niet-opgeslagen wijzigingen worden weggegooid.
     func moveEvent(_ event: AgendaEvent, toCalendarID: String, thisAndFuture: Bool) throws {
+        if TestMode.isOn {
+            testReplace(event, with: TestData.event(title: event.title, start: event.start, end: event.end,
+                                                    allDay: event.isAllDay, place: event.location,
+                                                    calendar: testCalendar(toCalendarID), notes: event.notes))
+            return
+        }
         guard let target = store.calendar(withIdentifier: toCalendarID) else { throw CalendarError.calendarNotFound }
         guard target.allowsContentModifications else { throw CalendarError.targetReadOnly }
         guard let ek = ekEvent(for: event) else { throw CalendarError.eventNotFound }
@@ -256,6 +302,12 @@ final class CalendarService {
     /// `thisAndFuture` of alleen dit voorkomen verschuift of ook alle volgende.
     func reschedule(_ event: AgendaEvent, start: Date, end: Date, thisAndFuture: Bool) throws {
         guard end > start else { throw CalendarError.invalidRange }
+        if TestMode.isOn {
+            testReplace(event, with: TestData.event(title: event.title, start: start, end: end, allDay: event.isAllDay,
+                                                    place: event.location, calendar: testCalendar(event.calendarID),
+                                                    notes: event.notes))
+            return
+        }
         guard let ek = ekEvent(for: event) else { throw CalendarError.eventNotFound }
         guard ek.calendar.allowsContentModifications else { throw CalendarError.eventReadOnly }
         let oldStart: Date = ek.startDate
@@ -337,6 +389,11 @@ final class CalendarService {
 
     /// De bewerkbare velden van een afspraak, zoals ze nu in EventKit staan.
     func editableEvent(for event: AgendaEvent) -> EventEdit? {
+        if TestMode.isOn {
+            return EventEdit(title: event.title, location: event.location ?? "", urlText: "", isAllDay: event.isAllDay,
+                             start: event.start, end: event.end, calendarID: event.calendarID, repeatOption: .none,
+                             alert: .none, availability: .busy, notes: event.notes ?? "", canModify: true)
+        }
         guard let ek = ekEvent(for: event) else { return nil }
         let rules = ek.recurrenceRules ?? []
         let repeatOption: EventRepeat
@@ -380,6 +437,10 @@ final class CalendarService {
     }
 
     func saveEvent(_ event: AgendaEvent, edit: EventEdit, original: EventEdit, thisAndFuture: Bool) throws {
+        if TestMode.isOn {
+            testReplace(event, with: testEvent(edit))
+            return
+        }
         guard let ek = ekEvent(for: event) else { throw CalendarError.eventNotFound }
         guard ek.calendar.allowsContentModifications else { throw CalendarError.eventReadOnly }
         let undoable = !thisAndFuture && original.repeatOption == .none && edit.repeatOption == .none
@@ -420,6 +481,11 @@ final class CalendarService {
 
     /// Maakt een nieuwe afspraak met alle velden van het bewerkformulier.
     func createEvent(edit: EventEdit) throws {
+        if TestMode.isOn {
+            testEvents.append(testEvent(edit))
+            revision += 1
+            return
+        }
         let identifier = try insert(edit: edit)
         recordCreated("Afspraak maken", identifier: identifier)
     }
@@ -495,6 +561,10 @@ final class CalendarService {
     }
 
     func deleteEvent(_ event: AgendaEvent, thisAndFuture: Bool) throws {
+        if TestMode.isOn {
+            testReplace(event, with: nil)
+            return
+        }
         guard let ek = ekEvent(for: event) else { throw CalendarError.eventNotFound }
         guard ek.calendar.allowsContentModifications else { throw CalendarError.eventReadOnly }
         // Voor ⌘Z: de velden van een losse afspraak (deelnemers kunnen niet terug).

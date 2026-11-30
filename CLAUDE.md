@@ -18,3 +18,75 @@ Lees eerst `OVERDRACHT.md`: werkwijze, testregels voor echte gegevens, wat nog g
   eindigt in archiveren en de volgende mail.
 - Na elke wijziging: CI moet groen zijn (WerkbankCore-tests, macOS- en iOS-build). Bijwerken op de Mac:
   `./Scripts/update-and-run.sh`.
+
+## Algemeen
+
+- Praat Nederlands met de eigenaar, kort en zonder mooier te maken dan het is. UI-teksten, commitberichten,
+  OVERDRACHT.md en commentaar in de code ook in het Nederlands.
+- De repo is openbaar: geen adressen, klantgegevens, mailadressen, toestel-id's of sleutels in code, commits of
+  documenten. Ontwerpen en testgegevens gebruiken verzonnen namen (`voorbeeld.nl`).
+- Testregels voor echte gegevens (zie ook OVERDRACHT.md): niets versturen, archiveren, verplaatsen of weggooien in
+  echte mailboxen; geen afspraken maken, wijzigen of verplaatsen in echte agenda's; geen kaarten afvinken of
+  verwijderen. Test daarom in de simulator met de testmodus (hieronder), nooit met handelingen op de echte telefoon.
+- Geen GPL-code; letters alleen met de OFL. Gedownloade bestanden zijn onbetrouwbaar.
+- Werk na elke wijziging `OVERDRACHT.md` bij (genummerde punten onderaan de lijst), met "niet op een toestel gezien"
+  tot het gezien is.
+- Rechtsboven in de iPhone-app staat klein het commit en de bouwtijd (`PhBuildStamp`): daaraan zie je welke build
+  er draait.
+
+## Bouwen, draaien en testen (sessie op de Mac)
+
+Het project komt uit `project.yml` (XcodeGen). Na een wijziging in `project.yml`, of na nieuwe of verwijderde
+bestanden: `xcodegen generate` (of `./xcodegen/bin/xcodegen generate`). `Werkbank.xcodeproj` staat niet in git.
+Bundle-id, team en Google-client-id staan in `Config/Local.xcconfig` (niet in git).
+
+Schemes: `Werkbank-iOS` (de iPhone-app, op het beginscherm "Zwoeg Bank", met de widgets), `Werkbank-macOS`.
+
+**Testmodus.** Start de app altijd met het argument `-memoryStore` als je er zelf mee werkt (`TestMode`,
+`Shared/Services/TestMode.swift`):
+- de database staat alleen in het geheugen, met verzonnen kaarten, uren en klanten (geen iCloud);
+- de agenda is verzonnen en staat in het geheugen (geen EventKit);
+- op de iPhone is Gmail verzonnen: vier mailboxen (gh, support, notify, info @voorbeeld.nl) in het geheugen
+  (`TestGmail`); niets gaat naar Google, ook archiveren, versturen en verplaatsen niet;
+- voorkeuren gaan niet naar iCloud Drive;
+- op de Mac heeft de testmodus geen Gmail (geen mailboxen): mail test je op de iPhone-simulator.
+
+**iPhone-simulator.** Bouwen (een vaste simulator, bijvoorbeeld een iPhone Pro; andere simulators met rust laten):
+
+```
+xcodebuild -project Werkbank.xcodeproj -scheme Werkbank-iOS \
+  -destination 'platform=iOS Simulator,name=<simulator>' -derivedDataPath build-sim build -quiet
+```
+
+De app staat dan in `build-sim/Build/Products/Debug-iphonesimulator/Werkbank.app`. Installeren, starten (met
+`-memoryStore`), kijken, tikken en vegen gaat met de simulatortool van de Claude-app; anders met
+`xcrun simctl install booted <app>` en `xcrun simctl launch booted <bundle-id> -memoryStore`, en een screenshot met
+`xcrun simctl io booted screenshot <bestand>.png`. Thema's (Limoen, Blauw, Donker) staan in Voorkeuren › Weergave.
+
+**iPhone van de eigenaar.** Alleen om de eigenaar zelf te laten proberen; daar draait de app met echte gegevens, dus
+zelf geen handelingen uitvoeren. Het id van de telefoon: `xcrun devicectl list devices`.
+
+```
+xcodebuild -project Werkbank.xcodeproj -scheme Werkbank-iOS -destination id=<toestel-id> \
+  -derivedDataPath build-device build -quiet -allowProvisioningUpdates
+xcrun devicectl device install app --device <toestel-id> build-device/Build/Products/Debug-iphoneos/Werkbank.app
+```
+
+**Mac-app.** `./Scripts/update-and-run.sh` haalt op (`git pull`), genereert, bouwt (Debug) en start Werkbank. Zonder
+ophalen: `xcodebuild -project Werkbank.xcodeproj -scheme Werkbank-macOS -configuration Debug -derivedDataPath
+DerivedData build`, daarna `open DerivedData/Build/Products/Debug/Werkbank.app --args -memoryStore` om te testen.
+
+**Tests.** `swift test` in `WerkbankCore/` (de logica: mail, ICS, facturering, enzovoort). De app-schemes hebben
+geen testtarget.
+
+**CI.** Elke push naar `main` bouwt op GitHub Actions de iOS- en macOS-app en draait de WerkbankCore-tests; die moeten
+groen zijn. Lokaal bouwen en testen gaat voor: push pas als het lokaal bouwt.
+
+## iPhone (Zwoeg Bank)
+
+- Stijl Etiket: kleuren en onderdelen uit `Ph` (`iOS/Phone/PhoneStyle.swift`), niet `ThingsColor`. Tekst en iconen
+  `Ph.ink`/`ink2`/`ink3`; zwart dat zwart blijft (balkjes onder knoppen, inktranden) `Ph.bar`; tekst op het accent
+  `Ph.onAccent`; schaduwen `Ph.shade`; papier van een scherm `.phScreen()` (in Donker met korrel).
+- Ontwerpen staan op het Claude Design-canvas "Werkbank iOS"; bouw na akkoord van de eigenaar op een ontwerp.
+- Klapanimaties: wisselen van onderdeel klapt het scherm weg (`PhFold`, een SwiftUI-laag in `RootView`); iets nieuws
+  maken opent met `phFlipCover` en sluit met `phClose` (niet `dismiss`).

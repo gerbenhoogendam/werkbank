@@ -17,7 +17,9 @@ final class PhoneGmail {
     /// Dezelfde sleutel als op de Mac: de korte namen van de mailboxen ("SUPPORT").
     static let displayNamesKey = "gmail.displayNames"
 
-    private(set) var accounts: [String] = UserDefaults.standard.stringArray(forKey: PhoneGmail.accountsKey) ?? []
+    /// In de testmodus (`-memoryStore`) de verzonnen mailboxen van `TestGmail`.
+    private(set) var accounts: [String] = TestMode.isOn ? TestGmail.accounts
+        : UserDefaults.standard.stringArray(forKey: PhoneGmail.accountsKey) ?? []
     private(set) var inbox: [String: [GmailMailItem]] = [:]
     private(set) var loading: Set<String> = []
     private(set) var lastRefresh: Date?
@@ -64,6 +66,7 @@ final class PhoneGmail {
     // MARK: Inloggen
 
     func signIn() async {
+        guard !TestMode.isOn else { return }
         guard isConfigured, let redirectURI = GoogleOAuth.redirectURI(forClientID: Self.clientID),
               let scheme = GoogleOAuth.redirectScheme(forClientID: Self.clientID) else {
             lastError = "Gmail is op dit toestel niet ingesteld (geen client-id)."
@@ -179,6 +182,10 @@ final class PhoneGmail {
 
     private func api(_ path: String, query: [URLQueryItem] = [], method: String = "GET", body: Data? = nil,
                      account: String, isRetry: Bool = false, attempt: Int = 0) async throws -> Data {
+        // Testmodus: nooit naar Google; alles gaat naar de verzonnen Gmail in het geheugen.
+        if TestMode.isOn {
+            return TestGmail.shared.respond(path, query: query, method: method, body: body, account: account)
+        }
         let token = try await accessToken(account)
         var components = URLComponents(string: "https://gmail.googleapis.com/gmail/v1/users/me/\(path)")!
         if !query.isEmpty { components.queryItems = query }
@@ -591,7 +598,9 @@ final class PhoneStars {
     static let shared = PhoneStars()
     static let key = "mailColumns.starred"
 
-    private(set) var threads: Set<String> = Set(UserDefaults.standard.stringArray(forKey: PhoneStars.key) ?? [])
+    /// In de testmodus twee verzonnen mails met ster (`TestGmail`).
+    private(set) var threads: Set<String> = TestMode.isOn ? TestGmail.starredThreads
+        : Set(UserDefaults.standard.stringArray(forKey: PhoneStars.key) ?? [])
 
     func contains(_ threadID: String) -> Bool { threads.contains(threadID) }
 
@@ -609,6 +618,7 @@ final class PhoneStars {
 
     /// Na het overnemen van iCloud.
     func reload() {
+        guard !TestMode.isOn else { return }
         threads = Set(UserDefaults.standard.stringArray(forKey: Self.key) ?? [])
     }
 

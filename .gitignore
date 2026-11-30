@@ -12,3 +12,6 @@ xcodegen.zip
 
 # Klantenlijsten en andere exports: klantgegevens horen niet in deze openbare repo.
 *.csv
+build-sim/
+build-device/
+build/
