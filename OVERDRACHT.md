@@ -906,6 +906,17 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     al (punt 37). iPhone: nog geen meldingen van mail; dat vraagt een server (Gmail-push naar Apple) of
     achtergrond-ophalen dat iOS zelf plant, besluit van de eigenaar: later. Op de Mac gezien: de keuzes in Voorkeuren.
     Niet gezien: of een echte melding het gekozen geluid speelt en of het stergeluid klinkt.
+91. **Mac: eigen geluiden en Voorkeuren › Meldingen** (30 nov, op verzoek; vervangt de geluidskeuze van punt 90).
+    Zelf gesynthetiseerde geluiden in `macOS/Sounds` (geen licentie nodig): Echo, Lampje, Tik, Octaaf, Kwart, Bubbel
+    en Hout om te kiezen, Druppel na verplaatsen naar een andere mailbox (`moveThread`/`moveThreads`, aan of uit) en
+    Rimpel na versturen (`GmailSession.send`, ook uitgesteld versturen; altijd). Nieuw tabblad Meldingen
+    (`macOS/MailSounds.swift`): per mailbox meldingen aan of uit met een eigen geluid (standaard Kwart), het geluid bij
+    een gesprek met ster (standaard Lampje) en de schakelaar voor Druppel; overal een afspeelknopje, en kiezen laat
+    het geluid horen (een menu van macOS kan geen knopje per keuze hebben). De meldingen zijn weg uit het tabblad Mail.
+    Voorkeuren is breder (680) zodat de negen tabs passen. Een melding vindt het geluid in de app
+    (`UNNotificationSound(named:)` met `.wav`); de kopie naar Library/Sounds van punt 90 is weg. Op de Mac gezien: het
+    tabblad en de tabs. Niet gezien of gehoord: een echte melding met het gekozen geluid, Druppel na verplaatsen en
+    Rimpel na versturen (verplaatsen en versturen zijn niet getest: echte mail).
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

@@ -861,6 +861,7 @@ final class GmailSession {
                 Task { await MailColumnsStore.shared.reload(target) }
             }
             appState.announce("Verplaatst naar \(displayName(target))")
+            MailSounds.playMoved()
             UndoCenter.shared.record("Mail verplaatsen", undo: { [weak self] in
                 Task { await self?.undoMoves([move]) }
             })
@@ -887,6 +888,7 @@ final class GmailSession {
             busyMessageIDs.remove(thread.messageID)
         }
         guard !moves.isEmpty else { return [] }
+        MailSounds.playMoved()
         if isCombined || activeAccount == target { await reload() }
         UndoCenter.shared.record(moves.count == 1 ? "Mail verplaatsen" : "\(moves.count) mails verplaatsen", undo: { [weak self] in
             Task { await self?.undoMoves(moves) }
@@ -1070,6 +1072,7 @@ final class GmailSession {
         if let threadID { json["threadId"] = threadID }
         let body = try JSONSerialization.data(withJSONObject: json)
         let response = try await api("messages/send", method: "POST", body: body, account: account)
+        MailSounds.play(MailSounds.sent)
         let sent = (try? JSONSerialization.jsonObject(with: response)) as? [String: Any]
         let thread = sent?["threadId"] as? String ?? threadID
         if let thread { note(account: account, forMessageID: thread) }

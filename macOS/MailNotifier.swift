@@ -2,7 +2,7 @@ import AppKit
 import UserNotifications
 import WerkbankCore
 
-/// Meldingen van nieuwe mail: een melding van macOS per nieuwe mail en het aantal ongelezen mails op het Dock-icoon.
+/// Meldingen van nieuwe mail (Voorkeuren › Meldingen): een melding van macOS per nieuwe mail en het aantal ongelezen mails op het Dock-icoon.
 /// Op de melding van één mail staat één knop: Archiveer (op de achtergrond, Werkbank komt niet naar voren), zodat die
 /// met één klik werkt (bij twee knoppen zet macOS ze onder "Opties"). Beantwoorden: op de melding klikken opent de mail.
 /// Alleen voor de mailboxen die in Voorkeuren › Mail zijn aangezet, en niet voor nieuwsbrieven en meldingen (wat de
@@ -14,15 +14,6 @@ final class MailNotifier {
 
     /// De mailboxen met meldingen (Voorkeuren › Mail); gaat mee naar je andere Macs.
     static let accountsKey = "mail.notifyAccounts"
-    /// Het geluid bij nieuwe mail en bij een gesprek met ster (Voorkeuren › Mail); gaat mee naar je andere Macs.
-    static let soundKey = "mail.notifySound"
-    static let starSoundKey = "mail.notifyStarSound"
-    /// Keuzes naast de geluiden van macOS: het meldingsgeluid van macOS, of stil.
-    static let defaultSound = ""
-    static let noSound = "-"
-    /// De geluiden van macOS (`/System/Library/Sounds`).
-    static let sounds = ["Basso", "Blow", "Bottle", "Frog", "Funk", "Glass", "Hero", "Morse", "Ping", "Pop", "Purr",
-                         "Sosumi", "Submarine", "Tink"]
     private static let interval: Duration = .seconds(60)
     /// Komen er meer nieuwe mails tegelijk binnen dan dit (na de slaapstand), dan één melding met het aantal.
     private static let burstLimit = 4
@@ -55,36 +46,6 @@ final class MailNotifier {
         let all = GmailSession.shared.accounts
         if let stored = UserDefaults.standard.stringArray(forKey: accountsKey) { return all.filter(stored.contains) }
         return MailClientSettings.preferred
-    }
-
-    /// Het gekozen geluid; voor de ster standaard Glass, zodat die anders klinkt dan gewone mail.
-    static func sound(star: Bool) -> String {
-        UserDefaults.standard.string(forKey: star ? starSoundKey : soundKey) ?? (star ? "Glass" : defaultSound)
-    }
-
-    /// Kiezen laat het geluid meteen horen.
-    static func setSound(_ name: String, star: Bool) {
-        UserDefaults.standard.set(name, forKey: star ? starSoundKey : soundKey)
-        if sounds.contains(name) { NSSound(named: name)?.play() }
-    }
-
-    /// Een melding speelt alleen een geluid uit de app of uit Library/Sounds van de app; daarom komt het gekozen geluid
-    /// van macOS daar als kopie te staan.
-    private static func notificationSound(star: Bool) -> UNNotificationSound? {
-        let name = sound(star: star)
-        if name == noSound { return nil }
-        guard sounds.contains(name) else { return .default }
-        let file = "Werkbank-\(name).aiff"
-        let fm = FileManager.default
-        guard let folder = fm.urls(for: .libraryDirectory, in: .userDomainMask).first?.appending(path: "Sounds")
-        else { return .default }
-        let target = folder.appending(path: file)
-        if !fm.fileExists(atPath: target.path) {
-            try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
-            guard (try? fm.copyItem(at: URL(filePath: "/System/Library/Sounds/\(name).aiff"), to: target)) != nil
-            else { return .default }
-        }
-        return UNNotificationSound(named: UNNotificationSoundName(file))
     }
 
     static func set(_ account: String, notifies: Bool) {
@@ -251,7 +212,8 @@ final class MailNotifier {
             let content = UNMutableNotificationContent()
             content.title = summary.title
             content.body = summary.body
-            content.sound = Self.notificationSound(star: fresh.contains(where: MailColumnsStore.shared.isStarred))
+            content.sound = MailSounds.notification(starred: fresh.contains(where: MailColumnsStore.shared.isStarred),
+                                                    account: account)
             content.threadIdentifier = account
             content.userInfo = ["account": account, "messageID": newest.id, "threadID": newest.threadID]
             center.add(UNNotificationRequest(identifier: "mail-samen:" + newest.id, content: content, trigger: nil))
@@ -263,7 +225,7 @@ final class MailNotifier {
             content.title = text.title
             content.subtitle = text.subtitle
             content.body = text.body
-            content.sound = Self.notificationSound(star: MailColumnsStore.shared.isStarred(item))
+            content.sound = MailSounds.notification(starred: MailColumnsStore.shared.isStarred(item), account: account)
             content.threadIdentifier = account
             content.categoryIdentifier = Self.category
             content.userInfo = ["account": account, "messageID": item.id, "threadID": item.threadID,

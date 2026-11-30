@@ -12,15 +12,10 @@ struct SignaturePreferences: View {
     @State private var html = ""
     /// Afzendernamen per mailbox ("" is die voor alle mailboxen); meteen bewaard bij het typen.
     @State private var senderNames: [String: String] = [:]
-    /// De mailboxen die een melding geven bij nieuwe mail.
-    @State private var notifyAccounts: Set<String> = []
-    @State private var notificationsDenied = false
     @State private var logo: Data?
     @State private var preview = ""
     @State private var disconnecting: String?
     @AppStorage(MailSettings.newestAtBottomKey) private var newestAtBottom = true
-    @AppStorage(MailNotifier.soundKey) private var sound = MailNotifier.defaultSound
-    @AppStorage(MailNotifier.starSoundKey) private var starSound = "Glass"
 
     var body: some View {
         Form {
@@ -49,24 +44,6 @@ struct SignaturePreferences: View {
                                 .textFieldStyle(.roundedBorder)
                                 .frame(maxWidth: 280)
                         }
-                        // Een melding van macOS bij nieuwe mail in deze mailbox (geen nieuwsbrieven en meldingen), en
-                        // meetellen op het Dock-icoon.
-                        LabeledContent("Meldingen") {
-                            Toggle("", isOn: Binding(
-                                get: { notifyAccounts.contains(email) },
-                                set: { on in
-                                    if on { notifyAccounts.insert(email) } else { notifyAccounts.remove(email) }
-                                    MailNotifier.set(email, notifies: on)
-                                }))
-                                .labelsHidden()
-                                .toggleStyle(.switch)
-                                .controlSize(.small)
-                        }
-                    }
-                }
-                if notificationsDenied, !notifyAccounts.isEmpty {
-                    LabeledContent("Meldingen staan uit in Systeeminstellingen") {
-                        Button("Openen") { MailNotifier.openSystemSettings() }
                     }
                 }
                 HStack {
@@ -79,11 +56,6 @@ struct SignaturePreferences: View {
                 }
             } header: {
                 Text("Mailboxen")
-            }
-
-            Section("Meldingen") {
-                soundPicker("Geluid", selection: $sound, star: false)
-                soundPicker("Geluid bij ster", selection: $starSound, star: true)
             }
 
             Section("Gesprekken") {
@@ -160,20 +132,7 @@ struct SignaturePreferences: View {
     private func load() {
         html = MailSignatures.ownHTML(key)
         senderNames = MailSignatures.senderNames()
-        notifyAccounts = Set(MailNotifier.accounts)
-        Task { notificationsDenied = await MailNotifier.isDenied() }
         logo = MailSignatures.ownLogo(key) ?? MailSignatures.ownLogo(MailSignatures.defaultKey)
-    }
-
-    /// Kiezen laat het geluid meteen horen (`MailNotifier.setSound`).
-    private func soundPicker(_ title: String, selection: Binding<String>, star: Bool) -> some View {
-        Picker(title, selection: Binding(get: { selection.wrappedValue },
-                                         set: { MailNotifier.setSound($0, star: star) })) {
-            Text("Standaard").tag(MailNotifier.defaultSound)
-            Text("Geen").tag(MailNotifier.noSound)
-            Divider()
-            ForEach(MailNotifier.sounds, id: \.self) { Text($0).tag($0) }
-        }
     }
 
     private func senderBinding(_ key: String) -> Binding<String> {

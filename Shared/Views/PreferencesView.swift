@@ -6,7 +6,7 @@ import AppKit
 import KeyboardShortcuts
 #endif
 
-/// Voorkeuren met tabs: (Agenda's), Weergave, Thema, Kolommen, (Mail, Claude), Verbeteringen en Overig.
+/// Voorkeuren met tabs: (Agenda's), Weergave, Thema, Kolommen, (Mail, Meldingen, Claude), Verbeteringen en Overig.
 /// macOS: eigen venster (⌘,). iOS: als blad vanuit het tandwiel, zonder agenda.
 struct PreferencesView: View {
     var body: some View {
@@ -24,6 +24,8 @@ struct PreferencesView: View {
             #if os(macOS)
             SignaturePreferences()
                 .tabItem { Label("Mail", systemImage: "envelope") }
+            NotificationPreferences()
+                .tabItem { Label("Meldingen", systemImage: "bell") }
             ClaudePreferences()
                 .tabItem { Label("Claude", systemImage: "sparkles") }
             #endif
@@ -33,7 +35,7 @@ struct PreferencesView: View {
                 .tabItem { Label("Overig", systemImage: "gearshape") }
         }
         #if os(macOS)
-        .frame(width: 560, height: 500)
+        .frame(width: 680, height: 500)
         #endif
     }
 }
