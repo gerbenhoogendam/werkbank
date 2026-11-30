@@ -54,9 +54,9 @@ enum MailModeKeys {
     static let buttons: [MailModeAction] = [.archive, .reply, .task, .time, .plan, .follow, .claude, .unread]
 
     /// Combinaties die van macOS of de app zelf zijn (kopiëren, plakken, ongedaan maken, zoeken, ⌘1 werkbank,
-    /// ⌘2 mail, ⌘N nieuwe mail …).
+    /// ⌘2 mail, ⌘N nieuwe mail, ⌘O mail loshalen …).
     static let reserved: Set<String> = ["⌘C", "⌘V", "⌘X", "⌘A", "⌘Z", "⇧⌘Z", "⌘Q", "⌘W", "⌘H", "⌘M", "⌘,", "⌘F", "⌘⇥",
-                                        "⌘1", "⌘2", "⌘N", "⌃⌘L", "⇧⌘O"]
+                                        "⌘1", "⌘2", "⌘N", "⌃⌘L", "⇧⌘O", "⌘O"]
 
     /// De toets van een handeling: je eigen keuze, anders de standaard.
     static func key(for action: MailModeAction) -> String {

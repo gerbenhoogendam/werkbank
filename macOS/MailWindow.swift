@@ -50,6 +50,8 @@ struct MailWindowView: View {
     let ref: MailRef
     /// In de mailmodus: alleen het gesprek (kop en knoppen staan in de mailmodus zelf).
     var embedded = false
+    /// In een eigen venster (⌘O vanuit een paneel of de mailmodus).
+    var detached = false
     /// De mailmodus vraagt om een antwoord (toets R of het Claude-concept).
     var trigger: MailReplyTrigger?
     /// Mailmodus: na versturen wordt het gesprek gearchiveerd en opent de volgende mail.
@@ -61,6 +63,8 @@ struct MailWindowView: View {
 
     @Environment(\.modelContext) private var context
     @Environment(AppState.self) private var appState
+    @Environment(\.openWindow) private var openWindow
+    @Environment(\.dismiss) private var closeWindow
     @Query(sort: \ColumnRecord.sortOrder) private var columnRecords: [ColumnRecord]
     @AppStorage(MailSettings.newestAtBottomKey) private var newestAtBottom = true
 
@@ -85,10 +89,11 @@ struct MailWindowView: View {
     /// onder het gesprek, zodat het laatste stuk er niet achter verdwijnt.
     @State private var footerHeight: CGFloat = 0
 
-    init(ref: MailRef, embedded: Bool = false, trigger: MailReplyTrigger? = nil, opensDraft: Bool = false,
+    init(ref: MailRef, embedded: Bool = false, detached: Bool = false, trigger: MailReplyTrigger? = nil, opensDraft: Bool = false,
          onReplySent: (() -> Void)? = nil, onDraftDiscarded: (() -> Void)? = nil) {
         self.ref = ref
         self.embedded = embedded
+        self.detached = detached
         self.trigger = trigger
         self.opensDraft = opensDraft
         self.onReplySent = onReplySent
@@ -109,6 +114,15 @@ struct MailWindowView: View {
             conversation
         }
         .background(ThingsColor.backgroundContent)
+        .background {
+            // ⌘O: deze mail los in een eigen venster (bijvoorbeeld op een ander scherm).
+            if !detached {
+                Button("") { detach() }
+                    .keyboardShortcut("o", modifiers: .command)
+                    .opacity(0)
+                    .accessibilityHidden(true)
+            }
+        }
         .task(id: ref.messageID) { await start() }
         // Mailmodus: een antwoord met tekst melden (dan archiveert een handeling het gesprek niet) en bewaren als deze
         // weergave weggaat, zodat het er weer staat als je terugkomt.
@@ -132,7 +146,17 @@ struct MailWindowView: View {
         }
     }
 
-    private func dismiss() { PanelStore.shared.closeMail(messageID: ref.messageID) }
+    private func dismiss() {
+        if detached { closeWindow() } else { PanelStore.shared.closeMail(messageID: ref.messageID) }
+    }
+
+    /// Het paneel gaat dicht en de mail komt in een eigen venster; in de mailmodus blijft hij ook daar staan.
+    private func detach() {
+        var loose = ref
+        loose.analyze = false
+        openWindow(value: loose)
+        if !embedded { dismiss() }
+    }
 
     private func markEngaged() { PanelStore.shared.markEngaged(PanelKind.mail(ref).id) }
 

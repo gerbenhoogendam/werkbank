@@ -146,6 +146,16 @@ struct WerkbankApp: App {
         }
         .menuBarExtraStyle(.window)
 
+        // Losgehaalde mails (⌘O in een mailpaneel of de mailmodus).
+        WindowGroup("Mail", id: "mail", for: MailRef.self) { $ref in
+            if let ref {
+                MailWindowView(ref: ref, detached: true)
+                    .environment(appState)
+                    .modelContainer(Persistence.container)
+            }
+        }
+        .defaultSize(width: 760, height: 860)
+
         // Losgehaalde opstelvensters (bijvoorbeeld op een ander scherm).
         WindowGroup("Mail", id: "compose", for: DetachedCompose.self) { $value in
             if let value {

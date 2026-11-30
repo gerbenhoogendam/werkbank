@@ -873,6 +873,13 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
 87. **iPhone Agenda: grotere dagenrij** (30 nov, op verzoek). `AgendaDayStrip`: dagnaam boven het cijfer in plaats van
     ernaast, dagnaam 10 pt (was 9), cijfer 26 (was 19), rij 50 pt hoog (was 32). In de simulator gezien (werkweek en
     dag); niet op een toestel gezien, ook niet liggend.
+88. **Mac: ⌘O zet een geopende mail in een eigen venster** (30 nov, melding: ⌘O deed niets). Oorzaak: ⌘O was voor
+    een gelezen mail nooit gekoppeld (alleen ⇧⌘O voor het opstelblok), en het losse mailvenster bestond niet meer
+    sinds mail op 21 okt panelen werd. Nu: `WindowGroup("Mail", id: "mail", for: MailRef.self)` terug, en een
+    verborgen knop met ⌘O in `MailWindowView` (`detach()`, zoals ⌘R daar). Vanuit een paneel gaat het paneel dicht;
+    in de mailmodus blijft de mail ook daar staan. Gearchiveerd in het losse venster: het venster sluit. ⌘O is
+    gereserveerd in `MailModeKeys.reserved`. Staan er twee mailpanelen open, dan kiest SwiftUI zelf welke ⌘O krijgt.
+    Gebouwd; niet in de app gezien, niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele
