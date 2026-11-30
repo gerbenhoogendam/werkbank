@@ -875,11 +875,14 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     dag); niet op een toestel gezien, ook niet liggend.
 88. **Mac: ⌘O zet een geopende mail in een eigen venster** (30 nov, melding: ⌘O deed niets). Oorzaak: ⌘O was voor
     een gelezen mail nooit gekoppeld (alleen ⇧⌘O voor het opstelblok), en het losse mailvenster bestond niet meer
-    sinds mail op 21 okt panelen werd. Nu: `WindowGroup("Mail", id: "mail", for: MailRef.self)` terug, en een
-    verborgen knop met ⌘O in `MailWindowView` (`detach()`, zoals ⌘R daar). Vanuit een paneel gaat het paneel dicht;
-    in de mailmodus blijft de mail ook daar staan. Gearchiveerd in het losse venster: het venster sluit. ⌘O is
-    gereserveerd in `MailModeKeys.reserved`. Staan er twee mailpanelen open, dan kiest SwiftUI zelf welke ⌘O krijgt.
-    Gebouwd; niet in de app gezien, niet op een toestel gezien.
+    sinds mail op 21 okt panelen werd. Nu: `WindowGroup("Mail", id: "mail", for: MailRef.self)` terug, en ⌘O als
+    menu-item "Mail in eigen venster" in Archief (`MailFileCommands`, samen met ⌘N "Nieuwe mail"). Eerst geprobeerd:
+    een verborgen knop met ⌘O in `MailWindowView` (zoals ⌘R daar); die kreeg de toets niet. Een tweede menugroep
+    `after: .newItem` verscheen niet in het menu, omdat `.newItem` al vervangen wordt; daarom één groep. ⌘O pakt in
+    de mailmodus de gekozen mail (die blijft daar ook staan), anders het laatst geopende mailpaneel (dat gaat dicht);
+    alleen als het hoofdvenster voor is. Gearchiveerd in het losse venster: het venster sluit. ⌘O is gereserveerd in
+    `MailModeKeys.reserved`. Op de Mac gezien (30 nov, door Claude): vanuit een paneel in Mail in kolommen en vanuit
+    de mailmodus opent het losse venster met de goede mail; archiveren in dat venster niet geprobeerd.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

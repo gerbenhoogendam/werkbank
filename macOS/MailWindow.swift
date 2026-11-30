@@ -50,7 +50,7 @@ struct MailWindowView: View {
     let ref: MailRef
     /// In de mailmodus: alleen het gesprek (kop en knoppen staan in de mailmodus zelf).
     var embedded = false
-    /// In een eigen venster (⌘O vanuit een paneel of de mailmodus).
+    /// In een eigen venster (⌘O, `MailFileCommands`).
     var detached = false
     /// De mailmodus vraagt om een antwoord (toets R of het Claude-concept).
     var trigger: MailReplyTrigger?
@@ -63,7 +63,6 @@ struct MailWindowView: View {
 
     @Environment(\.modelContext) private var context
     @Environment(AppState.self) private var appState
-    @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var closeWindow
     @Query(sort: \ColumnRecord.sortOrder) private var columnRecords: [ColumnRecord]
     @AppStorage(MailSettings.newestAtBottomKey) private var newestAtBottom = true
@@ -114,15 +113,6 @@ struct MailWindowView: View {
             conversation
         }
         .background(ThingsColor.backgroundContent)
-        .background {
-            // ⌘O: deze mail los in een eigen venster (bijvoorbeeld op een ander scherm).
-            if !detached {
-                Button("") { detach() }
-                    .keyboardShortcut("o", modifiers: .command)
-                    .opacity(0)
-                    .accessibilityHidden(true)
-            }
-        }
         .task(id: ref.messageID) { await start() }
         // Mailmodus: een antwoord met tekst melden (dan archiveert een handeling het gesprek niet) en bewaren als deze
         // weergave weggaat, zodat het er weer staat als je terugkomt.
@@ -148,14 +138,6 @@ struct MailWindowView: View {
 
     private func dismiss() {
         if detached { closeWindow() } else { PanelStore.shared.closeMail(messageID: ref.messageID) }
-    }
-
-    /// Het paneel gaat dicht en de mail komt in een eigen venster; in de mailmodus blijft hij ook daar staan.
-    private func detach() {
-        var loose = ref
-        loose.analyze = false
-        openWindow(value: loose)
-        if !embedded { dismiss() }
     }
 
     private func markEngaged() { PanelStore.shared.markEngaged(PanelKind.mail(ref).id) }
@@ -1174,5 +1156,43 @@ struct MailWebView: NSViewRepresentable {
                 decisionHandler(.allow)   // alleen het laden van onze eigen HTML
             }
         }
+    }
+}
+
+/// Menu Archief: ⌘N nieuwe mail en ⌘O de geopende mail in een eigen venster. ⌘O is een menu-item, want een sneltoets
+/// op een knop in de mailweergave kwam niet aan. Vanuit een paneel gaat het paneel dicht; in de mailmodus blijft de
+/// mail ook daar staan. Eén groep: een tweede groep naast `.newItem` verscheen niet in het menu.
+struct MailFileCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("Nieuwe mail") { DefaultMailApp.composeNew() }
+                .keyboardShortcut("n", modifiers: .command)
+            Button("Mail in eigen venster") { loosen() }
+                .keyboardShortcut("o", modifiers: .command)
+        }
+    }
+
+    @MainActor
+    private func loosen() {
+        guard let main = DuoWindowFold.shared.mainWindow, NSApp.keyWindow === main else { return }
+        let mailMode = MailModeStore.shared
+        if mailMode.isActive, !mailMode.isReceded {
+            guard let item = mailMode.selected else { return }
+            open(MailRef(message: item.summary))
+        } else if let ref = PanelStore.shared.panels.reversed().lazy.compactMap({ panel -> MailRef? in
+            if case .mail(let ref) = panel { return ref }
+            return nil
+        }).first {
+            open(ref)
+            PanelStore.shared.closeMail(messageID: ref.messageID)
+        }
+    }
+
+    private func open(_ ref: MailRef) {
+        var loose = ref
+        loose.analyze = false
+        openWindow(value: loose)
     }
 }
