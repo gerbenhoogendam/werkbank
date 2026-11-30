@@ -16,8 +16,10 @@ Lees eerst `OVERDRACHT.md`: werkwijze, testregels voor echte gegevens, wat nog g
   er om te bekijken (de kolom in de mailmodus); bouw geen handelingen om mappen heen.
 - Mailmodus (`macOS/MailMode/`): elke handeling heeft een toets (`MailModeAction`, aan te passen in Voorkeuren) en
   eindigt in archiveren en de volgende mail.
-- Na elke wijziging: CI moet groen zijn (WerkbankCore-tests, macOS- en iOS-build). Bijwerken op de Mac:
-  `./Scripts/update-and-run.sh`.
+- Na elke wijziging: CI moet groen zijn (WerkbankCore-tests, macOS- en iOS-build).
+- Draait de sessie op de Mac van de eigenaar en is een wijziging aan de Mac-app gepusht, draai dan zelf
+  `./Scripts/update-and-run.sh` (ophalen, bouwen, Werkbank herstarten), zodat de eigenaar dat niet in Terminal hoeft
+  te doen. Meld het even: een open Werkbank wordt daarbij afgesloten.
 
 ## Algemeen
 
