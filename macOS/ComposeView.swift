@@ -87,7 +87,8 @@ struct ComposeView: View {
     @State private var signatureHeight: CGFloat = 60
     /// De handtekening van de gekozen mailbox, één keer opgebouwd (niet bij elke toetsaanslag).
     @State private var signaturePreview: String?
-    @State private var showCc = false
+    /// Cc staat altijd open; Bcc komt erbij met het knopje.
+    @State private var showCc = true
     @State private var reviewer = MailReviewer()
     @State private var showBcc = false
     /// Terug in de inbox als er na zoveel dagen geen antwoord is (nil: niet opvolgen).
@@ -578,7 +579,8 @@ struct ComposeView: View {
             restore(restored)
             return
         }
-        fromAccount = ref.fromAccount ?? ref.source?.account ?? gmail.activeAccount ?? gmail.accounts.first ?? ""
+        fromAccount = ref.fromAccount ?? ref.source?.account ?? MailSettings.newMailAccount ?? gmail.activeAccount
+            ?? gmail.accounts.first ?? ""
         if attachments.isEmpty { attachments = initialAttachments }
         guard let source = ref.source else {
             if let prefill = ref.prefill {
@@ -587,7 +589,6 @@ struct ComposeView: View {
                 bccText = prefill.bcc
                 subject = prefill.subject
                 if !prefill.body.isEmpty { bodyBinding.wrappedValue = prefill.body }
-                showCc = !prefill.cc.isEmpty
                 showBcc = !prefill.bcc.isEmpty
             }
             if let files = ref.files, !files.isEmpty, attachments.isEmpty { addFiles(files, scoped: true) }
@@ -633,7 +634,6 @@ struct ComposeView: View {
                 ccText = prefill.cc
                 bccText = prefill.bcc
                 if !prefill.subject.isEmpty { subject = prefill.subject }
-                showCc = !prefill.cc.isEmpty
                 showBcc = !prefill.bcc.isEmpty
             }
             if isReply { focus = .body } else { takeFocus(.to) }
@@ -761,7 +761,6 @@ struct ComposeView: View {
         if let rtf = draft.bodyRich { rich.load(rtf: rtf, text: draft.body) }
         attachments = draft.attachments
         useSignature = draft.useSignature
-        showCc = draft.showCc
         showBcc = draft.showBcc
         original = draft.original
         if draft.to.isEmpty { takeFocus(.to) } else { focus = .body }

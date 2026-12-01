@@ -54,6 +54,16 @@ final class MailSelection {
 enum MailSettings {
     /// `true`: in een gesprek staat de nieuwste mail onderaan (met het antwoord eronder).
     static let newestAtBottomKey = "mail.newestAtBottom"
+    /// Vanuit welke mailbox een nieuwe mail gaat, waar je ook zit (Voorkeuren › Mail); gaat mee naar je andere Macs.
+    static let newFromKey = "mail.newFrom"
+
+    /// De mailbox voor een nieuwe mail: je keuze, anders die met support@ ervoor (als die er is). Antwoorden en
+    /// doorsturen gaan altijd vanuit de mailbox van het gesprek.
+    @MainActor static var newMailAccount: String? {
+        let accounts = GmailSession.shared.accounts
+        if let chosen = UserDefaults.standard.string(forKey: newFromKey), accounts.contains(chosen) { return chosen }
+        return accounts.first { $0.lowercased().hasPrefix("support@") }
+    }
 }
 
 /// Sneltoetsen voor mail die overal in het hoofdvenster werken.

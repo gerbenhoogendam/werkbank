@@ -16,6 +16,7 @@ struct SignaturePreferences: View {
     @State private var preview = ""
     @State private var disconnecting: String?
     @AppStorage(MailSettings.newestAtBottomKey) private var newestAtBottom = true
+    @AppStorage(MailSettings.newFromKey) private var newFrom = ""
 
     var body: some View {
         Form {
@@ -56,6 +57,13 @@ struct SignaturePreferences: View {
                 }
             } header: {
                 Text("Mailboxen")
+            }
+
+            Section("Nieuwe mail") {
+                Picker("Vanuit", selection: Binding(get: { newFrom.isEmpty ? MailSettings.newMailAccount ?? "" : newFrom },
+                                                    set: { newFrom = $0 })) {
+                    ForEach(gmail.accounts, id: \.self) { Text($0).tag($0) }
+                }
             }
 
             Section("Gesprekken") {

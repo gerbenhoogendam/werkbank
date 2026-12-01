@@ -931,6 +931,14 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
       eigen knoppen met toetsen).
     Op de Mac gezien (door Claude, met echte mail): Over Werkbank, ⌘O via het menu en het knopje vanuit een paneel in
     Mail in kolommen met de mailmodus eronder. Verwijderen niet geprobeerd (echte mail).
+93. **Mac: nieuwe mail standaard vanuit support@, Cc altijd open** (1 dec, op verzoek). Een nieuwe mail gaat, waar
+    je ook zit, vanuit de mailbox in Voorkeuren › Mail › Nieuwe mail › Vanuit (`MailSettings.newFromKey`, gaat mee
+    naar je andere Macs); zolang je niets kiest de mailbox met support@ ervoor (`MailSettings.newMailAccount`). In de
+    mail zelf blijft Van te wijzigen. Antwoorden en doorsturen gaan vanuit de mailbox van het gesprek, een concept
+    vanuit zijn eigen mailbox (ongewijzigd). Cc staat altijd open (`showCc`), Bcc komt erbij met het knopje; een
+    concept onthoudt alleen nog Bcc. De iPhone had al een eigen keuze (Voorkeuren, `phone.mail.newFrom`).
+    Op de Mac gezien (door Claude): een nieuwe mail opent met Van Support, het veld Cc en het knopje Bcc; niets
+    getypt of verstuurd.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele
