@@ -63,6 +63,7 @@ struct MailWindowView: View {
 
     @Environment(\.modelContext) private var context
     @Environment(AppState.self) private var appState
+    @Environment(\.openWindow) private var openWindow
     @Environment(\.dismiss) private var closeWindow
     @Query(sort: \ColumnRecord.sortOrder) private var columnRecords: [ColumnRecord]
     @AppStorage(MailSettings.newestAtBottomKey) private var newestAtBottom = true
@@ -252,6 +253,21 @@ struct MailWindowView: View {
                 .help("Gesprek archiveren (⇧⌘A)")
 
                 Button {
+                    Task {
+                        gmail.note(account: ref.account, forMessageID: ref.threadID)
+                        if await gmail.trashBulk(threadIDs: [ref.threadID]).isEmpty {
+                            appState.showToast("Verwijderen mislukt", seconds: 4)
+                        } else {
+                            appState.announce("Mail in de prullenbak")
+                            dismiss()
+                        }
+                    }
+                } label: {
+                    Label("Verwijderen", systemImage: "trash")
+                }
+                .disabled(isBusy)
+
+                Button {
                     if let newest = model.mails.last, let block = model.analyze(messageID: newest.id) {
                         scrollTarget = "analyse-\(block.id)"
                     }
@@ -293,6 +309,19 @@ struct MailWindowView: View {
                 }
                 Spacer()
                 if model.isLoading { ProgressView().controlSize(.small) }
+                if !detached {
+                    Button {
+                        var loose = ref
+                        loose.analyze = false
+                        openWindow(value: loose)
+                        dismiss()
+                    } label: {
+                        Image(systemName: "macwindow.badge.plus")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("In een eigen venster (⌘O)")
+                    .accessibilityLabel("In eigen venster")
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1174,19 +1203,22 @@ struct MailFileCommands: Commands {
         }
     }
 
+    /// Eerst het laatst geopende mailpaneel: dat ligt bovenop, ook over de mailmodus (Mail in kolommen met ⌘3 laat
+    /// de mailmodus eronder open staan). Anders de gekozen mail in de mailmodus.
     @MainActor
     private func loosen() {
-        guard let main = DuoWindowFold.shared.mainWindow, NSApp.keyWindow === main else { return }
+        // Staat er een ander venster van Werkbank vooraan (een losse mail, Voorkeuren), dan niets.
+        guard let main = DuoWindowFold.shared.mainWindow else { return }
+        if let key = NSApp.keyWindow, key !== main { return }
         let mailMode = MailModeStore.shared
-        if mailMode.isActive, !mailMode.isReceded {
-            guard let item = mailMode.selected else { return }
-            open(MailRef(message: item.summary))
-        } else if let ref = PanelStore.shared.panels.reversed().lazy.compactMap({ panel -> MailRef? in
+        if let ref = PanelStore.shared.panels.reversed().lazy.compactMap({ panel -> MailRef? in
             if case .mail(let ref) = panel { return ref }
             return nil
         }).first {
             open(ref)
             PanelStore.shared.closeMail(messageID: ref.messageID)
+        } else if mailMode.isActive, !mailMode.isReceded, let item = mailMode.selected {
+            open(MailRef(message: item.summary))
         }
     }
 

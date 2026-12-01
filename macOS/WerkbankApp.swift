@@ -107,6 +107,12 @@ struct WerkbankApp: App {
         }
         .defaultSize(width: 1440, height: 900)
         .commands {
+            // Over Werkbank: de versie is het commit en de bouwtijd.
+            CommandGroup(replacing: .appInfo) {
+                Button("Over Werkbank") {
+                    NSApp.orderFrontStandardAboutPanel(options: [.applicationVersion: BuildStamp.text, .version: ""])
+                }
+            }
             CommandGroup(after: .windowSize) {
                 Button("Volledig scherm") { FullScreenSupport.shared.toggle() }
                     .keyboardShortcut("f", modifiers: [.control, .command])

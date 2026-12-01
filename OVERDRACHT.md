@@ -917,6 +917,20 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     (`UNNotificationSound(named:)` met `.wav`); de kopie naar Library/Sounds van punt 90 is weg. Op de Mac gezien: het
     tabblad en de tabs. Niet gezien of gehoord: een echte melding met het gekozen geluid, Druppel na verplaatsen en
     Rimpel na versturen (verplaatsen en versturen zijn niet getest: echte mail).
+92. **Mac: build in Over Werkbank, ⌘O in Mail in kolommen, loshaalknop en Verwijderen** (1 dec, op verzoek).
+    - Over Werkbank toont als versie het commit en de bouwtijd (`BuildStamp`, gedeeld met `PhBuildStamp` op de
+      iPhone; de Mac heeft nu ook de bouwstap "Bouwversie" in `project.yml`). Een `*`: gebouwd met lokale wijzigingen.
+    - ⌘O deed niets na een dubbelklik in Mail in kolommen als je daar vanuit de mailmodus kwam (⌘2 en dan ⌘3): de
+      mailmodus staat dan nog open onder de kolommen, en ⌘O pakte de gekozen mail van de mailmodus in plaats van het
+      paneel. Nu gaat een open mailpaneel voor (`MailFileCommands.loosen`). ⌘O werkt ook als Werkbank niet vooraan
+      staat (via het menu); alleen als een ander venster van Werkbank vooraan staat niet.
+    - Rechts in de knoppenrij van een mailpaneel een knopje "In eigen venster" (`macwindow.badge.plus`, zoals bij
+      het opstelblok); in het losse venster staat het niet.
+    - Knop Verwijderen naast Archiveren (paneel en los venster): het gesprek naar de prullenbak
+      (`GmailSession.trashBulk`, met ⌘Z terug), melding "Mail in de prullenbak". Niet in de mailmodus (die heeft
+      eigen knoppen met toetsen).
+    Op de Mac gezien (door Claude, met echte mail): Over Werkbank, ⌘O via het menu en het knopje vanuit een paneel in
+    Mail in kolommen met de mailmodus eronder. Verwijderen niet geprobeerd (echte mail).
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele
