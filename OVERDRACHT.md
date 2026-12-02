@@ -930,7 +930,10 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
       (`GmailSession.trashBulk`, met ⌘Z terug), melding "Mail in de prullenbak". Niet in de mailmodus (die heeft
       eigen knoppen met toetsen).
     Op de Mac gezien (door Claude, met echte mail): Over Werkbank, ⌘O via het menu en het knopje vanuit een paneel in
-    Mail in kolommen met de mailmodus eronder. Verwijderen niet geprobeerd (echte mail).
+    Mail in kolommen met de mailmodus eronder. Verwijderen niet geprobeerd (echte mail). Op 2 dec meldde de eigenaar
+    dat ⌘O in Mail in kolommen nog niets deed; in een verse build (550b9f8) werkte het wel, als toets en via het menu,
+    ook met Voorkeuren open. De draaiende app was waarschijnlijk een tussenbuild van vóór cc38665 (niet zeker). Door
+    de eigenaar gezien (2 dec): ⌘O werkt.
 93. **Mac: nieuwe mail standaard vanuit support@, Cc altijd open** (1 dec, op verzoek). Een nieuwe mail gaat, waar
     je ook zit, vanuit de mailbox in Voorkeuren › Mail › Nieuwe mail › Vanuit (`MailSettings.newFromKey`, gaat mee
     naar je andere Macs); zolang je niets kiest de mailbox met support@ ervoor (`MailSettings.newMailAccount`). In de
