@@ -270,6 +270,7 @@ struct AgendaView: View {
     @ViewBuilder private func eventDetail(in size: CGSize, days: [Date]) -> some View {
         let store = EventDetailStore.shared
         if let presented = store.presented, !days.isEmpty {
+            ZStack(alignment: .topLeading) {
             let index = days.firstIndex { calendar.isDate($0, inSameDayAs: presented.day) } ?? 0
             let columnWidth = max(1, (size.width - gutterWidth - 4) / CGFloat(days.count))
             let width = min(max(columnWidth, 360), max(200, size.width - 8))
@@ -282,6 +283,20 @@ struct AgendaView: View {
                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(ThingsColor.separator))
                 .shadow(color: ThingsColor.cardShadow, radius: 14, x: 0, y: 5)
                 .offset(x: x, y: 4)
+            // Naar een andere dag in de editor: die dag klapt ernaast open (rechts, anders links).
+            if let preview = store.preview {
+                let previewWidth: CGFloat = 300
+                let previewX = x + width + 8 + previewWidth <= size.width - 4 ? x + width + 8 : max(4, x - previewWidth - 8)
+                DayPreviewPanel(preview: preview)
+                    .frame(width: previewWidth, height: max(200, size.height - 8))
+                    .background(ThingsColor.backgroundContent)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(ThingsColor.separator))
+                    .shadow(color: ThingsColor.cardShadow, radius: 14, x: 0, y: 5)
+                    .offset(x: previewX, y: 4)
+                    .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .leading)))
+            }
+            }
         }
     }
 
@@ -1237,7 +1252,7 @@ struct DayColumn: View {
 
 // MARK: - Afspraak
 
-private struct EventBlock: View {
+struct EventBlock: View {
     let event: AgendaEvent
     /// Opgetild tijdens het slepen: dekkend, en de tijd staat er ook bij een kort blok bij.
     var isLifted = false

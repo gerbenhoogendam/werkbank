@@ -1,6 +1,7 @@
 import AppKit
 import SwiftData
 import SwiftUI
+import WerkbankCore
 
 /// Details van een agenda-afspraak, als paneel boven het hoofdvenster.
 struct EventDetailView: View {
@@ -36,6 +37,16 @@ struct EventDetailView: View {
     /// Delete (⌫) verwijdert de afspraak waarvan de details open staan (alleen in het venster van deze details).
     @State private var keyMonitor: Any?
     @State private var window: NSWindow?
+    /// Bewerken: welk tekstveld de cursor heeft; welke datum- of tijdvelden (AppKit) de focus hebben.
+    @FocusState private var editorField: EditorField?
+    @State private var pickerFocus: Set<String> = []
+    /// Klantsuggesties bij de titel: de gemarkeerde, en de titel waarbij de lijst dicht is (gekozen of Esc).
+    @State private var titleHighlight = 0
+    @State private var settledTitle: String?
+    /// De locatie voor kaart en reistijd: even na de laatste toets.
+    @State private var mapLocation = ""
+    /// Het blok met de focus; de editor scrolt erheen (Tab gaat ook langs wat onder de rand staat).
+    @State private var scrollTarget: String?
 
     private enum SpanAction: Hashable, Identifiable {
         case save, delete
@@ -70,11 +81,25 @@ struct EventDetailView: View {
             if let existing {
                 original = service.editableEvent(for: existing)
             } else if case .new(let start, let end) = target {
-                let blank = service.blankEdit(start: start, end: end, hiddenCalendarIDs: AppSettings.parseHidden(disabledRaw))
+                var blank = service.blankEdit(start: start, end: end, hiddenCalendarIDs: AppSettings.parseHidden(disabledRaw))
+                blank.title = Self.titlePrefix
                 original = blank
                 draft = blank
                 isEditing = true
+                await focusTitleAtEnd()
             }
+            await ClientDirectory.shared.refresh()
+        }
+        .onChange(of: draft) { _, _ in updatePreview() }
+        .onChange(of: pickerFocus) { _, _ in updatePreview() }
+        .onChange(of: isEditing) { _, _ in updatePreview() }
+        .task(id: draft?.location) {
+            let location = (draft?.location ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !mapLocation.isEmpty || location.isEmpty {
+                try? await Task.sleep(for: .milliseconds(700))
+                guard !Task.isCancelled else { return }
+            }
+            mapLocation = location
         }
         .confirmationDialog("Deze afspraak herhaalt",
                             isPresented: Binding(get: { askSpan != nil }, set: { if !$0 { askSpan = nil } }),
@@ -86,8 +111,22 @@ struct EventDetailView: View {
             Button("Annuleer", role: .cancel) {}
         }
         .background(WindowReader(window: $window))
-        .onAppear(perform: installDeleteKey)
-        .onDisappear(perform: removeDeleteKey)
+        .onAppear(perform: installKeys)
+        .onDisappear {
+            removeKeys()
+            if EventDetailStore.shared.preview != nil { EventDetailStore.shared.preview = nil }
+        }
+    }
+
+    private func startEditing() {
+        guard !isEditing, let original, original.canModify else { return }
+        draft = original
+        errorText = nil
+        isEditing = true
+    }
+
+    private func save() {
+        if event.isRecurring { askSpan = .save } else { commit(.save, future: false) }
     }
 
     // MARK: Verwijderen
@@ -104,24 +143,39 @@ struct EventDetailView: View {
         }
     }
 
-    private func installDeleteKey() {
-        guard keyMonitor == nil, existing != nil else { return }
+    private func installKeys() {
+        guard keyMonitor == nil else { return }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            MainActor.assumeIsolated { handleDeleteKey(event) } ? nil : event
+            MainActor.assumeIsolated { handleKey(event) } ? nil : event
         }
     }
 
-    private func removeDeleteKey() {
+    private func removeKeys() {
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil
     }
 
-    /// ⌫ of ⌦ (ook met ⌘), niet tijdens bewerken, niet als er een vraag open staat en niet in een tekstveld.
-    private func handleDeleteKey(_ event: NSEvent) -> Bool {
-        guard event.keyCode == 51 || event.keyCode == 117,
-              event.modifierFlags.intersection([.shift, .option, .control]).isEmpty,
-              !isEditing, askSpan == nil, !confirmDelete, canDelete,
-              let window, event.window === window, window.attachedSheet == nil else { return false }
+    /// Alleen in het venster van deze details en niet als er een vraag open staat:
+    /// ⌘↩ bewaart en sluit (bij bewerken), Esc sluit (bij lezen), ⌫ of ⌦ verwijdert (bij lezen, niet in een tekstveld).
+    private func handleKey(_ event: NSEvent) -> Bool {
+        guard askSpan == nil, !confirmDelete, let window, event.window === window, window.attachedSheet == nil
+        else { return false }
+        let flags = event.modifierFlags.intersection([.shift, .option, .control, .command])
+        if isEditing {
+            if event.keyCode == 53, flags.isEmpty, let draft, !titleMatches(draft.title).isEmpty {
+                settledTitle = draft.title
+                return true
+            }
+            guard event.keyCode == 36 || event.keyCode == 76, flags == .command else { return false }
+            save()
+            return true
+        }
+        if event.keyCode == 53, flags.isEmpty {
+            onClose()
+            return true
+        }
+        guard event.keyCode == 51 || event.keyCode == 117, flags.subtracting(.command).isEmpty, canDelete
+        else { return false }
         if let text = window.firstResponder as? NSTextView, text.isEditable { return false }
         requestDelete()
         return true
@@ -172,6 +226,8 @@ struct EventDetailView: View {
                 }
                 .padding(20)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .simultaneousGesture(TapGesture(count: 2).onEnded { startEditing() })
             }
             Rectangle().fill(ThingsColor.separator).frame(height: 1)
             HStack {
@@ -192,11 +248,7 @@ struct EventDetailView: View {
                     .help("Verwijderen (⌫)")
                 }
                 if let original, original.canModify {
-                    Button {
-                        draft = original
-                        errorText = nil
-                        isEditing = true
-                    } label: {
+                    Button(action: startEditing) {
                         Label("Bewerken", systemImage: "pencil")
                     }
                 }
@@ -215,52 +267,95 @@ struct EventDetailView: View {
 
     // MARK: Bewerken
 
+    /// Een nieuwe afspraak begint zo; weghalen mag.
+    private static let titlePrefix = "GH: "
+
+    private enum EditorField: Hashable { case title, location, notes }
+
+    /// In de stijl van het zoekvenster: labels boven de velden, keuzes als knopjes. Tab loopt langs alles (ook de
+    /// knopjes, Enter kiest), ⌘↩ bewaart, Esc annuleert.
     private func editor(_ edit: Binding<EventEdit>) -> some View {
-        VStack(spacing: 0) {
-            Form {
-                Section {
-                    TextField("Titel", text: edit.title, prompt: Text(existing == nil ? "Nieuwe afspraak" : ""))
-                    TextField("Locatie", text: edit.location)
-                    TextField("Link (URL)", text: edit.urlText)
-                }
-                Section {
-                    Toggle("Hele dag", isOn: edit.isAllDay)
-                    DatePicker("Begin", selection: edit.start,
-                               displayedComponents: edit.wrappedValue.isAllDay ? .date : [.date, .hourAndMinute])
-                    DatePicker("Einde", selection: edit.end,
-                               displayedComponents: edit.wrappedValue.isAllDay ? .date : [.date, .hourAndMinute])
-                    Picker("Herhalen", selection: edit.repeatOption) {
-                        ForEach(EventRepeat.allCases.filter { $0 != .custom || edit.wrappedValue.repeatOption == .custom }) {
-                            Text($0.title).tag($0)
+        let value = edit.wrappedValue
+        return VStack(spacing: 0) {
+            ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "calendar")
+                            .font(.werk(size: 15, weight: .semibold))
+                        Text(existing == nil ? "Nieuwe afspraak" : "Afspraak")
+                            .font(.werk(size: 18, weight: .semibold))
+                        if let name = service.writableCalendars.first(where: { $0.id == value.calendarID })?.title {
+                            Text(name)
+                                .font(.werk(size: 13))
+                                .foregroundStyle(ThingsColor.textSecondary)
                         }
                     }
-                    Picker("Herinnering", selection: edit.alert) {
-                        ForEach(EventAlert.allCases.filter { $0 != .custom || edit.wrappedValue.alert == .custom }) {
-                            Text($0.title).tag($0)
+                    .foregroundStyle(ThingsColor.textPrimary)
+                    .padding(.trailing, 28)
+
+                    titleField(edit).id("titel")
+                    SheetField(label: "Locatie") {
+                        TextField("", text: edit.location)
+                            .sheetInput()
+                            .focused($editorField, equals: .location)
+                    }
+                    .id("locatie")
+                    if !mapLocation.isEmpty {
+                        EventLocationView(location: mapLocation, arrival: value.start)
+                    }
+                    dateFields(edit).id("tijd")
+                    KeyChip(title: "Hele dag", isOn: value.isAllDay, checkbox: true,
+                            onFocus: { if $0 { scrollTarget = "heledag" } }) {
+                        edit.wrappedValue.isAllDay.toggle()
+                    }
+                    .id("heledag")
+                    chipRow("Herhalen", Self.options([.none, .daily, .weekly, .monthly], current: value.repeatOption),
+                            selection: edit.repeatOption, title: Self.repeatTitle)
+                    chipRow("Herinnering", Self.options([.none, .min15, .hour1, .day1], current: value.alert),
+                            selection: edit.alert, title: Self.alertTitle)
+                    chipRow("Agenda", service.writableCalendars.map(\.id), selection: edit.calendarID) { id in
+                        service.writableCalendars.first { $0.id == id }?.title ?? id
+                    }
+                    chipRow("Toon als", Self.options([.busy, .free], current: value.availability),
+                            selection: edit.availability) { $0 == .free ? "Vrij" : $0.title }
+                    SheetField(label: "Notities") {
+                        TextEditor(text: edit.notes)
+                            .focused($editorField, equals: .notes)
+                            .font(.werk(size: 13))
+                            .scrollContentBackground(.hidden)
+                            .padding(6)
+                            .frame(minHeight: 90)
+                            .background(RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous)
+                                .fill(ThingsColor.cardBackground))
+                            .overlay(RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous)
+                                .strokeBorder(ThingsColor.separator))
+                    }
+                    .id("notities")
+                    if !event.attendees.isEmpty {
+                        SheetField(label: "Deelnemers") {
+                            Text(event.attendees.joined(separator: ", "))
+                                .font(.werk(size: 13))
+                                .foregroundStyle(ThingsColor.textSecondary)
                         }
                     }
                 }
-                Section {
-                    Picker("Agenda", selection: edit.calendarID) {
-                        ForEach(service.writableCalendars) { Text($0.title).tag($0.id) }
-                    }
-                    Picker("Toon als", selection: edit.availability) {
-                        ForEach(EventAvailability.allCases) { Text($0.title).tag($0) }
-                    }
-                }
-                Section("Notities") {
-                    TextEditor(text: edit.notes)
-                        .font(.werk(size: 13))
-                        .frame(minHeight: 110)
-                }
-                if !event.attendees.isEmpty {
-                    Section("Deelnemers (alleen lezen)") {
-                        Text(event.attendees.joined(separator: ", "))
-                            .foregroundStyle(ThingsColor.textSecondary)
-                    }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .onChange(of: scrollTarget) { _, id in
+                guard let id else { return }
+                withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id) }
+            }
+            .onChange(of: editorField) { _, field in
+                switch field {
+                case .title: scrollTarget = "titel"
+                case .location: scrollTarget = "locatie"
+                case .notes: scrollTarget = "notities"
+                case nil: break
                 }
             }
-            .formStyle(.grouped)
+            }
             Rectangle().fill(ThingsColor.separator).frame(height: 1)
             VStack(alignment: .leading, spacing: 6) {
                 if let errorText {
@@ -268,23 +363,262 @@ struct EventDetailView: View {
                         .thingsFont(.metadata)
                         .foregroundStyle(ThingsColor.deadline)
                 }
-                HStack {
+                HStack(spacing: 8) {
                     if existing != nil {
                         Button("Verwijderen", role: .destructive, action: requestDelete)
+                            .buttonStyle(SheetButtonStyle(kind: .plain))
                     }
-                    Spacer()
-                    Button("Annuleer") { if existing == nil { onClose() } else { isEditing = false } }
+                    Spacer(minLength: 0)
+                    Button("Annuleren") { if existing == nil { onClose() } else { isEditing = false } }
+                        .buttonStyle(SheetButtonStyle(kind: .plain))
                         .keyboardShortcut(.cancelAction)
-                    Button("Opslaan") {
-                        if event.isRecurring { askSpan = .save } else { commit(.save, future: false) }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .keyboardShortcut(.defaultAction)
+                    Button("Bewaren", action: save)
+                        .buttonStyle(SheetButtonStyle(kind: .primary))
+                        .help("Bewaren (⌘↩)")
                 }
             }
             // Zelfde inspringing als de inhoud erboven, zodat de knoppen in de lijn van de tekst staan.
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
+        }
+    }
+
+    // MARK: Titel met klanten
+
+    /// Klanten bij het woord dat je nu typt (vanaf drie letters): "GH: naar kin" zoekt op "kin".
+    private func titleMatches(_ title: String) -> [ClientRecord] {
+        guard editorField == .title, title != settledTitle, let word = Self.lastWord(title), word.count >= 3
+        else { return [] }
+        let found = ClientDirectory.shared.suggestions(for: String(word), known: [], limit: 5)
+        if found.count == 1, found[0].name.caseInsensitiveCompare(word) == .orderedSame { return [] }
+        return found
+    }
+
+    /// Het laatste woord, als je daar nog aan typt (geen spatie erachter).
+    private static func lastWord(_ title: String) -> Substring? {
+        guard let last = title.last, !last.isWhitespace else { return nil }
+        let start = title.lastIndex(where: \.isWhitespace).map { title.index(after: $0) } ?? title.startIndex
+        let word = title[start...]
+        return word.hasSuffix(":") ? nil : word
+    }
+
+    private func titleField(_ edit: Binding<EventEdit>) -> some View {
+        let matches = titleMatches(edit.wrappedValue.title)
+        return SheetField(label: "Titel") {
+            VStack(alignment: .leading, spacing: 4) {
+                TextField("", text: edit.title)
+                    .sheetInput()
+                    .focused($editorField, equals: .title)
+                    .onKeyPress(.downArrow) {
+                        guard !matches.isEmpty else { return .ignored }
+                        titleHighlight = min(titleHighlight + 1, matches.count - 1)
+                        return .handled
+                    }
+                    .onKeyPress(.upArrow) {
+                        guard !matches.isEmpty else { return .ignored }
+                        titleHighlight = max(titleHighlight - 1, 0)
+                        return .handled
+                    }
+                    .onSubmit {
+                        guard !matches.isEmpty else { return }
+                        pick(matches[min(titleHighlight, matches.count - 1)], in: edit)
+                    }
+                if !matches.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(Array(matches.enumerated()), id: \.element) { index, record in
+                            suggestionRow(record, isOn: index == min(titleHighlight, matches.count - 1)) {
+                                pick(record, in: edit)
+                            }
+                        }
+                    }
+                    .padding(4)
+                    .background(RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous)
+                        .fill(ThingsColor.cardBackground))
+                    .overlay(RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous)
+                        .strokeBorder(ThingsColor.textPrimary))
+                }
+            }
+        }
+        .onChange(of: edit.wrappedValue.title) { _, _ in titleHighlight = 0 }
+    }
+
+    private func suggestionRow(_ record: ClientRecord, isOn: Bool, action: @escaping () -> Void) -> some View {
+        let etiket = ThemeStore.shared.look == .etiket
+        let ink = isOn ? (etiket ? Etiket.ink : ThingsColor.onAccent) : ThingsColor.textPrimary
+        return Button(action: action) {
+            HStack(spacing: 8) {
+                ClientLogo(name: record.name, size: 14)
+                Text(record.name)
+                    .font(.werk(size: 13, weight: isOn ? .semibold : .regular))
+                    .foregroundStyle(ink)
+                Spacer(minLength: 0)
+                if !record.details.isEmpty {
+                    Text(record.details.joined(separator: " · "))
+                        .font(.werk(size: 11.5))
+                        .foregroundStyle(ink.opacity(0.7))
+                }
+            }
+            .lineLimit(1)
+            .padding(.horizontal, 8)
+            .frame(height: 28)
+            .background(Rectangle().fill(isOn ? (etiket ? Etiket.lime : ThingsColor.accent) : Color.clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Het woord dat je typte wordt de klantnaam; de cursor blijft erachter.
+    private func pick(_ record: ClientRecord, in edit: Binding<EventEdit>) {
+        let title = edit.wrappedValue.title
+        guard let word = Self.lastWord(title) else { return }
+        let updated = String(title[..<word.startIndex]) + record.name
+        edit.wrappedValue.title = updated
+        settledTitle = updated
+        titleHighlight = 0
+    }
+
+    /// De cursor in de titel, achter "GH: " (niet alles geselecteerd, zodat typen het niet vervangt).
+    private func focusTitleAtEnd() async {
+        for delay in [40, 120, 300] {
+            try? await Task.sleep(for: .milliseconds(delay))
+            if editorField != .title { editorField = .title }
+        }
+        if let text = window?.firstResponder as? NSTextView { text.moveToEndOfDocument(nil) }
+    }
+
+    // MARK: Datum en tijd
+
+    /// Datum, begin en einde apart. Een andere datum neemt begin en einde mee; een ander begin schuift het einde
+    /// mee (de duur blijft).
+    private func dateFields(_ edit: Binding<EventEdit>) -> some View {
+        let value = edit.wrappedValue
+        let calendar = Calendar.current
+        let day = Binding<Date>(get: { edit.wrappedValue.start }, set: { new in
+            let old = edit.wrappedValue.start
+            let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: old),
+                                               to: calendar.startOfDay(for: new)).day ?? 0
+            guard days != 0 else { return }
+            edit.wrappedValue.start = calendar.date(byAdding: .day, value: days, to: old) ?? new
+            edit.wrappedValue.end = calendar.date(byAdding: .day, value: days, to: edit.wrappedValue.end) ?? edit.wrappedValue.end
+        })
+        let start = Binding<Date>(get: { edit.wrappedValue.start }, set: { new in
+            let shift = new.timeIntervalSince(edit.wrappedValue.start)
+            edit.wrappedValue.start = new
+            edit.wrappedValue.end = edit.wrappedValue.end.addingTimeInterval(shift)
+        })
+        let end = Binding<Date>(get: { edit.wrappedValue.end }, set: { new in
+            edit.wrappedValue.end = max(new, edit.wrappedValue.start.addingTimeInterval(15 * 60))
+        })
+        return HStack(alignment: .top, spacing: 10) {
+            SheetField(label: "Datum") {
+                pickerBox(focused: pickerFocus.contains("datum")) {
+                    StepDatePicker(date: day, elements: .yearMonthDay, onFocus: noteFocus("datum"))
+                    Text(value.start.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "nl_NL"))))
+                        .font(.werk(size: 12))
+                        .foregroundStyle(ThingsColor.textSecondary)
+                }
+            }
+            if value.isAllDay {
+                SheetField(label: "Einde") {
+                    pickerBox(focused: pickerFocus.contains("einde")) {
+                        StepDatePicker(date: edit.end, elements: .yearMonthDay, onFocus: noteFocus("einde"))
+                    }
+                }
+            } else {
+                SheetField(label: "Begin") {
+                    pickerBox(focused: pickerFocus.contains("begin")) {
+                        StepDatePicker(date: start, focusOnAppear: existing != nil, onFocus: noteFocus("begin"))
+                    }
+                }
+                SheetField(label: "Einde") {
+                    pickerBox(focused: pickerFocus.contains("einde")) {
+                        StepDatePicker(date: end, onFocus: noteFocus("einde"))
+                    }
+                }
+            }
+        }
+    }
+
+    private func pickerBox<Content: View>(focused: Bool, @ViewBuilder _ content: () -> Content) -> some View {
+        HStack(spacing: 4) { content() }
+            .fixedSize()
+            .padding(.horizontal, 8)
+            .frame(height: 32)
+            .background(RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous).fill(ThingsColor.cardBackground))
+            .overlay(RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous)
+                .strokeBorder(focused ? ThingsColor.textPrimary : ThingsColor.separator, lineWidth: focused ? 1.5 : 1))
+    }
+
+    private func noteFocus(_ name: String) -> (Bool) -> Void {
+        { focused in
+            if focused {
+                // Anders denkt SwiftUI dat Locatie nog de focus heeft en tabt het na een wijziging niet verder.
+                editorField = nil
+                pickerFocus.insert(name)
+                scrollTarget = "tijd"
+            } else {
+                pickerFocus.remove(name)
+            }
+        }
+    }
+
+    /// Naar een andere dag (en de cursor in datum of tijd): die dag klapt naast de editor open. Verder tabben klapt
+    /// hem weer weg.
+    private func updatePreview() {
+        let store = EventDetailStore.shared
+        var next: EventDetailStore.DayPreview?
+        if isEditing, let draft, let original, !pickerFocus.isEmpty,
+           !Calendar.current.isDate(draft.start, inSameDayAs: original.start) {
+            next = EventDetailStore.DayPreview(start: draft.start, end: draft.end, title: draft.title,
+                                               excludeID: existing?.id)
+        }
+        guard store.preview != next else { return }
+        if (store.preview == nil) != (next == nil) {
+            withAnimation(.easeOut(duration: 0.18)) { store.preview = next }
+        } else {
+            store.preview = next
+        }
+    }
+
+    // MARK: Knopjes
+
+    private func chipRow<Option: Hashable>(_ label: String, _ options: [Option], selection: Binding<Option>,
+                                           title: @escaping (Option) -> String) -> some View {
+        SheetField(label: label) {
+            WrapStack(spacing: 6) {
+                ForEach(options, id: \.self) { option in
+                    KeyChip(title: title(option), isOn: selection.wrappedValue == option,
+                            onFocus: { if $0 { scrollTarget = label } }) {
+                        selection.wrappedValue = option
+                    }
+                }
+            }
+        }
+        .id(label)
+    }
+
+    /// De vaste keuzes, plus de huidige als die er niet bij staat (zoals Elke 2 weken).
+    private static func options<Option: Equatable>(_ base: [Option], current: Option) -> [Option] {
+        base.contains(current) ? base : base + [current]
+    }
+
+    private static func repeatTitle(_ option: EventRepeat) -> String {
+        switch option {
+        case .none: "Nooit"
+        case .daily: "Dag"
+        case .weekly: "Week"
+        case .monthly: "Maand"
+        default: option.title
+        }
+    }
+
+    private static func alertTitle(_ option: EventAlert) -> String {
+        switch option {
+        case .none: "Geen"
+        case .min15: "15 min"
+        case .hour1: "1 uur"
+        case .day1: "1 dag"
+        default: option.title
         }
     }
 

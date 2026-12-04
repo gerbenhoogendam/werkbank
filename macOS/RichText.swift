@@ -23,6 +23,7 @@ final class RichTextController {
         var list: ListKind?
         var family = RichTextController.defaultFamily
         var size: CGFloat = RichTextController.defaultSize
+        var lineHeight: CGFloat = RichTextController.lineHeight
     }
 
     nonisolated static let defaultFamily = "Helvetica"
@@ -37,7 +38,16 @@ final class RichTextController {
     }
 
     nonisolated static var defaultAttributes: [NSAttributedString.Key: Any] {
-        [.font: defaultFont, .foregroundColor: NSColor.textColor]
+        [.font: defaultFont, .foregroundColor: NSColor.textColor, .paragraphStyle: paragraphStyle(level: 0, list: false)]
+    }
+
+    /// Regelafstand als veelvoud van de gewone (1 = zoals de letter hem geeft). Geldt voor de hele mail; de laatste
+    /// keuze in de werkbalk is de standaard voor de volgende mail.
+    nonisolated static let lineHeightKey = "mail.lineHeight"
+    nonisolated static let lineHeights: [CGFloat] = [1, 1.25, 1.5, 1.75, 2]
+    nonisolated static var lineHeight: CGFloat {
+        let stored = UserDefaults.standard.double(forKey: lineHeightKey)
+        return stored > 0 ? stored : 1.5
     }
 
     private(set) var state = State()
@@ -157,6 +167,35 @@ final class RichTextController {
         }
         storage.endEditing()
         textView.didChangeText()
+        refreshState()
+    }
+
+    /// Regelafstand voor de hele mail (en de volgende mails). Alinea's met een vaste regelhoogte (geplakt) blijven.
+    func setLineHeight(_ multiple: CGFloat) {
+        UserDefaults.standard.set(Double(multiple), forKey: Self.lineHeightKey)
+        guard let textView, let storage = textView.textStorage else { return }
+        let whole = NSRange(location: 0, length: storage.length)
+        if storage.length > 0, textView.shouldChangeText(in: whole, replacementString: nil) {
+            storage.beginEditing()
+            var location = 0
+            let string = storage.string as NSString
+            while location < string.length {
+                let paragraph = string.paragraphRange(for: NSRange(location: location, length: 0))
+                location = NSMaxRange(paragraph)
+                let style = storage.attribute(.paragraphStyle, at: paragraph.location, effectiveRange: nil)
+                    as? NSParagraphStyle ?? .default
+                guard style.minimumLineHeight == 0, style.maximumLineHeight == 0,
+                      let updated = style.mutableCopy() as? NSMutableParagraphStyle else { continue }
+                updated.lineHeightMultiple = multiple
+                storage.addAttribute(.paragraphStyle, value: updated, range: paragraph)
+            }
+            storage.endEditing()
+            textView.didChangeText()
+        }
+        let style = (textView.typingAttributes[.paragraphStyle] as? NSParagraphStyle ?? .default)
+            .mutableCopy() as? NSMutableParagraphStyle
+        style?.lineHeightMultiple = multiple
+        textView.typingAttributes[.paragraphStyle] = style
         refreshState()
     }
 
@@ -420,12 +459,13 @@ final class RichTextController {
     }
 
     /// Inspringen op `level`; een lijst krijgt een hangende inspringing zodat de tekst naast het teken uitlijnt.
-    static func paragraphStyle(level: CGFloat, list: Bool) -> NSParagraphStyle {
+    nonisolated static func paragraphStyle(level: CGFloat, list: Bool) -> NSParagraphStyle {
         let style = NSMutableParagraphStyle()
         style.firstLineHeadIndent = level
         style.headIndent = list ? level + markerWidth : level
         style.tabStops = list ? [NSTextTab(textAlignment: .left, location: level + markerWidth)] : []
         style.defaultTabInterval = 28
+        style.lineHeightMultiple = lineHeight
         return style
     }
 
@@ -678,6 +718,8 @@ final class RichTextController {
         next.list = (attributes[Self.listKey] as? String).flatMap(ListKind.init)
         next.family = font.familyName ?? Self.defaultFamily
         next.size = font.pointSize
+        let multiple = (attributes[.paragraphStyle] as? NSParagraphStyle)?.lineHeightMultiple ?? 0
+        next.lineHeight = multiple > 0 ? multiple : 1
         if next != state { state = next }
     }
 }
@@ -706,12 +748,14 @@ enum RichHTML {
             var content = paragraph
             while content.length > 0, isLineBreak(string.character(at: NSMaxRange(content) - 1)) { content.length -= 1 }
             let attributes = text.attributes(at: paragraph.location, effectiveRange: nil)
-            let level = Int(((attributes[.paragraphStyle] as? NSParagraphStyle)?.firstLineHeadIndent ?? 0).rounded())
+            let paragraphStyle = attributes[.paragraphStyle] as? NSParagraphStyle
+            let level = Int((paragraphStyle?.firstLineHeadIndent ?? 0).rounded())
+            let lineHeight = cssLineHeight(paragraphStyle)
             if let kind = attributes[RichTextController.listKey] as? String {
                 let tag = kind == RichTextController.ListKind.number.rawValue ? "ol" : "ul"
                 if openList?.tag != tag || openList?.level != level {
                     if let openList { output += "</\(openList.tag)>" }
-                    output += "<\(tag) style=\"margin: 0 0 0 \(level)px; padding-left: 24px;\">"
+                    output += "<\(tag) style=\"margin: 0 0 0 \(level)px; padding-left: 24px;\(lineHeight)\">"
                     openList = (tag, level)
                 }
                 // Het teken ("•\t", "3.\t") maakt de lijst zelf.
@@ -724,12 +768,19 @@ enum RichHTML {
                 if let openList { output += "</\(openList.tag)>" }
                 openList = nil
                 let inner = inline(text, range: content, images: &images)
-                let style = level > 0 ? " style=\"margin-left: \(level)px;\"" : ""
+                let css = (level > 0 ? "margin-left: \(level)px;" : "") + lineHeight
+                let style = css.isEmpty ? "" : " style=\"\(css.trimmingCharacters(in: .whitespaces))\""
                 output += "<div\(style)>" + (inner.isEmpty ? "<br>" : inner) + "</div>"
             }
         }
         if let openList { output += "</\(openList.tag)>" }
         return output
+    }
+
+    /// " line-height: …;" als de alinea ruimer of krapper staat dan gewoon; Helvetica staat gewoon op ongeveer 1,15.
+    private static func cssLineHeight(_ style: NSParagraphStyle?) -> String {
+        guard let multiple = style?.lineHeightMultiple, multiple > 0, abs(multiple - 1) > 0.01 else { return "" }
+        return " line-height: \(String(format: "%.2f", 1.15 * multiple));"
     }
 
     @MainActor
@@ -1025,6 +1076,25 @@ struct RichTextToolbar: View {
             .frame(width: 46, alignment: .leading)
             .help("Grootte")
             .accessibilityLabel("Grootte")
+            Menu {
+                ForEach(RichTextController.lineHeights, id: \.self) { multiple in
+                    Button(Self.lineHeightTitle(multiple)) { controller.setLineHeight(multiple) }
+                }
+            } label: {
+                menuLabel {
+                    HStack(spacing: 3) {
+                        menuSymbol("arrow.up.and.down.text.horizontal")
+                        Text(Self.lineHeightTitle(state.lineHeight))
+                            .font(.werk(size: 13))
+                            .monospacedDigit()
+                            .foregroundStyle(ThingsColor.textPrimary)
+                    }
+                }
+            }
+            .themedMenu()
+            .fixedSize()
+            .help("Regelafstand")
+            .accessibilityLabel("Regelafstand")
             separator
             Menu {
                 Button("Standaard") { controller.setColor(nil) }
@@ -1065,6 +1135,11 @@ struct RichTextToolbar: View {
         .padding(.vertical, 3)
         .frame(maxWidth: .infinity, alignment: .leading)
         .onChange(of: controller.linkRequest) { _, _ in openLinkEditor() }
+    }
+
+    /// 1,5 in plaats van 1.5.
+    private static func lineHeightTitle(_ multiple: CGFloat) -> String {
+        Double(multiple).formatted(.number.precision(.fractionLength(0...2)).locale(Locale(identifier: "nl_NL")))
     }
 
     private var separator: some View {

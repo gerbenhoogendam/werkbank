@@ -7,6 +7,10 @@ Lees eerst `OVERDRACHT.md`: werkwijze, testregels voor echte gegevens, wat nog g
 - Labels van invoervelden: `Color.fieldLabel` (themarol "Veldlabel"; in Standaard #1A8CFF), semibold.
 - Kleuren via `ThingsColor` (uit het gekozen thema, `Shared/Design/Theme.swift`), letters via `.font(.werk(size:))` of
   `thingsFont`, nooit `.system(size:)` of vaste hexkleuren voor gewone onderdelen.
+- Etiket staat voorop bij elke ontwerpkeuze, ook op de Mac (de eigenaar gebruikt het daar en op de iPhone). Ontwerp en
+  bekijk een wijziging eerst in Etiket (`Etiket`, `EtiketParts.swift`: smalle kapitalen voor koppen, limoen alleen als
+  vlak met inkt erop, rechthoekig); de andere thema's moeten blijven werken. De Mac-testmodus begint in Standaard:
+  zet het thema dus eerst op Etiket.
 - Meldingen na een handeling (verzonden, gelogd, ongedaan) via `AppState.announce` (de zwevende pil).
 - Een mail (lezen en opstellen) heeft in de lichte weergave altijd een witte achtergrond, in elk thema
   (`ThingsColor.mailPaper`); thema's stylen alleen wat eromheen staat. Eén uitzondering, op verzoek van de eigenaar:

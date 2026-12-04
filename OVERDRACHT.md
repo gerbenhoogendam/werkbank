@@ -942,6 +942,44 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     concept onthoudt alleen nog Bcc. De iPhone had al een eigen keuze (Voorkeuren, `phone.mail.newFrom`).
     Op de Mac gezien (door Claude): een nieuwe mail opent met Van Support, het veld Cc en het knopje Bcc; niets
     getypt of verstuurd.
+94. **Widgets: GH-afspraken in Vrije dagen niet als volgende afspraak; Mac-afspraak met toetsen** (3 dec, op verzoek).
+    Widgets: een afspraak in de agenda "Vrije dagen" waarvan de titel met GH begint (zoals kinderen naar school
+    brengen) telt niet meer als volgende afspraak (`WidgetSnapshot.Event.isDayOffNote`; `calendar` gaat nu mee in
+    het snapshot). Op de dag zelf blijft hij staan. Mac, details van een afspraak (`EventDetailView`): dubbelklik op
+    de tekst opent bewerken, Esc sluit (bij lezen), ⌘↩ bewaart en sluit (bij bewerken, ook in Notities). Begin en
+    Einde: datum en tijd apart; in de tijd zijn de pijltjes eerst de uren, Tab gaat naar de minuten en de pijltjes
+    of de stepper gaan daar per kwartier (nu `StepDatePicker`, zie 96; `QuarterStep`); getypte minuten blijven zoals
+    getypt. Bewerken van een bestaande afspraak zet de cursor in de uren van Begin. Gebouwd (iOS, macOS) en
+    QuarterStep getest; niet op een toestel gezien. Testen met de achtergrondtool lukte niet: een klik in het
+    paneel komt daar linksboven binnen, waardoor het paneel sluit (klik buiten); met een echte muis niet.
+95. **Mac: ruimere regelafstand in het opstelveld, "Aan:" op één lijn in de kop van een mail** (4 dec, op verzoek).
+    Opstelveld: regelafstand standaard 1,5 keer de gewone (`RichTextController.lineHeight`, via
+    `lineHeightMultiple` in `paragraphStyle(level:list:)` en `defaultAttributes`). In de opmaakbalk een keuzemenu
+    Regelafstand (1, 1,25, 1,5, 1,75, 2) dat de hele mail aanpast en de standaard voor de volgende mail wordt
+    (`mail.lineHeight`). Alinea's met een vaste regelhoogte (geplakt) blijven zoals ze zijn. In de HTML krijgt elke
+    alinea `line-height` (1,15 keer de keuze; Helvetica staat gewoon op ongeveer 1,15). Kop van een gelezen mail: de
+    namen achter Aan/Cc stonden in de standaardletter van 13 punt (`.font(nil)` in `MailPersonView`), "Aan:" in de
+    metadata-letter van 11,5; nu volgen de namen de letter van de regel en staat de hele regel op 13 punt. In het
+    opstelvenster stonden label en waarde al op één lijn. Gebouwd; niet in de app gezien (de Mac-testmodus heeft
+    geen Gmail). Afspraakeditor nieuw: eerst ontwerp, canvas "Afspraak maken" (drie borden), nog niet gebouwd.
+96. **Mac: nieuwe afspraakeditor** (4 dec, ontwerp "Afspraak maken" goedgekeurd). Labels boven de velden en keuzes
+    als knopjes, zoals het zoekvenster. Een nieuwe afspraak begint met titel "GH: " en de cursor erachter; vanaf drie
+    letters zoekt het laatste woord klanten ("GH: naar kin"), pijltjes kiezen, Enter neemt de naam over, Esc sluit de
+    lijst. Locatie: even na typen kaart en reistijd (`EventLocationView`). Datum, begin en einde apart
+    (`StepDatePicker` in `macOS/EventEditorParts.swift`): Tab loopt dag › maand › jaar › uur › minuten, pijltjes op de
+    minuten gaan per kwartier, een ander begin neemt het einde mee. Naar een andere dag: die dag klapt naast de editor
+    open met de nieuwe afspraak gestippeld en de overlap geteld (`DayPreviewPanel`, `EventDetailStore.preview`); verder
+    tabben klapt hem weg. Tab gaat ook langs alle knopjes (Hele dag, Herhalen, Herinnering, Agenda, Toon als), Enter
+    of spatie kiest het knopje met focus (`KeyChip`); de editor scrolt mee. Knoppen Annuleren (Esc) en Bewaren (⌘↩).
+    Het URL-veld is weg uit de editor (een bestaande URL blijft bewaard). NSDatePicker tabt in SwiftUI niet uit zijn
+    laatste deel weg; `FocusPicker` houdt het deel bij en geeft de Tab door. Getest in een losse testkopie met
+    `-memoryStore` (nieuwe afspraak: klant kiezen, kaart, dag ernaast, Tab en kwartieren, 1 uur en Vrij met Enter,
+    ⌘↩ bewaart). Niet gezien: een bestaande afspraak bewerken (de klik van de testtool sluit het paneel), en klikken
+    met de muis in datum en tijd. Daarna in Etiket bekeken (het thema van de eigenaar): de kop van het dagvoorbeeld in
+    smalle kapitalen ("DONDERDAG 3 DECEMBER"), de afspraken daarin als in de agenda (`EventBlock`), de nieuwe als
+    limoen vlak met inkt; het dagvoorbeeld stond deels over de editor (de lege stapel in de overlay centreerde hem,
+    nu een `ZStack` linksboven). Na het wisselen van dag tabde het datumveld niet meer weg: SwiftUI hield Locatie nog
+    voor de focus; het veld zet die nu leeg. Niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

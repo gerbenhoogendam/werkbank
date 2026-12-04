@@ -19,11 +19,25 @@ final class EventDetailStore {
         var id = UUID()
     }
 
+    /// De dag waar de afspraak in de editor naartoe gaat (naast de editor), zolang je datum of tijd instelt.
+    struct DayPreview: Equatable {
+        var start: Date
+        var end: Date
+        var title: String
+        /// De afspraak zelf (bij bewerken), die niet nog eens tussen de andere staat.
+        var excludeID: String?
+    }
+
     private(set) var presented: Presented?
+    var preview: DayPreview?
 
     func present(_ target: EventTarget, day: Date) {
         presented = Presented(day: day, target: target)
+        preview = nil
     }
 
-    func close() { presented = nil }
+    func close() {
+        presented = nil
+        preview = nil
+    }
 }

@@ -20,7 +20,7 @@ enum WidgetBridge {
         let end = calendar.date(byAdding: .day, value: 14, to: day) ?? now
         let events = CalendarService.shared.events(from: day, to: end, hiddenCalendarIDs: hidden).map { event in
             WidgetSnapshot.Event(title: event.title, start: event.start, end: event.end, isAllDay: event.isAllDay,
-                                 location: event.location ?? "")
+                                 location: event.location ?? "", calendar: event.calendarTitle)
         }
         WidgetShare.write(WidgetSnapshot(writtenAt: now, day: day, finishedSeconds: finished, running: running,
                                          hiddenCalendarIDs: Array(hidden), events: events))

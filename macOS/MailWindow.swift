@@ -714,7 +714,8 @@ private struct ThreadMailCard: View {
                         .help("Alle ontvangers")
                 }
             }
-            .thingsFont(.metadata)
+            // Zo groot als de namen er altijd al stonden, zodat "Aan:" op dezelfde lijn staat.
+            .font(.werk(size: 13))
             .foregroundStyle(ThingsColor.accent)
         }
     }
@@ -779,12 +780,14 @@ private struct MailPersonView: View {
     /// Wat er achter deze persoon komt als er nog iemand volgt (een komma).
     var trailing = ""
     @Binding var showsAddress: Bool
+    /// De letter van de regel; `.font(nil)` zou de standaardletter van het systeem geven (en de naam uit de lijn).
+    @Environment(\.font) private var lineFont
 
     var body: some View {
         HStack(spacing: 5) {
             Button(action: toggle) {
                 Text(showsAddress ? name : name + trailing)
-                    .font(nameFont)
+                    .font(nameFont ?? lineFont)
                     .foregroundStyle(nameColor)
                     .lineLimit(1)
             }
@@ -795,7 +798,7 @@ private struct MailPersonView: View {
                 // Zonder naam staat het adres er al als naam: dan alleen de knop.
                 if name != address {
                     Text(address)
-                        .font(addressFont)
+                        .font(addressFont ?? lineFont)
                         .foregroundStyle(ThingsColor.textSecondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -814,7 +817,7 @@ private struct MailPersonView: View {
                 .accessibilityLabel("Kopieer adres van \(name)")
                 .transition(.opacity)
                 if !trailing.isEmpty {
-                    Text(trailing).font(nameFont).foregroundStyle(nameColor)
+                    Text(trailing).font(nameFont ?? lineFont).foregroundStyle(nameColor)
                 }
             }
         }

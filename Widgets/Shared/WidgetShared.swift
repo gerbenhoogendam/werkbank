@@ -11,10 +11,18 @@ struct WidgetSnapshot: Codable {
         var end: Date
         var isAllDay: Bool
         var location: String
+        /// De naam van de agenda (nil in een snapshot van een oudere build).
+        var calendar: String? = nil
 
         /// Eigen afspraken: "GH" (of "gh") in de eerste vijf tekens, zoals "GH PT" of "DH GH". De rest is van collega's
         /// en staat niet in de widgets.
         var isMine: Bool { title.prefix(5).lowercased().contains("gh") }
+
+        /// Een GH-afspraak in de agenda Vrije dagen (zoals kinderen naar school brengen): staat op de dag, maar telt
+        /// niet als volgende afspraak.
+        var isDayOffNote: Bool {
+            calendar?.caseInsensitiveCompare("Vrije dagen") == .orderedSame && title.lowercased().hasPrefix("gh")
+        }
     }
 
     struct Running: Codable, Hashable {

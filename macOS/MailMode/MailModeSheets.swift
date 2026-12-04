@@ -170,7 +170,7 @@ private struct SheetList<Item, Row: View>: View {
 }
 
 /// Een veld met het label erboven, in de kleur van de rol Veldlabel.
-private struct SheetField<Content: View>: View {
+struct SheetField<Content: View>: View {
     let label: String
     @ViewBuilder let content: Content
 
@@ -184,7 +184,7 @@ private struct SheetField<Content: View>: View {
     }
 }
 
-private extension View {
+extension View {
     /// Een tekstveld in de vorm van de mailmodus.
     func sheetInput(height: CGFloat? = 32) -> some View {
         textFieldStyle(.plain)

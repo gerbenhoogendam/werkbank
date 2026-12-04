@@ -30,15 +30,15 @@ struct DayEntry: TimelineEntry {
         return later?.start ?? date
     }
 
-    /// De afspraak die nu loopt of als eerste komt (geen hele dagen).
+    /// De afspraak die nu loopt of als eerste komt (geen hele dagen, geen GH-afspraken in Vrije dagen).
     var next: WidgetSnapshot.Event? {
-        events.filter { !$0.isAllDay && $0.end > date }.min { $0.start < $1.start }
+        events.filter { !$0.isAllDay && !$0.isDayOffNote && $0.end > date }.min { $0.start < $1.start }
     }
 
     /// De twee afspraken na `next`.
     var afterNext: [WidgetSnapshot.Event] {
         guard let next else { return [] }
-        return Array(events.filter { !$0.isAllDay && $0.start > next.start }.sorted { $0.start < $1.start }.prefix(2))
+        return Array(events.filter { !$0.isAllDay && !$0.isDayOffNote && $0.start > next.start }.sorted { $0.start < $1.start }.prefix(2))
     }
 
     static let sample: DayEntry = {
@@ -106,7 +106,8 @@ struct DayProvider: TimelineProvider {
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: calendars)
         return store.events(matching: predicate).map { event in
             WidgetSnapshot.Event(title: event.title ?? "", start: event.startDate, end: event.endDate,
-                                 isAllDay: event.isAllDay, location: event.location ?? "")
+                                 isAllDay: event.isAllDay, location: event.location ?? "",
+                                 calendar: event.calendar?.title)
         }
     }
 }
