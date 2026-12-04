@@ -240,7 +240,7 @@ struct DayPreviewPanel: View {
                 }
                 Text(summary(count: others.count, overlaps: overlaps))
                     .font(.werk(size: 11.5))
-                    .foregroundStyle(overlaps > 0 ? ThingsColor.deadline : ThingsColor.textSecondary)
+                    .foregroundStyle(ThingsColor.textSecondary)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 12)
@@ -315,5 +315,29 @@ struct DayPreviewPanel: View {
     private func summary(count: Int, overlaps: Int) -> String {
         let events = count == 1 ? "1 afspraak" : "\(count) afspraken"
         return overlaps == 0 ? events : "\(events) · \(overlaps) overlapt"
+    }
+}
+
+/// Annuleren en Bewaren onder de editor. Etiket: kapitalen, rechthoekig, Bewaren als limoen vlak met inkt (zoals
+/// het ontwerp "Afspraak maken"); de andere thema's houden de knoppen van de bladen.
+struct EditorButtonStyle: ButtonStyle {
+    var primary = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        if ThemeStore.shared.look == .etiket {
+            configuration.label
+                .textCase(.uppercase)
+                .font(.werk(size: 12.5, weight: .semibold))
+                .tracking(1.2)
+                .foregroundStyle(primary ? Etiket.ink : ThingsColor.textPrimary)
+                .padding(.horizontal, 18)
+                .frame(height: 34)
+                .background(Rectangle().fill(primary ? Etiket.lime : Color.clear))
+                .overlay(Rectangle().strokeBorder(primary ? Color.clear : Etiket.edge))
+                .opacity(configuration.isPressed ? 0.75 : 1)
+                .contentShape(Rectangle())
+        } else {
+            SheetButtonStyle(kind: primary ? .primary : .plain).makeBody(configuration: configuration)
+        }
     }
 }

@@ -80,6 +80,11 @@ struct EventDetailView: View {
         .task {
             if let existing {
                 original = service.editableEvent(for: existing)
+                // Eén klik op een afspraak opent meteen bewerken; alleen-lezen blijft de lezer.
+                if let original, original.canModify {
+                    draft = original
+                    isEditing = true
+                }
             } else if case .new(let start, let end) = target {
                 var blank = service.blankEdit(start: start, end: end, hiddenCalendarIDs: AppSettings.parseHidden(disabledRaw))
                 blank.title = Self.titlePrefix
@@ -115,6 +120,14 @@ struct EventDetailView: View {
         .onDisappear {
             removeKeys()
             if EventDetailStore.shared.preview != nil { EventDetailStore.shared.preview = nil }
+        }
+    }
+
+    private func addToTimesheet() {
+        if TimerService.addCalendarEvent(event, in: context) != nil {
+            appState.showToast("Afspraak toegevoegd aan Tijd schrijven")
+        } else {
+            appState.showToast("Deze afspraak staat al in Tijd schrijven")
         }
     }
 
@@ -231,13 +244,7 @@ struct EventDetailView: View {
             }
             Rectangle().fill(ThingsColor.separator).frame(height: 1)
             HStack {
-                Button {
-                    if TimerService.addCalendarEvent(event, in: context) != nil {
-                        appState.showToast("Afspraak toegevoegd aan Tijd schrijven")
-                    } else {
-                        appState.showToast("Deze afspraak staat al in Tijd schrijven")
-                    }
-                } label: {
+                Button(action: addToTimesheet) {
                     Label("Toevoegen aan Tijd schrijven", systemImage: "clock.badge.checkmark")
                 }
                 Spacer()
@@ -282,9 +289,9 @@ struct EventDetailView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Image(systemName: "calendar")
-                            .font(.werk(size: 15, weight: .semibold))
+                            .font(.werk(size: 17, weight: .semibold))
                         Text(existing == nil ? "Nieuwe afspraak" : "Afspraak")
-                            .font(.werk(size: 18, weight: .semibold))
+                            .font(.werk(size: 22, weight: .bold))
                         if let name = service.writableCalendars.first(where: { $0.id == value.calendarID })?.title {
                             Text(name)
                                 .font(.werk(size: 13))
@@ -302,7 +309,7 @@ struct EventDetailView: View {
                     }
                     .id("locatie")
                     if !mapLocation.isEmpty {
-                        EventLocationView(location: mapLocation, arrival: value.start)
+                        EventLocationView(location: mapLocation, arrival: value.start, sideBySide: true)
                     }
                     dateFields(edit).id("tijd")
                     KeyChip(title: "Hele dag", isOn: value.isAllDay, checkbox: true,
@@ -310,15 +317,19 @@ struct EventDetailView: View {
                         edit.wrappedValue.isAllDay.toggle()
                     }
                     .id("heledag")
-                    chipRow("Herhalen", Self.options([.none, .daily, .weekly, .monthly], current: value.repeatOption),
-                            selection: edit.repeatOption, title: Self.repeatTitle)
-                    chipRow("Herinnering", Self.options([.none, .min15, .hour1, .day1], current: value.alert),
-                            selection: edit.alert, title: Self.alertTitle)
-                    chipRow("Agenda", service.writableCalendars.map(\.id), selection: edit.calendarID) { id in
-                        service.writableCalendars.first { $0.id == id }?.title ?? id
+                    HStack(alignment: .top, spacing: 24) {
+                        chipRow("Herhalen", Self.options([.none, .daily, .weekly, .monthly], current: value.repeatOption),
+                                selection: edit.repeatOption, title: Self.repeatTitle)
+                        chipRow("Herinnering", Self.options([.none, .min15, .hour1, .day1], current: value.alert),
+                                selection: edit.alert, title: Self.alertTitle)
                     }
-                    chipRow("Toon als", Self.options([.busy, .free], current: value.availability),
-                            selection: edit.availability) { $0 == .free ? "Vrij" : $0.title }
+                    HStack(alignment: .top, spacing: 24) {
+                        chipRow("Agenda", service.writableCalendars.map(\.id), selection: edit.calendarID) { id in
+                            service.writableCalendars.first { $0.id == id }?.title ?? id
+                        }
+                        chipRow("Toon als", Self.options([.busy, .free], current: value.availability),
+                                selection: edit.availability) { $0 == .free ? "Vrij" : $0.title }
+                    }
                     SheetField(label: "Notities") {
                         TextEditor(text: edit.notes)
                             .focused($editorField, equals: .notes)
@@ -340,7 +351,8 @@ struct EventDetailView: View {
                         }
                     }
                 }
-                .padding(20)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 20)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .onChange(of: scrollTarget) { _, id in
@@ -363,22 +375,36 @@ struct EventDetailView: View {
                         .thingsFont(.metadata)
                         .foregroundStyle(ThingsColor.deadline)
                 }
-                HStack(spacing: 8) {
+                HStack(spacing: 10) {
                     if existing != nil {
-                        Button("Verwijderen", role: .destructive, action: requestDelete)
-                            .buttonStyle(SheetButtonStyle(kind: .plain))
+                        Button(role: .destructive, action: requestDelete) {
+                            Image(systemName: "trash")
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(ThingsColor.textSecondary)
+                        .help("Verwijderen")
+                        Button(action: addToTimesheet) {
+                            Image(systemName: "clock.badge.checkmark")
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(ThingsColor.textSecondary)
+                        .help("Toevoegen aan Tijd schrijven")
                     }
                     Spacer(minLength: 0)
-                    Button("Annuleren") { if existing == nil { onClose() } else { isEditing = false } }
-                        .buttonStyle(SheetButtonStyle(kind: .plain))
+                    Button("Annuleren", action: onClose)
+                        .buttonStyle(EditorButtonStyle())
                         .keyboardShortcut(.cancelAction)
-                    Button("Bewaren", action: save)
-                        .buttonStyle(SheetButtonStyle(kind: .primary))
-                        .help("Bewaren (⌘↩)")
+                    Button(action: save) {
+                        HStack(spacing: 6) {
+                            Text("Bewaren")
+                            Text("⌘↩").textCase(nil)
+                        }
+                    }
+                    .buttonStyle(EditorButtonStyle(primary: true))
                 }
             }
             // Zelfde inspringing als de inhoud erboven, zodat de knoppen in de lijn van de tekst staan.
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 24)
             .padding(.vertical, 12)
         }
     }
@@ -509,41 +535,57 @@ struct EventDetailView: View {
         let end = Binding<Date>(get: { edit.wrappedValue.end }, set: { new in
             edit.wrappedValue.end = max(new, edit.wrappedValue.start.addingTimeInterval(15 * 60))
         })
-        return HStack(alignment: .top, spacing: 10) {
+        return HStack(alignment: .top, spacing: 14) {
             SheetField(label: "Datum") {
                 pickerBox(focused: pickerFocus.contains("datum")) {
-                    StepDatePicker(date: day, elements: .yearMonthDay, onFocus: noteFocus("datum"))
                     Text(value.start.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "nl_NL"))))
-                        .font(.werk(size: 12))
+                        .font(.werk(size: 13))
                         .foregroundStyle(ThingsColor.textSecondary)
+                    StepDatePicker(date: day, elements: .yearMonthDay, onFocus: noteFocus("datum"))
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             if value.isAllDay {
                 SheetField(label: "Einde") {
                     pickerBox(focused: pickerFocus.contains("einde")) {
                         StepDatePicker(date: edit.end, elements: .yearMonthDay, onFocus: noteFocus("einde"))
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 SheetField(label: "Begin") {
                     pickerBox(focused: pickerFocus.contains("begin")) {
                         StepDatePicker(date: start, focusOnAppear: existing != nil, onFocus: noteFocus("begin"))
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 SheetField(label: "Einde") {
                     pickerBox(focused: pickerFocus.contains("einde")) {
                         StepDatePicker(date: end, onFocus: noteFocus("einde"))
+                        Spacer(minLength: 4)
+                        Text(Self.durationText(value.end.timeIntervalSince(value.start)))
+                            .font(.werk(size: 12))
+                            .foregroundStyle(ThingsColor.textSecondary)
+                            .lineLimit(1)
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
 
+    /// "45 min", "1 uur", "1 u 30 min".
+    private static func durationText(_ seconds: TimeInterval) -> String {
+        let minutes = max(0, Int((seconds / 60).rounded()))
+        if minutes < 60 { return "\(minutes) min" }
+        return minutes % 60 == 0 ? "\(minutes / 60) uur" : "\(minutes / 60) u \(minutes % 60) min"
+    }
+
     private func pickerBox<Content: View>(focused: Bool, @ViewBuilder _ content: () -> Content) -> some View {
-        HStack(spacing: 4) { content() }
-            .fixedSize()
-            .padding(.horizontal, 8)
-            .frame(height: 32)
+        HStack(spacing: 6) { content() }
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: 36)
             .background(RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous).fill(ThingsColor.cardBackground))
             .overlay(RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous)
                 .strokeBorder(focused ? ThingsColor.textPrimary : ThingsColor.separator, lineWidth: focused ? 1.5 : 1))
@@ -594,6 +636,7 @@ struct EventDetailView: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .id(label)
     }
 

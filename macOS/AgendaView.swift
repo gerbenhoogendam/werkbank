@@ -273,31 +273,48 @@ struct AgendaView: View {
             ZStack(alignment: .topLeading) {
             let index = days.firstIndex { calendar.isDate($0, inSameDayAs: presented.day) } ?? 0
             let columnWidth = max(1, (size.width - gutterWidth - 4) / CGFloat(days.count))
-            let width = min(max(columnWidth, 360), max(200, size.width - 8))
-            let x = max(4, min(gutterWidth + columnWidth * CGFloat(index), size.width - width - 4))
+            let frame = Self.detailFrame(index: index, dayCount: days.count, columnWidth: columnWidth, width: size.width)
+            let x = frame.x, width = frame.width
+            let radius: CGFloat = ThemeStore.shared.look == .etiket ? 0 : 12
             EventDetailView(target: presented.target) { store.close() }
                 .id(presented.id)
                 .frame(width: width, height: max(200, size.height - 8))
                 .background(ThingsColor.backgroundContent)
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(ThingsColor.separator))
+                .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(ThingsColor.separator))
                 .shadow(color: ThingsColor.cardShadow, radius: 14, x: 0, y: 5)
                 .offset(x: x, y: 4)
-            // Naar een andere dag in de editor: die dag klapt ernaast open (rechts, anders links).
+            // Naar een andere dag in de editor: die dag klapt open in de kolom van de aangeklikte dag, naast de editor
+            // (daar is plaats, die dag bedekt de editor niet).
             if let preview = store.preview {
-                let previewWidth: CGFloat = 300
-                let previewX = x + width + 8 + previewWidth <= size.width - 4 ? x + width + 8 : max(4, x - previewWidth - 8)
+                let dayX = gutterWidth + columnWidth * CGFloat(index)
+                let onRight = dayX >= x + width - 1
+                let space = onRight ? size.width - 4 - (x + width + 6) : x - 6 - 4
+                let previewWidth = min(320, max(180, space))
+                let previewX = onRight ? min(x + width + 6, size.width - previewWidth - 4) : max(4, x - previewWidth - 6)
                 DayPreviewPanel(preview: preview)
                     .frame(width: previewWidth, height: max(200, size.height - 8))
                     .background(ThingsColor.backgroundContent)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(ThingsColor.separator))
+                    .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(ThingsColor.separator))
                     .shadow(color: ThingsColor.cardShadow, radius: 14, x: 0, y: 5)
                     .offset(x: previewX, y: 4)
                     .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .leading)))
             }
             }
         }
+    }
+
+    /// Het afspraakvenster beslaat drie dagkolommen naast de aangeklikte dag (liefst links ervan, anders rechts),
+    /// zodat die dag zichtbaar blijft; met minder dan drie dagen in beeld zo breed als past (hoogstens 680).
+    static func detailFrame(index: Int, dayCount: Int, columnWidth: CGFloat, width: CGFloat) -> (x: CGFloat, width: CGFloat) {
+        guard dayCount >= 3 else {
+            let w = min(680, max(360, width - gutterWidth - 8))
+            return (max(4, min(gutterWidth, width - w - 4)), min(w, width - 8))
+        }
+        let start = index >= 3 ? index - 3 : (index + 3 < dayCount ? index + 1 : max(0, min(index - 1, dayCount - 3)))
+        let w = min(max(columnWidth * 3, 440), width - 8)
+        return (max(4, min(gutterWidth + columnWidth * CGFloat(start), width - w - 4)), w)
     }
 
     /// Afspraken met tijd die deze kalenderdag raken (ook als ze over middernacht lopen).

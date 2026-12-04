@@ -980,6 +980,16 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     limoen vlak met inkt; het dagvoorbeeld stond deels over de editor (de lege stapel in de overlay centreerde hem,
     nu een `ZStack` linksboven). Na het wisselen van dag tabde het datumveld niet meer weg: SwiftUI hield Locatie nog
     voor de focus; het veld zet die nu leeg. Niet op een toestel gezien.
+97. **Mac: afspraakeditor breder en zoals het ontwerp; één klik opent bewerken** (4 dec, op verzoek). Het venster
+    beslaat drie dagkolommen naast de aangeklikte dag (liefst links ervan, anders rechts; `AgendaView.detailFrame`),
+    over de hele hoogte van het rooster; het dagvoorbeeld komt in de kolom van de aangeklikte dag ernaast. In Etiket
+    rechthoekig. Opbouw als het canvas: grotere kop, kaart met de reistijd vanaf kantoor én thuis ernaast
+    (`EventLocationView(sideBySide:)`), datum met weekdag, einde met de duur, Herhalen/Herinnering en Agenda/Toon als
+    naast elkaar, knoppen Annuleren en Bewaren ⌘↩ (Etiket: kapitalen, Bewaren limoen; `EditorButtonStyle`). Eén klik
+    op een afspraak opent meteen bewerken (alleen-lezen afspraken houden de lezer); Annuleren of Esc sluit. Verwijderen
+    en Toevoegen aan Tijd schrijven staan als icoontjes links onderin. De datum blijft cijfers (do 3/12/2026), niet "do
+    3 dec" zoals in het ontwerp: dat kan het datumveld van macOS niet. Getest in de testkopie in Etiket; niet op een
+    toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele
