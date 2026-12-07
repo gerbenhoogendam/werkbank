@@ -990,6 +990,12 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     en Toevoegen aan Tijd schrijven staan als icoontjes links onderin. De datum blijft cijfers (do 3/12/2026), niet "do
     3 dec" zoals in het ontwerp: dat kan het datumveld van macOS niet. Getest in de testkopie in Etiket; niet op een
     toestel gezien.
+98. **iPhone: adressen aanvullen bij opstellen** (7 dec, op verzoek). Typ je in Aan of Cc, dan komen er tot vier
+    voorstellen onder het veld uit Contacten en uit de afzenders en ontvangers van geladen mail (eigen mailboxen niet;
+    `PhoneAddressBook`, `PhoneAddressSuggestions`, met `AddressSuggestions` uit WerkbankCore zoals op de Mac). Tik vult
+    het laatste adres aan en zet er ", " achter. De eerste keer vraagt de app om toegang tot Contacten; de uitleg bij die
+    vraag noemt nu ook het aanvullen. Getest in de simulator met de testmodus en de voorbeeldcontacten; niet op een
+    toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

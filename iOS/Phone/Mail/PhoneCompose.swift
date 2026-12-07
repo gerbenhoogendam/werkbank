@@ -134,6 +134,7 @@ struct PhoneComposeView: View {
                         .foregroundStyle(Ph.ink2)
                 }
             }
+            if focus == .to { PhoneAddressSuggestions(text: $to) }
             if showCc {
                 PhFieldRow(label: "Cc") {
                     TextField("", text: $cc)
@@ -142,6 +143,7 @@ struct PhoneComposeView: View {
                         .autocorrectionDisabled()
                         .focused($focus, equals: .cc)
                 }
+                if focus == .cc { PhoneAddressSuggestions(text: $cc) }
             }
             HStack(spacing: 10) {
                 Image(systemName: "textformat")
