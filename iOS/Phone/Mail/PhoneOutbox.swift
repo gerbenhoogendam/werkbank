@@ -89,7 +89,9 @@ struct PhoneOutboxBar: View {
     let pending: PhoneOutbox.Pending
 
     var body: some View {
-        TimelineView(.animation) { timeline in
+        // Eén keer per seconde (het getal); de lijn krimpt via Core Animation. Zes seconden lang elk beeld opnieuw
+        // tekenen nam de hoofdthread in beslag terwijl je na een handeling door de lijst wilt.
+        TimelineView(.periodic(from: pending.deadline.addingTimeInterval(-PhoneOutbox.delay), by: 1)) { timeline in
             let left = max(0, pending.deadline.timeIntervalSince(timeline.date))
             VStack(spacing: 0) {
                 HStack(spacing: 11) {
@@ -125,15 +127,7 @@ struct PhoneOutboxBar: View {
                 .padding(.leading, 12)
                 .padding(.trailing, 10)
                 .padding(.vertical, 10)
-                GeometryReader { geometry in
-                    ZStack(alignment: .leading) {
-                        Rectangle().fill(Color(hex: 0x3A3A36))
-                        Rectangle().fill(Ph.lime)
-                            .frame(width: geometry.size.width * CGFloat(left / PhoneOutbox.delay))
-                    }
-                }
-                .frame(height: 3)
-                .accessibilityHidden(true)
+                PhCountdownLine(deadline: pending.deadline, total: PhoneOutbox.delay).id(pending.id)
             }
             .background(Ph.bar)
             .shadow(color: .black.opacity(0.5), radius: 0, y: 2)

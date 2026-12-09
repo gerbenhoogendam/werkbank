@@ -683,15 +683,14 @@ enum PhAccent: String, CaseIterable {
 }
 
 /// Het gekozen thema. Views die `Ph.lime` lezen tekenen vanzelf opnieuw als het wisselt (Observation).
-/// Staat het systeem op donker, dan is het altijd Donker, met het donkere app-icoon; terug naar licht zet de eigen keuze
-/// (kleur en icoon) terug.
+/// Staat het systeem op donker, dan is de kleur Donker; terug naar licht zet de eigen keuze terug. Het app-icoon wisselt
+/// iOS zelf: elke iconenset heeft het Donker-icoon als donkere variant.
 @Observable
 final class PhThemeStore {
     static let shared = PhThemeStore()
     static let key = "phone.theme"
-    /// Het icoon dat in Voorkeuren gekozen is ("" is Papier); geldt als het systeem licht is.
+    /// Het icoon dat in Voorkeuren gekozen is ("" is Papier).
     static let iconKey = "phone.icon"
-    static let darkIcon = "AppIconDonker"
 
     /// De kleur uit Voorkeuren.
     private(set) var chosen: PhAccent = PhAccent(rawValue: UserDefaults.standard.string(forKey: PhThemeStore.key) ?? "")
@@ -730,13 +729,13 @@ final class PhThemeStore {
         applyIcon()
     }
 
-    /// Zet het icoon dat bij licht of donker hoort. Kan alleen als de app vooraan staat; iOS meldt de wissel zelf.
+    /// Zet het gekozen icoon terug als een oudere build het in donker op Donker had gezet (eenmalig, iOS meldt het).
     @MainActor
     func applyIcon() {
         let app = UIApplication.shared
         guard app.supportsAlternateIcons, app.applicationState == .active else { return }
         if UserDefaults.standard.string(forKey: Self.iconKey) == nil { Self.chosenIcon = Self.chosenIcon }
-        let target = systemDark ? Self.darkIcon : Self.chosenIcon
+        let target = Self.chosenIcon
         guard target != (app.alternateIconName ?? "") else { return }
         app.setAlternateIconName(target.isEmpty ? nil : target)
     }

@@ -47,7 +47,9 @@ struct PhoneUndoBar: View {
     let item: PhoneUndo.Item
 
     var body: some View {
-        TimelineView(.animation) { timeline in
+        // Eén keer per seconde (het getal); de lijn krimpt via Core Animation. Zes seconden lang elk beeld opnieuw
+        // tekenen nam de hoofdthread in beslag terwijl je na een handeling door de lijst wilt.
+        TimelineView(.periodic(from: item.deadline.addingTimeInterval(-PhoneUndo.delay), by: 1)) { timeline in
             let left = max(0, item.deadline.timeIntervalSince(timeline.date))
             VStack(spacing: 0) {
                 HStack(spacing: 11) {
@@ -83,19 +85,30 @@ struct PhoneUndoBar: View {
                 .padding(.leading, 12)
                 .padding(.trailing, 10)
                 .padding(.vertical, 10)
-                GeometryReader { geometry in
-                    ZStack(alignment: .leading) {
-                        Rectangle().fill(Color(hex: 0x3A3A36))
-                        Rectangle().fill(Ph.lime)
-                            .frame(width: geometry.size.width * CGFloat(left / PhoneUndo.delay))
-                    }
-                }
-                .frame(height: 3)
-                .accessibilityHidden(true)
+                PhCountdownLine(deadline: item.deadline, total: PhoneUndo.delay).id(item.id)
             }
             .background(Ph.bar)
             .shadow(color: .black.opacity(0.5), radius: 0, y: 2)
             .shadow(color: Ph.shade.opacity(0.32), radius: 12, y: 10)
         }
+    }
+}
+
+/// De lijn onder Ongedaan maken die tot `deadline` krimpt. Core Animation speelt het af, niet SwiftUI per beeld.
+struct PhCountdownLine: View {
+    let deadline: Date
+    let total: TimeInterval
+    @State private var gone = false
+
+    var body: some View {
+        let left = max(0, deadline.timeIntervalSinceNow)
+        ZStack(alignment: .leading) {
+            Rectangle().fill(Color(hex: 0x3A3A36))
+            Rectangle().fill(Ph.lime)
+                .scaleEffect(x: gone ? 0 : left / total, anchor: .leading)
+        }
+        .frame(height: 3)
+        .accessibilityHidden(true)
+        .onAppear { withAnimation(.linear(duration: left)) { gone = true } }
     }
 }

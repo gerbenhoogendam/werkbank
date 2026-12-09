@@ -996,6 +996,16 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     het laatste adres aan en zet er ", " achter. De eerste keer vraagt de app om toegang tot Contacten; de uitleg bij die
     vraag noemt nu ook het aanvullen. Getest in de simulator met de testmodus en de voorbeeldcontacten; niet op een
     toestel gezien.
+99. **iPhone: donker icoon zonder melding; ongedaan-balk lichter** (9 dec, op verzoek). Het wisselen naar het
+    Donker-icoon bij een donker systeem (punt 89) gaf elke ochtend en avond de melding van iOS dat het icoon veranderd
+    is. Nu heeft elke iconenset (Papier, Limoen, Oranje, Blauw) het Donker-icoon als donkere variant in de assetcatalogus
+    en wisselt iOS zelf, zonder melding; de app zet alleen nog het gekozen icoon. Eenmalig na deze build: stond het icoon
+    op Donker door de oude wissel, dan zet de app het gekozen icoon terug (één melding). iOS toont de donkere variant
+    alleen als het beginscherm (Wijzig › Weergave) op Automatisch of Donker staat. De balken Gearchiveerd en Verstuurd
+    tekenden zes seconden lang elk beeld opnieuw (`TimelineView(.animation)`); nu één keer per seconde, en de krimpende
+    lijn loopt via Core Animation (`PhCountdownLine`). Dat moet de lijst na een handeling lichter maken; het vastlopen
+    zelf kwam in de simulator niet voor (hoofdthread vrij), dus of dit het verhelpt moet op de telefoon blijken. Niet op
+    een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

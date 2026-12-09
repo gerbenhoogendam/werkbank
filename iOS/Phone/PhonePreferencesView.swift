@@ -322,7 +322,6 @@ struct PhonePreferencesView: View {
         icon = name
         iconError = nil
         PhThemeStore.chosenIcon = name
-        guard !PhThemeStore.shared.systemDark else { return }   // in donker blijft het icoon Donker
         UIApplication.shared.setAlternateIconName(name.isEmpty ? nil : name) { error in
             guard let error else { return }
             Task { @MainActor in
