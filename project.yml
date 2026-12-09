@@ -144,6 +144,8 @@ targets:
   Werkbank-iOS:
     type: application
     platform: iOS
+    # iOS 18 voor UIGestureRecognizerRepresentable (vegen over rijen zonder de lijst te blokkeren).
+    deploymentTarget: "18.0"
     sources:
       - Shared
       - iOS

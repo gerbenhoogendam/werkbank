@@ -1006,6 +1006,13 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     lijn loopt via Core Animation (`PhCountdownLine`). Dat moet de lijst na een handeling lichter maken; het vastlopen
     zelf kwam in de simulator niet voor (hoofdthread vrij), dus of dit het verhelpt moet op de telefoon blijken. Niet op
     een toestel gezien.
+100. **iPhone: scrollen in de mail-lijst haperde** (9 dec, op verzoek). Na archiveren, verversen en eigenlijk altijd
+    moest je drie, vier keer vegen voor de lijst weer meeging. Oorzaak: elke rij had een SwiftUI-`DragGesture` voor
+    zijwaarts vegen, en die pakte ook verticale vegen af van de lijst (in de simulator: een snelle veeg omhoog deed
+    niets, een langzame wel). Nu is het een UIKit-pan (`PhHorizontalPan` in `PhoneSwipe.swift`) die alleen begint als
+    de veeg meer opzij dan omhoog gaat; geldt voor Mail en Board (`PhSwipeRow`). Daarvoor staat de iPhone-app nu op
+    minimaal iOS 18 (`UIGestureRecognizerRepresentable`). In de simulator met 160 extra testmails: snel scrollen,
+    archiveren en meteen doorscrollen, en de knoppen tonen werken. Niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

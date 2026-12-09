@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Een handeling achter een geveegde rij.
 struct PhSwipeAction: Identifiable {
@@ -28,7 +29,7 @@ struct PhSwipeRow<Content: View>: View {
 
     @State private var offset: CGFloat = 0
     @State private var start: CGFloat = 0
-    @State private var horizontal: Bool?
+    @State private var dragging = false
     @State private var width: CGFloat = 390
 
     private let size: CGFloat = 52
@@ -61,7 +62,7 @@ struct PhSwipeRow<Content: View>: View {
         }
         .background(GeometryReader { proxy in Color.clear.onAppear { width = proxy.size.width } })
         .clipped()
-        .simultaneousGesture(drag)
+        .gesture(PhHorizontalPan(changed: dragChanged, ended: dragEnded))
         .onChange(of: openID) { _, open in
             if open != id, offset != 0 { withAnimation(.easeOut(duration: 0.2)) { offset = 0 } }
         }
@@ -89,57 +90,88 @@ struct PhSwipeRow<Content: View>: View {
         .accessibilityLabel(action.label)
     }
 
-    private var drag: some Gesture {
-        DragGesture(minimumDistance: 14)
-            .onChanged { value in
-                if horizontal == nil {
-                    horizontal = abs(value.translation.width) > abs(value.translation.height) * 1.3
-                    start = offset
-                    if horizontal == true { openID = id }
-                }
-                guard horizontal == true else { return }
-                var next = start + value.translation.width
-                if leading.isEmpty { next = min(0, next) }
-                if trailing.isEmpty { next = max(0, next) }
-                offset = next
+    private func dragChanged(_ moved: CGFloat) {
+        if !dragging {
+            dragging = true
+            start = offset
+            openID = id
+        }
+        var next = start + moved
+        if leading.isEmpty { next = min(0, next) }
+        if trailing.isEmpty { next = max(0, next) }
+        offset = next
+    }
+
+    private func dragEnded(_ moved: CGFloat, _ speed: CGFloat) {
+        dragging = false
+        // Eén snelle zwiep vanuit dicht: meteen de eerste handeling (naar rechts gelezen/ongelezen, naar links
+        // archiveren, of wat in Voorkeuren vooraan staat). Rustiger vegen toont de knoppen. Heel ver doorvegen
+        // (driekwart van de breedte) doet ook de eerste.
+        let flickLeft = start <= 0 && speed < -650 && moved < -24
+        let flickRight = start >= 0 && speed > 650 && moved > 24
+        let full = width * 0.75
+        var action: PhSwipeAction?
+        withAnimation(.easeOut(duration: 0.2)) {
+            if fullTrailing, flickLeft || offset < -full, let first = trailing.first {
+                offset = 0
+                action = first
+            } else if fullLeading, flickRight || offset > full, let first = leading.first {
+                offset = 0
+                action = first
+            } else if offset < -reveal(trailing.count) / 2 {
+                offset = -reveal(trailing.count)
+            } else if offset > reveal(leading.count) / 2 {
+                offset = reveal(leading.count)
+            } else {
+                offset = 0
             }
-            .onEnded { value in
-                defer { horizontal = nil }
-                guard horizontal == true else { return }
-                // Eén snelle zwiep vanuit dicht: meteen de eerste handeling (naar rechts gelezen/ongelezen, naar links
-                // archiveren, of wat in Voorkeuren vooraan staat). Rustiger vegen toont de knoppen. Heel ver doorvegen
-                // (driekwart van de breedte) doet ook de eerste.
-                let speed = value.velocity.width
-                let moved = value.translation.width
-                let flickLeft = start <= 0 && speed < -650 && moved < -24
-                let flickRight = start >= 0 && speed > 650 && moved > 24
-                let full = width * 0.75
-                var action: PhSwipeAction?
-                withAnimation(.easeOut(duration: 0.2)) {
-                    if fullTrailing, flickLeft || offset < -full, let first = trailing.first {
-                        offset = 0
-                        action = first
-                    } else if fullLeading, flickRight || offset > full, let first = leading.first {
-                        offset = 0
-                        action = first
-                    } else if offset < -reveal(trailing.count) / 2 {
-                        offset = -reveal(trailing.count)
-                    } else if offset > reveal(leading.count) / 2 {
-                        offset = reveal(leading.count)
-                    } else {
-                        offset = 0
-                    }
-                }
-                if let action {
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    action.run()
-                }
-                if offset == 0, openID == id { openID = nil }
-            }
+        }
+        if let action {
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            action.run()
+        }
+        if offset == 0, openID == id { openID = nil }
     }
 
     private func close() {
         withAnimation(.easeOut(duration: 0.2)) { offset = 0 }
         if openID == id { openID = nil }
+    }
+}
+
+/// Zijwaarts vegen over een rij. Een UIKit-pan die alleen begint als de veeg meer opzij dan omhoog gaat; een SwiftUI-
+/// `DragGesture` op elke rij pakte ook verticale vegen af van de lijst, waardoor scrollen haperde.
+struct PhHorizontalPan: UIGestureRecognizerRepresentable {
+    /// Verschuiving opzij sinds het begin.
+    let changed: (CGFloat) -> Void
+    /// Verschuiving en snelheid opzij bij loslaten.
+    let ended: (CGFloat, CGFloat) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+        let pan = UIPanGestureRecognizer()
+        pan.delegate = context.coordinator
+        return pan
+    }
+
+    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+        let moved = pan.translation(in: pan.view).x
+        switch pan.state {
+        case .began, .changed: changed(moved)
+        case .ended, .cancelled, .failed: ended(moved, pan.velocity(in: pan.view).x)
+        default: break
+        }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+            guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
+            let speed = pan.velocity(in: pan.view)
+            return abs(speed.x) > abs(speed.y) * 1.3
+        }
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer,
+                               shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
     }
 }
