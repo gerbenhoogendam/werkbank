@@ -1013,6 +1013,8 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     de veeg meer opzij dan omhoog gaat; geldt voor Mail en Board (`PhSwipeRow`). Daarvoor staat de iPhone-app nu op
     minimaal iOS 18 (`UIGestureRecognizerRepresentable`). In de simulator met 160 extra testmails: snel scrollen,
     archiveren en meteen doorscrollen, en de knoppen tonen werken. Niet op een toestel gezien.
+101. **iPhone: agenda opent in Dag** (10 dec, op verzoek). De agenda begint in de dagweergave in plaats van Werkweek
+    (`AgendaHome.mode`); kiezen blijft via het menu rechtsboven. In de simulator gezien; niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

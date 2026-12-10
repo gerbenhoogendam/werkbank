@@ -10,7 +10,7 @@ struct AgendaHome: View {
     /// Liggend (iPhone): de hele week met het weekend smal, een uur lager.
     @Environment(\.verticalSizeClass) private var verticalSize
     /// De werkweek is de hoofdweergave (zoals op de Mac).
-    @State private var mode: AgendaMode = .week
+    @State private var mode: AgendaMode = .dag
     @State private var selected = AgendaDates.startOfDay(.now)
     @State private var openEvent: AgendaEvent?
     @State private var creating = false
