@@ -169,7 +169,7 @@ struct AgendaView: View {
                 header
                 enlargeButton
                     .padding(.trailing, 14)
-                    .padding(.bottom, 13)
+                    .padding(.bottom, 37)
             }
             dayHeaderRow(days)
             if !allDay.isEmpty { allDayRow(days, allDay) }
@@ -287,7 +287,7 @@ struct AgendaView: View {
                 .background(ThingsColor.backgroundContent)
                 .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(ThingsColor.separator))
-                .modifier(EditorDropShadow(radius: radius))
+                .modifier(EditorDropShadow())
                 .offset(x: x, y: 4)
             // Naar een andere dag in de editor: die dag klapt open in de kolom van de aangeklikte dag, naast de editor
             // (daar is plaats, die dag bedekt de editor niet).
@@ -313,7 +313,7 @@ struct AgendaView: View {
     /// Zet de vergrote agenda (over het board en Tijd schrijven) aan en uit.
     private var enlargeButton: some View {
         let store = EventDetailStore.shared
-        let symbol = store.enlarged ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
+        let symbol = store.enlarged ? "arrow.down.left.and.arrow.up.right" : "arrow.up.right.and.arrow.down.left"
         return Button { store.enlarged.toggle() } label: {
             if ThemeStore.shared.look == .etiket {
                 EtiketKey(symbol: symbol, size: 24)
@@ -1556,15 +1556,9 @@ private struct PulsAgendaGlow: View {
     }
 }
 
-/// Slagschaduw achter de afspraakeditor: in Etiket een harde inktschaduw (verschoven, zonder vervaging), anders zacht.
+/// Lichte slagschaduw achter de afspraakeditor, links en rechts even sterk (in elk thema).
 private struct EditorDropShadow: ViewModifier {
-    let radius: CGFloat
-
     func body(content: Content) -> some View {
-        if ThemeStore.shared.look == .etiket {
-            content.background(Rectangle().fill(Etiket.ink).offset(x: 7, y: 7))
-        } else {
-            content.shadow(color: .black.opacity(0.28), radius: 24, x: 0, y: 12)
-        }
+        content.shadow(color: .black.opacity(0.16), radius: 14, x: 0, y: 0)
     }
 }

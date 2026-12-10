@@ -90,7 +90,7 @@ struct MainView: View {
                     }
                 }
                 // Met een afspraak open groeit de agenda over het board en Tijd schrijven heen: linksonder blijft staan,
-                // rechtsboven wordt naar de hoek van het venster getrokken en veert even na.
+                // rechtsboven schiet snel naar de hoek van het venster en veert een klein beetje na.
                 .overlay(alignment: .bottomLeading) {
                     let expanded = EventDetailStore.shared.isExpanded
                     AgendaView()
@@ -98,7 +98,7 @@ struct MainView: View {
                         .frame(width: expanded ? geo.size.width : agendaWidth,
                                height: expanded ? geo.size.height : max(0, geo.size.height - boardHeight - SplitDivider.thickness))
                         .shadow(color: .black.opacity(expanded ? 0.18 : 0), radius: 16, y: 4)
-                        .animation(.spring(response: 0.42, dampingFraction: 0.68), value: expanded)
+                        .animation(.spring(response: 0.24, dampingFraction: 0.8), value: expanded)
                 }
             }
         }

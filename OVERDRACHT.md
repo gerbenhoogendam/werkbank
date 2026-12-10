@@ -1033,6 +1033,15 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     (`EditorDropShadow`): in Etiket een harde inktschaduw 7 pt verschoven, anders zacht. In de Etiket-testkopie gezien:
     vergroten met het Gmail-paneel zichtbaar. De schaduw niet gezien (afspraak openen lukte niet op de achtergrond).
     Niet door de eigenaar gezien.
+105. **Mac: afspraak loshalen, lichte schaduw, sneller vergroten** (10 dec, op verzoek). Bovenaan de afspraakeditor een
+    greep (drie streepjes, zoals bij de mail): pak vast en sleep, dan gaat de afspraak mee als zwevend venster
+    (`FloatingEvent` in `EventEditorParts.swift`, een `NSPanel` boven de app) met wat je al had ingevuld
+    (`EventCarry`); de agenda gaat terug naar normaal, zodat je elders kunt zoeken. Het zwevende venster sluit niet bij
+    een klik ernaast; Bewaren, Annuleren en Esc sluiten het. De slagschaduw is in elk thema licht en zacht, links en
+    rechts gelijk (geen harde inkt meer in Etiket). Vergroten gaat sneller met een klein stuitertje (`spring` 0,24 s,
+    demping 0,8). De knop Vergroten staat een knophoogte hoger, met pijlen linksonder–rechtsboven. In de
+    Etiket-testkopie gezien: greep, schaduw, loshalen met slepen, venster onder het sleeppunt. Niet gezien: bewaren
+    vanuit het zwevende venster. Niet door de eigenaar gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

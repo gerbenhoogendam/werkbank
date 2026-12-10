@@ -341,3 +341,56 @@ struct EditorButtonStyle: ButtonStyle {
         }
     }
 }
+
+// MARK: - Losgehaalde afspraak
+
+/// Wat er in de editor stond op het moment van loshalen.
+struct EventCarry {
+    var original: EventEdit?
+    var draft: EventEdit?
+    var isEditing: Bool
+}
+
+/// Een losgehaalde afspraak: een zwevend venster boven de app, zodat je ernaast verder kunt zoeken.
+@MainActor
+enum FloatingEvent {
+    /// De open vensters (een NSPanel moet ergens vastgehouden worden).
+    private static var panels: [NSPanel] = []
+
+    static func open(target: EventTarget, carry: EventCarry, appState: AppState) -> NSPanel {
+        let size = NSSize(width: 620, height: 780)
+        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: size),
+                            styleMask: [.titled, .closable, .resizable, .fullSizeContentView],
+                            backing: .buffered, defer: false)
+        panel.titlebarAppearsTransparent = true
+        panel.titleVisibility = .hidden
+        panel.isFloatingPanel = true
+        panel.level = .floating
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        panel.minSize = NSSize(width: 460, height: 480)
+        let root = EventDetailView(target: target, carry: carry, floating: true) { [weak panel] in panel?.close() }
+            .environment(appState)
+            .modelContainer(Persistence.container)
+        let host = NSHostingController(rootView: root)
+        host.sizingOptions = []   // het venster houdt zijn eigen maat; de editor vult hem
+        panel.contentViewController = host
+        panel.setContentSize(size)
+        panels.append(panel)
+        var token: NSObjectProtocol?
+        token = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: panel,
+                                                       queue: .main) { _ in
+            MainActor.assumeIsolated {
+                panels.removeAll { $0 === panel }
+                if let token { NotificationCenter.default.removeObserver(token) }
+            }
+        }
+        panel.orderFront(nil)
+        return panel
+    }
+
+    /// Zet het venster zo neer dat de muis bovenaan in het midden staat (waar de greep zat).
+    static func move(_ panel: NSPanel, grabAt point: NSPoint) {
+        panel.setFrameTopLeftPoint(NSPoint(x: point.x - panel.frame.width / 2, y: point.y + 18))
+    }
+}

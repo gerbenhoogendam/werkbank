@@ -6,6 +6,10 @@ import WerkbankCore
 /// Details van een agenda-afspraak, als paneel boven het hoofdvenster.
 struct EventDetailView: View {
     let target: EventTarget
+    /// Losgehaald: wat er in de editor stond, zodat het zwevende venster verdergaat waar je was.
+    var carry: EventCarry? = nil
+    /// In een eigen zwevend venster (geen greep, klik ernaast sluit niet).
+    var floating = false
     let onClose: () -> Void
 
     @Environment(\.modelContext) private var context
@@ -47,6 +51,8 @@ struct EventDetailView: View {
     @State private var mapLocation = ""
     /// Het blok met de focus; de editor scrolt erheen (Tab gaat ook langs wat onder de rand staat).
     @State private var scrollTarget: String?
+    /// Het zwevende venster waar je de afspraak met de greep naartoe sleept.
+    @State private var floatingPanel: NSPanel?
 
     private enum SpanAction: Hashable, Identifiable {
         case save, delete
@@ -55,17 +61,20 @@ struct EventDetailView: View {
     }
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
+            if !floating { grabber }
             if isEditing, let binding = Binding($draft) {
                 editor(binding)
             } else {
                 reader
             }
         }
+        .padding(.top, floating ? 22 : 0)   // ruimte voor de vensterknoppen
         .background(ThingsColor.backgroundContent)
+        .opacity(floatingPanel == nil ? 1 : 0)
         // Klik buiten het venster sluit het (niet als je wijzigingen hebt die nog niet zijn opgeslagen).
         .background(OutsideClickCatcher {
-            if !isEditing || draft == original { onClose() }
+            if !floating, !isEditing || draft == original { onClose() }
         })
         .overlay(alignment: .topTrailing) {
             Button(action: onClose) {
@@ -78,7 +87,11 @@ struct EventDetailView: View {
             .help("Sluiten")
         }
         .task {
-            if let existing {
+            if let carry {
+                original = carry.original
+                draft = carry.draft
+                isEditing = carry.isEditing
+            } else if let existing {
                 original = service.editableEvent(for: existing)
                 // Eén klik op een afspraak opent meteen bewerken; alleen-lezen blijft de lezer.
                 if let original, original.canModify {
@@ -121,6 +134,48 @@ struct EventDetailView: View {
             removeKeys()
             if EventDetailStore.shared.preview != nil { EventDetailStore.shared.preview = nil }
         }
+    }
+
+    /// Greep bovenaan: pak vast en sleep, dan gaat de afspraak mee als een los zwevend venster.
+    private var grabber: some View {
+        Image(systemName: "line.3.horizontal")
+            .font(.werk(size: 15, weight: .semibold))
+            .foregroundStyle(ThingsColor.textTertiary)
+            .frame(width: 96, height: 22)
+            .background(RoundedRectangle(cornerRadius: ThemeStore.shared.look == .etiket ? 0 : 8, style: .continuous)
+                .fill(ThingsColor.backgroundSidebar))
+            .contentShape(Rectangle())
+            .padding(.top, 8)
+            .onHover { inside in
+                if inside { NSCursor.openHand.set() } else { NSCursor.arrow.set() }
+            }
+            .gesture(
+                DragGesture(minimumDistance: 4, coordinateSpace: .global)
+                    .onChanged { value in
+                        if floatingPanel == nil, hypot(value.translation.width, value.translation.height) > 12 {
+                            let carry = EventCarry(original: original, draft: draft, isEditing: isEditing)
+                            floatingPanel = FloatingEvent.open(target: target, carry: carry, appState: appState)
+                        }
+                        if let floatingPanel, let window, let content = window.contentView {
+                            // Van vensterpunten (y omlaag) naar schermpunten (y omhoog).
+                            let point = NSPoint(x: value.location.x, y: content.frame.height - value.location.y)
+                            FloatingEvent.move(floatingPanel, grabAt: window.convertPoint(toScreen: point))
+                        }
+                    }
+                    .onEnded { _ in
+                        if let floatingPanel {
+                            floatingPanel.makeKeyAndOrderFront(nil)
+                            onClose()
+                        }
+                    }
+            )
+            .accessibilityLabel("Afspraak loshalen")
+            .accessibilityAction { 
+                let carry = EventCarry(original: original, draft: draft, isEditing: isEditing)
+                let panel = FloatingEvent.open(target: target, carry: carry, appState: appState)
+                panel.center()
+                onClose()
+            }
     }
 
     private func addToTimesheet() {
