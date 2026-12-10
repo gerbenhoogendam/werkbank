@@ -165,7 +165,12 @@ struct AgendaView: View {
         let allDay = fetched.filter(\.isAllDay)
 
         return VStack(spacing: 0) {
-            header
+            HStack(alignment: .bottom, spacing: 0) {
+                header
+                enlargeButton
+                    .padding(.trailing, 14)
+                    .padding(.bottom, 13)
+            }
             dayHeaderRow(days)
             if !allDay.isEmpty { allDayRow(days, allDay) }
             Rectangle().fill(ThingsColor.separator).frame(height: 1)
@@ -282,7 +287,7 @@ struct AgendaView: View {
                 .background(ThingsColor.backgroundContent)
                 .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(ThingsColor.separator))
-                .shadow(color: ThingsColor.cardShadow, radius: 14, x: 0, y: 5)
+                .modifier(EditorDropShadow(radius: radius))
                 .offset(x: x, y: 4)
             // Naar een andere dag in de editor: die dag klapt open in de kolom van de aangeklikte dag, naast de editor
             // (daar is plaats, die dag bedekt de editor niet).
@@ -303,6 +308,25 @@ struct AgendaView: View {
             }
             }
         }
+    }
+
+    /// Zet de vergrote agenda (over het board en Tijd schrijven) aan en uit.
+    private var enlargeButton: some View {
+        let store = EventDetailStore.shared
+        let symbol = store.enlarged ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
+        return Button { store.enlarged.toggle() } label: {
+            if ThemeStore.shared.look == .etiket {
+                EtiketKey(symbol: symbol, size: 24)
+            } else {
+                Image(systemName: symbol)
+                    .font(.werk(size: 11, weight: .semibold))
+                    .foregroundStyle(ThingsColor.textSecondary)
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(store.enlarged ? "Verkleinen" : "Vergroten")
     }
 
     /// Het afspraakvenster beslaat drie dagkolommen naast de aangeklikte dag (liefst links ervan, anders rechts),
@@ -1529,5 +1553,18 @@ private struct PulsAgendaGlow: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// Slagschaduw achter de afspraakeditor: in Etiket een harde inktschaduw (verschoven, zonder vervaging), anders zacht.
+private struct EditorDropShadow: ViewModifier {
+    let radius: CGFloat
+
+    func body(content: Content) -> some View {
+        if ThemeStore.shared.look == .etiket {
+            content.background(Rectangle().fill(Etiket.ink).offset(x: 7, y: 7))
+        } else {
+            content.shadow(color: .black.opacity(0.28), radius: 24, x: 0, y: 12)
+        }
     }
 }

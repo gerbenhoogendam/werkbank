@@ -1026,6 +1026,13 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     richting terug (`MonthAgendaView.shift`, met het bestaande `FoldEffect`). In de Etiket-testkopie gezien: de weken
     liggen over het Gmail-paneel en opschuiven werkt; het draaien zelf niet beeld voor beeld beoordeeld. Niet door de
     eigenaar gezien.
+104. **Mac: knop Vergroten in de agenda, slagschaduw achter de afspraakeditor** (10 dec, op verzoek). Rechts in de kop
+    van de agenda een knop (Etiket: `EtiketKey`) die de vergrote agenda aan- en uitzet (`EventDetailStore.enlarged`;
+    vergroot is `isExpanded`: de knop of een open afspraak). Vergroot ligt de agenda over het board en Tijd schrijven;
+    het Gmail-paneel blijft staan (alleen de vier weken gaan daar overheen). Achter de editor een slagschaduw
+    (`EditorDropShadow`): in Etiket een harde inktschaduw 7 pt verschoven, anders zacht. In de Etiket-testkopie gezien:
+    vergroten met het Gmail-paneel zichtbaar. De schaduw niet gezien (afspraak openen lukte niet op de achtergrond).
+    Niet door de eigenaar gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

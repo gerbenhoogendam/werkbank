@@ -92,7 +92,7 @@ struct MainView: View {
                 // Met een afspraak open groeit de agenda over het board en Tijd schrijven heen: linksonder blijft staan,
                 // rechtsboven wordt naar de hoek van het venster getrokken en veert even na.
                 .overlay(alignment: .bottomLeading) {
-                    let expanded = EventDetailStore.shared.presented != nil
+                    let expanded = EventDetailStore.shared.isExpanded
                     AgendaView()
                         .themePanel()
                         .frame(width: expanded ? geo.size.width : agendaWidth,

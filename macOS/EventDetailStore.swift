@@ -30,6 +30,10 @@ final class EventDetailStore {
 
     private(set) var presented: Presented?
     var preview: DayPreview?
+    /// Met de knop Vergroten in de agendakop: de agenda over het board en Tijd schrijven, ook zonder open afspraak.
+    var enlarged = false
+    /// Vergroot: met de knop, of zolang er een afspraak open is.
+    var isExpanded: Bool { enlarged || presented != nil }
 
     func present(_ target: EventTarget, day: Date) {
         presented = Presented(day: day, target: target)
