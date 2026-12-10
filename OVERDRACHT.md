@@ -1020,6 +1020,12 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     veer (`spring` 0,42 s, demping 0,68) naar de hoek; bij sluiten terug. De agenda ligt daarvoor als laag boven zijn
     plek in `MainView.workbench` (de plek zelf is leeg). In de Etiket-testkopie gezien: open en dicht kloppen; het
     naveren zelf niet beoordeeld. Niet door de eigenaar gezien.
+103. **Mac: vier weken over het hele venster, weken omflippen** (10 dec, op verzoek). De vierwekenweergave ligt nu over de
+    hele werkbank, ook over het Gmail-paneel (overlay op `workbench` in `MainView`). Een week opschuiven (pijlen,
+    Vandaag) draait alle vier pagina's tegelijk om hun verticale middenas weg, wisselt de weken en draait ze in dezelfde
+    richting terug (`MonthAgendaView.shift`, met het bestaande `FoldEffect`). In de Etiket-testkopie gezien: de weken
+    liggen over het Gmail-paneel en opschuiven werkt; het draaien zelf niet beeld voor beeld beoordeeld. Niet door de
+    eigenaar gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

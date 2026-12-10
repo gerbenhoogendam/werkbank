@@ -22,6 +22,8 @@ struct MonthAgendaView: View {
     private let calendar = Calendar(identifier: .iso8601)
 
     @State private var weekOffset = 0
+    /// Draaihoek van de vier pagina's bij een week opschuiven (om hun verticale middenas).
+    @State private var flipAngle = 0.0
 
     private var startHour: Int { min(max(startHourSetting, 0), 23) }
     private var endHour: Int { min(max(endHourSetting, startHour + 1), 24) }
@@ -84,13 +86,13 @@ struct MonthAgendaView: View {
                 .monospacedDigit()
 
             HStack(spacing: 2) {
-                navButton("chevron.left", label: "Vorige week") { weekOffset -= 1 }
-                Button("Vandaag") { weekOffset = 0 }
+                navButton("chevron.left", label: "Vorige week") { shift(-1) }
+                Button("Vandaag") { shift(-weekOffset) }
                     .buttonStyle(.plain)
                     .thingsFont(.metadata)
                     .foregroundStyle(ThingsColor.accent)
                     .padding(.horizontal, 4)
-                navButton("chevron.right", label: "Volgende week") { weekOffset += 1 }
+                navButton("chevron.right", label: "Volgende week") { shift(1) }
             }
 
             Spacer(minLength: 8)
@@ -204,6 +206,25 @@ struct MonthAgendaView: View {
         }
     }
 
+    /// Schuift de weken op: alle vier pagina's draaien tegelijk om hun middenas tot ze op hun kant staan, krijgen dan
+    /// de nieuwe weken en draaien in dezelfde richting door terug naar voren.
+    private func shift(_ delta: Int) {
+        guard delta != 0 else { return }
+        guard flipAngle == 0 else { weekOffset += delta; return }   // al aan het draaien: alleen de weken bijwerken
+        let edge = delta > 0 ? -90.0 : 90.0
+        withAnimation(.easeIn(duration: 0.16)) { flipAngle = edge } completion: {
+            var still = Transaction()
+            still.disablesAnimations = true
+            withTransaction(still) {
+                weekOffset += delta
+                flipAngle = -edge
+            }
+            DispatchQueue.main.async {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { flipAngle = 0 }
+            }
+        }
+    }
+
     private func page(_ monday: Date, _ all: [AgendaEvent], _ width: CGFloat, _ height: CGFloat) -> some View {
         let days = workDays(of: monday)
         let start = calendar.startOfDay(for: monday)
@@ -211,6 +232,7 @@ struct MonthAgendaView: View {
         let events = all.filter { $0.start < end && $0.end > start }
         return WeekPage(days: days, events: events, startHour: startHour, endHour: endHour, onTapEvent: { PanelStore.shared.open(.event($0)) })
             .frame(width: width, height: height)
+            .modifier(FoldEffect(angle: flipAngle, axis: (0, 1, 0), anchor: .center))
     }
 }
 

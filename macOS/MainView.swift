@@ -100,13 +100,13 @@ struct MainView: View {
                         .shadow(color: .black.opacity(expanded ? 0.18 : 0), radius: 16, y: 4)
                         .animation(.spring(response: 0.42, dampingFraction: 0.68), value: expanded)
                 }
-                // Over het hele venster, behalve het Gmail-paneel.
-                .overlay {
-                    if monthShown {
-                        MonthAgendaView(isOpen: $monthOpen, onClose: closeMonthAgenda)
-                            .transition(.identity)
-                    }
-                }
+            }
+        }
+        // Over het hele venster, ook over het Gmail-paneel.
+        .overlay {
+            if monthShown {
+                MonthAgendaView(isOpen: $monthOpen, onClose: closeMonthAgenda)
+                    .transition(.identity)
             }
         }
     }
