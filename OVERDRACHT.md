@@ -1042,6 +1042,13 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     demping 0,8). De knop Vergroten staat een knophoogte hoger, met pijlen linksonder–rechtsboven. In de
     Etiket-testkopie gezien: greep, schaduw, loshalen met slepen, venster onder het sleeppunt. Niet gezien: bewaren
     vanuit het zwevende venster. Niet door de eigenaar gezien.
+106. **Mac: vier weken doorschuiven met vaste kaders** (10 dec, op verzoek; ontwerp "Vier weken: doorschuiven",
+    optie C "Kaders"). Vervangt het omflippen uit punt 103. De vier kaders blijven staan (kader, achtergrond en
+    schaduw tekent nu `MonthAgendaView.page`, niet `WeekPage`); in elk kader schuift de oude week weg en de nieuwe
+    binnen, 24 pt ertussen, afgeknipt door het kader. Vooruit naar links, terug naar rechts; getrapt in leesvolgorde
+    (45 ms, terug omgekeerd), veer 0,46 s met een klein stuitertje. Vandaag is één stap naar de huidige weken; op de
+    huidige weken doet het niets. In de Etiket-testkopie gezien met een tijdelijk vertraagde animatie (richting,
+    tussenruimte, afknippen, trapjes kloppen); op echte snelheid niet beeld voor beeld. Niet door de eigenaar gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

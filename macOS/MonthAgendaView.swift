@@ -22,8 +22,8 @@ struct MonthAgendaView: View {
     private let calendar = Calendar(identifier: .iso8601)
 
     @State private var weekOffset = 0
-    /// Draaihoek van de vier pagina's bij een week opschuiven (om hun verticale middenas).
-    @State private var flipAngle = 0.0
+    /// Richting van de laatste stap: 1 is vooruit (de inhoud schuift naar links), -1 terug.
+    @State private var direction = 1
 
     private var startHour: Int { min(max(startHourSetting, 0), 23) }
     private var endHour: Int { min(max(endHourSetting, startHour + 1), 24) }
@@ -183,20 +183,20 @@ struct MonthAgendaView: View {
 
             VStack(spacing: gap) {
                 HStack(spacing: gap) {
-                    page(mondays[0], fetched, width, height)
+                    page(0, mondays, fetched, width, height)
                         .opacity(isOpen ? 1 : 0)
                         .scaleEffect(isOpen ? 1 : 0.92, anchor: .topLeading)
                         .animation(.easeOut(duration: 0.2).delay(isOpen ? 0.025 : 0.25), value: isOpen)
                     // Rechtsboven klapt open om de linkerrand (de rug), onderaan om de bovenrand.
-                    page(mondays[1], fetched, width, height)
+                    page(1, mondays, fetched, width, height)
                         .modifier(FoldEffect(angle: isOpen ? 0 : -90, axis: (0, 1, 0), anchor: .leading))
                         .animation(.easeInOut(duration: 0.275).delay(isOpen ? 0.1 : 0.15), value: isOpen)
                 }
                 HStack(spacing: gap) {
-                    page(mondays[2], fetched, width, height)
+                    page(2, mondays, fetched, width, height)
                         .modifier(FoldEffect(angle: isOpen ? 0 : 90, axis: (1, 0, 0), anchor: .top))
                         .animation(.easeInOut(duration: 0.275).delay(isOpen ? 0.275 : 0.05), value: isOpen)
-                    page(mondays[3], fetched, width, height)
+                    page(3, mondays, fetched, width, height)
                         .modifier(FoldEffect(angle: isOpen ? 0 : 90, axis: (1, 0, 0), anchor: .top))
                         .animation(.easeInOut(duration: 0.275).delay(isOpen ? 0.35 : 0), value: isOpen)
                 }
@@ -206,33 +206,37 @@ struct MonthAgendaView: View {
         }
     }
 
-    /// Schuift de weken op: alle vier pagina's draaien tegelijk om hun middenas tot ze op hun kant staan, krijgen dan
-    /// de nieuwe weken en draaien in dezelfde richting door terug naar voren.
+    /// Schuift de weken op: de kaders blijven staan, in elk kader schuift de oude week weg en de nieuwe binnen
+    /// (vooruit naar links, terug naar rechts), getrapt in leesvolgorde. Vandaag is één stap naar de huidige weken.
     private func shift(_ delta: Int) {
         guard delta != 0 else { return }
-        guard flipAngle == 0 else { weekOffset += delta; return }   // al aan het draaien: alleen de weken bijwerken
-        let edge = delta > 0 ? -90.0 : 90.0
-        withAnimation(.easeIn(duration: 0.16)) { flipAngle = edge } completion: {
-            var still = Transaction()
-            still.disablesAnimations = true
-            withTransaction(still) {
-                weekOffset += delta
-                flipAngle = -edge
-            }
-            DispatchQueue.main.async {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { flipAngle = 0 }
-            }
-        }
+        direction = delta > 0 ? 1 : -1
+        // Eerst de richting, dan de weken: de oude inhoud neemt bij het weggaan de richting van zijn laatste stand mee.
+        DispatchQueue.main.async { weekOffset += delta }
     }
 
-    private func page(_ monday: Date, _ all: [AgendaEvent], _ width: CGFloat, _ height: CGFloat) -> some View {
+    /// Kader `slot` (0 linksboven … 3 rechtsonder) met zijn week; het kader blijft staan, de week schuift erin.
+    private func page(_ slot: Int, _ mondays: [Date], _ all: [AgendaEvent], _ width: CGFloat, _ height: CGFloat) -> some View {
+        let monday = mondays[slot]
         let days = workDays(of: monday)
         let start = calendar.startOfDay(for: monday)
         let end = calendar.date(byAdding: .day, value: 7, to: start) ?? start
         let events = all.filter { $0.start < end && $0.end > start }
-        return WeekPage(days: days, events: events, startHour: startHour, endHour: endHour, onTapEvent: { PanelStore.shared.open(.event($0)) })
-            .frame(width: width, height: height)
-            .modifier(FoldEffect(angle: flipAngle, axis: (0, 1, 0), anchor: .center))
+        let travel = (width + 24) * CGFloat(direction)   // 24 pt tussen oude en nieuwe week
+        let order = direction > 0 ? slot : 3 - slot
+        let shape = RoundedRectangle(cornerRadius: WeekPage.corner, style: .continuous)
+        return ZStack {
+            WeekPage(days: days, events: events, startHour: startHour, endHour: endHour, onTapEvent: { PanelStore.shared.open(.event($0)) })
+                .frame(width: width, height: height)
+                .id(monday)
+                .transition(.asymmetric(insertion: .offset(x: travel), removal: .offset(x: -travel)))
+        }
+        .frame(width: width, height: height)
+        .background(shape.fill(ThingsColor.backgroundContent))
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(ThingsColor.separator, lineWidth: 1))
+        .shadow(color: ThingsColor.cardShadow, radius: 8, x: 0, y: 2)
+        .animation(.spring(duration: 0.46, bounce: 0.2).delay(Double(order) * 0.045), value: monday)
     }
 }
 
@@ -273,7 +277,7 @@ private struct WeekPage: View {
     @State private var pendingDelete: AgendaEvent?
     private let calendar = Calendar(identifier: .iso8601)
     private let gutter: CGFloat = 34
-    private let corner: CGFloat = 12
+    static let corner: CGFloat = 12
 
     private var hasToday: Bool { days.contains { calendar.isDateInToday($0) } }
 
@@ -315,10 +319,7 @@ private struct WeekPage: View {
                 .padding(.trailing, 2)
             }
         }
-        .background(RoundedRectangle(cornerRadius: corner, style: .continuous).fill(ThingsColor.backgroundContent))
-        .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(ThingsColor.separator, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-        .shadow(color: ThingsColor.cardShadow, radius: 8, x: 0, y: 2)
+        // Kader, achtergrond en schaduw tekent `MonthAgendaView.page`: die blijven staan als de week verschuift.
     }
 
     private func dayEnd(_ day: Date) -> Date {
