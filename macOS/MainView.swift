@@ -55,10 +55,12 @@ struct MainView: View {
                     .zIndex(1)
             }
             GeometryReader { geo in
+                let boardHeight = geo.size.height * clamp(boardFraction, Self.boardRange)
+                let agendaWidth = geo.size.width * clamp(agendaFraction, Self.agendaRange)
                 VStack(spacing: 0) {
                     BoardView()
                         .themePanel()
-                        .frame(height: geo.size.height * clamp(boardFraction, Self.boardRange))
+                        .frame(height: boardHeight)
                     SplitDivider(isHorizontalLine: true,
                                  fill: dividerFill(ThingsColor.agendaBackground),
                                  onChanged: { translation in
@@ -70,9 +72,9 @@ struct MainView: View {
                                  onReset: { boardFraction = Self.defaultBoardFraction })
                         .zIndex(1)
                     HStack(spacing: 0) {
-                        AgendaView()
-                            .themePanel()
-                            .frame(width: geo.size.width * clamp(agendaFraction, Self.agendaRange))
+                        // Plek van de agenda; de agenda zelf ligt erboven (hieronder), zodat hij kan opengroeien.
+                        Color.clear
+                            .frame(width: agendaWidth)
                         SplitDivider(isHorizontalLine: false,
                                      fill: dividerFill(ThingsColor.agendaBackground),
                                      onChanged: { translation in
@@ -86,6 +88,17 @@ struct MainView: View {
                         TimeListView()
                             .themePanel()
                     }
+                }
+                // Met een afspraak open groeit de agenda over het board en Tijd schrijven heen: linksonder blijft staan,
+                // rechtsboven wordt naar de hoek van het venster getrokken en veert even na.
+                .overlay(alignment: .bottomLeading) {
+                    let expanded = EventDetailStore.shared.presented != nil
+                    AgendaView()
+                        .themePanel()
+                        .frame(width: expanded ? geo.size.width : agendaWidth,
+                               height: expanded ? geo.size.height : max(0, geo.size.height - boardHeight - SplitDivider.thickness))
+                        .shadow(color: .black.opacity(expanded ? 0.18 : 0), radius: 16, y: 4)
+                        .animation(.spring(response: 0.42, dampingFraction: 0.68), value: expanded)
                 }
                 // Over het hele venster, behalve het Gmail-paneel.
                 .overlay {
@@ -485,7 +498,7 @@ struct SplitDivider: View {
 
     @State private var isHovering = false
 
-    private static let thickness: CGFloat = 7
+    static let thickness: CGFloat = 7
 
     var body: some View {
         // Een echt klikvlak van 7 pt (geen overlay buiten de eigen afmetingen), met de zichtbare lijn in het midden.

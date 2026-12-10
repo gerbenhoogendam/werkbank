@@ -1015,6 +1015,11 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     archiveren en meteen doorscrollen, en de knoppen tonen werken. Niet op een toestel gezien.
 101. **iPhone: agenda opent in Dag** (10 dec, op verzoek). De agenda begint in de dagweergave in plaats van Werkweek
     (`AgendaHome.mode`); kiezen blijft via het menu rechtsboven. In de simulator gezien; niet op een toestel gezien.
+102. **Mac: agenda groeit open bij een afspraak** (10 dec, op verzoek). Bij een nieuwe of aangeklikte afspraak neemt de
+    agenda het hele venster in (over het board en Tijd schrijven): linksonder blijft staan, rechtsboven schuift met een
+    veer (`spring` 0,42 s, demping 0,68) naar de hoek; bij sluiten terug. De agenda ligt daarvoor als laag boven zijn
+    plek in `MainView.workbench` (de plek zelf is leeg). In de Etiket-testkopie gezien: open en dicht kloppen; het
+    naveren zelf niet beoordeeld. Niet door de eigenaar gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele
