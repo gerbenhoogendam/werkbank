@@ -1099,7 +1099,8 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     achter zich (in de mailmodus niet tijdens het wegzwiepen). Niet bekeken.
 118. **Mac: ook de hoofdvlakken van de werkbank afgerond in Etiket** (11 dec, op verzoek; eerder gekozen recht te
     houden, nu toch doorgetrokken). Mail-paneel, board, agenda en Tijd schrijven (`themePanel()`): 12 pt met een
-    dunne rand. Kaarten, kolommen en vakjes erin blijven recht. Andere thema's ongewijzigd. Niet bekeken.
+    dunne rand. Kaarten, kolommen en vakjes erin blijven recht. Andere thema's ongewijzigd. Op een schermafbeelding
+    van de werkbank gezien (Etiket, licht).
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele
