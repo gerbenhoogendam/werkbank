@@ -1094,6 +1094,9 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     minuten in en druk je op Start timer, dan begint de timer op dat aantal en telt verder
     (`TimerService.startSupport(alreadyMinutes:)`, begintijd zoveel minuten terug). Een snelkeuze (standaard 15m) telt
     bij een timer niet mee. Niet bekeken.
+117. **Mac: geen recht hoekje meer achter de afgeronde mailvlakken** (11 dec). Door de ronde hoek van de mailmodus
+    schemerde het rechte hoekje van het werkbankvlak erachter. Mailmodus en mailkolommen hebben nu de vensterkleur
+    achter zich (in de mailmodus niet tijdens het wegzwiepen). Niet bekeken.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

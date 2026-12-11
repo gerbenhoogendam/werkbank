@@ -132,6 +132,9 @@ struct MainView: View {
                     if mailMode.isActive {
                         MailModeView()
                             .mailModePanel()
+                            // In de ronde hoeken de vensterkleur, niet de rechte hoeken van de werkbank erachter
+                            // (weggezwiept juist niet: dan schuift hij als vlak over de werkbank).
+                            .background(mailMode.isReceded ? Color.clear : ThingsColor.window)
                             .background(alignment: .top) { swoopShadow }
                             .offset(y: mailMode.isReceded ? proxy.size.height + 48 : 0)
                             .animation(Self.swoop(receded: mailMode.isReceded), value: mailMode.isReceded)
@@ -141,6 +144,7 @@ struct MainView: View {
                     if columns.isActive && !mailMode.isActive {
                         MailColumnsView()
                             .mailModePanel()
+                            .background(ThingsColor.window)
                             .transition(.opacity)
                     }
                 }
