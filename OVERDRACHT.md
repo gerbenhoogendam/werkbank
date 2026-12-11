@@ -1097,6 +1097,8 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
 117. **Mac: geen recht hoekje meer achter de afgeronde mailvlakken** (11 dec). Door de ronde hoek van de mailmodus
     schemerde het rechte hoekje van het werkbankvlak erachter. Mailmodus en mailkolommen hebben nu de vensterkleur
     achter zich (in de mailmodus niet tijdens het wegzwiepen). Niet bekeken.
+    Keuze van de eigenaar: alleen de mail (mailmodus, mailkolommen) afgerond; de werkbankvlakken blijven in Etiket
+    recht.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele
