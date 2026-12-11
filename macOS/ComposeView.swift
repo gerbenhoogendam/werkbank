@@ -117,32 +117,9 @@ struct ComposeView: View {
     private var isReply: Bool { ref.mode == .reply || ref.mode == .replyAll }
 
     var body: some View {
-        VStack(spacing: 0) {
-            fields
-            if !isLoading {
-                RichTextToolbar(controller: rich)
-                Rectangle().fill(ThingsColor.separator).frame(height: 1)
-            }
-            if isLoading {
-                ProgressView("Mail ophalen…")
-                    .frame(maxWidth: .infinity, minHeight: 120, maxHeight: embedded ? 120 : .infinity)
-            } else if embedded {
-                // In een gesprek groeit het opstelblok mee; het gesprek eromheen scrolt.
-                editorContent
-            } else {
-                // Het oorspronkelijke bericht staat onder de tekst en de handtekening: naar beneden scrollen om het te lezen.
-                ScrollView {
-                    VStack(spacing: 0) {
-                        editorContent
-                        quotedOriginal
-                    }
-                }
-                .scrollIndicators(.never)
-            }
-            reviewSection
-            if !pinsFooter { footer }
+        Group {
+            if embedded { embeddedLayout } else { framedLayout }
         }
-        .background(ThingsColor.mailPaper)
         .preference(key: ComposeFooterKey.self, value: pinsFooter ? ComposeFooterBox(view: AnyView(footer)) : nil)
         .task { await prepare() }
         // Wat je typt en (nog) niet verstuurt, staat als concept in Gmail: een paar seconden na de laatste wijziging.
@@ -158,7 +135,7 @@ struct ComposeView: View {
         .onChange(of: attachments.count) { _, _ in markEngaged() }
         .onChange(of: fromAccount, initial: true) { _, account in signaturePreview = MailSignatures.preview(for: account) }
         .onChange(of: original?.messageID, initial: true) { _, _ in
-            quoteDocument = embedded ? "" : original.map(quoteHTML) ?? ""
+            quoteDocument = embedded ? "" : original?.displayHTML ?? ""
         }
         .onDrop(of: [.fileURL], isTargeted: nil) { providers in
             for provider in providers {
@@ -174,6 +151,63 @@ struct ComposeView: View {
         }
     }
 
+    /// In een gesprek: één wit vlak, het gesprek eromheen scrolt.
+    private var embeddedLayout: some View {
+        VStack(spacing: 0) {
+            fields
+            if !isLoading {
+                RichTextToolbar(controller: rich)
+                Rectangle().fill(ThingsColor.separator).frame(height: 1)
+                editorContent
+            } else {
+                ProgressView("Mail ophalen…").frame(maxWidth: .infinity, minHeight: 120, maxHeight: 120)
+            }
+            reviewSection
+            if !pinsFooter { footer }
+        }
+        .background(ThingsColor.mailPaper)
+    }
+
+    /// Eigen venster of paneel, zoals het losse mailvenster: bovenaan titel en knoppen, daaronder op de vensterkleur
+    /// het antwoord en het oorspronkelijke bericht als twee kaarten.
+    private var framedLayout: some View {
+        VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(titleText)
+                    .font(.werk(size: 17, weight: .semibold))
+                    .foregroundStyle(ThingsColor.textPrimary)
+                    .padding(.trailing, 28)
+                footerContent
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 10)
+            .background(ThingsColor.backgroundContent)
+            Rectangle().fill(ThingsColor.separator).frame(height: 1)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if isLoading {
+                        ProgressView("Mail ophalen…").frame(maxWidth: .infinity, minHeight: 120)
+                    } else {
+                        VStack(spacing: 0) {
+                            fields
+                            RichTextToolbar(controller: rich)
+                            Rectangle().fill(ThingsColor.separator).frame(height: 1)
+                            editorContent
+                            reviewSection
+                        }
+                        .mailCard()
+                        originalCard
+                    }
+                }
+                .padding(14)
+            }
+            .scrollIndicators(.never)
+            .background(ThingsColor.backgroundSidebar)
+        }
+    }
+
     // MARK: Velden
 
     private var fields: some View {
@@ -185,15 +219,6 @@ struct ComposeView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20)
                     .padding(.top, 10)
-            } else {
-                Text(titleText)
-                    .thingsFont(.heading)
-                    .foregroundStyle(ThingsColor.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading, 20)
-                    .padding(.trailing, 36)
-                    .padding(.top, 12)
-                    .padding(.bottom, 4)
             }
             row("Aan") {
                 AddressField(text: $toText, focus: $focus, field: .to)
@@ -316,28 +341,37 @@ struct ComposeView: View {
         .background(Color.clear.contentShape(Rectangle()).onTapGesture { rich.focusEnd() })
     }
 
-    /// Het oorspronkelijke bericht zoals het meegaat: de aanhef en daaronder het citaat, met opmaak en afbeeldingen. Bij
-    /// beantwoorden staan de bijlagen eronder (om te bekijken; ze gaan niet mee). Doorsturen: die staan al bij de
-    /// bijlagen van deze mail.
-    @ViewBuilder private var quotedOriginal: some View {
+    /// Het oorspronkelijke bericht als eigen kaart onder het antwoord, zoals een mail in het gesprek: afzender en datum,
+    /// de mail met opmaak en afbeeldingen, en bij beantwoorden de bijlagen (om te bekijken; ze gaan niet mee).
+    /// Doorsturen: die staan al bij de bijlagen van deze mail.
+    @ViewBuilder private var originalCard: some View {
         if let original, !original.quotableText.isEmpty, !quoteDocument.isEmpty {
-            AutoHeightMailWebView(html: quoteDocument, height: $quoteHeight, margin: "4px 20px 12px")
-                .frame(height: quoteHeight)
-            if ref.mode != .forward, !original.files.isEmpty {
-                MailAttachmentsView(files: original.files, folderName: "citaat-\(ref.id.uuidString)")
-                    .padding(.leading, 34)
-                    .padding(.trailing, 20)
-                    .padding(.bottom, 16)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(originalSender(original))
+                        .font(.werk(size: 13, weight: .semibold))
+                        .foregroundStyle(ThingsColor.textPrimary)
+                        .lineLimit(1)
+                    Spacer()
+                    Text(original.date)
+                        .thingsFont(.metadata)
+                        .foregroundStyle(ThingsColor.textTertiary)
+                        .lineLimit(1)
+                }
+                AutoHeightMailWebView(html: quoteDocument, height: $quoteHeight, margin: "0")
+                    .frame(height: quoteHeight)
+                if ref.mode != .forward, !original.files.isEmpty {
+                    MailAttachmentsView(files: original.files, folderName: "citaat-\(ref.id.uuidString)")
+                }
             }
+            .padding(14)
+            .mailCard()
         }
     }
 
-    /// Aanhef en citaat als HTML, zoals `MailComposer` ze in de mail zet; de afbeeldingen als data-URL.
-    private func quoteHTML(_ original: MailContent) -> String {
-        let intro = ReplyBuilder.quoteIntro(date: original.date, from: original.from, forward: ref.mode == .forward,
-                                            subject: original.subject)
-        return "<div style=\"font: 13px Helvetica, Arial, sans-serif; color: #55555a;\">"
-            + MailComposer.introHTML(intro) + "</div><blockquote type=\"cite\">" + original.displayHTML + "</blockquote>"
+    private func originalSender(_ original: MailContent) -> String {
+        guard let sender = MailAddress.parse(original.from).valid.first else { return original.from }
+        return sender.name ?? sender.address
     }
 
     /// Een los opstelpaneel waarin je iets hebt ingevuld, sluit niet meer bij een klik ernaast.
@@ -466,7 +500,22 @@ struct ComposeView: View {
 
     // MARK: Onderkant
 
+    /// Onderaan een antwoord in een gesprek; in een eigen venster staat de inhoud bovenaan (`framedLayout`).
     private var footer: some View {
+        footerContent
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+            .overlay(alignment: .top) {
+                // Vast onder in het venster: een lijn over de hele breedte.
+                Rectangle()
+                    .fill(pinsFooter ? ThingsColor.separator : ThingsColor.separator.opacity(0.5))
+                    .frame(height: pinsFooter ? 1 : 0.5)
+                    .padding(.horizontal, pinsFooter ? 0 : 20)
+            }
+    }
+
+    /// Bijlagen, foutmelding en de knoppen (bijlage, controleren, versturen …).
+    private var footerContent: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !attachments.isEmpty {
                 ScrollView(.horizontal) {
@@ -558,15 +607,6 @@ struct ComposeView: View {
                     .frame(width: 0, height: 0)
                     .accessibilityHidden(true)
             }
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
-        .overlay(alignment: .top) {
-            // Vast onder in het venster: een lijn over de hele breedte.
-            Rectangle()
-                .fill(pinsFooter ? ThingsColor.separator : ThingsColor.separator.opacity(0.5))
-                .frame(height: pinsFooter ? 1 : 0.5)
-                .padding(.horizontal, pinsFooter ? 0 : 20)
         }
     }
 
@@ -1075,5 +1115,14 @@ struct ComposeFooterKey: PreferenceKey {
 
     static func reduce(value: inout ComposeFooterBox?, nextValue: () -> ComposeFooterBox?) {
         value = value ?? nextValue()
+    }
+}
+
+private extension View {
+    /// Een witte kaart met rand op de vensterkleur, zoals de mails in het losse mailvenster.
+    func mailCard() -> some View {
+        background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ThingsColor.mailPaper))
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ThingsColor.separator))
     }
 }
