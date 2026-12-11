@@ -323,7 +323,7 @@ enum Persistence {
 
     static let container: ModelContainer = {
         let schema = Schema([TodoCard.self, TimeEntry.self, ClientMapping.self, ColumnRecord.self, Subtask.self,
-                             Client.self, FeatureRequest.self])
+                             Client.self, FeatureRequest.self, MailNote.self])
 
         // Testmodus (`-memoryStore`): alleen in het geheugen, met verzonnen gegevens; nooit iCloud.
         if TestMode.isOn { return TestData.container(schema: schema) }

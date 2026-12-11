@@ -612,15 +612,40 @@ struct GmailRow: View {
     let onDragStarted: () -> Void
 
     @State private var isHovering = false
+    /// De regel voor een nieuwe aantekening staat open.
+    @State private var addingNote = false
     /// Voorkeuren › Weergave › Logo's bij afzenders.
     @AppStorage(SettingsKey.mailLogos) private var showLogos = true
 
     var body: some View {
-        header
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background { rowBackground }
-            .opacity(isBusy ? 0.5 : 1)
-            .onHover { isHovering = $0 }
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            notesSection
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background { rowBackground }
+        .opacity(isBusy ? 0.5 : 1)
+        .onHover { isHovering = $0 }
+    }
+
+    /// Aantekeningen bij het gesprek, onder een haarlijntje en ingesprongen als het onderwerp.
+    @ViewBuilder private var notesSection: some View {
+        let notes = MailNotes.shared.notes(for: message.threadID)
+        if !notes.isEmpty || addingNote {
+            VStack(alignment: .leading, spacing: 6) {
+                if !notes.isEmpty {
+                    Rectangle().fill(ThingsColor.separator).frame(height: 0.5)
+                    MailNoteLines(notes: notes)
+                }
+                if addingNote {
+                    MailNoteField(threadID: message.threadID) { addingNote = false }
+                }
+            }
+            .padding(.leading, 12 + (showLogos ? 30 + 10 : 4) + 13)
+            .padding(.trailing, 12)
+            .padding(.top, 1)
+            .padding(.bottom, 9)
+        }
     }
 
     /// Gekozen of aangewezen rij, zoals het thema hem tekent.
@@ -858,6 +883,16 @@ struct GmailRow: View {
                 .help("Ster: bovenin de kolom")
                 .accessibilityLabel("Ster op mail van \(message.senderDisplay)")
             }
+            Button { addingNote = true } label: {
+                Image(systemName: "note.text")
+                    .font(.werk(size: 12))
+                    .foregroundStyle(ThingsColor.textSecondary)
+                    .frame(width: 26, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Aantekening toevoegen")
+            .accessibilityLabel("Aantekening bij mail van \(message.senderDisplay)")
             Button(action: analyze) {
                 ClaudeSpark()
                     .frame(width: 14, height: 14)

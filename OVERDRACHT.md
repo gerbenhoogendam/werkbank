@@ -1066,6 +1066,14 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     opmaakbalk, tekst, handtekening, controle) en het oorspronkelijke bericht met afzender en datum (was een citaat
     onder de handtekening). Een antwoord in een gesprek (`embedded`) is ongewijzigd. Bouwt; niet bekeken (de
     Mac-testmodus heeft geen mailboxen). Niet op een toestel gezien.
+110. **Mac: aantekeningen bij mail** (11 dec, op verzoek; ontwerp "Mail: aantekeningen"). Nieuw SwiftData-model
+    `MailNote` (per Gmail-thread: tekst, initialen, tijd; via iCloud, niet in Gmail), bijgehouden in `MailNotes`
+    (`macOS/MailNotes.swift`). In de maillijst (`GmailRow`): knop met notitie-icoon in de zweefpil opent een regel met
+    de stempel ervoor ("GH 11 dec 09:47"); Enter bewaart, Esc stopt. Onder de voorbeeldtekst een haarlijntje en de
+    laatste aantekening op één regel, met "+2" om alles open te klappen. In het losse mailvenster een knop
+    Aantekening en alle aantekeningen voluit onder de knoppen. Rechtermuisknop op een aantekening: verwijderen.
+    Initialen uit de volledige gebruikersnaam van de Mac. Nog niet op de iPhone. Bouwt; niet bekeken (de
+    Mac-testmodus heeft geen mailboxen). Niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

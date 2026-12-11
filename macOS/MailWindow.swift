@@ -73,6 +73,8 @@ struct MailWindowView: View {
     @State private var model: MailThreadModel
     @State private var wasInList = false
     @State private var showTaskRow = false
+    /// De regel voor een nieuwe aantekening staat open.
+    @State private var addingNote = false
     @State private var taskTitle = ""
     @State private var minutesText = ""
     @State private var targetColumnID = BoardColumn.inboxID
@@ -108,6 +110,7 @@ struct MailWindowView: View {
             if !embedded {
                 grabber
                 header
+                notesRow
                 if showTaskRow { taskRow }
                 Rectangle().fill(ThingsColor.separator).frame(height: 1)
             }
@@ -285,6 +288,10 @@ struct MailWindowView: View {
                     Label("Taak maken", systemImage: "checkmark.circle")
                 }
 
+                Button { addingNote = true } label: {
+                    Label("Aantekening", systemImage: "note.text")
+                }
+
                 MailTimerButton(threadID: ref.threadID, subject: ref.subject,
                                 senders: model.mails.filter { !$0.isSent }.map(\.from)
                                     + [ref.fromAddress.map { MailAddress(name: ref.fromName, address: $0).displayString } ?? ""])
@@ -327,6 +334,22 @@ struct MailWindowView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.bottom, 10)
+    }
+
+    /// Aantekeningen bij dit gesprek, voluit, en de regel voor een nieuwe.
+    @ViewBuilder private var notesRow: some View {
+        let notes = MailNotes.shared.notes(for: ref.threadID)
+        if !notes.isEmpty || addingNote {
+            VStack(alignment: .leading, spacing: 6) {
+                MailNoteLines(notes: notes, collapsible: false, size: 12)
+                if addingNote {
+                    MailNoteField(threadID: ref.threadID, size: 12) { addingNote = false }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 10)
+        }
     }
 
     private var taskRow: some View {
