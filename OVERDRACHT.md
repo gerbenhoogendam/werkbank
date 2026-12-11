@@ -1090,6 +1090,10 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     rechthoekig, op verzoek van de eigenaar); Telemetrie houdt zijn schuine hoeken. Niet bekeken.
 115. **Mac: ook de mailkolommen afgerond** (11 dec). Bedoeld waren de hoeken van het vlak binnen de vensterrand (de
     tussenruimte van Etiket), niet het venster zelf. De kolomweergave gebruikt nu ook `mailModePanel()`.
+116. **Snelle invoer: Start timer met ingetikte minuten** (11 dec, op verzoek). Tik je in de snelle invoer (⌥⌘T) zelf
+    minuten in en druk je op Start timer, dan begint de timer op dat aantal en telt verder
+    (`TimerService.startSupport(alreadyMinutes:)`, begintijd zoveel minuten terug). Een snelkeuze (standaard 15m) telt
+    bij een timer niet mee. Niet bekeken.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

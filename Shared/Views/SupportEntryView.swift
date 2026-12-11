@@ -191,7 +191,9 @@ struct SupportEntryView: View {
         guard !caseError, !performedError else { return }
         let entry: TimeEntry
         if startTimer {
-            entry = TimerService.startSupport(client: client, caseTitle: title, performed: done, in: context)
+            // Zelf ingetikte minuten staan er al op; een snelkeuze (standaard 15m) telt bij een timer niet mee.
+            entry = TimerService.startSupport(client: client, caseTitle: title, performed: done,
+                                              alreadyMinutes: usesCustom ? minutes : 0, in: context)
             appState.announce("Timer gestart: \(title)")
         } else {
             entry = TimerService.logSupport(client: client, caseTitle: title, performed: done, minutes: minutes,

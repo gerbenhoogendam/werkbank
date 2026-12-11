@@ -119,11 +119,17 @@ enum TimerService {
     }
 
     @discardableResult
-    static func startSupport(client: String, caseTitle: String, performed: String = "", in context: ModelContext) -> TimeEntry {
+    /// `alreadyMinutes`: zoveel minuten staan er al op; de timer telt daarop verder (begonnen zoveel minuten geleden).
+    static func startSupport(client: String, caseTitle: String, performed: String = "", alreadyMinutes: Int = 0,
+                             in context: ModelContext, now: Date = .now) -> TimeEntry {
         let entry = TimeEntry(title: caseTitle, client: normalized(client), source: .support)
         entry.workDescription = performed
+        if alreadyMinutes > 0 {
+            entry.accumulated = Double(alreadyMinutes) * 60
+            entry.firstStart = now.addingTimeInterval(-entry.accumulated)
+        }
         context.insert(entry)
-        start(entry, in: context)
+        start(entry, in: context, now: now)
         return entry
     }
 
