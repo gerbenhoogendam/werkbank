@@ -12,7 +12,11 @@ struct MenuBarLabel: View {
     var body: some View {
         Image(systemName: running.isEmpty ? "clock" : "clock.fill")
             // Dit label leeft zolang de app draait: bewaar hier hoe het hoofdvenster geopend wordt.
-            .onAppear { WindowRouter.openMain = { openWindow(id: "main") } }
+            .onAppear {
+                WindowRouter.openMain = { openWindow(id: "main") }
+                WindowRouter.openMail = { openWindow(value: $0) }
+                WindowRouter.openCompose = { openWindow(value: $0) }
+            }
     }
 }
 

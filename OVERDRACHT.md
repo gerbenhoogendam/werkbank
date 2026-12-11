@@ -1077,6 +1077,13 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     de rand: links en rechts een grijze strook, waar de achtergrond van de scrollweergave wel doorliep. Kopkleur en
     lijn eronder negeren nu de veilige marge (`ignoresSafeArea`). Oorzaak van die marge niet vastgesteld. Niet
     bekeken.
+112. **Mac: geen balkje meer bij het openen van een mail** (11 dec). Tijdens het laden was de gespreksweergave in het
+    mailvenster zo smal als zijn (lege) inhoud: een grijs balkje in het midden. Inhoud en scrollweergave vullen nu de
+    breedte. Niet bekeken.
+113. **Mac: mail openen en opstellen in een eigen venster** (11 dec, op verzoek). Voorkeuren › Mail › Openen: "Mail
+    openen" en "Opstellen", elk In de app (paneel, zoals altijd) of In een eigen venster. `PanelStore.open` vraagt
+    eerst `WindowRouter.openInWindow`; de vensters opent het menubalklabel (`openWindow`), zoals het hoofdvenster.
+    Gaat mee naar je andere Macs. Niet bekeken.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

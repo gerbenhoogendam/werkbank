@@ -56,6 +56,9 @@ enum MailSettings {
     static let newestAtBottomKey = "mail.newestAtBottom"
     /// Vanuit welke mailbox een nieuwe mail gaat, waar je ook zit (Voorkeuren › Mail); gaat mee naar je andere Macs.
     static let newFromKey = "mail.newFrom"
+    /// `true`: een mail openen of opstellen gaat in een eigen venster in plaats van een paneel in de app.
+    static let opensInWindowKey = "mail.opensInWindow"
+    static let composesInWindowKey = "mail.composesInWindow"
 
     /// De mailbox voor een nieuwe mail: je keuze, anders die met support@ ervoor (als die er is). Antwoorden en
     /// doorsturen gaan altijd vanuit de mailbox van het gesprek.

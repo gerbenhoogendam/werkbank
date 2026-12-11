@@ -456,10 +456,13 @@ struct MailWindowView: View {
                     }
                     if newestAtBottom { replyBlock.id("reply") }
                 }
+                // Ook leeg (tijdens het laden) over de hele breedte, anders is de grijze achtergrond een smal balkje.
+                .frame(maxWidth: .infinity)
                 .padding(14)
                 .padding(.bottom, footerHeight)
             }
             .scrollIndicators(.never)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(ThingsColor.backgroundSidebar)
             // De onderste regel van het antwoord (bijlage, opvolgen, versturen …) staat vast onder in het venster.
             .overlayPreferenceValue(ComposeFooterKey.self, alignment: .bottom) { box in

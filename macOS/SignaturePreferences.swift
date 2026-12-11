@@ -17,6 +17,8 @@ struct SignaturePreferences: View {
     @State private var disconnecting: String?
     @AppStorage(MailSettings.newestAtBottomKey) private var newestAtBottom = true
     @AppStorage(MailSettings.newFromKey) private var newFrom = ""
+    @AppStorage(MailSettings.opensInWindowKey) private var opensInWindow = false
+    @AppStorage(MailSettings.composesInWindowKey) private var composesInWindow = false
 
     var body: some View {
         Form {
@@ -63,6 +65,17 @@ struct SignaturePreferences: View {
                 Picker("Vanuit", selection: Binding(get: { newFrom.isEmpty ? MailSettings.newMailAccount ?? "" : newFrom },
                                                     set: { newFrom = $0 })) {
                     ForEach(gmail.accounts, id: \.self) { Text($0).tag($0) }
+                }
+            }
+
+            Section("Openen") {
+                Picker("Mail openen", selection: $opensInWindow) {
+                    Text("In de app").tag(false)
+                    Text("In een eigen venster").tag(true)
+                }
+                Picker("Opstellen", selection: $composesInWindow) {
+                    Text("In de app").tag(false)
+                    Text("In een eigen venster").tag(true)
                 }
             }
 

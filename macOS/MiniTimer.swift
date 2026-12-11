@@ -8,6 +8,26 @@ import WerkbankCore
 enum WindowRouter {
     /// Wordt gezet door een view die `openWindow` kent (menubalklabel, hoofdvenster).
     static var openMain: (() -> Void)?
+    static var openMail: ((MailRef) -> Void)?
+    static var openCompose: ((DetachedCompose) -> Void)?
+
+    /// Voorkeuren › Mail › Openen: een mail of opstelblok in een eigen venster in plaats van een paneel. `false`: het
+    /// paneel opent zoals altijd.
+    @MainActor static func openInWindow(_ panel: PanelKind) -> Bool {
+        let defaults = UserDefaults.standard
+        switch panel {
+        case .mail(let ref) where defaults.bool(forKey: MailSettings.opensInWindowKey):
+            guard let openMail else { return false }
+            openMail(ref)
+        case .compose(let ref) where defaults.bool(forKey: MailSettings.composesInWindowKey):
+            guard let openCompose else { return false }
+            openCompose(DetachedCompose(ref: ref, draftID: UUID()))
+        default:
+            return false
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        return true
+    }
 
     static func showMain() {
         DuoWindowFold.shared.prepareReopen()

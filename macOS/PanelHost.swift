@@ -93,6 +93,7 @@ final class PanelStore {
     }
 
     func open(_ panel: PanelKind, besideSearch: Bool = false) {
+        if WindowRouter.openInWindow(panel) { return }
         self.besideSearch = besideSearch
         ghostedIDs.remove(panel.id)
         withAnimation(panel.foldsLikeDuo ? DuoFold.opening(.mailOpen) : .easeOut(duration: 0.18)) {
