@@ -1,9 +1,24 @@
 import AppKit
 import SwiftUI
 
-/// Voorkeuren › Mail › Snippets: links de lijst (op titel), rechts titel en inhoud, met dezelfde opmaak als het
-/// opstelveld (afbeeldingen plakken of erop loslaten). Bewaart vanzelf terwijl je typt.
+/// Voorkeuren › Mail › Snippets: hoeveel er zijn en de knop naar het venster Snippets (te smal om hier te bewerken).
 struct SnippetsSection: View {
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Section("Snippets") {
+            HStack {
+                Text("\(MailSnippets.shared.all.count) snippets")
+                Spacer()
+                Button("Bewerk snippets…") { openWindow(id: "snippets") }
+            }
+        }
+    }
+}
+
+/// Het venster Snippets: links de lijst (op titel), rechts titel en inhoud, met dezelfde opmaak als het opstelveld
+/// (afbeeldingen plakken of erop loslaten). Bewaart vanzelf terwijl je typt.
+struct SnippetsEditor: View {
     private let store = MailSnippets.shared
     @State private var selection: UUID?
     @State private var title = ""
@@ -13,7 +28,7 @@ struct SnippetsSection: View {
     @State private var edits = 0
 
     var body: some View {
-        Section("Snippets") {
+        Group {
             HStack(spacing: 0) {
                 VStack(spacing: 0) {
                     List(selection: $selection) {
@@ -44,7 +59,7 @@ struct SnippetsSection: View {
                     .buttonStyle(.borderless)
                     .padding(4)
                 }
-                .frame(width: 200)
+                .frame(width: 220)
                 Divider()
                 if selected != nil {
                     editor
@@ -52,8 +67,8 @@ struct SnippetsSection: View {
                     Color.clear
                 }
             }
-            .frame(height: 340)
         }
+        .background(ThingsColor.backgroundContent)
         .onChange(of: selection) { old, _ in
             save(id: old)
             load()
@@ -79,8 +94,6 @@ struct SnippetsSection: View {
                 .padding(.top, 4)
             VStack(spacing: 0) {
                 RichTextToolbar(controller: rich)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 3)
                 Divider()
                 ScrollView {
                     ReplyTextView(text: $bodyText, controller: rich, onTab: { false }, onTyped: { edits += 1 })

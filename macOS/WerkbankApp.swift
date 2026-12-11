@@ -184,6 +184,14 @@ struct WerkbankApp: App {
         }
         .defaultSize(width: 1280, height: 800)
 
+        // Snippets bewerken, te openen vanuit Voorkeuren › Mail.
+        Window("Snippets", id: "snippets") {
+            SnippetsEditor()
+                .frame(minWidth: 1040, minHeight: 480)
+                .environment(appState)
+        }
+        .defaultSize(width: 1120, height: 640)
+
         Settings {
             PreferencesView()
                 .scrollIndicators(.never)
