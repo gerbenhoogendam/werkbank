@@ -1084,6 +1084,10 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     openen" en "Opstellen", elk In de app (paneel, zoals altijd) of In een eigen venster. `PanelStore.open` vraagt
     eerst `WindowRouter.openInWindow`; de vensters opent het menubalklabel (`openWindow`), zoals het hoofdvenster.
     Gaat mee naar je andere Macs. Volgens de eigenaar werkt het.
+114. **Mac: afgeronde hoeken van de mailmodus** (11 dec, op verzoek). Het paneel van de mailmodus loopt tot de randen
+    van het venster; de rechte hoeken (Etiket) staken onder de werkbalk en in de vensterhoeken uit. Nu
+    `mailModePanel()` in `MainView`: afgerond (minstens 12 pt) met een dunne rand, ook in Etiket (uitzondering op
+    rechthoekig, op verzoek van de eigenaar); Telemetrie houdt zijn schuine hoeken. Niet bekeken.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

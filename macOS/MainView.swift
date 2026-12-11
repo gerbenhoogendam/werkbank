@@ -131,7 +131,7 @@ struct MainView: View {
                         .accessibilityHidden(!workbenchLive)
                     if mailMode.isActive {
                         MailModeView()
-                            .themePanel()
+                            .mailModePanel()
                             .background(alignment: .top) { swoopShadow }
                             .offset(y: mailMode.isReceded ? proxy.size.height + 48 : 0)
                             .animation(Self.swoop(receded: mailMode.isReceded), value: mailMode.isReceded)
@@ -468,6 +468,18 @@ extension View {
 
     /// Een paneel van het hoofdvenster; bij losse vlakken (Drukproef) met afgeronde hoeken, in Telemetrie met een
     /// afgesneden hoek en een haarlijn erom.
+    /// De mailmodus loopt tot de randen van het venster: afgeronde hoeken (ook in Etiket, op verzoek van de eigenaar),
+    /// zodat hij onder de werkbalk en in de vensterhoeken netjes aansluit. Telemetrie houdt zijn schuine hoeken.
+    @ViewBuilder func mailModePanel() -> some View {
+        if ThemeStore.shared.look == .telemetrie {
+            themePanel()
+        } else {
+            let shape = RoundedRectangle(cornerRadius: max(ThemeStore.shared.look.panelRadius, 12), style: .continuous)
+            clipShape(shape)
+                .overlay(shape.strokeBorder(ThingsColor.separator, lineWidth: 1).allowsHitTesting(false))
+        }
+    }
+
     @ViewBuilder func themePanel() -> some View {
         let radius = ThemeStore.shared.look.panelRadius
         if ThemeStore.shared.look == .telemetrie {
