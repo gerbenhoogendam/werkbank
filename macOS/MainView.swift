@@ -490,9 +490,11 @@ extension View {
             clipShape(ChamferedRect(cut: 16))
                 .overlay(ChamferedRect(cut: 16).strokeBorder(ThingsColor.separator, lineWidth: 1).allowsHitTesting(false))
         } else if ThemeStore.shared.look == .etiket {
-            // Recht, met een dunne rand: in donker liggen de panelen anders niet los van het zwart.
-            clipShape(Rectangle())
-                .overlay(Rectangle().strokeBorder(ThingsColor.separator, lineWidth: 1).allowsHitTesting(false))
+            // Afgerond (op verzoek van de eigenaar, net als de mail; de kaarten erin blijven recht), met een dunne rand:
+            // in donker liggen de panelen anders niet los van het zwart.
+            let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+            clipShape(shape)
+                .overlay(shape.strokeBorder(ThingsColor.separator, lineWidth: 1).allowsHitTesting(false))
         } else if radius > 0 {
             clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         } else {
