@@ -26,7 +26,12 @@ struct SupportEntryView: View {
     @State private var performedError = false
     @FocusState private var minutesFocused: Bool
 
-    private static let quickChoices = [10, 15, 30, 60]
+    private static let quickChoices = [15, 30, 45, 60, 75, 90, 105, 120, 150]
+
+    /// "45m", vanaf een uur in uren: "1h", "1.25h", "2.5h".
+    private static func chipLabel(_ minutes: Int) -> String {
+        minutes < 60 ? "\(minutes)m" : String(format: "%gh", Double(minutes) / 60)
+    }
 
     /// Eigen invoer heeft voorrang op de snelkeuzes.
     private var minutes: Int {
@@ -79,11 +84,17 @@ struct SupportEntryView: View {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 6) {
                         customMinutesField
-                        quickChoiceChips
+                        quickChoiceChips(Self.quickChoices)
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         customMinutesField
-                        HStack(spacing: 6) { quickChoiceChips }
+                        HStack(spacing: 6) { quickChoiceChips(Self.quickChoices) }
+                    }
+                    // Smal (iPhone): de snelkeuzes over twee regels.
+                    VStack(alignment: .leading, spacing: 6) {
+                        customMinutesField
+                        HStack(spacing: 6) { quickChoiceChips(Array(Self.quickChoices.prefix(5))) }
+                        HStack(spacing: 6) { quickChoiceChips(Array(Self.quickChoices.dropFirst(5))) }
                     }
                 }
             }
@@ -143,9 +154,9 @@ struct SupportEntryView: View {
         .accessibilityLabel("Eigen aantal minuten")
     }
 
-    @ViewBuilder private var quickChoiceChips: some View {
-        ForEach(Self.quickChoices, id: \.self) { value in
-            Button("\(value)m") { customMinutes = ""; quickMinutes = value }
+    @ViewBuilder private func quickChoiceChips(_ values: [Int]) -> some View {
+        ForEach(values, id: \.self) { value in
+            Button(Self.chipLabel(value)) { customMinutes = ""; quickMinutes = value }
                 .buttonStyle(.plain)
                 .thingsFont(.tag)
                 .foregroundStyle(!usesCustom && quickMinutes == value ? Color.white : ThingsColor.textPrimary)

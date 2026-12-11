@@ -1055,7 +1055,10 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     op Tijd schrijven met de duur in minuten (afgerond, minstens 1) en bij Uitgevoerd "TeamViewer <naam>". Het
     herkennen is vastgesteld met een logger tijdens één uitgaande sessie van de eigenaar; vensternamen van andere apps
     zijn alleen leesbaar met toestemming voor schermopname (Systeeminstellingen › Privacy › Schermopname, dezelfde als
-    voor de feedback-screenshots). Inkomende sessies niet bekeken. Niet op een toestel gezien.
+    voor de feedback-screenshots). Inkomende sessies niet bekeken. De eigenaar zag de popup na een sessie verschijnen.
+108. **Snelkeuzes bij Duur: 15m 30m 45m 1h 1.25h 1.5h 1.75h 2h 2.5h** (11 dec, op verzoek; was 10/15/30/60 min).
+    `SupportEntryView`, dus Mac (⌥⌘T) en iPhone (oude tijdinvoer); te smal voor één regel, dan over twee regels.
+    Niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele
