@@ -655,6 +655,19 @@ final class RichTextController {
         textView.setSelectedRange(NSRange(location: range.location + text.length, length: 0))
     }
 
+    /// Een snippet in plaats van `range` (de `/` met de zoektekst), in de opmaak van de mail zoals bij plakken; één
+    /// stap voor ⌘Z.
+    func insertSnippet(_ text: NSAttributedString, replacing range: NSRange) {
+        guard let textView, let storage = textView.textStorage, NSMaxRange(range) <= storage.length else { return }
+        textView.undoManager?.beginUndoGrouping()
+        textView.setSelectedRange(range)
+        let context = pasteContext()
+        replace(range, with: text)
+        InlineImages.adopt(in: storage, maxWidth: InlineImageCell.maximumWidth(in: textView))
+        if let context { normalizePasted(context) }
+        textView.undoManager?.endUndoGrouping()
+    }
+
     /// Vervangt de eerste keer dat `quote` voorkomt (verbetering van Claude), met de opmaak van wat er stond.
     func replaceFirst(_ quote: String, with replacement: String) -> Bool {
         guard let textView, let storage = textView.textStorage else { return false }
@@ -990,6 +1003,20 @@ final class RichNSTextView: NSTextView {
         textStorage?.replaceCharacters(in: range, with: image)
         didChangeText()
         setSelectedRange(NSRange(location: range.location + image.length, length: 0))
+    }
+
+    /// Met tekst geselecteerd: ook "Bewaar als snippet…".
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let menu = super.menu(for: event) ?? NSMenu()
+        if selectedRange().length > 0 {
+            SnippetSaving.addItem(to: menu, target: self, action: #selector(saveSnippet))
+        }
+        return menu
+    }
+
+    @objc private func saveSnippet() {
+        guard let storage = textStorage, NSMaxRange(selectedRange()) <= storage.length else { return }
+        SnippetSaving.present(storage.attributedSubstring(from: selectedRange()), over: window)
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {

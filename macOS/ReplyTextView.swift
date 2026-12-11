@@ -100,11 +100,13 @@ struct ReplyTextView: NSViewRepresentable {
         return CGSize(width: width, height: max(minHeight, ceil(height + Self.inset.height * 2 + 6)))
     }
 
-    final class Coordinator: NSObject, NSTextViewDelegate {
+    @MainActor final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: ReplyTextView
         weak var textView: NSTextView?
         var isUpdating = false
         private var placeholder: NSTextField?
+        /// `/` en Tab: een snippet zoeken en invoegen.
+        let snippets = SnippetPicker()
 
         init(_ parent: ReplyTextView) { self.parent = parent }
 
@@ -113,6 +115,7 @@ struct ReplyTextView: NSViewRepresentable {
             parent.text = textView.string
             parent.onTyped()
             parent.controller?.textDidChange()
+            snippets.refresh()
             updatePlaceholder()
             // De hoogte opnieuw laten meten (ook als alleen een afbeelding van grootte veranderde).
             textView.invalidateIntrinsicContentSize()
@@ -120,6 +123,7 @@ struct ReplyTextView: NSViewRepresentable {
 
         func textViewDidChangeSelection(_ notification: Notification) {
             parent.controller?.refreshState()
+            snippets.refresh()
             // Een afbeelding in de tekst krijgt hoekjes als hij gekozen is: opnieuw tekenen.
             if let textView, let storage = textView.textStorage,
                storage.containsAttachments(in: NSRange(location: 0, length: storage.length)) {
@@ -127,9 +131,25 @@ struct ReplyTextView: NSViewRepresentable {
             }
         }
 
+        func textDidEndEditing(_ notification: Notification) {
+            snippets.end()
+        }
+
         func textView(_ textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            if snippets.isActive {
+                switch selector {
+                case #selector(NSResponder.moveUp(_:)): snippets.move(-1); return true
+                case #selector(NSResponder.moveDown(_:)): snippets.move(1); return true
+                case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertTab(_:)):
+                    snippets.insertSelected(); return true
+                case #selector(NSResponder.cancelOperation(_:)), #selector(NSTextView.complete(_:)):
+                    snippets.end(); return true
+                default: break
+                }
+            }
             switch selector {
             case #selector(NSResponder.insertTab(_:)):
+                if snippets.begin(in: textView, controller: parent.controller) { return true }
                 return parent.onTab()
             case #selector(NSResponder.insertNewline(_:)):
                 return parent.controller?.handleNewline() ?? false

@@ -1101,6 +1101,20 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     houden, nu toch doorgetrokken). Mail-paneel, board, agenda en Tijd schrijven (`themePanel()`): 12 pt met een
     dunne rand. Kaarten, kolommen en vakjes erin blijven recht. Andere thema's ongewijzigd. Op een schermafbeelding
     van de werkbank gezien (Etiket, licht).
+119. **Mac: snippets in de mail** (11 dec, ontwerp "Mail: snippets" op Claude Design, door de eigenaar goedgekeurd).
+    Een snippet is tekst met opmaak en eventueel afbeeldingen (`MailSnippet`, SwiftData/iCloud, RTFD; opslag
+    `MailSnippets`, zoeken `SnippetSearch` in WerkbankCore met tests).
+    - Invoegen: in het opstelveld `/` (begin van een regel of na een spatie) en Tab. De `/` en de zoektekst blijven
+      gewone tekst met een tijdelijk limoen vlak (#D3FF1E, `addTemporaryAttributes`, dus nooit in de mail); eronder een
+      venstertje met resultaten op titel en inhoud, treffer gemarkeerd, plaatje bij een afbeelding. Pijltjes, Enter of
+      Tab voegt in (opmaak zoals plakken, één ⌘Z), Esc laat de tekst staan. Zonder snippets doet Tab wat hij deed.
+      `SnippetPicker`, gekoppeld in `ReplyTextView`.
+    - Bewaren: rechtermuisknop op een selectie in een mail ("Bewaar als snippet…", alleen met Kopieer in het menu) of
+      in het opstelveld; venster Nieuwe snippet (titel, inhoud), melding na bewaren. Afbeeldingen uit de mail gaan mee
+      als ze in de mail zelf zitten; van internet geladen afbeeldingen niet.
+    - Voorkeuren › Mail › Snippets: lijst met + en −, titel en inhoud met de werkbalk van het opstellen; bewaart
+      vanzelf.
+    - Niet op de iPhone. Niet bekeken (de Mac-testmodus heeft geen mail).
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

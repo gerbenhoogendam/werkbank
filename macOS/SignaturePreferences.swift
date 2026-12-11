@@ -79,6 +79,8 @@ struct SignaturePreferences: View {
                 }
             }
 
+            SnippetsSection()
+
             Section("Gesprekken") {
                 Picker("Volgorde", selection: $newestAtBottom) {
                     Text("Nieuwste mail onderaan").tag(true)

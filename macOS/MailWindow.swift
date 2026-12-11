@@ -1134,6 +1134,21 @@ final class PassthroughWebView: WKWebView {
     override func scrollWheel(with event: NSEvent) {
         nextResponder?.scrollWheel(with: event)
     }
+
+    /// Met tekst geselecteerd (het menu heeft dan Kopieer): ook "Bewaar als snippet…".
+    override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
+        super.willOpenMenu(menu, with: event)
+        if menu.items.contains(where: { $0.identifier?.rawValue == "WKMenuItemIdentifierCopy" }) {
+            SnippetSaving.addItem(to: menu, target: self, action: #selector(saveSnippet))
+        }
+    }
+
+    @objc private func saveSnippet() {
+        Task { @MainActor in
+            guard let text = await SnippetSaving.selection(in: self) else { return NSSound.beep() }
+            SnippetSaving.present(text, over: window)
+        }
+    }
 }
 
 // MARK: - Weergave van de HTML
