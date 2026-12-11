@@ -140,7 +140,7 @@ struct MainView: View {
                     // Mail in kolommen: de inboxen van een paar mailboxen naast elkaar over het hele venster.
                     if columns.isActive && !mailMode.isActive {
                         MailColumnsView()
-                            .themePanel()
+                            .mailModePanel()
                             .transition(.opacity)
                     }
                 }
@@ -468,8 +468,8 @@ extension View {
 
     /// Een paneel van het hoofdvenster; bij losse vlakken (Drukproef) met afgeronde hoeken, in Telemetrie met een
     /// afgesneden hoek en een haarlijn erom.
-    /// De mailmodus loopt tot de randen van het venster: afgeronde hoeken (ook in Etiket, op verzoek van de eigenaar),
-    /// zodat hij onder de werkbalk en in de vensterhoeken netjes aansluit. Telemetrie houdt zijn schuine hoeken.
+    /// Mailmodus en mailkolommen (één vlak binnen de vensterrand): afgeronde hoeken, ook in Etiket (op verzoek van de
+    /// eigenaar), zodat ze bij de ronde vensterhoeken passen. Telemetrie houdt zijn schuine hoeken.
     @ViewBuilder func mailModePanel() -> some View {
         if ThemeStore.shared.look == .telemetrie {
             themePanel()
