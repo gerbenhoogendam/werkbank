@@ -1072,8 +1072,11 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     de stempel ervoor ("GH 11 dec 09:47"); Enter bewaart, Esc stopt. Onder de voorbeeldtekst een haarlijntje en de
     laatste aantekening op één regel, met "+2" om alles open te klappen. In het losse mailvenster een knop
     Aantekening en alle aantekeningen voluit onder de knoppen. Rechtermuisknop op een aantekening: verwijderen.
-    Initialen uit de volledige gebruikersnaam van de Mac. Nog niet op de iPhone. Bouwt; niet bekeken (de
-    Mac-testmodus heeft geen mailboxen). Niet op een toestel gezien.
+    Initialen uit de volledige gebruikersnaam van de Mac. Nog niet op de iPhone. Door de eigenaar gezien: werkt.
+111. **Mac: kop van het opstelpaneel tot de rand** (11 dec). In het opstelpaneel liep de lichte kop (punt 109) niet tot
+    de rand: links en rechts een grijze strook, waar de achtergrond van de scrollweergave wel doorliep. Kopkleur en
+    lijn eronder negeren nu de veilige marge (`ignoresSafeArea`). Oorzaak van die marge niet vastgesteld. Niet
+    bekeken.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

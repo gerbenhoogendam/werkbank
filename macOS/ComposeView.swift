@@ -183,8 +183,12 @@ struct ComposeView: View {
             .padding(.horizontal, 16)
             .padding(.top, 12)
             .padding(.bottom, 10)
-            .background(ThingsColor.backgroundContent)
-            Rectangle().fill(ThingsColor.separator).frame(height: 1)
+            // Kleur en lijn tot de rand van het paneel, ook onder de marge die de scrollweergave wel vult.
+            .background {
+                ThingsColor.backgroundContent
+                    .overlay(alignment: .bottom) { ThingsColor.separator.frame(height: 1) }
+                    .ignoresSafeArea()
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     if isLoading {
