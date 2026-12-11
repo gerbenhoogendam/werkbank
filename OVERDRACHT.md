@@ -1049,6 +1049,13 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     (45 ms, terug omgekeerd), veer 0,46 s met een klein stuitertje. Vandaag is één stap naar de huidige weken; op de
     huidige weken doet het niets. In de Etiket-testkopie gezien met een tijdelijk vertraagde animatie (richting,
     tussenruimte, afknippen, trapjes kloppen); op echte snelheid niet beeld voor beeld. Niet door de eigenaar gezien.
+107. **Mac: tijd schrijven na een TeamViewer-sessie** (11 dec, op verzoek). `TeamViewerWatcher` kijkt elke 3 s naar de
+    vensters van TeamViewer: een sessie opent een groot venster met de naam van de computer op afstand als titel (de
+    vaste vensters heten "TeamViewer…" of hebben geen naam). Gaat dat venster dicht, dan opent de snelle invoer (⌥⌘T)
+    op Tijd schrijven met de duur in minuten (afgerond, minstens 1) en bij Uitgevoerd "TeamViewer <naam>". Het
+    herkennen is vastgesteld met een logger tijdens één uitgaande sessie van de eigenaar; vensternamen van andere apps
+    zijn alleen leesbaar met toestemming voor schermopname (Systeeminstellingen › Privacy › Schermopname, dezelfde als
+    voor de feedback-screenshots). Inkomende sessies niet bekeken. Niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

@@ -38,6 +38,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         WaitingWatcher.shared.start()
         FollowUpStore.shared.start()
         IdleWatcher.shared.start()
+        TeamViewerWatcher.shared.start()
         WerkbankSync.start()
         Dictation.shared.start()
         MailNotifier.shared.start()
