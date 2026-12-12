@@ -145,18 +145,11 @@ struct PhoneComposeView: View {
                 }
                 if focus == .cc { PhoneAddressSuggestions(text: $cc) }
             }
-            HStack(spacing: 10) {
-                Image(systemName: "textformat")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Ph.ink2)
-                    .frame(width: 74, alignment: .leading)
-                    .accessibilityLabel("Onderwerp")
+            PhFieldRow(label: "Onderwerp") {
                 TextField("", text: $subject)
                     .font(Ph.text(15, .semibold))
                     .focused($focus, equals: .subject)
             }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 46)
         }
         .font(Ph.text(15))
         .foregroundStyle(Ph.ink)

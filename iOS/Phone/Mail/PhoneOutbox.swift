@@ -29,6 +29,8 @@ final class PhoneOutbox {
     var reopen: PhoneComposeRequest?
     /// Telt op na elke verstuurde mail (de lijst met concepten laadt dan opnieuw).
     private(set) var sentCount = 0
+    /// Gesprek gearchiveerd vanuit de balk: een open gesprek met dit id sluit.
+    private(set) var archivedThreadID: String?
 
     @ObservationIgnored private var timer: Task<Void, Never>?
 
@@ -52,7 +54,25 @@ final class PhoneOutbox {
         reopen = item.request
     }
 
-    /// Meteen versturen (een nieuwe mail in de uitbak, of de app gaat naar de achtergrond).
+    /// Gesprek archiveren vanuit de balk: de mail gaat meteen weg, daarna Gearchiveerd met ongedaan maken.
+    func archiveThread() {
+        guard let item = pending, let threadID = item.threadID else { return }
+        let thread = (threadID: threadID, account: item.account)
+        let starred: Set<String> = PhoneStars.shared.contains(threadID) ? [threadID] : []
+        let detail = item.request.subject.isEmpty ? item.label : item.request.subject
+        flush()
+        archivedThreadID = threadID
+        Task {
+            guard await PhoneGmail.shared.archive([thread]) > 0 else {
+                return AppState.shared.showToast("Archiveren mislukt")
+            }
+            PhoneUndo.shared.show("Gearchiveerd", detail: detail) {
+                await PhoneGmail.shared.unarchive([thread], starred: starred)
+            }
+        }
+    }
+
+    /// Meteen versturen (een nieuwe mail in de uitbak, of de app gaat naar de achtergrond; het vinkje in de balk).
     func flush() {
         guard let item = pending else { return }
         timer?.cancel()
@@ -94,44 +114,66 @@ struct PhoneOutboxBar: View {
         TimelineView(.periodic(from: pending.deadline.addingTimeInterval(-PhoneOutbox.delay), by: 1)) { timeline in
             let left = max(0, pending.deadline.timeIntervalSince(timeline.date))
             VStack(spacing: 0) {
-                HStack(spacing: 11) {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 13, weight: .bold))
-                        .foregroundStyle(Ph.onAccent)
-                        .frame(width: 30, height: 30)
-                        .background(Ph.lime)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Verstuurd").font(Ph.text(14, .semibold)).foregroundStyle(Ph.onBar)
-                        if !pending.label.isEmpty {
-                            Text(pending.label).font(Ph.text(12)).foregroundStyle(Color(hex: 0xB5B5AC)).lineLimit(1)
-                        }
-                    }
-                    Spacer(minLength: 4)
-                    Button {
-                        PhoneOutbox.shared.undo()
-                    } label: {
-                        HStack(spacing: 8) {
-                            Text("ONGEDAAN MAKEN").tracking(1.4)
-                            Text("\(Int(left.rounded(.up)))").monospacedDigit()
-                        }
-                        .font(Ph.text(11, .semibold))
-                        .foregroundStyle(Ph.onAccent)
-                        .padding(.horizontal, 12)
-                        .frame(height: 40)
-                        .background(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
-                        .shadow(color: .black.opacity(0.6), radius: 0, y: 2)
+                // Vinkje: melding dicht (de mail gaat meteen weg); dan even breed Ongedaan maken en Gesprek archiveren.
+                HStack(spacing: 8) {
+                    Button { PhoneOutbox.shared.flush() } label: {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(Ph.onAccent)
+                            .frame(width: 40, height: 40)
+                            .background(Ph.lime)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Verstuurd, melding sluiten")
+                    Button { PhoneOutbox.shared.undo() } label: {
+                        PhBarButtonLabel(text: "Ongedaan maken", count: Int(left.rounded(.up)), filled: true)
+                    }
+                    .buttonStyle(.plain)
+                    if pending.threadID != nil {
+                        Button { PhoneOutbox.shared.archiveThread() } label: {
+                            PhBarButtonLabel(text: "Gesprek archiveren", filled: false)
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
-                .padding(.leading, 12)
-                .padding(.trailing, 10)
+                .padding(.horizontal, 10)
                 .padding(.vertical, 10)
                 PhCountdownLine(deadline: pending.deadline, total: PhoneOutbox.delay).id(pending.id)
             }
-            .background(Ph.bar)
-            .shadow(color: .black.opacity(0.5), radius: 0, y: 2)
-            .shadow(color: Ph.shade.opacity(0.32), radius: 12, y: 10)
+            // Schaduw op het vlak, niet op de inhoud: anders staat alle tekst er 2 pt lager nog eens.
+            .background(Rectangle().fill(Ph.bar)
+                .shadow(color: .black.opacity(0.5), radius: 0, y: 2)
+                .shadow(color: Ph.shade.opacity(0.32), radius: 12, y: 10))
         }
+    }
+}
+
+/// Een knop in een donkere balk, even breed als zijn buren: limoen (de hoofdhandeling) of met een lichte rand. De schaduw
+/// hoort bij het vlak, niet bij de tekst (anders staat de tekst er dubbel).
+struct PhBarButtonLabel: View {
+    let text: String
+    var count: Int? = nil
+    let filled: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Text(text.uppercased()).tracking(1.1)
+            if let count { Text("\(count)").monospacedDigit() }
+        }
+        .font(Ph.text(10.5, .semibold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+        .foregroundStyle(filled ? Ph.onAccent : Ph.onBar)
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, minHeight: 40)
+        .background {
+            if filled {
+                Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
+                    .shadow(color: .black.opacity(0.6), radius: 0, y: 2)
+            } else {
+                Rectangle().strokeBorder(Ph.onBar.opacity(0.5), lineWidth: 1)
+            }
+        }
+        .contentShape(Rectangle())
     }
 }

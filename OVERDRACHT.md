@@ -1161,6 +1161,20 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
        toetsenbord erbij: bovenkant weg, Bewaar onder het toetsenbord.
      In de simulator bekeken (testmodus; de verzonnen Gmail negeert de zoekopdracht, dus de persoonsweergave toont daar
      alle mail). Niet op een toestel gezien.
+127. **iPhone: stopblad in Etiket, Onderwerp, crash bij sluiten, balk Verstuurd** (12 dec).
+     - Stopblad (Werkzaamheden omschrijven) heeft op de iPhone een eigen opmaak met `Ph` (`StopSheet.phoneForm`);
+       de rekenlogica en bewaren blijven gedeeld met de Mac. Annuleer en Bewaar staan vast onderaan, boven het
+       toetsenbord; klantnamen als knopjes onder het klantveld.
+     - Nieuwe mail: het icoon "Aa" bij het onderwerp is nu de regel ONDERWERP, zoals Van en Aan.
+     - Crash bij sluiten van een opstelscherm met een glazen knop (Tijd schrijven › Sluit): de kaart klapte naar
+       precies 90° en het glas kreeg een ongeldige maat (CALayer setBounds). Nu 89° (`PhFlipIn`).
+     - Balk Verstuurd: vinkje (melding dicht, de mail gaat meteen weg), ONGEDAAN MAKEN en rechts GESPREK
+       ARCHIVEREN, even breed (`PhBarButtonLabel`). Archiveren: versturen, gesprek archiveren, een open gesprek
+       sluit (`PhoneOutbox.archivedThreadID`), daarna Gearchiveerd met ongedaan maken. Bij een nieuwe mail (geen
+       gesprek) geen archiveerknop. De tekst stond dubbel: de schaduw van de balk viel ook op de tekst; nu alleen op
+       het vlak (ook in de balk Gearchiveerd).
+     In de simulator bekeken (testmodus). Niet op een toestel gezien. Tijd schrijven (Inspreken/Typen) is nog niet in
+     Etiket-stijl.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

@@ -75,10 +75,13 @@ struct PhoneUndoBar: View {
                         }
                         .font(Ph.text(11, .semibold))
                         .foregroundStyle(Ph.onAccent)
+                        .lineLimit(1)
+                        .fixedSize()
                         .padding(.horizontal, 12)
                         .frame(height: 40)
-                        .background(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
-                        .shadow(color: .black.opacity(0.6), radius: 0, y: 2)
+                        // De schaduw op het vlak, niet op de tekst (anders staat de tekst er dubbel).
+                        .background(Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
+                            .shadow(color: .black.opacity(0.6), radius: 0, y: 2))
                     }
                     .buttonStyle(.plain)
                 }
@@ -87,9 +90,10 @@ struct PhoneUndoBar: View {
                 .padding(.vertical, 10)
                 PhCountdownLine(deadline: item.deadline, total: PhoneUndo.delay).id(item.id)
             }
-            .background(Ph.bar)
-            .shadow(color: .black.opacity(0.5), radius: 0, y: 2)
-            .shadow(color: Ph.shade.opacity(0.32), radius: 12, y: 10)
+            // Schaduw op het vlak, niet op de inhoud: anders staat alle tekst er 2 pt lager nog eens.
+            .background(Rectangle().fill(Ph.bar)
+                .shadow(color: .black.opacity(0.5), radius: 0, y: 2)
+                .shadow(color: Ph.shade.opacity(0.32), radius: 12, y: 10))
         }
     }
 }

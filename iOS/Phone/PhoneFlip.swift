@@ -154,7 +154,9 @@ struct PhFlipIn<Content: View>: View {
                     .padding(.top, 8)
                     .ignoresSafeArea(edges: .bottom)
                     // Perspectief als in het filmpje (1100 punten): SwiftUI rekent relatief tot de grootste maat.
-                    .rotation3DEffect(.degrees(up ? 0 : 90), axis: (x: 1, y: 0, z: 0), anchor: .bottom,
+                    // 89, niet 90: plat op de kant krijgt glas in de kaart (de knop Sluit) een ongeldige maat en
+                    // crasht de app (CALayer setBounds, NaN).
+                    .rotation3DEffect(.degrees(up ? 0 : 89), axis: (x: 1, y: 0, z: 0), anchor: .bottom,
                                       perspective: max(proxy.size.height, proxy.size.width, 1) / 1100)
             }
         }

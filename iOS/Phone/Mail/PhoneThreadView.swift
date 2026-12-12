@@ -64,6 +64,10 @@ struct PhoneThreadView: View {
         .toolbar(.hidden, for: .navigationBar)
         .background(PhSwipeBack())
         .task { await load() }
+        // Gearchiveerd met de knop in de balk Verstuurd: dit gesprek sluit.
+        .onChange(of: PhoneOutbox.shared.archivedThreadID) { _, id in
+            if id == mail.item.threadID { dismiss() }
+        }
         .phFlipCover(item: $compose) { request in
             PhoneComposeView(request: request)
         }
