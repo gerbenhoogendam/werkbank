@@ -1255,3 +1255,32 @@ struct RichTextToolbar: View {
                 blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
     }
 }
+
+// MARK: - Regelhoogte naast afbeeldingen
+
+extension RichNSTextView: NSLayoutManagerDelegate {
+    /// De regelafstand (1,25) vermenigvuldigt de hele regel, dus boven een grote afbeelding kwam een kwart van zijn
+    /// hoogte aan lege ruimte. Een regel met een afbeelding krijgt die extra ruimte bovenaan niet.
+    func layoutManager(_ layoutManager: NSLayoutManager,
+                       shouldSetLineFragmentRect lineFragmentRect: UnsafeMutablePointer<NSRect>,
+                       lineFragmentUsedRect: UnsafeMutablePointer<NSRect>,
+                       baselineOffset: UnsafeMutablePointer<CGFloat>,
+                       in textContainer: NSTextContainer, forGlyphRange glyphRange: NSRange) -> Bool {
+        guard let storage = layoutManager.textStorage else { return false }
+        let characters = layoutManager.characterRange(forGlyphRange: glyphRange, actualGlyphRange: nil)
+        guard characters.length > 0,
+              let style = storage.attribute(.paragraphStyle, at: characters.location, effectiveRange: nil)
+                as? NSParagraphStyle, style.lineHeightMultiple > 1 else { return false }
+        var image = false
+        storage.enumerateAttribute(.attachment, in: characters) { value, _, stop in
+            if value != nil { image = true; stop.pointee = true }
+        }
+        guard image else { return false }
+        let extra = lineFragmentRect.pointee.height - lineFragmentRect.pointee.height / style.lineHeightMultiple
+        lineFragmentRect.pointee.size.height -= extra
+        lineFragmentUsedRect.pointee.size.height = min(lineFragmentUsedRect.pointee.height,
+                                                       lineFragmentRect.pointee.height)
+        baselineOffset.pointee -= extra
+        return true
+    }
+}

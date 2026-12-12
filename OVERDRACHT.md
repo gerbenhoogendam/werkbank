@@ -1142,6 +1142,10 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
       op de knoppen, in menu's en in de details; de regel voor Vrije dagen kijkt naar de echte naam.
     Niet bekeken.
     - Niet op de iPhone. Niet bekeken (de Mac-testmodus heeft geen mail).
+124. **Mac, opstelveld: geen lege ruimte meer boven een afbeelding** (12 dec). De regelafstand (1,25) vermenigvuldigde
+     de hele regel, dus boven een afbeelding stond een kwart van zijn hoogte aan lege ruimte (mail en snippets). Een
+     regel met een afbeelding krijgt die extra ruimte niet meer (`RichNSTextView` als `NSLayoutManagerDelegate`). Los
+     nagemeten (afbeelding van 400 pt: regel 500 → 400 pt); niet in de app bekeken.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

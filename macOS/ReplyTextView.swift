@@ -32,6 +32,7 @@ struct ReplyTextView: NSViewRepresentable {
         textView.controller = controller
         textView.onDropFiles = onDropFiles
         textView.delegate = context.coordinator
+        textView.layoutManager?.delegate = textView
         textView.isRichText = true
         textView.importsGraphics = false
         textView.font = RichTextController.defaultFont
