@@ -54,7 +54,10 @@ struct AgendaEventEditor: View {
         switch mode {
         case .new(let day):
             let base = calendar.startOfDay(for: day)
-            if calendar.isDateInToday(day) {
+            if day != base {
+                // Een tijd op de dag aangetikt (dagweergave): daar, een uur lang.
+                begin = day
+            } else if calendar.isDateInToday(day) {
                 let nextHour = calendar.component(.hour, from: .now) + 1
                 begin = calendar.date(byAdding: .hour, value: min(nextHour, 23), to: base) ?? .now
             } else {

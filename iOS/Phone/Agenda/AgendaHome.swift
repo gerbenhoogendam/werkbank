@@ -14,6 +14,8 @@ struct AgendaHome: View {
     @State private var selected = AgendaDates.startOfDay(.now)
     @State private var openEvent: AgendaEvent?
     @State private var creating = false
+    /// Begin van een nieuwe afspraak die in de dagweergave is aangetikt.
+    @State private var createAt: Date?
     /// "Tijd schrijven" gekozen: na het sluiten van het blad de tijdinvoer openen (twee bladen tegelijk kan niet).
     @State private var writeTimeAfterClose = false
     /// Waar de nieuwe dag of week vandaan schuift: rechts bij vooruit, links bij terug.
@@ -73,8 +75,8 @@ struct AgendaHome: View {
                 openEvent = nil
             }
         }
-        .phFlipCover(isPresented: $creating) {
-            AgendaEventEditor(day: selected)
+        .phFlipCover(isPresented: $creating, onDismiss: { createAt = nil }) {
+            AgendaEventEditor(day: createAt ?? selected)
         }
     }
 
@@ -288,7 +290,10 @@ struct AgendaHome: View {
                         .padding(.top, 6)
                 }
                 AgendaDayGrid(day: selected, events: dayEvents.filter { !$0.isAllDay }, hourHeight: hourHeight,
-                              onOpen: open)
+                              onOpen: open, onCreate: { start in
+                                  createAt = start
+                                  creating = true
+                              })
             }
             .id(selected)
             .transition(.push(from: slideEdge))

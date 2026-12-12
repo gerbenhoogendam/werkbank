@@ -80,9 +80,15 @@ struct AgendaDayGrid: View {
     let events: [AgendaEvent]
     var hourHeight: CGFloat = AgendaDates.hourHeight
     let onOpen: (AgendaEvent) -> Void
+    /// Een tijd aangetikt (en eventueel versleept): een nieuwe afspraak vanaf dat begin.
+    var onCreate: ((Date) -> Void)? = nil
 
     private let labelWidth: CGFloat = 24
     private let gap: CGFloat = 4
+    /// Het halfdoorzichtige blokje van een nieuwe afspraak (een uur), zolang je tikt of vasthoudt.
+    @State private var draft: Date?
+    /// Waar in het blokje je het vastpakte: slepen houdt die plek onder je vinger.
+    @State private var grab: CGFloat = 0
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -109,6 +115,19 @@ struct AgendaDayGrid: View {
             hourRow(AgendaDates.endHour)
                 .frame(height: 1, alignment: .top)
         }
+        .contentShape(Rectangle())
+        .onTapGesture { location in
+            guard onCreate != nil else { return }
+            let start = quarter(at: location.y)
+            draft = start
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(160))
+                draft = nil
+                onCreate?(start)
+            }
+        }
+        .gesture(AgendaPressGesture { state, location in press(state, at: location.y) })
+        .sensoryFeedback(.selection, trigger: draft)
         .overlay(alignment: .topLeading) {
             GeometryReader { geo in
                 let width = max(0, geo.size.width - labelWidth - gap)
@@ -116,6 +135,7 @@ struct AgendaDayGrid: View {
                     ForEach(AgendaPlacedEvent.place(events)) { placed in
                         block(placed, width: width)
                     }
+                    if let draft { draftBlock(draft, width: width) }
                     nowLine
                 }
             }
@@ -149,6 +169,49 @@ struct AgendaDayGrid: View {
         .offset(x: labelWidth + gap + laneWidth * CGFloat(placed.lane), y: top + 1)
     }
 
+    /// Het kwartier waarin `y` valt, zo dat het uur nog op de dag past.
+    private func quarter(at y: CGFloat) -> Date {
+        let minutes = (Double(y / hourHeight) + Double(AgendaDates.startHour)) * 60
+        let snapped = min(max((minutes / 15).rounded(.down) * 15, Double(AgendaDates.startHour * 60)),
+                          Double(AgendaDates.endHour * 60 - 60))
+        return Calendar.current.date(byAdding: .minute, value: Int(snapped), to: AgendaDates.startOfDay(day)) ?? day
+    }
+
+    /// Vasthouden: het blokje verschijnt, slepen schuift het per kwartier, loslaten opent het bewerkscherm.
+    private func press(_ state: UIGestureRecognizer.State, at y: CGFloat) {
+        guard let onCreate else { return }
+        switch state {
+        case .began:
+            let start = quarter(at: y)
+            grab = y - AgendaDates.offset(of: start, on: day, hourHeight: hourHeight)
+            draft = start
+        case .changed:
+            let start = quarter(at: y - grab + hourHeight / 8)
+            if start != draft { draft = start }
+        case .ended:
+            if let draft { onCreate(draft) }
+            draft = nil
+        default:
+            draft = nil
+        }
+    }
+
+    private func draftBlock(_ start: Date, width: CGFloat) -> some View {
+        let top = AgendaDates.offset(of: start, on: day, hourHeight: hourHeight)
+        let end = start.addingTimeInterval(3600)
+        return Text("\(DutchDate.time(start)) – \(DutchDate.time(end))")
+            .font(Ph.text(11, .semibold))
+            .monospacedDigit()
+            .foregroundStyle(Ph.ink)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .frame(width: max(0, width - 2), height: hourHeight - 2, alignment: .topLeading)
+            .background(Ph.lime.opacity(0.5))
+            .overlay(Rectangle().strokeBorder(Ph.ink, lineWidth: 1.5))
+            .offset(x: labelWidth + gap, y: top + 1)
+            .allowsHitTesting(false)
+    }
+
     @ViewBuilder private var nowLine: some View {
         if AgendaDates.isToday(day) {
             TimelineView(.periodic(from: .now, by: 60)) { timeline in
@@ -174,5 +237,21 @@ struct AgendaDayGrid: View {
                 }
             }
         }
+    }
+}
+
+/// Vasthouden en slepen in het uurgrid. Een `UILongPressGestureRecognizer`: die meldt de plek al bij het begin
+/// (SwiftUI's `LongPressGesture` niet), en een veeg die eerder beweegt blijft gewoon scrollen.
+private struct AgendaPressGesture: UIGestureRecognizerRepresentable {
+    let action: (UIGestureRecognizer.State, CGPoint) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let recognizer = UILongPressGestureRecognizer()
+        recognizer.minimumPressDuration = 0.2
+        return recognizer
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        action(recognizer.state, context.converter.localLocation)
     }
 }

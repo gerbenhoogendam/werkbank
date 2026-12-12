@@ -692,10 +692,19 @@ final class PhThemeStore {
     /// Het icoon dat in Voorkeuren gekozen is ("" is Papier).
     static let iconKey = "phone.icon"
 
-    /// De kleur uit Voorkeuren.
-    private(set) var chosen: PhAccent = PhAccent(rawValue: UserDefaults.standard.string(forKey: PhThemeStore.key) ?? "")
-        ?? .limoen
+    /// De kleur uit Voorkeuren, voor licht (Limoen of Blauw). Donker is geen keuze meer: dat komt vanzelf met het
+    /// systeem; een oude keuze Donker wordt Limoen.
+    private(set) var chosen: PhAccent = PhThemeStore.lightChoice(UserDefaults.standard.string(forKey: PhThemeStore.key))
     private(set) var systemDark = false
+    @ObservationIgnored private var poll: Timer?
+
+    /// De kleuren om uit te kiezen (voor licht).
+    static let lightChoices: [PhAccent] = [.limoen, .blauw]
+
+    private static func lightChoice(_ raw: String?) -> PhAccent {
+        let accent = PhAccent(rawValue: raw ?? "") ?? .limoen
+        return lightChoices.contains(accent) ? accent : .limoen
+    }
 
     var accent: PhAccent { systemDark ? .donker : chosen }
 
@@ -712,29 +721,39 @@ final class PhThemeStore {
 
     /// Na het ophalen van de voorkeuren via iCloud.
     func reload() {
-        let stored = PhAccent(rawValue: UserDefaults.standard.string(forKey: Self.key) ?? "") ?? .limoen
+        let stored = Self.lightChoice(UserDefaults.standard.string(forKey: Self.key))
         if stored != chosen { chosen = stored }
         shareWithWidgets()
     }
 
     /// Licht of donker van het systeem. Het scherm, niet de scène of het venster: die staan via `preferredColorScheme`
-    /// vast op het thema en melden daarom ook geen wissel. Bij het starten en elke keer dat de app vooraan komt
-    /// (ook na het Bedieningspaneel).
-    /// shortcut: wisselt iOS bij zonsondergang terwijl de app open staat, dan volgt het pas bij de volgende keer vooraan.
+    /// vast op het thema en melden daarom ook geen wissel. Bij het starten, elke keer dat de app vooraan komt (ook na
+    /// het Bedieningspaneel) en elke halve minuut zolang de app open staat (iOS wisselt bij zonsondergang; het scherm
+    /// meldt dat niet, `registerForTraitChanges` bestaat niet voor `UIScreen`).
     @MainActor
     func followSystem() {
         guard let screen = PhFold.window?.windowScene?.screen else { return }
         let dark = screen.traitCollection.userInterfaceStyle == .dark
         if dark != systemDark { systemDark = dark }
+        if poll == nil {
+            poll = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { _ in
+                MainActor.assumeIsolated {
+                    guard UIApplication.shared.applicationState == .active else { return }
+                    PhThemeStore.shared.followSystem()
+                }
+            }
+        }
         applyIcon()
     }
 
     /// Zet het gekozen icoon terug als een oudere build het in donker op Donker had gezet (eenmalig, iOS meldt het).
+    /// Het Donker-icoon is geen keuze meer (de andere hebben het als donkere variant): dat wordt Papier.
     @MainActor
     func applyIcon() {
         let app = UIApplication.shared
         guard app.supportsAlternateIcons, app.applicationState == .active else { return }
         if UserDefaults.standard.string(forKey: Self.iconKey) == nil { Self.chosenIcon = Self.chosenIcon }
+        if Self.chosenIcon == "AppIconDonker" { Self.chosenIcon = "" }
         let target = Self.chosenIcon
         guard target != (app.alternateIconName ?? "") else { return }
         app.setAlternateIconName(target.isEmpty ? nil : target)

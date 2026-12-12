@@ -1118,6 +1118,17 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
       het tekstvak aan de oude vast bleef); nu per snippet een eigen editor (`SnippetEditorPane`).
 120. **Mac: knop vergroten/verkleinen van de agenda goed om** (12 dec). De pijltjes stonden verwisseld: klein wijzen
     ze nu naar buiten (vergroten), groot naar binnen (verkleinen). Niet bekeken.
+121. **iPhone: licht en donker volgen het systeem** (12 dec). Overdag (licht) de gekozen kleur, Limoen of Blauw; staat
+    iOS op donker (ook automatisch bij zonsondergang) dan Donker. Donker is geen keuze meer in Voorkeuren (een oude
+    keuze wordt Limoen), het icoon Donker ook niet (wordt Papier): elk icoon heeft het donkere icoon als donkere
+    variant, dus iOS wisselt het icoon zelf. Wisselt iOS terwijl de app open staat, dan volgt hij binnen een halve
+    minuut (`PhThemeStore.followSystem`, een timer: `UIScreen` meldt de wissel niet). In de simulator gezien (licht naar
+    donker terwijl de app open stond); het icoon niet, niet op een toestel gezien.
+122. **iPhone: afspraak maken door op de dag te tikken** (12 dec). In de dagweergave: tikken op een lege tijd toont een
+    halfdoorzichtig blokje van een uur (op het kwartier) en opent het bewerkscherm met die tijd; vasthouden (0,2 s)
+    en slepen schuift het blokje per kwartier, loslaten opent het bewerkscherm (`AgendaDayGrid`,
+    `AgendaPressGesture`). Een snelle veeg scrolt gewoon. Alleen in de dagweergave, niet in drie dagen of week. In de
+    simulator gezien (tikken, slepen, scrollen); niet op een toestel gezien.
     - Niet op de iPhone. Niet bekeken (de Mac-testmodus heeft geen mail).
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 

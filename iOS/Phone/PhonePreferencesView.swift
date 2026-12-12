@@ -292,7 +292,7 @@ struct PhonePreferencesView: View {
     }
 
     /// Kleur (via iCloud) en het app-icoon (alleen deze telefoon: iOS meldt de wissel zelf). Het is de keuze voor
-    /// licht; staat het systeem op donker, dan is het Donker (`PhThemeStore`).
+    /// licht; staat het systeem op donker, dan is het Donker (`PhThemeStore`), en het icoon ook (donkere variant).
     private var appIcon: some View {
         VStack(alignment: .leading, spacing: 8) {
             section("Weergave")
@@ -300,10 +300,10 @@ struct PhonePreferencesView: View {
                 choice("Kleur", selection: Binding(get: { PhThemeStore.shared.chosen.rawValue }, set: { value in
                     PhThemeStore.shared.set(PhAccent(rawValue: value) ?? .limoen)
                     sync.set(value, forKey: PhThemeStore.key)
-                }), options: PhAccent.allCases.map { ($0.rawValue, $0.title) })
+                }), options: PhThemeStore.lightChoices.map { ($0.rawValue, $0.title) })
                 choice("App-icoon", selection: Binding(get: { icon }, set: setIcon),
                        options: [("", "Papier"), ("AppIconLimoen", "Limoen"), ("AppIconOranje", "Oranje"),
-                                ("AppIconBlauw", "Blauw"), ("AppIconDonker", "Donker")])
+                                ("AppIconBlauw", "Blauw")])
                 if let iconError {
                     Text(iconError)
                         .font(Ph.text(13))
