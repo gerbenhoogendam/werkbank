@@ -708,9 +708,27 @@ final class RichTextController {
         return storage.rtf(from: range, documentAttributes: [:])
     }
 
-    /// RTFD (met afbeeldingen) of RTF.
+    /// RTFD (met afbeeldingen) of RTF. De grootte waarop een afbeelding stond (`\width`/`\height` in twips) leest
+    /// AppKit niet terug; die komt in `bounds` van de bijlage, zodat `InlineImages.adopt` hem weer zo neerzet.
     nonisolated static func attributed(from data: Data) -> NSAttributedString? {
-        NSAttributedString(rtfd: data, documentAttributes: nil) ?? NSAttributedString(rtf: data, documentAttributes: nil)
+        guard let rich = NSAttributedString(rtfd: data, documentAttributes: nil) else {
+            return NSAttributedString(rtf: data, documentAttributes: nil)
+        }
+        var sizes = savedImageSizes(in: data)[...]
+        rich.enumerateAttribute(.attachment, in: NSRange(location: 0, length: rich.length)) { value, _, _ in
+            guard let attachment = value as? NSTextAttachment, let size = sizes.popFirst() else { return }
+            attachment.bounds = NSRect(origin: .zero, size: size)
+        }
+        return rich
+    }
+
+    /// De afmetingen van de afbeeldingen in de RTF-tekst, in volgorde, in punten.
+    nonisolated static func savedImageSizes(in data: Data) -> [NSSize] {
+        let text = String(decoding: data, as: UTF8.self)
+        return text.matches(of: #/NeXTGraphic [^\n]*? \\width(\d+) \\height(\d+)/#).compactMap { match in
+            guard let width = Double(match.1), let height = Double(match.2), width > 0, height > 0 else { return nil }
+            return NSSize(width: width / 20, height: height / 20)
+        }
     }
 
     func refreshState() {

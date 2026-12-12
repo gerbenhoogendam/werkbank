@@ -1145,7 +1145,13 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
 124. **Mac, opstelveld: geen lege ruimte meer boven een afbeelding** (12 dec). De regelafstand (1,25) vermenigvuldigde
      de hele regel, dus boven een afbeelding stond een kwart van zijn hoogte aan lege ruimte (mail en snippets). Een
      regel met een afbeelding krijgt die extra ruimte niet meer (`RichNSTextView` als `NSLayoutManagerDelegate`). Los
-     nagemeten (afbeelding van 400 pt: regel 500 → 400 pt); niet in de app bekeken.
+     nagemeten (afbeelding van 400 pt: regel 500 → 400 pt); door de eigenaar gezien: werkt.
+125. **Mac, snippets en concepten: afbeelding houdt zijn grootte** (12 dec). Na opnieuw openen was een afbeelding
+     piepklein: het tekstvak was bij het laden nog 0 breed (`InlineImageCell.maximumWidth` gaf dan 24 pt; nu 600 als
+     het vak nog niet in beeld is), en AppKit leest de bewaarde grootte (`\width`/`\height` in de RTFD) niet terug.
+     `RichTextController.attributed(from:)` leest die nu zelf (`savedImageSizes`) en `InlineImages.adopt` zet de
+     afbeelding weer op die grootte. Een snippet die al klein bewaard is, blijft klein tot je hem groter sleept.
+     Los nagemeten; niet in de app bekeken.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

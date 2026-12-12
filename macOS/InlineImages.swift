@@ -104,7 +104,9 @@ final class InlineImageCell: NSTextAttachmentCell {
     /// Niet breder dan het tekstvak.
     static func maximumWidth(in textView: NSTextView) -> CGFloat {
         guard let container = textView.textContainer else { return 600 }
-        return max(minimumWidth, min(container.size.width, textView.bounds.width) - container.lineFragmentPadding * 2)
+        let width = min(container.size.width, textView.bounds.width) - container.lineFragmentPadding * 2
+        // Nog niet in beeld (breedte 0, bijvoorbeeld net geopend): niet tot een postzegel verkleinen.
+        return width < 100 ? 600 : width
     }
 }
 
@@ -134,9 +136,9 @@ enum InlineImages {
         return attachment
     }
 
-    /// Op ware grootte, maar niet breder dan `maxWidth`.
-    private static func cell(for image: NSImage, maxWidth: CGFloat) -> InlineImageCell {
-        let width = min(image.size.width, maxWidth)
+    /// Op ware grootte (of `size`, de bewaarde grootte), maar niet breder dan `maxWidth`.
+    private static func cell(for image: NSImage, size: NSSize = .zero, maxWidth: CGFloat) -> InlineImageCell {
+        let width = min(size.width > 0 ? size.width : image.size.width, maxWidth)
         let height = width * image.size.height / image.size.width
         return InlineImageCell(image: image, displaySize: NSSize(width: width.rounded(), height: height.rounded()))
     }
@@ -147,7 +149,8 @@ enum InlineImages {
             guard let attachment = value as? NSTextAttachment, !(attachment.attachmentCell is InlineImageCell),
                   let data = attachment.fileWrapper?.regularFileContents, let image = NSImage(data: data),
                   image.size.width > 0 else { return }
-            attachment.attachmentCell = cell(for: image, maxWidth: maxWidth)
+            attachment.attachmentCell = cell(for: image, size: attachment.bounds.size, maxWidth: maxWidth)
+            attachment.bounds = .zero
         }
     }
 
