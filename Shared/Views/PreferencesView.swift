@@ -59,7 +59,7 @@ private struct CalendarsPreferences: View {
                         HStack {
                             Toggle(isOn: visibleBinding(calendar.id)) {
                                 Label {
-                                    Text(calendar.title)
+                                    Text(calendar.originalTitle)
                                 } icon: {
                                     Image(systemName: "circle.fill").foregroundStyle(calendar.color)
                                 }
@@ -68,6 +68,14 @@ private struct CalendarsPreferences: View {
                             .toggleStyle(.checkbox)
                             #endif
                             Spacer()
+                            // Eigen naam in Werkbank (leeg: de naam van de agenda zelf).
+                            TextField("Naam van \(calendar.originalTitle)",
+                                      text: Binding(get: { CalendarNames.name(for: calendar.id) ?? "" },
+                                                    set: { service.rename(calendar: calendar.id, to: $0) }),
+                                      prompt: Text(calendar.originalTitle))
+                                .labelsHidden()
+                                .textFieldStyle(.roundedBorder)
+                                .frame(width: 180)
                             if service.hasCustomColor(calendar.id) {
                                 Button {
                                     service.setColor(nil, forCalendar: calendar.id)

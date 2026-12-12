@@ -270,13 +270,14 @@ struct AgendaHome: View {
 
     private func fetch(from start: Date, to end: Date) -> [AgendaEvent] {
         service.events(from: start, to: end, hiddenCalendarIDs: AppSettings.hiddenCalendarIDs, prefetchNeighbors: true)
+            .filter { !$0.isEarlyDayOff }
     }
 
     /// Vandaag tot en met de komende veertien dagen (de lijst).
     private var upcoming: [AgendaEvent] {
         let today = AgendaDates.startOfDay(.now)
         return service.events(from: today, to: AgendaDates.adding(days: AgendaListView.dayCount, to: today),
-                              hiddenCalendarIDs: AppSettings.hiddenCalendarIDs)
+                              hiddenCalendarIDs: AppSettings.hiddenCalendarIDs).filter { !$0.isEarlyDayOff }
     }
 
     @ViewBuilder private var content: some View {

@@ -734,7 +734,7 @@ struct EventDetailView: View {
     @ViewBuilder private var calendarLabel: some View {
         let label = HStack(spacing: 6) {
             Circle().fill(event.color).frame(width: 9, height: 9)
-            Text(event.calendarTitle)
+            Text(CalendarNames.name(for: event.calendarID) ?? event.calendarTitle)
                 .thingsFont(.metadata)
                 .foregroundStyle(ThingsColor.textSecondary)
         }

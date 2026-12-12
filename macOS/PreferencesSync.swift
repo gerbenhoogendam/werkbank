@@ -18,7 +18,7 @@ final class PreferencesSync {
         SettingsKey.googleAPIKey, SettingsKey.googleCX, SettingsKey.longRunMinutes, SettingsKey.appearance,
         SettingsKey.miniTimerSize, SettingsKey.officeAddress, SettingsKey.homeAddress, SettingsKey.eventOpacity,
         SettingsKey.mailLogos,
-        calendarColorsKey, "mail.signatureHTML", "mail.signatureLogo", "mail.senderName", MailSignatures.documentKey, MailSettings.newestAtBottomKey,
+        calendarColorsKey, calendarNamesKey, "mail.signatureHTML", "mail.signatureLogo", "mail.senderName", MailSignatures.documentKey, MailSettings.newestAtBottomKey,
         MailSettings.opensInWindowKey, MailSettings.composesInWindowKey,
         QuoteColors.enabledKey, QuoteColors.colorsKey,
         "gmail.displayNames", ClaudeSettings.modelKey, ClaudeSettings.contextKey,
@@ -28,6 +28,7 @@ final class PreferencesSync {
         MailNotifier.accountsKey, MailSettings.newFromKey, MailSounds.mailboxKey, MailSounds.starKey, MailSounds.moveKey, MailColumnsStore.starredKey,
     ]).union(ThemeStore.Key.all)
     private static let calendarColorsKey = "calendar.colors"
+    private static let calendarNamesKey = CalendarNames.key
     /// Alleen op deze Mac.
     private static let lastAppliedKey = "sync.lastApplied"
     private static let deviceKey = "sync.deviceID"

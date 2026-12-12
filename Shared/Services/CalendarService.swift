@@ -9,9 +9,12 @@ import UIKit
 
 struct AgendaCalendar: Identifiable, Hashable {
     let id: String
-    let title: String
+    /// De eigen naam uit Voorkeuren, anders die van de agenda zelf.
+    var title: String
     let color: Color
     let allowsModifications: Bool
+    /// De naam van de agenda zelf (in de Agenda-app).
+    var originalTitle = ""
 }
 
 struct AgendaEvent: Identifiable, Hashable {
@@ -32,6 +35,13 @@ struct AgendaEvent: Identifiable, Hashable {
     let url: URL?
     let organizer: String?
     let attendees: [String]
+
+    /// Een afspraak in de agenda "Vrije dagen" die vóór 7 uur begint (notities voor 's nachts en vroeg): de agenda
+    /// laat die weg, de rest van de dag staat er gewoon.
+    var isEarlyDayOff: Bool {
+        !isAllDay && calendarTitle.caseInsensitiveCompare("Vrije dagen") == .orderedSame
+            && Calendar.current.component(.hour, from: start) < 7
+    }
 }
 
 /// EventKit-laag. `revision` verhoogt bij elke `EKEventStoreChanged`, zodat views live meebewegen.
@@ -148,11 +158,22 @@ final class CalendarService {
     }
 
     private func reloadCalendars() {
-        if TestMode.isOn { calendars = TestData.calendars; return }
-        guard hasAccess else { calendars = []; return }
-        calendars = store.calendars(for: .event)
-            .map { AgendaCalendar(id: $0.calendarIdentifier, title: $0.title,
-                                  color: CalendarColors.color(for: $0.calendarIdentifier) ?? Color(cgColor: $0.cgColor), allowsModifications: $0.allowsContentModifications) }
+        let source: [AgendaCalendar]
+        if TestMode.isOn {
+            source = TestData.calendars
+        } else {
+            guard hasAccess else { calendars = []; return }
+            source = store.calendars(for: .event)
+                .map { AgendaCalendar(id: $0.calendarIdentifier, title: $0.title,
+                                      color: CalendarColors.color(for: $0.calendarIdentifier) ?? Color(cgColor: $0.cgColor), allowsModifications: $0.allowsContentModifications) }
+        }
+        calendars = source
+            .map { calendar in
+                var named = calendar
+                named.originalTitle = calendar.title
+                named.title = CalendarNames.name(for: calendar.id) ?? calendar.title
+                return named
+            }
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
     }
 
@@ -378,6 +399,13 @@ final class CalendarService {
     /// `nil` zet de oorspronkelijke kleur terug.
     func setColor(_ color: Color?, forCalendar id: String) {
         CalendarColors.set(color, for: id)
+        reloadCalendars()
+        revision += 1
+    }
+
+    /// Eigen naam voor een agenda, alleen in Werkbank; leeg zet de naam van de agenda zelf terug.
+    func rename(calendar id: String, to name: String) {
+        CalendarNames.set(name, for: id)
         reloadCalendars()
         revision += 1
     }
@@ -685,6 +713,25 @@ struct EventEdit: Equatable {
     var availability: EventAvailability
     var notes: String
     var canModify: Bool
+}
+
+// MARK: - Eigen agendanamen
+
+/// Eigen naam per agenda, alleen binnen Werkbank (UserDefaults). Niet naar de iPhone: agenda-id's verschillen per toestel.
+enum CalendarNames {
+    static let key = "calendar.names"
+
+    static func name(for id: String) -> String? {
+        let name = (UserDefaults.standard.dictionary(forKey: key) as? [String: String])?[id]
+        return name?.isEmpty == false ? name : nil
+    }
+
+    static func set(_ name: String, for id: String) {
+        var all = UserDefaults.standard.dictionary(forKey: key) as? [String: String] ?? [:]
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        all[id] = trimmed.isEmpty ? nil : trimmed
+        UserDefaults.standard.set(all, forKey: key)
+    }
 }
 
 // MARK: - Eigen agendakleuren

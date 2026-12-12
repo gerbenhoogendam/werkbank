@@ -1129,6 +1129,18 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     en slepen schuift het blokje per kwartier, loslaten opent het bewerkscherm (`AgendaDayGrid`,
     `AgendaPressGesture`). Een snelle veeg scrolt gewoon. Alleen in de dagweergave, niet in drie dagen of week. In de
     simulator gezien (tikken, slepen, scrollen); niet op een toestel gezien.
+123. **Agenda: breder naast lange afspraken, Vrije dagen, agendakeuze, eigen namen** (12 dec).
+    - Indeling (`EventLayout.Slot.span`, Mac en iPhone): een afspraak wordt naar rechts breder zolang er in die
+      tijd niets staat; een lange afspraak verderop (GH Vrij 8–17) maakt de korte afspraken ernaast niet meer smal.
+    - Agenda "Vrije dagen" (op naam): afspraken die vóór 7 uur beginnen staan niet in de agenda (`isEarlyDayOff`, Mac
+      en iPhone); de rest van de dag wel. Er was nog geen regel; staat de agenda uit (Voorkeuren of de knop boven de
+      agenda), dan blijft hij weg.
+    - Mac, agendakeuze boven de agenda: zo breed als de knoppen samen (was maximaal 460 pt); past het niet, dan
+      scrollen met rechts een verloop naar doorzichtiger zolang er rechts meer staat (`MoreToTheRight`, macOS 15+).
+    - Mac, Voorkeuren › Agenda: per agenda een eigen naam (leeg: de eigen naam van de agenda), `CalendarNames`,
+      sleutel `calendar.names`, mee tussen Macs, niet naar de iPhone (agenda-id's verschillen per toestel). Te zien
+      op de knoppen, in menu's en in de details; de regel voor Vrije dagen kijkt naar de echte naam.
+    Niet bekeken.
     - Niet op de iPhone. Niet bekeken (de Mac-testmodus heeft geen mail).
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 

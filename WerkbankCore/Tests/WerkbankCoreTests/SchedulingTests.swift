@@ -64,4 +64,17 @@ final class SchedulingTests: XCTestCase {
         XCTAssertEqual(slots[1], .init(lane: 2, laneCount: 3))
         XCTAssertEqual(slots[2], .init(lane: 0, laneCount: 1))
     }
+
+    /// Een lange afspraak (8–17) in baan 2; latere korte afspraken in baan 0 worden breder tot aan die lange.
+    func testEventLayoutSpansFreeLanes() {
+        let early1 = (start: t(7, 15), end: t(9, 0))
+        let early2 = (start: t(7, 30), end: t(8, 30))
+        let long = (start: t(8, 0), end: t(17, 0))
+        let later = (start: t(11, 0), end: t(12, 0))
+        let slots = EventLayout.assign([early1, early2, long, later])
+        XCTAssertEqual(slots[2].lane, 2)
+        XCTAssertEqual(slots[3], .init(lane: 0, laneCount: 3, span: 2))
+        XCTAssertEqual(slots[0].span, 1)
+        XCTAssertEqual(slots[2].span, 1)
+    }
 }

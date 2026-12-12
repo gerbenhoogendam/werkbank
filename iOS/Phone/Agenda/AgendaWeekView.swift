@@ -152,8 +152,9 @@ struct AgendaWeekGrid: View {
                 let bottom = AgendaDates.offset(of: event.end, on: day, hourHeight: hourHeight)
                 let blockHeight = max(14, bottom - top - 2)
                 let laneWidth = width / CGFloat(placed.lanes)
+                let blockWidth = laneWidth * CGFloat(placed.span)
                 Group {
-                    if laneWidth < 34 {
+                    if blockWidth < 34 {
                         // Te smal voor tekst (liggend het weekend): alleen het blokje met de kleur van de agenda.
                         Rectangle().fill(Ph.card)
                             .overlay(alignment: .leading) { Rectangle().fill(event.color).frame(width: 3) }
@@ -167,7 +168,7 @@ struct AgendaWeekGrid: View {
                 .onTapGesture { onOpen(event) }
                 .accessibilityLabel(event.title)
                 .accessibilityAddTraits(.isButton)
-                .frame(width: max(0, laneWidth - 2), height: blockHeight)
+                .frame(width: max(0, blockWidth - 2), height: blockHeight)
                 .offset(x: 1 + laneWidth * CGFloat(placed.lane), y: top + 1)
             }
         }

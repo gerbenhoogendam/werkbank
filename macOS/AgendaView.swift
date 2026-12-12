@@ -57,6 +57,8 @@ struct AgendaView: View {
     @State private var eventDrag = EventDrag()
     /// Een afspraak van de hele dag die na een vraag weg moet (rechtermuisknop › Verwijderen).
     @State private var pendingDelete: AgendaEvent?
+    /// Breedte van alle agenda-knoppen samen (boven de agenda).
+    @State private var chipsWidth: CGFloat = 460
 
     private var startHour: Int { min(max(startHourSetting, 0), 23) }
     private var endHour: Int { min(max(endHourSetting, startHour + 1), 24) }
@@ -162,6 +164,7 @@ struct AgendaView: View {
         let rangeStart = days.first ?? .now
         let rangeEnd = calendar.date(byAdding: .day, value: 1, to: days.last ?? .now) ?? .now
         let fetched = service.events(from: rangeStart, to: rangeEnd, hiddenCalendarIDs: hiddenIDs, prefetchNeighbors: true)
+            .filter { !$0.isEarlyDayOff }
         let allDay = fetched.filter(\.isAllDay)
 
         return VStack(spacing: 0) {
@@ -626,8 +629,11 @@ struct AgendaView: View {
                     calendarChip(calendar)
                 }
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { chipsWidth = $0 }
         }
-        .frame(maxWidth: 460)
+        // Zo breed als de agenda's samen, zolang er plek is; past het niet, dan scrollen met een verloop rechts.
+        .frame(maxWidth: max(chipsWidth, 40))
+        .modifier(MoreToTheRight())
         .fixedSize(horizontal: false, vertical: true)
         .reportFrame { eventDrag.filterFrame = $0 }
     }
@@ -970,7 +976,7 @@ struct DayColumn: View {
                         let draggable = eventDrag != nil && EventDrag.canDrag(event)
                         let height = max(18, bottom - top - 1)
                         EventBlock(event: event)
-                            .frame(width: max(0, laneWidth - 3), height: height)
+                            .frame(width: max(0, laneWidth * CGFloat(slot.span) - 3), height: height)
                             .overlay { if draggable { resizeEdges(event, height: height) } }
                             .opacity(eventDrag?.isLifted(event) == true ? 0.3 : 1)
                             .offset(x: laneWidth * CGFloat(slot.lane) + 1.5, y: top)
@@ -1560,5 +1566,30 @@ private struct PulsAgendaGlow: View {
 private struct EditorDropShadow: ViewModifier {
     func body(content: Content) -> some View {
         content.shadow(color: .black.opacity(0.16), radius: 14, x: 0, y: 0)
+    }
+}
+
+/// Een horizontale ScrollView die rechts verloopt naar wat doorzichtiger zolang er naar rechts nog meer staat.
+private struct MoreToTheRight: ViewModifier {
+    @State private var more = false
+
+    func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) {
+            content
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    geometry.contentSize.width - geometry.containerSize.width - geometry.contentOffset.x > 1
+                } action: { _, value in more = value }
+                .mask {
+                    HStack(spacing: 0) {
+                        Rectangle()
+                        if more {
+                            LinearGradient(colors: [.black, .black.opacity(0.25)], startPoint: .leading, endPoint: .trailing)
+                                .frame(width: 56)
+                        }
+                    }
+                }
+        } else {
+            content
+        }
     }
 }

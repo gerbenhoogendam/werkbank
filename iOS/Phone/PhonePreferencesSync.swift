@@ -14,7 +14,7 @@ final class PhonePreferencesSync {
     private static let deviceKey = "sync.deviceID"
     /// Agenda-id's zijn per toestel anders: niet overnemen.
     private static let skipped: Set<String> = [SettingsKey.hiddenCalendars, SettingsKey.agendaHidden,
-                                               SettingsKey.defaultCalendar, "calendar.colors"]
+                                               SettingsKey.defaultCalendar, "calendar.colors", "calendar.names"]
 
     private(set) var lastSync: Date?
     private(set) var lastSource: String?

@@ -189,12 +189,15 @@ struct AgendaPlacedEvent: Identifiable {
     let event: AgendaEvent
     let lane: Int
     let lanes: Int
+    /// Hoeveel banen breed (rechts erbij zolang daar niets staat).
+    let span: Int
 
     var id: String { event.id }
 
     static func place(_ events: [AgendaEvent]) -> [AgendaPlacedEvent] {
         let slots = EventLayout.assign(events.map { (start: $0.start, end: $0.end) })
-        return zip(events, slots).map { AgendaPlacedEvent(event: $0, lane: $1.lane, lanes: max(1, $1.laneCount)) }
+        return zip(events, slots).map { AgendaPlacedEvent(event: $0, lane: $1.lane, lanes: max(1, $1.laneCount),
+                                                                  span: max(1, $1.span)) }
     }
 }
 

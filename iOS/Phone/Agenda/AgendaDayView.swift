@@ -165,7 +165,7 @@ struct AgendaDayGrid: View {
             .contentShape(Rectangle())
             .onTapGesture { onOpen(event) }
             .accessibilityAddTraits(.isButton)
-        .frame(width: max(0, laneWidth - 2), height: height)
+        .frame(width: max(0, laneWidth * CGFloat(placed.span) - 2), height: height)
         .offset(x: labelWidth + gap + laneWidth * CGFloat(placed.lane), y: top + 1)
     }
 
