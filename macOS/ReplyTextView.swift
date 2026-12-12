@@ -105,8 +105,10 @@ struct ReplyTextView: NSViewRepresentable {
         weak var textView: NSTextView?
         var isUpdating = false
         private var placeholder: NSTextField?
-        /// `/` en Tab: een snippet zoeken en invoegen.
+        /// `/` (en Tab): een snippet zoeken en invoegen.
         let snippets = SnippetPicker()
+        /// Net een `/` getypt: na de wijziging meteen zoeken.
+        private var typedSlash = false
 
         init(_ parent: ReplyTextView) { self.parent = parent }
 
@@ -115,7 +117,12 @@ struct ReplyTextView: NSViewRepresentable {
             parent.text = textView.string
             parent.onTyped()
             parent.controller?.textDidChange()
-            snippets.refresh()
+            if typedSlash {
+                typedSlash = false
+                if !snippets.isActive { _ = snippets.begin(in: textView, controller: parent.controller) }
+            } else {
+                snippets.refresh()
+            }
             updatePlaceholder()
             // De hoogte opnieuw laten meten (ook als alleen een afbeelding van grootte veranderde).
             textView.invalidateIntrinsicContentSize()
@@ -129,6 +136,11 @@ struct ReplyTextView: NSViewRepresentable {
                storage.containsAttachments(in: NSRange(location: 0, length: storage.length)) {
                 textView.needsDisplay = true
             }
+        }
+
+        func textView(_ textView: NSTextView, shouldChangeTextIn range: NSRange, replacementString: String?) -> Bool {
+            typedSlash = replacementString == "/"
+            return true
         }
 
         func textDidEndEditing(_ notification: Notification) {

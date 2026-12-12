@@ -19,8 +19,8 @@ final class SnippetPicker {
 
     var isActive: Bool { start != nil }
 
-    /// Tab direct na een `/` (aan het begin van een regel of na een spatie): zoeken. `false`: geen `/`, of nog geen
-    /// snippets; dan doet Tab wat hij anders doet.
+    /// Een `/` getypt (aan het begin van een regel of na een spatie), of Tab direct erna: zoeken. `false`: geen `/`,
+    /// of nog geen snippets; dan doet Tab wat hij anders doet.
     func begin(in textView: NSTextView, controller: RichTextController?) -> Bool {
         let selection = textView.selectedRange()
         let text = textView.string as NSString

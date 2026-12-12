@@ -1104,7 +1104,7 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
 119. **Mac: snippets in de mail** (11 dec, ontwerp "Mail: snippets" op Claude Design, door de eigenaar goedgekeurd).
     Een snippet is tekst met opmaak en eventueel afbeeldingen (`MailSnippet`, SwiftData/iCloud, RTFD; opslag
     `MailSnippets`, zoeken `SnippetSearch` in WerkbankCore met tests).
-    - Invoegen: in het opstelveld `/` (begin van een regel of na een spatie) en Tab. De `/` en de zoektekst blijven
+    - Invoegen: in het opstelveld `/` (begin van een regel of na een spatie): het zoekvak opent meteen (Tab na een `/` kan ook). De `/` en de zoektekst blijven
       gewone tekst met een tijdelijk limoen vlak (#D3FF1E, `addTemporaryAttributes`, dus nooit in de mail); eronder een
       venstertje met resultaten op titel en inhoud, treffer gemarkeerd, plaatje bij een afbeelding. Pijltjes, Enter of
       Tab voegt in (opmaak zoals plakken, één ⌘Z), Esc laat de tekst staan. Zonder snippets doet Tab wat hij deed.
