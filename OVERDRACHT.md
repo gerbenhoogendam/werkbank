@@ -1183,6 +1183,10 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      minutenveld; foutmeldingen in rood onder het veld. Het klantveld met suggesties is nu één onderdeel
      (`PhClientField`), ook in het stopblad. In de simulator bekeken (testmodus); inspreken zelf niet geprobeerd.
      Niet op een toestel gezien.
+129. **iPhone: Nieuwe afspraak begint met "GH: " en vult klantnamen aan** (12 dec), zoals op de Mac. Vanaf drie
+     letters van het laatste woord staan klanten als knopjes onder de titel; tikken zet de naam erin. De zoeklogica
+     is gedeeld (`ClientDirectory.lastWord`/`titleSuggestions`, ook gebruikt door de Mac). Geen voorbeeldtekst
+     meer in Titel en Waar. In de simulator bekeken (testmodus). Niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

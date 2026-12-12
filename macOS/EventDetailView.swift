@@ -468,19 +468,8 @@ struct EventDetailView: View {
 
     /// Klanten bij het woord dat je nu typt (vanaf drie letters): "GH: naar kin" zoekt op "kin".
     private func titleMatches(_ title: String) -> [ClientRecord] {
-        guard editorField == .title, title != settledTitle, let word = Self.lastWord(title), word.count >= 3
-        else { return [] }
-        let found = ClientDirectory.shared.suggestions(for: String(word), known: [], limit: 5)
-        if found.count == 1, found[0].name.caseInsensitiveCompare(word) == .orderedSame { return [] }
-        return found
-    }
-
-    /// Het laatste woord, als je daar nog aan typt (geen spatie erachter).
-    private static func lastWord(_ title: String) -> Substring? {
-        guard let last = title.last, !last.isWhitespace else { return nil }
-        let start = title.lastIndex(where: \.isWhitespace).map { title.index(after: $0) } ?? title.startIndex
-        let word = title[start...]
-        return word.hasSuffix(":") ? nil : word
+        guard editorField == .title, title != settledTitle else { return [] }
+        return ClientDirectory.shared.titleSuggestions(title)
     }
 
     private func titleField(_ edit: Binding<EventEdit>) -> some View {
@@ -551,7 +540,7 @@ struct EventDetailView: View {
     /// Het woord dat je typte wordt de klantnaam; de cursor blijft erachter.
     private func pick(_ record: ClientRecord, in edit: Binding<EventEdit>) {
         let title = edit.wrappedValue.title
-        guard let word = Self.lastWord(title) else { return }
+        guard let word = ClientDirectory.lastWord(title) else { return }
         let updated = String(title[..<word.startIndex]) + record.name
         edit.wrappedValue.title = updated
         settledTitle = updated

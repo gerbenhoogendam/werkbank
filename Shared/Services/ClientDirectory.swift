@@ -195,6 +195,22 @@ final class ClientDirectory {
     // MARK: Suggesties
 
     /// Treffers uit de lijst, aangevuld met klantnamen die al in Werkbank voorkomen.
+    /// Het laatste woord van een afspraaktitel, als je daar nog aan typt (geen spatie erachter, geen "GH:").
+    static func lastWord(_ title: String) -> Substring? {
+        guard let last = title.last, !last.isWhitespace else { return nil }
+        let start = title.lastIndex(where: \.isWhitespace).map { title.index(after: $0) } ?? title.startIndex
+        let word = title[start...]
+        return word.hasSuffix(":") ? nil : word
+    }
+
+    /// Klanten bij het woord dat je in een afspraaktitel typt (vanaf drie letters): "GH: naar kin" zoekt op "kin".
+    func titleSuggestions(_ title: String) -> [ClientRecord] {
+        guard let word = Self.lastWord(title), word.count >= 3 else { return [] }
+        let found = suggestions(for: String(word), known: [], limit: 5)
+        if found.count == 1, found[0].name.caseInsensitiveCompare(word) == .orderedSame { return [] }
+        return found
+    }
+
     func suggestions(for query: String, known: [String], limit: Int = 6) -> [ClientRecord] {
         var all = records
         let listed = Set(records.map { $0.name.lowercased() })

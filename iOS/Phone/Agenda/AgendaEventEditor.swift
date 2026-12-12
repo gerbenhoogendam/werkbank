@@ -40,6 +40,8 @@ struct AgendaEventEditor: View {
     @State private var failure: String?
     @State private var loaded = false
     @FocusState private var titleFocused: Bool
+    /// De titel na het kiezen van een klant: dan geen suggesties meer tot je verder typt.
+    @State private var settledTitle: String?
 
     init(day: Date) {
         self.init(mode: .new(day))
@@ -145,6 +147,7 @@ struct AgendaEventEditor: View {
         .environment(\.locale, Locale(identifier: "nl_NL"))
         .tint(Ph.ink)
         .onAppear(perform: load)
+        .task { await ClientDirectory.shared.refresh() }
         // Begin verschuiven neemt het einde mee (zelfde duur).
         .onChange(of: start) { old, new in
             end = end.addingTimeInterval(new.timeIntervalSince(old))
@@ -159,6 +162,7 @@ struct AgendaEventEditor: View {
         switch mode {
         case .new:
             calendarID = defaultCalendar
+            title = "GH: "
             titleFocused = true
         case .invite(let invite):
             calendarID = defaultCalendar
@@ -186,12 +190,14 @@ struct AgendaEventEditor: View {
     private var fields: some View {
         VStack(spacing: 0) {
             PhFieldRow(label: "Titel") {
-                TextField("Titel", text: $title)
+                TextField("", text: $title)
                     .font(Ph.text(15))
                     .foregroundStyle(Ph.ink)
                     .focused($titleFocused)
                     .submitLabel(.done)
+                    .autocorrectionDisabled()
             }
+            titleSuggestions
             PhFieldRow(label: "Agenda") {
                 Menu {
                     ForEach(service.writableCalendars) { calendar in
@@ -237,12 +243,38 @@ struct AgendaEventEditor: View {
                 }
             }
             PhFieldRow(label: "Waar") {
-                TextField("Plaats", text: $location)
+                TextField("", text: $location)
                     .font(Ph.text(15))
                     .foregroundStyle(Ph.ink)
             }
         }
         .phCard()
+    }
+
+    /// Klanten bij het woord dat je in de titel typt, als knopjes onder de titel; tikken zet de naam erin.
+    @ViewBuilder private var titleSuggestions: some View {
+        let matches = titleFocused && title != settledTitle ? ClientDirectory.shared.titleSuggestions(title) : []
+        if !matches.isEmpty {
+            ScrollView(.horizontal) {
+                HStack(spacing: 6) {
+                    ForEach(matches, id: \.self) { record in
+                        PhChip(title: record.name, isOn: false) { pick(record) }
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+            }
+            .scrollIndicators(.never)
+            .background(Ph.well)
+            .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1) }
+        }
+    }
+
+    /// Het woord dat je typte wordt de klantnaam.
+    private func pick(_ record: ClientRecord) {
+        guard let word = ClientDirectory.lastWord(title) else { return }
+        title = String(title[..<word.startIndex]) + record.name
+        settledTitle = title
     }
 
     private var reminder: some View {
