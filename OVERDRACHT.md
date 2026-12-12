@@ -1113,7 +1113,9 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
       in het opstelveld; venster Nieuwe snippet (titel, inhoud), melding na bewaren. Afbeeldingen uit de mail gaan mee
       als ze in de mail zelf zitten; van internet geladen afbeeldingen niet.
     - Bewerken in het venster Snippets (Voorkeuren › Mail › Snippets › Bewerk snippets…; Voorkeuren was te smal voor
-      de werkbalk): lijst met + en −, titel en inhoud met de werkbalk van het opstellen; bewaart vanzelf.
+      de werkbalk): lijst met + en −, titel en inhoud met de werkbalk van het opstellen; bewaart vanzelf, met Bewaar
+      (⌘S) en bij wisselen of sluiten. Eerste versie bewaarde niets (de controller van de editor werd vervangen terwijl
+      het tekstvak aan de oude vast bleef); nu per snippet een eigen editor (`SnippetEditorPane`).
     - Niet op de iPhone. Niet bekeken (de Mac-testmodus heeft geen mail).
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
