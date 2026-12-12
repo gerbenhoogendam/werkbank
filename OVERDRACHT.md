@@ -1116,6 +1116,8 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
       de werkbalk): lijst met + en −, titel en inhoud met de werkbalk van het opstellen; bewaart vanzelf, met Bewaar
       (⌘S) en bij wisselen of sluiten. Eerste versie bewaarde niets (de controller van de editor werd vervangen terwijl
       het tekstvak aan de oude vast bleef); nu per snippet een eigen editor (`SnippetEditorPane`).
+120. **Mac: knop vergroten/verkleinen van de agenda goed om** (12 dec). De pijltjes stonden verwisseld: klein wijzen
+    ze nu naar buiten (vergroten), groot naar binnen (verkleinen). Niet bekeken.
     - Niet op de iPhone. Niet bekeken (de Mac-testmodus heeft geen mail).
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 

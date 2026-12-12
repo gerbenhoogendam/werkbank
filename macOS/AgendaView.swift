@@ -313,7 +313,7 @@ struct AgendaView: View {
     /// Zet de vergrote agenda (over het board en Tijd schrijven) aan en uit.
     private var enlargeButton: some View {
         let store = EventDetailStore.shared
-        let symbol = store.enlarged ? "arrow.down.left.and.arrow.up.right" : "arrow.up.right.and.arrow.down.left"
+        let symbol = store.enlarged ? "arrow.up.right.and.arrow.down.left" : "arrow.down.left.and.arrow.up.right"
         return Button { store.enlarged.toggle() } label: {
             if ThemeStore.shared.look == .etiket {
                 EtiketKey(symbol: symbol, size: 24)
