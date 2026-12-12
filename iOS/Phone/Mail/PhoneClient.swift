@@ -21,10 +21,11 @@ enum PhoneClients {
 }
 
 /// Een klant: naam groot, uren deze maand, open taken op het board en alle mail van het domein in alle mailboxen,
-/// per maand.
+/// per maand. `person`: alleen de mail van en naar dit ene adres, met de naam van de persoon.
 struct PhoneClientView: View {
     let address: String
     let displayName: String?
+    var person = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(AppState.self) private var appState
@@ -40,17 +41,24 @@ struct PhoneClientView: View {
     private var host: String { ClientNaming.domain(ofAddress: address) ?? "" }
     private var domain: String { ClientNaming.registrableDomain(of: host) }
     private var isFreemail: Bool { ClientNaming.freemailDomains.contains(domain) }
+    private var byAddress: Bool { person || isFreemail }
+    /// De klant (ook voor de timer); bij een persoon toont het scherm `title`.
     private var name: String { PhoneClients.name(forAddress: address, displayName: displayName) }
+    private var title: String {
+        guard person else { return name }
+        let trimmed = displayName?.trimmingCharacters(in: .whitespaces) ?? ""
+        return trimmed.isEmpty ? address : trimmed
+    }
     private var query: String {
-        isFreemail ? "from:\(address) OR to:\(address)" : "from:@\(domain) OR to:@\(domain)"
+        byAddress ? "from:\(address) OR to:\(address)" : "from:@\(domain) OR to:@\(domain)"
     }
 
     private var openCards: [TodoCard] {
         let key = name.lowercased()
-        let needle = (isFreemail ? address : domain).lowercased()
+        let needle = (byAddress ? address : domain).lowercased()
         return cards.filter { card in
             guard card.completedAt == nil, card.columnRaw != BoardColumn.doneID else { return false }
-            if let label = card.clientLabel, label.lowercased() == key { return true }
+            if !person, let label = card.clientLabel, label.lowercased() == key { return true }
             if !needle.isEmpty, let sender = card.senderLine, sender.lowercased().contains(needle) { return true }
             return false
         }
@@ -100,8 +108,9 @@ struct PhoneClientView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 10, pinnedViews: [.sectionHeaders]) {
                         VStack(alignment: .leading, spacing: 5) {
-                            PhEyebrow(text: boxes.isEmpty ? "Klant" : "Klant · \(boxes.count) \(boxes.count == 1 ? "mailbox" : "mailboxen")")
-                            Text(name.uppercased())
+                            let kind = person ? "Contact" : "Klant"
+                            PhEyebrow(text: boxes.isEmpty ? kind : "\(kind) · \(boxes.count) \(boxes.count == 1 ? "mailbox" : "mailboxen")")
+                            Text(title.uppercased())
                                 .font(Ph.poster(48))
                                 .foregroundStyle(Ph.ink)
                                 .lineLimit(2)
@@ -178,7 +187,6 @@ struct PhoneClientView: View {
                 compose = PhoneComposeRequest(mode: .new, account: mails.first?.account, to: address)
             }
             .buttonStyle(PhPrimaryStyle(height: 42))
-            .layoutPriority(1)
             Button {
                 TimerService.startSupport(client: name, caseTitle: mails.first?.item.subject ?? name, in: context)
                 appState.showToast("Tijd loopt · \(name)")
@@ -186,6 +194,8 @@ struct PhoneClientView: View {
                 Label("TIJD", systemImage: "play.fill")
             }
             .buttonStyle(PhSecondaryStyle(height: 42))
+            // Vaste breedte: met layoutPriority nam NIEUWE MAIL (maxWidth .infinity) alle ruimte en bleef dit een streepje.
+            .frame(width: 104)
         }
     }
 
@@ -198,7 +208,6 @@ struct PhoneClientView: View {
         }.count
         return HStack(alignment: .top, spacing: 6) {
             figure("Uren \(monthName)", value: Self.hours(monthSeconds), note: nil, noteColor: Ph.olive)
-                .layoutPriority(1)
             figure("Open taken", value: "\(openCards.count)", note: late > 0 ? "\(late) te laat" : nil, noteColor: Ph.urgent)
             figure("Mails \(Calendar.current.component(.year, from: Date()))", value: "\(thisYear.count)",
                    note: unread > 0 ? "\(unread) ongelezen" : nil, noteColor: Ph.olive)

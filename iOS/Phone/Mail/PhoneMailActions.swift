@@ -326,7 +326,12 @@ private struct PhoneSenderSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var addingContact = false
     @State private var compose: PhoneComposeRequest?
-    @State private var showClient = false
+    @State private var allMail: AllMail?
+
+    private enum AllMail: Identifiable {
+        case person, domain
+        var id: Self { self }
+    }
 
     private var card: ContactCard { ContactCard.fromHeader(from) }
 
@@ -356,16 +361,23 @@ private struct PhoneSenderSheet: View {
                     .buttonStyle(PhPrimaryStyle(height: 48))
             }
             .padding(.horizontal, 16)
-            if address != nil {
-                Button("ALLE MAIL") { showClient = true }
-                    .buttonStyle(PhInkStyle(height: 48))
-                    .padding(.horizontal, 16)
+            if let address {
+                let domain = ClientNaming.registrableDomain(of: ClientNaming.domain(ofAddress: address.address) ?? "")
+                VStack(spacing: 6) {
+                    Button("ALLE MAIL VAN \(Self.firstName(address).uppercased())") { allMail = .person }
+                        .buttonStyle(PhInkStyle(height: 48))
+                    if !domain.isEmpty, !ClientNaming.freemailDomains.contains(domain) {
+                        Button("ALLE MAIL @\(domain.uppercased())") { allMail = .domain }
+                            .buttonStyle(PhSecondaryStyle(height: 48))
+                    }
+                }
+                .padding(.horizontal, 16)
             }
             Spacer()
         }
-        .sheet(isPresented: $showClient) {
+        .sheet(item: $allMail) { scope in
             if let address {
-                PhoneClientView(address: address.address, displayName: address.name)
+                PhoneClientView(address: address.address, displayName: address.name, person: scope == .person)
                     .presentationBackground { PhPaper() }
             }
         }
@@ -375,6 +387,14 @@ private struct PhoneSenderSheet: View {
         .phFlipCover(item: $compose) { request in
             PhoneComposeView(request: request)
         }
+    }
+}
+
+extension PhoneSenderSheet {
+    /// De voornaam uit de naam in de mail, anders het deel van het adres voor de @.
+    fileprivate static func firstName(_ address: MailAddress) -> String {
+        let name = address.name?.trimmingCharacters(in: .whitespaces).split(separator: " ").first.map(String.init)
+        return name ?? String(address.address.split(separator: "@").first ?? "")
     }
 }
 

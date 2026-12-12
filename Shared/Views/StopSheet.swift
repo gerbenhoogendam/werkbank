@@ -82,6 +82,17 @@ struct StopSheet: View {
     private var correction: TimeInterval { billedChosen ? worked - billed * 3600 : 0 }
 
     var body: some View {
+        #if os(iOS)
+        // Op de iPhone past het blad met het toetsenbord erbij niet: scrollen, en vegen haalt het toetsenbord weg.
+        ScrollView { form }
+            .scrollDismissesKeyboard(.interactively)
+            .background(ThingsColor.backgroundContent)
+        #else
+        form
+        #endif
+    }
+
+    private var form: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Werkzaamheden omschrijven")

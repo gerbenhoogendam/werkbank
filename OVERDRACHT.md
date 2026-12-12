@@ -1152,6 +1152,15 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      `RichTextController.attributed(from:)` leest die nu zelf (`savedImageSizes`) en `InlineImages.adopt` zet de
      afbeelding weer op die grootte. Een snippet die al klein bewaard is, blijft klein tot je hem groter sleept.
      Los nagemeten; niet in de app bekeken.
+126. **iPhone: Alle mail van de persoon of van het domein; klantscherm en stopblad hersteld** (12 dec).
+     - Afzenderblad: ALLE MAIL VAN <VOORNAAM> (alleen mail van en naar dat adres, `PhoneClientView(person: true)`,
+       kop "Contact") en ALLE MAIL @<DOMEIN> (het klantscherm zoals eerst; niet bij gmail.com en dergelijke).
+     - Klantscherm: TIJD en de cijfers (open taken, mails) waren smalle streepjes door `layoutPriority` naast vakken met
+       `maxWidth: .infinity`; nu drie gelijke vakken en TIJD 104 pt breed.
+     - Stopblad (tijdschrijven stoppen) scrolt op de iPhone; vegen haalt het toetsenbord weg. Was te hoog met het
+       toetsenbord erbij: bovenkant weg, Bewaar onder het toetsenbord.
+     In de simulator bekeken (testmodus; de verzonnen Gmail negeert de zoekopdracht, dus de persoonsweergave toont daar
+     alle mail). Niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele
