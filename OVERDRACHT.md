@@ -1187,6 +1187,13 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      letters van het laatste woord staan klanten als knopjes onder de titel; tikken zet de naam erin. De zoeklogica
      is gedeeld (`ClientDirectory.lastWord`/`titleSuggestions`, ook gebruikt door de Mac). Geen voorbeeldtekst
      meer in Titel en Waar. In de simulator bekeken (testmodus). Niet op een toestel gezien.
+130. **iPhone: snippets met `/` in Nieuwe mail en Antwoord** (12 dec). Een `/` aan het begin of na een spatie en
+     een zoekwoord toont tot vier snippets boven het toetsenbord (titel en een regel inhoud, de treffer in het
+     accent); tikken vervangt `/zoekwoord` door de tekst van de snippet. Alleen tekst: opmaak en afbeeldingen van een
+     snippet gaan op de iPhone niet mee (het opstelveld is platte tekst). Snippets komen via iCloud van de Mac; de
+     testmodus heeft er drie. `SnippetSearch.trigger` (WerkbankCore, getest). Daarbij duwt het toetsenbord nu de
+     inhoud van een opklapscherm (`phFlipCover`) omhoog in plaats van eroverheen te vallen: ook in Nieuwe afspraak
+     staan Annuleer en Bewaar daardoor boven het toetsenbord. In de simulator bekeken. Niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

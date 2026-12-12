@@ -71,6 +71,18 @@ enum TestData {
             time.createdAt = start
             context.insert(time)
         }
+
+        let snippets = [
+            ("Wachtwoord resetten", "Je nieuwe wachtwoord staat klaar. Log in en kies daarna zelf een nieuw wachtwoord."),
+            ("Afspraak bevestigen", "Bij deze bevestig ik onze afspraak. Tot dan!"),
+            ("Openingstijden", "Ik ben bereikbaar op werkdagen van 9.00 tot 17.00 uur."),
+        ]
+        for (title, text) in snippets {
+            let attributed = NSAttributedString(string: text)
+            let rtf = try? attributed.data(from: NSRange(location: 0, length: attributed.length),
+                                           documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
+            context.insert(MailSnippet(title: title, content: rtf ?? Data(), plainText: text))
+        }
         try? context.save()
     }
 

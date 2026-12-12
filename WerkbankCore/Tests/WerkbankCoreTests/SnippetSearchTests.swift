@@ -28,4 +28,21 @@ final class SnippetSearchTests: XCTestCase {
         XCTAssertTrue(excerpt.contains("wachtwoord"))
         XCTAssertEqual(SnippetSearch.excerpt("Kort\n\nstuk \u{FFFC} tekst", around: "stuk"), "Kort stuk tekst")
     }
+
+    func testTrigger() {
+        func query(_ text: String) -> String? {
+            SnippetSearch.trigger(in: text, cursor: text.endIndex).map { String(text[$0]) }
+        }
+        XCTAssertEqual(query("/"), "/")
+        XCTAssertEqual(query("Hoi Jan,\n/wacht"), "/wacht")
+        XCTAssertEqual(query("zie /open tijden"), "/open tijden")
+        XCTAssertNil(query("en/of"))
+        XCTAssertNil(query("https://voorbeeld.nl"))
+        XCTAssertNil(query("/wacht\nverder"))
+        XCTAssertNil(query("geen schuine streep"))
+        XCTAssertNil(query("/" + String(repeating: "a", count: 41)))
+        let text = "/wacht verder"
+        let cursor = text.index(text.startIndex, offsetBy: 6)
+        XCTAssertEqual(SnippetSearch.trigger(in: text, cursor: cursor).map { String(text[$0]) }, "/wacht")
+    }
 }

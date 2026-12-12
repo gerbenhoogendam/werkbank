@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 import WerkbankCore
 
@@ -45,6 +46,10 @@ struct PhoneComposeView: View {
     @State private var showCc = false
     @State private var subject = ""
     @State private var bodyText = ""
+    /// Waar de cursor in de tekst staat (voor snippets: `/` en een zoekwoord).
+    @State private var selection: TextSelection?
+    /// De snippets van de Mac (via iCloud).
+    @Query(sort: \MailSnippet.title) private var snippets: [MailSnippet]
     @State private var showQuote = false
     @State private var error: String?
     @FocusState private var focus: Field?
@@ -66,6 +71,7 @@ struct PhoneComposeView: View {
                 .padding(.horizontal, 12)
                 .padding(.bottom, 20)
             }
+            .safeAreaInset(edge: .bottom) { snippetResults }
         }
         .phScreen()
         .onAppear(perform: prefill)
@@ -158,7 +164,7 @@ struct PhoneComposeView: View {
 
     private var bodyCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            TextEditor(text: $bodyText)
+            TextEditor(text: $bodyText, selection: $selection)
                 .font(Ph.mail(16))
                 .foregroundStyle(Ph.ink)
                 .scrollContentBackground(.hidden)
@@ -207,6 +213,65 @@ struct PhoneComposeView: View {
         }
         .padding(14)
         .phCard()
+    }
+
+    // MARK: Snippets
+
+    /// Het stuk `/zoekwoord` vóór de cursor, als je in de tekst een snippet zoekt.
+    private var snippetRange: Range<String.Index>? {
+        guard focus == .body, !snippets.isEmpty, case .selection(let range)? = selection?.indices, range.isEmpty,
+              let cursor = range.lowerBound.samePosition(in: bodyText) else { return nil }
+        return SnippetSearch.trigger(in: bodyText, cursor: cursor)
+    }
+
+    /// De treffers boven het toetsenbord: titel en een regel inhoud, de zoektekst gemarkeerd. Tik: invoegen in plaats
+    /// van `/zoekwoord` (als tekst; opmaak en afbeeldingen van de snippet gaan op de iPhone niet mee).
+    @ViewBuilder private var snippetResults: some View {
+        if let range = snippetRange {
+            let query = String(bodyText[range].dropFirst())
+            let found = SnippetSearch.matches(query, titles: snippets.map(\.title), texts: snippets.map(\.plainText))
+                .prefix(4).map { snippets[$0] }
+            if !found.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(Array(found.enumerated()), id: \.offset) { index, snippet in
+                        if index > 0 { Rectangle().fill(Ph.hair).frame(height: 1) }
+                        Button { insert(snippet, replacing: range) } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(marked(snippet.title, query)).font(Ph.text(15, .semibold)).foregroundStyle(Ph.ink)
+                                Text(marked(SnippetSearch.excerpt(snippet.plainText, around: query), query))
+                                    .font(Ph.text(13)).foregroundStyle(Ph.ink2)
+                            }
+                            .lineLimit(1)
+                            .padding(.horizontal, 12)
+                            .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .phCard()
+                .padding(.horizontal, 12)
+                .padding(.bottom, 8)
+            }
+        }
+    }
+
+    private func insert(_ snippet: MailSnippet, replacing range: Range<String.Index>) {
+        let offset = bodyText.distance(from: bodyText.startIndex, to: range.lowerBound) + snippet.plainText.count
+        bodyText.replaceSubrange(range, with: snippet.plainText)
+        selection = TextSelection(insertionPoint: bodyText.index(bodyText.startIndex, offsetBy: min(offset, bodyText.count)))
+    }
+
+    /// De zoektekst als vlak in de accentkleur met inkt erop.
+    private func marked(_ text: String, _ query: String) -> AttributedString {
+        var attributed = AttributedString(text)
+        if let hit = SnippetSearch.find(query, in: text),
+           let lower = AttributedString.Index(hit.lowerBound, within: attributed),
+           let upper = AttributedString.Index(hit.upperBound, within: attributed) {
+            attributed[lower..<upper].backgroundColor = Ph.lime
+            attributed[lower..<upper].foregroundColor = Ph.onAccent
+        }
+        return attributed
     }
 
     // MARK: Invullen en versturen

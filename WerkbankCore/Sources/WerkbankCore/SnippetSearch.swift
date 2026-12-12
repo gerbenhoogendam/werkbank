@@ -19,6 +19,17 @@ public enum SnippetSearch {
         return ranked.sorted { ($0.rank, $0.index) < ($1.rank, $1.index) }.map(\.index)
     }
 
+    /// Het stuk `/zoektekst` vóór de cursor als je een snippet zoekt (iPhone): een `/` aan het begin of na witruimte,
+    /// daarna hooguit 40 tekens zonder regeleinde. `nil`: niet aan het zoeken.
+    public static func trigger(in text: String, cursor: String.Index) -> Range<String.Index>? {
+        let before = text[..<cursor]
+        guard let slash = before.lastIndex(of: "/") else { return nil }
+        let query = before[before.index(after: slash)...]
+        guard query.count <= 40, !query.contains(where: \.isNewline) else { return nil }
+        if slash > text.startIndex, !text[text.index(before: slash)].isWhitespace { return nil }
+        return slash..<cursor
+    }
+
     /// Waar `query` in `text` staat (zonder op hoofdletters of accenten te letten).
     public static func find(_ query: String, in text: String) -> Range<String.Index>? {
         let query = query.trimmingCharacters(in: .whitespaces)

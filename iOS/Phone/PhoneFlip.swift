@@ -152,7 +152,8 @@ struct PhFlipIn<Content: View>: View {
                     .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14))
                     .overlay(alignment: .top) { grabber }
                     .padding(.top, 8)
-                    .ignoresSafeArea(edges: .bottom)
+                    // Alleen de rand onderaan: het toetsenbord duwt de inhoud nog wel omhoog.
+                    .ignoresSafeArea(.container, edges: .bottom)
                     // Perspectief als in het filmpje (1100 punten): SwiftUI rekent relatief tot de grootste maat.
                     // 89, niet 90: plat op de kant krijgt glas in de kaart (de knop Sluit) een ongeldige maat en
                     // crasht de app (CALayer setBounds, NaN).
