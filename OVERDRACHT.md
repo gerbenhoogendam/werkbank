@@ -1175,6 +1175,8 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
        het vlak (ook in de balk Gearchiveerd).
      In de simulator bekeken (testmodus). Niet op een toestel gezien. Tijd schrijven (Inspreken/Typen) is nog niet in
      Etiket-stijl.
+     - Bouwversie rechtsboven bleef "?" in Release-builds: de stap draaide voordat de Info.plist klaar was. Nu met de
+       Info.plist als invoer (`project.yml`, Mac en iPhone).
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

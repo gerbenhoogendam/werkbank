@@ -75,6 +75,9 @@ targets:
     postBuildScripts:
       - name: Bouwversie
         basedOnDependencyAnalysis: false
+        # Pas na het verwerken van de Info.plist (anders overschrijft die de regel, zo bleef het in Release "?").
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
         script: |
           commit=$(git -C "$SRCROOT" rev-parse --short HEAD 2>/dev/null || echo "?")
           if ! git -C "$SRCROOT" diff --quiet HEAD 2>/dev/null; then commit="$commit*"; fi
@@ -172,6 +175,9 @@ targets:
     postBuildScripts:
       - name: Bouwversie
         basedOnDependencyAnalysis: false
+        # Pas na het verwerken van de Info.plist (anders overschrijft die de regel, zo bleef het in Release "?").
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
         script: |
           commit=$(git -C "$SRCROOT" rev-parse --short HEAD 2>/dev/null || echo "?")
           if ! git -C "$SRCROOT" diff --quiet HEAD 2>/dev/null; then commit="$commit*"; fi
