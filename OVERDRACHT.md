@@ -1177,6 +1177,12 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      Etiket-stijl.
      - Bouwversie rechtsboven bleef "?" in Release-builds: de stap draaide voordat de Info.plist klaar was. Nu met de
        Info.plist als invoer (`project.yml`, Mac en iPhone).
+128. **iPhone: Tijd schrijven in Etiket** (12 dec). Het blad van START, Inspreken en de snelle acties
+     (`TimeEntrySheet`): kop met Sluit, de keuze Inspreken/Typen, de inspreekvelden en het typformulier
+     (`SupportEntryView.phoneForm`, de Mac houdt zijn eigen opmaak) met `Ph`. Duur als knopjes met een eigen
+     minutenveld; foutmeldingen in rood onder het veld. Het klantveld met suggesties is nu één onderdeel
+     (`PhClientField`), ook in het stopblad. In de simulator bekeken (testmodus); inspreken zelf niet geprobeerd.
+     Niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

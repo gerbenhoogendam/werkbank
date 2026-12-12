@@ -41,6 +41,35 @@ struct SupportEntryView: View {
     private var usesCustom: Bool { (Int(customMinutes) ?? 0) > 0 }
 
     var body: some View {
+        content
+            .onAppear {
+                guard let dictation else { return }
+                client = dictation.client
+                caseTitle = dictation.caseTitle
+                performed = dictation.performed
+                if let minutes = dictation.minutes, minutes > 0 { customMinutes = String(min(minutes, 999)) }
+            }
+            .onChange(of: customMinutes) { _, new in
+                let digits = String(new.filter { $0.isASCII && $0.isNumber }.prefix(3))
+                if digits != new { customMinutes = digits }
+            }
+            .onChange(of: caseTitle) { _, new in
+                if caseError && !new.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { caseError = false }
+            }
+            .onChange(of: performed) { _, new in
+                if performedError && TimerService.validDescription(new) { performedError = false }
+            }
+    }
+
+    @ViewBuilder private var content: some View {
+        #if os(iOS)
+        phoneForm
+        #else
+        form
+        #endif
+    }
+
+    private var form: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 label("Klant")
@@ -110,23 +139,6 @@ struct SupportEntryView: View {
             }
         }
         .padding(2)
-        .onAppear {
-            guard let dictation else { return }
-            client = dictation.client
-            caseTitle = dictation.caseTitle
-            performed = dictation.performed
-            if let minutes = dictation.minutes, minutes > 0 { customMinutes = String(min(minutes, 999)) }
-        }
-        .onChange(of: customMinutes) { _, new in
-            let digits = String(new.filter { $0.isASCII && $0.isNumber }.prefix(3))
-            if digits != new { customMinutes = digits }
-        }
-        .onChange(of: caseTitle) { _, new in
-            if caseError && !new.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { caseError = false }
-        }
-        .onChange(of: performed) { _, new in
-            if performedError && TimerService.validDescription(new) { performedError = false }
-        }
     }
 
     /// Eigen aantal minuten: alleen cijfers, max. 3. Krijgt een eigen focusmarkering in plaats van de systeemring.
@@ -215,6 +227,91 @@ struct SupportEntryView: View {
         onFinished()
     }
 }
+
+#if os(iOS)
+// MARK: - iPhone (Etiket-stijl, `Ph`)
+
+extension SupportEntryView {
+    var phoneForm: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            phoneLabeled("Klant") { PhClientField(text: $client, autofocus: autofocusClient) }
+            phoneLabeled("Case") {
+                TextField("", text: $caseTitle)
+                    .font(Ph.text(15))
+                    .foregroundStyle(Ph.ink)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 46)
+                    .phCard(border: caseError ? Ph.danger : Ph.edge)
+                if caseError { phoneError("Vul een case in.") }
+            }
+            phoneLabeled("Uitgevoerd") {
+                TextField("", text: $performed, axis: .vertical)
+                    .font(Ph.text(15))
+                    .foregroundStyle(Ph.ink)
+                    .lineLimit(EntryField.performedLines)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 12)
+                    .frame(minHeight: 46, alignment: .topLeading)
+                    .phCard(border: performedError ? Ph.danger : Ph.edge)
+                if performedError { phoneError("Vul in wat er is uitgevoerd (minimaal 3 tekens).") }
+            }
+            phoneLabeled("Duur") {
+                PhFlow(spacing: 6) {
+                    phoneMinutesField
+                    ForEach(Self.quickChoices, id: \.self) { value in
+                        PhChip(title: Self.chipLabel(value), isOn: !usesCustom && quickMinutes == value) {
+                            customMinutes = ""
+                            quickMinutes = value
+                        }
+                    }
+                }
+            }
+            HStack(spacing: 8) {
+                Button { submit(startTimer: true) } label: {
+                    Label("START TIMER", systemImage: "play.fill")
+                }
+                .buttonStyle(PhSecondaryStyle(height: 52))
+                Button("LOG \(minutes) MIN") { submit(startTimer: false) }
+                    .buttonStyle(PhPrimaryStyle())
+            }
+            .padding(.top, 4)
+        }
+        .tint(Ph.ink)
+    }
+
+    private func phoneLabeled<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            PhCaps(text: label, size: 11)
+            content()
+        }
+    }
+
+    private func phoneError(_ text: String) -> some View {
+        Text(text).font(Ph.text(12.5)).foregroundStyle(Ph.danger)
+    }
+
+    /// Eigen aantal minuten, in een putje; limoen omrand zolang het telt.
+    private var phoneMinutesField: some View {
+        HStack(spacing: 4) {
+            TextField("", text: $customMinutes)
+                .font(Ph.text(15, .semibold))
+                .foregroundStyle(Ph.ink)
+                .multilineTextAlignment(.trailing)
+                .monospacedDigit()
+                .keyboardType(.numberPad)
+                .focused($minutesFocused)
+                .frame(width: 38)
+            PhCaps(text: "min", size: 10)
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 40)
+        .phWell()
+        .overlay(Rectangle().strokeBorder(usesCustom || minutesFocused ? Ph.bar : Ph.line,
+                                          lineWidth: usesCustom || minutesFocused ? 2 : 1))
+        .accessibilityLabel("Eigen aantal minuten")
+    }
+}
+#endif
 
 extension SupportEntryView {
     /// Velden die nog precies zo zijn als ingesproken.

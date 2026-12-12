@@ -55,7 +55,8 @@ struct TimeEntrySheet: View {
     }
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            header
             Group {
                 if choosing {
                     chooser
@@ -66,13 +67,9 @@ struct TimeEntrySheet: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(ThingsColor.backgroundContent)
-            .navigationTitle("Tijd schrijven")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Sluit", action: close) }
-            }
         }
+        .background(Ph.paper.ignoresSafeArea())
+        .tint(Ph.ink)
         .sensoryFeedback(.impact(weight: .light), trigger: step)
         .task { if !choosing { await begin() } }
         // Het model is binnen: nu opnemen.
@@ -84,10 +81,30 @@ struct TimeEntrySheet: View {
         .onDisappear { _ = dictation.stopRecording() }
     }
 
+    /// Sluit links, de titel in het midden (zoals Nieuwe mail).
+    private var header: some View {
+        ZStack {
+            Text("TIJD SCHRIJVEN")
+                .font(Ph.poster(30))
+                .foregroundStyle(Ph.ink)
+            HStack {
+                Button(action: close) {
+                    PhCaps(text: "Sluit", size: 12, color: Ph.ink2)
+                        .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                Spacer()
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 18)
+        .padding(.bottom, 6)
+    }
+
     // MARK: Kiezen
 
     private var chooser: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             choice("Inspreken", symbol: "mic.fill", filled: true) {
                 choosing = false
                 Task { await begin() }
@@ -97,26 +114,20 @@ struct TimeEntrySheet: View {
                 step = .review
             }
         }
-        .padding(20)
+        .padding(16)
     }
 
+    @ViewBuilder
     private func choice(_ title: String, symbol: String, filled: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.werk(size: 34, weight: .medium))
-                Text(title)
-                    .font(.werk(size: 17, weight: .semibold))
-            }
-            .foregroundStyle(filled ? Color.white : ThingsColor.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: 150)
-            .background(
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(filled ? ThingsColor.accent : ThingsColor.tagBackground)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        let label = VStack(spacing: 14) {
+            Image(systemName: symbol).font(.system(size: 30, weight: .medium))
+            Text(title.uppercased())
         }
-        .buttonStyle(PressScaleButtonStyle())
+        if filled {
+            Button(action: action) { label }.buttonStyle(PhPrimaryStyle(height: 150))
+        } else {
+            Button(action: action) { label }.buttonStyle(PhSecondaryStyle(height: 150))
+        }
     }
 
     // MARK: Inspreken
@@ -133,8 +144,8 @@ struct TimeEntrySheet: View {
 
             if let message = error ?? failure {
                 Text(message)
-                    .font(.werk(size: 13))
-                    .foregroundStyle(ThingsColor.error)
+                    .font(Ph.text(13))
+                    .foregroundStyle(Ph.danger)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 20)
                     .padding(.top, 10)
@@ -148,41 +159,30 @@ struct TimeEntrySheet: View {
                     .padding(.bottom, 16)
             }
 
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
                 Button(action: typeInstead) {
                     Image(systemName: "keyboard")
-                        .font(.werk(size: 18, weight: .medium))
-                        .foregroundStyle(ThingsColor.textPrimary)
-                        .frame(width: 56, height: 56)
-                        .background(Circle().fill(ThingsColor.tagBackground))
                 }
-                .buttonStyle(PressScaleButtonStyle())
+                .buttonStyle(PhIconButtonStyle(size: 56))
                 .disabled(step == .review)
                 .accessibilityLabel("Typen")
 
                 Button(action: next) {
-                    Group {
-                        if step == .review {
-                            ProgressView().tint(.white)
-                        } else {
-                            HStack(spacing: 8) {
-                                Text(step.next.title)
-                                Image(systemName: step == .performed ? "checkmark" : "arrow.right")
-                            }
+                    if step == .review {
+                        ProgressView().tint(Ph.onAccent)
+                    } else {
+                        HStack(spacing: 8) {
+                            Text(step.next.title.uppercased())
+                            Image(systemName: step == .performed ? "checkmark" : "arrow.right")
                         }
                     }
-                    .font(.werk(size: 18, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity, minHeight: 56)
-                    .background(Capsule().fill(ThingsColor.accent))
-                    .contentShape(Capsule())
                 }
-                .buttonStyle(PressScaleButtonStyle())
+                .buttonStyle(PhPrimaryStyle(height: 56))
                 .disabled(step == .review || waiting)
                 .opacity(waiting ? 0.4 : 1)
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 20)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
         }
     }
 
@@ -190,15 +190,15 @@ struct TimeEntrySheet: View {
     @ViewBuilder private var download: some View {
         if case .downloading(let fraction) = dictation.phase {
             HStack(spacing: 10) {
-                ProgressView(value: fraction)
+                ProgressView(value: fraction).tint(Ph.ink)
                 Text(fraction.formatted(.percent.precision(.fractionLength(0))))
-                    .font(.werk(size: 13))
-                    .foregroundStyle(ThingsColor.textSecondary)
+                    .font(Ph.text(13))
+                    .foregroundStyle(Ph.ink2)
                     .monospacedDigit()
             }
             .padding(.horizontal, 40)
         } else {
-            ProgressView()
+            ProgressView().tint(Ph.ink)
         }
     }
 
@@ -212,13 +212,11 @@ struct TimeEntrySheet: View {
         let active = field == step
         let listening = active && dictation.isRecording
         let value = values[field] ?? ""
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let shape = Rectangle()
         let bodyHeight: CGFloat = field == .performed ? 76 : 32
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Text(field.title)
-                    .font(.werk(size: 13, weight: .semibold))
-                    .foregroundStyle(active ? Color.fieldLabel : ThingsColor.textSecondary)
+                PhCaps(text: field.title, size: 11, color: active ? Ph.ink : Ph.ink3)
                 if !value.isEmpty, let dictated = field.dictated, spoken.contains(dictated) { DictatedMark() }
                 Spacer(minLength: 0)
             }
@@ -229,14 +227,15 @@ struct TimeEntrySheet: View {
                         .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.96)))
                 } else if pending.contains(field) {
                     ProgressView()
+                        .tint(Ph.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .transition(.opacity)
                 } else {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         if field == .client, !value.isEmpty { ClientLogo(name: value, size: 20) }
                         Text(value)
-                            .font(.werk(size: 20, weight: .medium))
-                            .foregroundStyle(ThingsColor.textPrimary)
+                            .font(Ph.text(19, .medium))
+                            .foregroundStyle(Ph.ink)
                             .lineLimit(field == .performed ? 6 : 2)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
@@ -247,14 +246,13 @@ struct TimeEntrySheet: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(shape.fill(ThingsColor.backgroundSidebar))
+        .background(shape.fill(Ph.card))
         .overlay {
             if listening {
                 VoiceGlow(level: { dictation.level }, motion: voiceMotion, shape: shape)
                     .transition(.opacity)
             } else {
-                shape.strokeBorder(active ? ThingsColor.accent.opacity(0.6) : ThingsColor.separator,
-                                   lineWidth: active ? 1.5 : 1)
+                shape.strokeBorder(active ? Ph.bar : Ph.line, lineWidth: active ? 2 : 1)
             }
         }
         .animation(ThingsMotion.enter, value: listening)
@@ -271,8 +269,8 @@ struct TimeEntrySheet: View {
             VStack(alignment: .leading, spacing: 10) {
                 if let error {
                     Text(error)
-                        .font(.werk(size: 13))
-                        .foregroundStyle(ThingsColor.error)
+                        .font(Ph.text(13))
+                        .foregroundStyle(Ph.danger)
                 }
                 SupportEntryView(autofocusClient: entry == nil, dictation: entry, spokenFields: spoken,
                                  onFinished: onClose)

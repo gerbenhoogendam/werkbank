@@ -23,9 +23,6 @@ struct StopSheet: View {
     @State private var descriptionError = false
     @State private var shakes: CGFloat = 0
     @FocusState private var descriptionFocused: Bool
-    #if os(iOS)
-    @State private var knownClients: [String] = []
-    #endif
 
     private var lastStart: Date { entry.lastStart ?? entry.firstStart ?? defaultEnd }
     private var endIsCustomised: Bool { endText != DutchDate.time(defaultEnd) }
@@ -94,9 +91,6 @@ struct StopSheet: View {
                 if workDescription.isEmpty { workDescription = entry.workDescription }
                 clientName = entry.client == TimerService.noClient ? "" : entry.client
                 descriptionFocused = true
-                #if os(iOS)
-                if knownClients.isEmpty { knownClients = WhisperModel.knownClients() }
-                #endif
             }
             .confirmationDialog("Tijdregel verwijderen?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Verwijder tijdregel", role: .destructive) { discard() }
@@ -499,42 +493,8 @@ extension StopSheet {
 
     // MARK: Klant
 
-    private var clientSuggestions: [String] {
-        let typed = clientName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !typed.isEmpty else { return [] }
-        return ClientDirectory.shared.suggestions(for: typed, known: knownClients, limit: 6).map(\.name)
-            .filter { $0.caseInsensitiveCompare(typed) != .orderedSame }
-    }
-
     private var phoneClient: some View {
-        phoneLabeled("Klant") {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 10) {
-                    ClientLogo(name: clientName, size: 20)
-                    TextField("", text: $clientName)
-                        .font(Ph.text(15))
-                        .foregroundStyle(Ph.ink)
-                        .textInputAutocapitalization(.words)
-                        .autocorrectionDisabled()
-                }
-                .padding(.horizontal, 12)
-                .frame(minHeight: 46)
-                .phCard(border: Ph.edge)
-                let list = clientSuggestions
-                if !list.isEmpty {
-                    ScrollView(.horizontal) {
-                        HStack(spacing: 6) {
-                            ForEach(list, id: \.self) { name in
-                                PhChip(title: name, isOn: false) { clientName = name }
-                            }
-                        }
-                        .padding(3)
-                    }
-                    .scrollIndicators(.never)
-                    .phWell()
-                }
-            }
-        }
+        phoneLabeled("Klant") { PhClientField(text: $clientName) }
     }
 
     // MARK: Tijd
