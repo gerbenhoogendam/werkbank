@@ -1194,6 +1194,10 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      testmodus heeft er drie. `SnippetSearch.trigger` (WerkbankCore, getest). Daarbij duwt het toetsenbord nu de
      inhoud van een opklapscherm (`phFlipCover`) omhoog in plaats van eroverheen te vallen: ook in Nieuwe afspraak
      staan Annuleer en Bewaar daardoor boven het toetsenbord. In de simulator bekeken. Niet op een toestel gezien.
+131. **iPhone: plus en min in Voorkeuren tikbaar, geen zwart lijntje boven opklapschermen** (13 dec). Bij een knop
+     met `.plain` telde alleen het tekentje zelf als tikvlak; nu het hele vakje (44×38, `contentShape`). Het zwarte
+     lijntje van 2 pt boven `phFlipCover` (Nieuwe mail en de andere opklapschermen) is weg. In de simulator bekeken.
+     Niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

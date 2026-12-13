@@ -148,7 +148,6 @@ struct PhFlipIn<Content: View>: View {
                 content()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(PhPaper())
-                    .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
                     .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14))
                     .overlay(alignment: .top) { grabber }
                     .padding(.top, 8)

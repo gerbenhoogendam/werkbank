@@ -356,16 +356,19 @@ struct PhonePreferencesView: View {
         row(title) {
             HStack(spacing: 0) {
                 Button { value.wrappedValue = max(range.lowerBound, value.wrappedValue - 1) } label: {
-                    Image(systemName: "minus").frame(width: 36, height: 34)
+                    // Zonder vorm telt bij .plain alleen het tekentje zelf als tikvlak.
+                    Image(systemName: "minus").frame(width: 44, height: 38).contentShape(Rectangle())
                 }
+                .accessibilityLabel("Minder")
                 Text("\(value.wrappedValue)\(suffix)")
                     .font(Ph.poster(22))
                     .padding(.horizontal, suffix.isEmpty ? 0 : 4)
-                    .frame(minWidth: 32, minHeight: 34)
+                    .frame(minWidth: 32, minHeight: 38)
                     .background(Ph.card)
                 Button { value.wrappedValue = min(range.upperBound, value.wrappedValue + 1) } label: {
-                    Image(systemName: "plus").frame(width: 36, height: 34)
+                    Image(systemName: "plus").frame(width: 44, height: 38).contentShape(Rectangle())
                 }
+                .accessibilityLabel("Meer")
             }
             .buttonStyle(.plain)
             .foregroundStyle(Ph.ink)
