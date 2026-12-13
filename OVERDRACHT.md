@@ -1271,7 +1271,13 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      de zwoegbank niet meer `disabled` (dat dimde alles), de lijst en de mail zelf (webweergave) pas ná het inschuiven.
      `isActive` gaat bij sluiten meteen uit; `isPresented` houdt de mail in beeld tot hij weggeschoven is (snel heen en
      weer wisselen bleef eerst hangen). In de testmodus beide kanten op gezien, ook snel wisselen; de vloeiendheid zelf
-     niet op het scherm gemeten na de laatste wijziging. Niet op het toestel van de eigenaar gezien.
+     niet op het scherm gemeten na de laatste wijziging. Door de eigenaar op de Mac gezien: "een stuk soepeler".
+142. **iPhone: mail bewaard, meteen te zien** (13 dec). De inbox, gesprekken en de mails zelf staan op schijf
+     (`PhoneMailCache`, in Caches; in de testmodus een eigen map). Bij het openen van de app staat de inbox van de
+     vorige keer er meteen en wordt hij bijgewerkt (zoals al bij terugkomen in de app). Een gesprek toont eerst wat
+     bewaard is en haalt daarna het actuele. Na elk ophalen haalt de app van de nieuwste 15 gesprekken per mailbox alvast
+     het gesprek en de mails die bij openen opengaan, behalve mails met bijlagen (kunnen groot zijn). Na een maand
+     zonder bijwerken gaat het weg. In de simulator gezien (testmodus); niet op het toestel van de eigenaar gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

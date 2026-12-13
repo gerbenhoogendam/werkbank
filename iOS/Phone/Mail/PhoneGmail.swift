@@ -20,7 +20,10 @@ final class PhoneGmail {
     /// In de testmodus (`-memoryStore`) de verzonnen mailboxen van `TestGmail`.
     private(set) var accounts: [String] = TestMode.isOn ? TestGmail.accounts
         : UserDefaults.standard.stringArray(forKey: PhoneGmail.accountsKey) ?? []
-    private(set) var inbox: [String: [GmailMailItem]] = [:]
+    /// Begint met wat de vorige keer is opgehaald (`PhoneMailCache`); elke wijziging gaat weer naar schijf.
+    private(set) var inbox: [String: [GmailMailItem]] = PhoneMailCache.loadInbox() {
+        didSet { PhoneMailCache.saveInbox(inbox) }
+    }
     private(set) var loading: Set<String> = []
     private(set) var lastRefresh: Date?
     private(set) var isSigningIn = false
@@ -30,6 +33,12 @@ final class PhoneGmail {
     @ObservationIgnored private var authSession: ASWebAuthenticationSession?
     @ObservationIgnored private let presenter = PhoneWebAuthPresenter()
     @ObservationIgnored private var rawCache: [String: Data] = [:]
+    @ObservationIgnored private var reloadTask: Task<Void, Never>?
+    @ObservationIgnored private var prefetchTasks: [String: Task<Void, Never>] = [:]
+
+    private init() {
+        PhoneMailCache.prune()
+    }
 
     private static let http: URLSession = {
         let configuration = URLSessionConfiguration.default
@@ -248,11 +257,18 @@ final class PhoneGmail {
         return await items(ids: refs.map(\.id), account: account)
     }
 
+    /// Loopt er al een (de app komt in beeld en de mail opent tegelijk), dan wacht deze daarop.
     func reloadAll() async {
-        await withTaskGroup(of: Void.self) { group in
-            for account in accounts { group.addTask { await self.reload(account) } }
+        if let reloadTask { return await reloadTask.value }
+        let task = Task {
+            await withTaskGroup(of: Void.self) { group in
+                for account in accounts { group.addTask { await self.reload(account) } }
+            }
+            lastRefresh = Date()
         }
-        lastRefresh = Date()
+        reloadTask = task
+        await task.value
+        reloadTask = nil
     }
 
     func reload(_ account: String) async {
@@ -260,7 +276,10 @@ final class PhoneGmail {
         defer { loading.remove(account) }
         do {
             let items = try await list(query: "", labels: ["INBOX"], account: account)
-            inbox[account] = items.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+            let sorted = items.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+            inbox[account] = sorted
+            prefetchTasks[account]?.cancel()
+            prefetchTasks[account] = Task { await self.prefetch(sorted, account: account) }
         } catch PhoneGmailError.notSignedIn {
         } catch {
             lastError = "\(displayName(account)): ophalen mislukt"
@@ -287,21 +306,64 @@ final class PhoneGmail {
             + ["From", "To", "Cc", "Bcc", "Subject"].map { URLQueryItem(name: "metadataHeaders", value: $0) }
         let data = try await api("threads/\(threadID)", query: query, account: account)
         guard let messages = GmailAPI.threadMessages(fromJSON: data) else { throw PhoneGmailError.http(0) }
+        PhoneMailCache.saveThread(messages, id: threadID)
         return messages
     }
 
+    /// Het gesprek zoals het de vorige keer was (of alvast opgehaald); `thread` haalt het actuele.
+    func cachedThread(_ threadID: String) -> [GmailThreadMessage]? {
+        PhoneMailCache.thread(threadID)
+    }
+
     func content(_ messageID: String, account: String) async throws -> MailContent {
-        let raw: Data
-        if let cached = rawCache[messageID] {
-            raw = cached
-        } else {
-            let data = try await api("messages/\(messageID)", query: [URLQueryItem(name: "format", value: "raw")],
-                                     account: account)
-            guard let decoded = GmailAPI.rawMessage(fromJSON: data) else { throw PhoneGmailError.http(0) }
-            rawCache[messageID] = decoded
-            raw = decoded
-        }
+        let raw = try await raw(messageID, account: account)
         return await Task.detached(priority: .userInitiated) { MailContentParser.parse(raw) }.value
+    }
+
+    /// Alleen wat al bewaard is, zonder Gmail: om een gesprek meteen te tonen.
+    func cachedContent(_ messageID: String) async -> MailContent? {
+        guard let raw = rawCache[messageID] ?? PhoneMailCache.raw(messageID) else { return nil }
+        rawCache[messageID] = raw
+        return await Task.detached(priority: .userInitiated) { MailContentParser.parse(raw) }.value
+    }
+
+    /// Een mail zelf verandert nooit: eerst uit het geheugen, dan van schijf, anders van Gmail.
+    private func raw(_ messageID: String, account: String) async throws -> Data {
+        if let cached = rawCache[messageID] ?? PhoneMailCache.raw(messageID) {
+            rawCache[messageID] = cached
+            return cached
+        }
+        let data = try await api("messages/\(messageID)", query: [URLQueryItem(name: "format", value: "raw")],
+                                 account: account)
+        guard let decoded = GmailAPI.rawMessage(fromJSON: data) else { throw PhoneGmailError.http(0) }
+        rawCache[messageID] = decoded
+        PhoneMailCache.saveRaw(decoded, id: messageID)
+        return decoded
+    }
+
+    /// Na het ophalen van de inbox: van de nieuwste gesprekken alvast het gesprek en de mails die bij het openen
+    /// opengaan (de laatste en de ongelezen), zodat een mail meteen te lezen is.
+    private func prefetch(_ items: [GmailMailItem], account: String) async {
+        for item in items.prefix(15) {
+            guard !Task.isCancelled else { return }
+            let messages: [GmailThreadMessage]
+            if let cached = PhoneMailCache.thread(item.threadID), cached.contains(where: { $0.id == item.id }) {
+                messages = cached
+            } else if let fresh = try? await thread(item.threadID, account: account) {
+                messages = fresh
+            } else {
+                continue
+            }
+            var ids = messages.filter { $0.labels.contains("UNREAD") }.map(\.id)
+            if let last = messages.last { ids.append(last.id) }
+            // shortcut: mails met bijlagen (multipart/mixed) niet vooraf, ze kunnen groot zijn; bij openen wel.
+            if item.mimeType.lowercased().hasPrefix("multipart/mixed") { ids.removeAll { $0 == item.id } }
+            for id in Set(ids) where !PhoneMailCache.hasRaw(id) {
+                guard !Task.isCancelled else { return }
+                _ = try? await raw(id, account: account)
+                rawCache[id] = nil  // op schijf is genoeg; het geheugen alleen voor wat je opent
+            }
+        }
     }
 
     // MARK: Mappen en concepten

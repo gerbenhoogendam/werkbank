@@ -158,7 +158,7 @@ struct MailHome: View {
         .task {
             startInGH()
             if gmail.accounts.isEmpty { welcomeActive = true }
-            if gmail.inbox.isEmpty { await gmail.reloadAll() }
+            if gmail.lastRefresh == nil { await gmail.reloadAll() }  // de bewaarde inbox staat er al
         }
         .onChange(of: gmail.accounts.count) { _, _ in startInGH() }
         .onChange(of: PhoneNavigation.shared.inboxRequest) { _, _ in

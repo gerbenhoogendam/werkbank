@@ -273,18 +273,22 @@ struct PhoneThreadView: View {
 
     private func load() async {
         if images == "bekend" && ClientDirectory.shared.domainMap.isEmpty { await ClientDirectory.shared.refresh() }
+        // Eerst wat bewaard is (meteen te lezen), daarna het actuele gesprek van Gmail.
+        if let cached = gmail.cachedThread(mail.item.threadID) {
+            show(cached)
+            for id in open where contents[id] == nil {
+                if let content = await gmail.cachedContent(id) { contents[id] = content }
+            }
+        }
         do {
             let list = try await gmail.thread(mail.item.threadID, account: mail.account)
-            messages = list
-            var toOpen = Set(list.filter { $0.labels.contains("UNREAD") }.map(\.id))
-            if let last = list.last { toOpen.insert(last.id) }
-            open = toOpen
-            for id in toOpen { await loadContent(id) }
+            show(list)
+            for id in open { await loadContent(id) }
             if list.contains(where: { $0.labels.contains("UNREAD") }) {
                 await gmail.setUnread(false, [(threadID: mail.item.threadID, account: mail.account)])
             }
         } catch {
-            loadError = "Gesprek ophalen mislukt"
+            if messages.isEmpty { loadError = "Gesprek ophalen mislukt" }
         }
         if clientTimer { await startClientTimer() }
     }
@@ -316,6 +320,13 @@ struct PhoneThreadView: View {
         default:
             return true
         }
+    }
+
+    /// Open blijft wat al open stond; de laatste en de ongelezen gaan erbij.
+    private func show(_ list: [GmailThreadMessage]) {
+        messages = list
+        open.formUnion(list.filter { $0.labels.contains("UNREAD") }.map(\.id))
+        if let last = list.last { open.insert(last.id) }
     }
 
     private func loadContent(_ id: String) async {
