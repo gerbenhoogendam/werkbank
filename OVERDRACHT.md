@@ -1377,6 +1377,13 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      - Fix: een lange kaarttitel in Glas maakte de kolom zo breed als de titel (`Marquee` had de volle tekstbreedte als
        minimum), waardoor de hele werkbank buiten het venster liep. Nu `minWidth: 0`; de testgegevens hebben daarvoor
        een lange titel.
+     - Raster in Glas loopt over het hele bord (`GlassSpanGrid`: elke kolom tekent zijn stuk van één raster, vervagend
+       vanuit het midden van het bord) in plaats van per kolom.
+     - Met een verloop of eigen afbeelding zijn de panelen mat glas (`WindowGradient.paneBackground`: `.regularMaterial`
+       met de paneelkleur voor 55 %), zodat tekst op een drukke afbeelding leesbaar blijft; het bordvlak achter de
+       kolommen is dan doorzichtig (was een wit vlak achter alle kolommen).
+     - Testen terwijl de echte app zijn hoofdvenster dicht had: de testinstantie opent dan ook geen hoofdvenster; een
+       reopen-Apple-event naar het pid opent het wel.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

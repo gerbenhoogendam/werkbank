@@ -60,6 +60,7 @@ struct BoardView: View {
     @State private var columnRequest: ColumnRequest?
     // Een kolom verplaatsen door aan de kolomkop te slepen.
     @State private var movingColumn: String?
+    @State private var glasBoardSize: CGSize = .zero
     @State private var moveTranslation: CGFloat = 0
     @State private var moveTarget = 0
     /// Kolomframes bij het begin van het slepen: de kolommen schuiven pas na het loslaten.
@@ -102,6 +103,10 @@ struct BoardView: View {
         // Glas: de kolommen zijn zelf de panelen, op de achtergrond van het venster.
         .padding(look == .drukproef || look == .karmijn ? 6 : (look == .puls || look == .glas ? 0 : 12))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // Glas: het raster loopt over het hele bord; elke kolom tekent zijn stuk ervan.
+        .coordinateSpace(.named(GlasBoard.space))
+        .onGeometryChange(for: CGSize.self, of: { $0.size }) { glasBoardSize = $0 }
+        .environment(\.glasBoardSize, glasBoardSize)
         // Slepen van een mail afgebroken (Esc): geen kolom meer opgelicht.
         .onChange(of: MailDragState.shared.isDragging) { _, dragging in if !dragging { dropTargetColumn = nil } }
         // Tischsuper: één balk notenhoutfineer achter alle kolomkoppen, met een oranje rand eronder (de kast en de
@@ -116,7 +121,7 @@ struct BoardView: View {
                 KarmijnGlow()
             }
         }
-        .background(ThingsColor.boardBackground)
+        .background(WindowGradient.inner(ThingsColor.boardBackground))
         .background(
             GeometryReader { geo in
                 Color.clear.preference(key: BoardFrameKey.self, value: geo.frame(in: .main))
@@ -531,6 +536,7 @@ private struct ColumnSurface: View {
     let targetColor: Color
     let isFirst: Bool
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.glasBoardSize) private var glasBoardSize
 
     var body: some View {
         let fill = isTarget ? targetColor.opacity(0.10) : ThingsColor.columnBackground
@@ -540,11 +546,13 @@ private struct ColumnSurface: View {
         case .glas:
             // Een paneel van de site: het vlak met het raster van 40 pt, dat vanuit het midden naar de randen vervaagt.
             let shape = RoundedRectangle(cornerRadius: ThemeLook.glas.panelRadius, style: .continuous)
-            shape.fill(WindowGradient.pane(fill))
+            WindowGradient.paneBackground(fill)
+                .clipShape(shape)
                 .overlay {
+                    // Eén raster over het hele bord, niet per kolom.
                     GeometryReader { g in
-                        GlassGrid(cols: max(3, Int(g.size.width / 40)), rows: max(3, Int(g.size.height / 40)),
-                                  color: GlassPalette(dark: scheme == .dark).gridLine)
+                        GlassSpanGrid(whole: glasBoardSize, frame: g.frame(in: .named(GlasBoard.space)),
+                                      color: GlassPalette(dark: scheme == .dark).gridLine)
                     }
                 }
                 .clipShape(shape)
@@ -710,4 +718,13 @@ struct DragOverlay: View {
                 .accessibilityHidden(true)
         }
     }
+}
+
+/// Het bord als geheel, voor het doorlopende raster in Glas.
+enum GlasBoard {
+    static let space = "glasBoard"
+}
+
+extension EnvironmentValues {
+    @Entry var glasBoardSize: CGSize = .zero
 }

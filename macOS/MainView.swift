@@ -512,7 +512,7 @@ extension View {
     @ViewBuilder func themePanel(inset: Color? = nil) -> some View {
         let radius = ThemeStore.shared.look.panelRadius
         if ThemeStore.shared.look == .glas, let inset {
-            padding(10).background(WindowGradient.pane(inset))
+            padding(10).background(WindowGradient.paneBackground(inset))
                 .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         } else if ThemeStore.shared.look == .telemetrie {
             clipShape(ChamferedRect(cut: 16))

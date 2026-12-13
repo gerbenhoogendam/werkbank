@@ -56,6 +56,18 @@ enum WindowGradient: String, CaseIterable, Identifiable {
     /// Een paneel boven het verloop laat het een beetje door.
     static func pane(_ color: Color) -> Color { current == .geen ? color : color.opacity(0.6) }
 
+    /// Mat glas: het verloop of de afbeelding wazig door het paneel heen, zodat de tekst erop leesbaar blijft.
+    @ViewBuilder static func paneBackground(_ color: Color) -> some View {
+        if current == .geen {
+            color
+        } else {
+            ZStack {
+                Rectangle().fill(.regularMaterial)
+                color.opacity(0.55)
+            }
+        }
+    }
+
     /// Wat binnen zo'n paneel nog een eigen vlak tekent, laat het paneel het werk doen.
     static func inner(_ color: Color) -> Color { current == .geen ? color : .clear }
 }

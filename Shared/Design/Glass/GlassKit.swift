@@ -266,6 +266,44 @@ struct GlassGrid: View {
     }
 }
 
+/// Eén raster over een heel vlak (het bord), getekend door elk deel ervan (een kolom) voor zijn eigen stuk: de lijnen
+/// lopen door van kolom tot kolom en vervagen vanuit het midden van het hele vlak.
+struct GlassSpanGrid: View {
+    /// Het hele vlak en waar dit deel erin ligt.
+    var whole: CGSize
+    var frame: CGRect
+    var color: Color
+
+    var body: some View {
+        Canvas { ctx, _ in
+            let cell = 40.0
+            guard whole.width > 0, whole.height > 0 else { return }
+            let cols = max(3, Int(whole.width / cell)), rows = max(3, Int(whole.height / cell))
+            let ox = (whole.width - Double(cols) * cell) / 2
+            let oy = (whole.height - Double(rows) * cell) / 2
+            let c0 = max(0, Int(((frame.minX - ox) / cell).rounded(.down)))
+            let c1 = min(cols - 1, Int(((frame.maxX - ox) / cell).rounded(.up)))
+            let r0 = max(0, Int(((frame.minY - oy) / cell).rounded(.down)))
+            let r1 = min(rows - 1, Int(((frame.maxY - oy) / cell).rounded(.up)))
+            guard c0 <= c1, r0 <= r1 else { return }
+            for r in r0...r1 {
+                for c in c0...c1 {
+                    let d = hypot((Double(c) - Double(cols - 1) / 2) / (Double(cols) / 2),
+                                  (Double(r) - Double(rows - 1) / 2) / (Double(rows) / 2))
+                    let fade = min(1, max(0, (1 - d) / 0.45))
+                    guard fade > 0 else { continue }
+                    let x = ox + Double(c) * cell - frame.minX, y = oy + Double(r) * cell - frame.minY
+                    var lines = Path()
+                    lines.addRect(CGRect(x: x, y: y, width: cell, height: 1))
+                    lines.addRect(CGRect(x: x, y: y, width: 1, height: cell))
+                    ctx.fill(lines, with: .color(color.opacity(fade)))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
 // MARK: De aanwijzer (het licht van de cursor)
 
 /// Waar de cursor is, voor het randlicht dat ernaar leunt. Gedeeld door al het glas in een venster.
