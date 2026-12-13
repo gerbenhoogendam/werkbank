@@ -366,21 +366,26 @@ struct DateReel: View {
     var from: Date? = nil
     var through: Date? = nil
     var minuteStep = 5
+    /// Smaller dan de vaste breedte (in een smalle kolom).
+    var width: CGFloat? = nil
+    /// Meteen de focus op de eerste rol (typen en pijltjes werken direct).
+    var focusOnAppear = false
     @State private var focus: Set<String> = []
 
     var body: some View {
         ReelBox(focused: !focus.isEmpty) {
             if parts != .time {
-                dayReel.frame(minWidth: 104)
+                dayReel.frame(minWidth: width == nil ? 104 : nil)
             }
-            if parts == .dateAndTime { Spacer(minLength: 6).frame(maxWidth: 10) }
+            if parts == .dateAndTime { Spacer(minLength: 2).frame(maxWidth: 10) }
             if parts != .date {
-                Reel(Array(0..<24), selection: hour, onFocus: note("u")) { String(format: "%02d", $0) }
+                Reel(Array(0..<24), selection: hour, focusOnAppear: focusOnAppear && parts == .time,
+                     onFocus: note("u")) { String(format: "%02d", $0) }
                 ReelStyle.text(":")
                 Reel(minutes, selection: minute, onFocus: note("m")) { String(format: "%02d", $0) }
             }
         }
-        .frame(width: parts == .date ? 150 : (parts == .time ? 112 : 250))
+        .frame(width: width ?? (parts == .date ? 150 : (parts == .time ? 112 : 250)))
     }
 
     private var calendar: Calendar { Calendar.current }
@@ -402,7 +407,7 @@ struct DateReel: View {
         let selection = Binding<Int>(get: { offset(date) }, set: { new in
             set(calendar.date(byAdding: .day, value: new - offset(date), to: date) ?? date)
         })
-        return Reel(Array(range), selection: selection, onFocus: note("d")) { n in
+        return Reel(Array(range), selection: selection, focusOnAppear: focusOnAppear, onFocus: note("d")) { n in
             Self.dayLabel(calendar.date(byAdding: .day, value: n, to: today) ?? today)
         }
     }

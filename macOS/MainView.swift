@@ -63,7 +63,9 @@ struct MainView: View {
             }
             GeometryReader { geo in
                 let boardHeight = geo.size.height * clamp(boardFraction, Self.boardRange)
-                let agendaWidth = geo.size.width * clamp(agendaFraction, Self.agendaRange)
+                // Tijd schrijven houdt in een smal venster minstens 300 pt (anders breken de woorden per letter af).
+                let agendaWidth = min(geo.size.width * clamp(agendaFraction, Self.agendaRange),
+                                      max(geo.size.width * Self.agendaRange.lowerBound, geo.size.width - 300))
                 VStack(spacing: 0) {
                     BoardView()
                         .themePanel()

@@ -984,6 +984,14 @@ private struct BookingDetails: View {
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
                 .onSubmit { editing = nil }
+        #if os(macOS)
+        case .date where ThemeStore.shared.look == .glas:
+            // Glas: draaiwielen voor dag, uur en minuut; Return bewaart, Esc laat het zoals het was.
+            DateReel(date: Binding(get: { EntryDateText.parse(draft, base: entry.createdAt) ?? entry.createdAt },
+                                   set: { draft = EntryDateText.text($0) }),
+                     through: Date(), minuteStep: 1, width: 172, focusOnAppear: true)
+                .onKeyPress(.return) { editing = nil; return .handled }
+        #endif
         case .caseTitle, .hours, .date:
             TextField("", text: $draft)
                 .textFieldStyle(.roundedBorder)
