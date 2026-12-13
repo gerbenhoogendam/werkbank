@@ -128,6 +128,27 @@ struct SupportEntryView: View {
                 }
             }
 
+            if ThemeStore.shared.look == .glas {
+                // Glas: helder glas en oranje getint glas; ⌘↩ via een onzichtbare knop.
+                HStack {
+                    GlassButton(material: .clear(tint: 0.6), size: .sm) { submit(startTimer: true) } label: {
+                        Text("Start timer")
+                    }
+                    Spacer()
+                    GlassButton(material: .tinted(ThemeStore.shared.rgb(.accent)), size: .sm, foreground: ThingsColor.onAccent) {
+                        submit(startTimer: false)
+                    } label: {
+                        Text("Log \(minutes) min").monospacedDigit()
+                    }
+                    .background {
+                        Button("") { submit(startTimer: false) }
+                            .keyboardShortcut(.return, modifiers: .command)
+                            .opacity(0)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .glassSurface(ThemeStore.shared.rgb(.surface))
+            } else {
             HStack {
                 Button("Start timer") { submit(startTimer: true) }
                     .buttonStyle(.bordered)
@@ -136,6 +157,7 @@ struct SupportEntryView: View {
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.return, modifiers: .command)
                     .help("Loggen (⌘↩)")
+            }
             }
         }
         .padding(2)
@@ -172,7 +194,7 @@ struct SupportEntryView: View {
                 .buttonStyle(.plain)
                 .thingsFont(.tag)
                 .foregroundStyle(!usesCustom && quickMinutes == value ? Color.white : ThingsColor.textPrimary)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, ThemeStore.shared.look == .glas ? 11 : 8)
                 .padding(.vertical, 5)
                 .background(chipBackground(selected: !usesCustom && quickMinutes == value, filled: true))
                 .fixedSize()
@@ -185,7 +207,20 @@ struct SupportEntryView: View {
             .foregroundStyle(Color.fieldLabel)
     }
 
-    private func chipBackground(selected: Bool, filled: Bool = false) -> some View {
+    @ViewBuilder private func chipBackground(selected: Bool, filled: Bool = false) -> some View {
+        if ThemeStore.shared.look == .glas {
+            // Glas: capsules van wit glas, gekozen vol in het accent (nooit smaller dan rond: de tekst is breder).
+            Capsule(style: .continuous)
+                .fill(selected && filled ? ThingsColor.accent : ThingsColor.cardBackground)
+                .overlay(Capsule(style: .continuous).strokeBorder(selected && !filled ? ThingsColor.accent : Color.primary.opacity(0.08),
+                                                                  lineWidth: selected && !filled ? 1.5 : 1))
+                .shadow(color: .black.opacity(0.06), radius: 3, y: 1.5)
+        } else {
+            plainChipBackground(selected: selected, filled: filled)
+        }
+    }
+
+    private func plainChipBackground(selected: Bool, filled: Bool) -> some View {
         RoundedRectangle(cornerRadius: ThingsMetrics.tagRadius + 2, style: .continuous)
             .fill(selected ? (filled ? ThingsColor.accent : ThingsColor.selection) : ThingsColor.tagBackground)
             .overlay(
@@ -338,7 +373,7 @@ enum EntryField {
 }
 
 extension View {
-    func entryField() -> some View {
+    @ViewBuilder func entryField() -> some View {
         #if os(iOS)
         self.textFieldStyle(.plain)
             .font(.werk(size: 17))
@@ -347,7 +382,18 @@ extension View {
             .background(RoundedRectangle(cornerRadius: EntryField.radius, style: .continuous)
                 .fill(ThingsColor.backgroundSidebar))
         #else
-        self.textFieldStyle(.roundedBorder)
+        if ThemeStore.shared.look == .glas {
+            // Glas: een wit vlak met een rand van 8 %, zoals de velden van het kaart- en afspraakvenster.
+            let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+            self.textFieldStyle(.plain)
+                .font(.werk(size: 13))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(shape.fill(ThingsColor.cardBackground))
+                .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
+        } else {
+            self.textFieldStyle(.roundedBorder)
+        }
         #endif
     }
 }

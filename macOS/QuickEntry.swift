@@ -117,13 +117,19 @@ struct QuickEntryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Picker("Soort", selection: $mode) {
-                    Text("Tijd schrijven").tag(Mode.time)
-                    Text("Taak").tag(Mode.task)
+                if ThemeStore.shared.look == .glas {
+                    GlassTabs(options: [(Mode.time, "Tijd schrijven"), (Mode.task, "Taak")], selection: $mode, size: .md)
+                        .fixedSize()
+                        .glassSurface(ThemeStore.shared.rgb(.surface))
+                } else {
+                    Picker("Soort", selection: $mode) {
+                        Text("Tijd schrijven").tag(Mode.time)
+                        Text("Taak").tag(Mode.task)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
                 Spacer()
             }
             .padding(.horizontal, 18)
@@ -142,11 +148,11 @@ struct QuickEntryView: View {
         .frame(width: 580)
         .fixedSize(horizontal: false, vertical: true)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: ThemeStore.shared.look == .glas ? 22 : 14, style: .continuous)
                 .fill(ThingsColor.backgroundContent)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: ThemeStore.shared.look == .glas ? 22 : 14, style: .continuous)
                 .strokeBorder(ThingsColor.separator, lineWidth: 1)
         )
         .background(GeometryReader { geo in

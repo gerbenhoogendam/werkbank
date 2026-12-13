@@ -209,6 +209,11 @@ struct MainView: View {
             ToastOverlay(message: appState.toast)
             ContactCardOverlay()
             SearchOverlay()
+            // Testmodus: `-quickEntryPreview YES` toont de snelle invoer in het venster (het echte paneel pakt de focus).
+            if TestMode.isOn, UserDefaults.standard.bool(forKey: "quickEntryPreview") {
+                QuickEntryView(dictation: nil, onClose: {}, onResize: { _ in })
+                    .padding(.top, 80)
+            }
 
             // ⇧⌘A: open gesprek of geselecteerde mail archiveren.
             Button("") { MailCommands.archiveFocused(appState: appState) }

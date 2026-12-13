@@ -1783,3 +1783,4 @@ onbekend); plan mijn dag.
     - `GlassHost`: breedte nooit kleiner dan de hoogte (een vaste breedte wordt opgehoogd, een vrije krijgt minstens de hoogte). De sluitknop van het afspraakvenster was 28 × 32.
     - Glas: afspraken met hoeken van 6 pt (was 12).
     - Gezien in de testmodus. Niet op een toestel gezien.
+162. **Mac: snelle invoer (⌥⌘T, Tijd schrijven en Taak) in Glas** (13 dec). Glazen tabs in plaats van de keuze van macOS, witte velden met een rand van 8 % (`entryField`, ook in het +-venster van Tijd schrijven), duurkeuzes als capsules (gekozen oranje), Start timer helder glas en Log oranje glas (⌘↩ blijft). Testargument `-quickEntryPreview YES` toont het venster in het testvenster (het echte paneel pakt de focus). Gezien in de testmodus; niet op een toestel gezien.
