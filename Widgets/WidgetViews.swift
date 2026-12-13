@@ -4,6 +4,9 @@ import WidgetKit
 
 /// De kleuren en letters van Etiket (zoals `Ph` in de app; de extensie kan die niet gebruiken).
 enum W {
+    /// De extensie heeft geen Nederlandse vertaling: zonder vaste taal werd "ma" "MON".
+    static let nl = Locale(identifier: "nl_NL")
+
     /// Het thema van de app (Limoen, Blauw of Donker, via de gedeelde map).
     static var theme: String { WidgetShare.defaults?.string(forKey: "phone.theme") ?? "" }
     static var isBlue: Bool { theme == "blauw" }
@@ -51,12 +54,12 @@ enum W {
         if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(date, inSameDayAs: tomorrow) {
             return "MORGEN"
         }
-        let weekday = date.formatted(.dateTime.weekday(.abbreviated)).replacingOccurrences(of: ".", with: "")
+        let weekday = date.formatted(.dateTime.weekday(.abbreviated).locale(W.nl)).replacingOccurrences(of: ".", with: "")
         return "\(weekday) \(calendar.component(.day, from: date))".uppercased()
     }
 
     static func time(_ date: Date) -> String {
-        date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+        date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(W.nl))
     }
 }
 
@@ -201,17 +204,17 @@ struct TodayView: View {
 
     /// Vandaag of een latere dag: de weekdag, of "Morgen".
     private var eyebrow: String {
-        if isToday { return day.formatted(.dateTime.weekday(.abbreviated)).replacingOccurrences(of: ".", with: "") }
+        if isToday { return day.formatted(.dateTime.weekday(.abbreviated).locale(W.nl)).replacingOccurrences(of: ".", with: "") }
         let label = W.day(day, from: entry.date)
-        return label == "MORGEN" ? "Morgen" : day.formatted(.dateTime.weekday(.abbreviated)).replacingOccurrences(of: ".", with: "")
+        return label == "MORGEN" ? "Morgen" : day.formatted(.dateTime.weekday(.abbreviated).locale(W.nl)).replacingOccurrences(of: ".", with: "")
     }
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
             VStack(alignment: .leading, spacing: 0) {
                 WEyebrow(text: eyebrow)
-                Text(day.formatted(.dateTime.day())).font(W.poster(66)).foregroundStyle(W.ink).padding(.top, 4)
-                Text(day.formatted(.dateTime.month(.abbreviated)).replacingOccurrences(of: ".", with: "").uppercased())
+                Text(day.formatted(.dateTime.day().locale(W.nl))).font(W.poster(66)).foregroundStyle(W.ink).padding(.top, 4)
+                Text(day.formatted(.dateTime.month(.abbreviated).locale(W.nl)).replacingOccurrences(of: ".", with: "").uppercased())
                     .font(W.poster(21)).foregroundStyle(W.ink2)
                 Spacer(minLength: 0)
                 Text(isToday ? (list.count == 1 ? "1 afspraak" : "\(list.count) afspraken")
@@ -236,7 +239,7 @@ struct TodayView: View {
         let time = event.isAllDay ? "dag" : W.time(event.start)
         if now {
             HStack(spacing: 8) {
-                Text(time).fontWeight(.semibold).frame(width: 32, alignment: .leading)
+                Text(time).fontWeight(.semibold).monospacedDigit().fixedSize().frame(width: 36, alignment: .leading)
                 Text(event.title).fontWeight(.semibold).lineLimit(1)
                 Spacer(minLength: 0)
             }
@@ -250,7 +253,7 @@ struct TodayView: View {
             .padding(.horizontal, -6)
         } else {
             HStack(spacing: 8) {
-                Text(time).frame(width: 32, alignment: .leading)
+                Text(time).monospacedDigit().fixedSize().frame(width: 36, alignment: .leading)
                 Text(event.title).lineLimit(1)
             }
             .font(W.text(12))
