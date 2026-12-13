@@ -1222,7 +1222,7 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      de mailmodus is daarom weg. In de testmodus geprobeerd. Het Dock-icoon wijst nu naar Zwoegbank.app. De
      schuifanimatie (zwoegbank ⇄ mail per onderdeel met een kleine vertraging) staat als ontwerp op het Design-canvas
      "Wisselen tussen Zwoegbank en Mail"; nog niet gebouwd, wacht op akkoord.
-134. **Mac: afzender naar Contacten met één klik, slimmer zoeken** (13 dec). Bij een mail in de lijst staat tussen
+136. **Mac: afzender naar Contacten met één klik, slimmer zoeken** (13 dec). Bij een mail in de lijst staat tussen
      Claude en archiveren een knopje (`person.crop.circle.badge.plus`); het doet hetzelfde als slepen naar het
      contactdoel: `ContactCapture.run` (`macOS/ContactCapture.swift`). Het paneel om na te kijken is weg. Gegevens:
      naam en adres uit het van-veld, dan Claude (als er een sleutel is), dan `ContactCard.from` in WerkbankCore
@@ -1234,7 +1234,7 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      staat telt niet, adres alleen als er geen is); niets nieuws is overslaan. Melding via de pil: "In Contacten",
      "Aangevuld in Contacten" of "Al compleet in Contacten" (sinds punt 135 met een kaartje ertussen). Tests in `ContactCardTests.swift`. Gebouwd; de testmodus
      op de Mac heeft geen Gmail, dus het knopje en het opslaan zijn niet gezien. Niet op een toestel gezien.
-135. **Mac: contactkaartje met wegklap-animatie** (13 dec). Na het zoeken (punt 134) verschijnt midden in het venster
+137. **Mac: contactkaartje met wegklap-animatie** (13 dec). Na het zoeken (punt 136) verschijnt midden in het venster
      een kaartje (`ContactCardOverlay` in `macOS/ContactCapture.swift`, in `MainView`): nieuw contact met alles wat
      gevonden is en de knop Toevoegen; bestaand contact met alleen wat nieuw is, in limoen met inkt (`Etiket.lime`), en
      de knop Bijwerken (⌘↩). Niets nieuws: geen kaartje, alleen de melding "Al compleet". Na Toevoegen of Bijwerken
