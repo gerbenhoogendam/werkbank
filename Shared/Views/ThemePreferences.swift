@@ -8,7 +8,7 @@ struct ThemePreferences: View {
         Form {
             Section("Thema") {
                 ForEach(WerkbankTheme.all) { theme in
-                    ThemeRow(theme: theme, isSelected: store.theme.id == theme.id) { store.select(theme.id) }
+                    ThemeRow(theme: theme, isSelected: store.chosen.id == theme.id) { store.select(theme.id) }
                 }
             }
 

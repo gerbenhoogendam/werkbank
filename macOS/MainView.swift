@@ -297,7 +297,7 @@ struct MainView: View {
             ToolbarItem(placement: .primaryAction) {
                 // Snel wisselen van thema; eigen kleuren per thema blijven bewaard.
                 Menu {
-                    Picker("Thema", selection: Binding(get: { ThemeStore.shared.theme.id },
+                    Picker("Thema", selection: Binding(get: { ThemeStore.shared.chosen.id },
                                                        set: { ThemeStore.shared.select($0) })) {
                         ForEach(WerkbankTheme.all) { theme in
                             Text(theme.name).tag(theme.id)

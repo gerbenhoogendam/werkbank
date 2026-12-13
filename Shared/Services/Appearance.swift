@@ -34,7 +34,7 @@ enum AppearanceSetting: String, CaseIterable, Identifiable {
     /// Zet het uiterlijk voor de hele app (alle vensters, het menubalkpaneel en de snelle invoer).
     @MainActor
     func applyToApp() {
-        if ThemeStore.shared.theme.forcesDark {
+        if ThemeStore.shared.chosen.forcesDark {
             NSApp.appearance = NSAppearance(named: .darkAqua)
             return
         }
@@ -57,6 +57,17 @@ enum AppearanceSetting: String, CaseIterable, Identifiable {
     static func toggle() {
         let dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         set(dark ? .light : .dark)
+    }
+
+    private static var observation: NSKeyValueObservation?
+
+    /// Houdt `ThemeStore.isDark` bij als het uiterlijk wisselt (systeem, menu of knop): Etiket wordt dan Etiket donker.
+    @MainActor
+    static func follow() {
+        observation = NSApp.observe(\.effectiveAppearance, options: [.initial, .new]) { app, _ in
+            let dark = app.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            Task { @MainActor in ThemeStore.shared.setDark(dark) }
+        }
     }
 
     @MainActor

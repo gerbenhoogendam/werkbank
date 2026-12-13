@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         AppearanceSetting.applyStored()
+        AppearanceSetting.follow()
         DockIcon.applyStored()
         ScrollBarHider.start()
         BoardService.ensureColumns(in: Persistence.container.mainContext)

@@ -1284,6 +1284,12 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      ongelezen van de meldingen (`MailNotifier`, loopt ook als de mailmodus dicht is). Eén voor één, elke mail hooguit
      één keer per keer dat Werkbank draait; eerst de grootte, groter dan `maxRaw` (4 MB) niet. Op de Mac van de eigenaar
      gezien dat er na het starten mails bij kwamen op schijf; het openen zelf niet bekeken.
+144. **Mac: Etiket wordt in donker Etiket donker** (13 dec, zoals Donker op de iPhone). Kies je Etiket (of Etiket blauw),
+     dan zie je in licht Etiket en in donker vanzelf Etiket donker (bruin met korrel, oranje): bij Automatisch volgt het
+     macOS, ook met de knop of het menu Licht of donker. `ThemeStore.chosen` is het gekozen thema, `theme` wat je ziet;
+     `AppearanceSetting.follow()` houdt bij of de app donker is. Etiket donker apart kiezen blijft: dan altijd donker.
+     De zwarte versie van Etiket (met limoen) is daarmee niet meer te zien. In de testmodus beide kanten op gezien;
+     niet op het toestel van de eigenaar gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

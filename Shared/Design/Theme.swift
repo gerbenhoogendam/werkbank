@@ -453,7 +453,13 @@ final class ThemeStore: @unchecked Sendable {
     static let defaultSize: Double = 13
     static let sizeRange: ClosedRange<Double> = 11...17
 
+    /// Wat je ziet: het gekozen thema, behalve Etiket (en Etiket blauw) in donker: dan Etiket donker, zoals Donker op de
+    /// iPhone vanzelf komt met het systeem.
     private(set) var theme: WerkbankTheme = .standaard
+    /// Het thema uit Voorkeuren.
+    private(set) var chosen: WerkbankTheme = .standaard
+    /// Het uiterlijk van de app is donker (systeem of eigen keuze); bijgehouden door `AppearanceSetting.follow()`.
+    private(set) var isDark = false
     /// Eigen kleuren, per thema: thema-id → rol → kleur.
     private(set) var overrides: [String: [ThemeRole: ThemeColor]] = [:]
     /// "" = de letter van het thema, "system" = systeemletter, anders een familienaam.
@@ -516,6 +522,12 @@ final class ThemeStore: @unchecked Sendable {
 
     // MARK: Wijzigen
 
+    func setDark(_ dark: Bool) {
+        guard dark != isDark else { return }
+        isDark = dark
+        reload()
+    }
+
     func select(_ id: String) {
         UserDefaults.standard.set(id, forKey: Key.theme)
         reload()
@@ -563,7 +575,8 @@ final class ThemeStore: @unchecked Sendable {
     /// Opnieuw lezen uit de voorkeuren (bij het starten en na synchroniseren met een andere Mac).
     func reload() {
         let defaults = UserDefaults.standard
-        theme = WerkbankTheme.named(defaults.string(forKey: Key.theme) ?? WerkbankTheme.standaard.id)
+        chosen = WerkbankTheme.named(defaults.string(forKey: Key.theme) ?? WerkbankTheme.standaard.id)
+        theme = chosen.look == .etiket && isDark ? .etiketDonker : chosen
         fontChoice = defaults.string(forKey: Key.font) ?? ""
         numberFontChoice = defaults.string(forKey: Key.numberFont) ?? ""
         let size = defaults.double(forKey: Key.size)
