@@ -38,10 +38,26 @@ private struct SwapSlide: ViewModifier {
         let shown = side == .mail ? toMail : !toMail
         let step = toMail ? index : count - 1 - index
         let order = step + (shown ? 2 : 0)
+        // Alleen het getekende beeld verschuiven (`transformEffect`, geen `offset`: dat rekent elk beeld de layout van
+        // het hele venster opnieuw uit). Geen doorzichtigheid: op grote onderdelen kost dat elk beeld te veel.
+        // Met "Verminder beweging" vervagen in plaats van schuiven.
         content
-            .offset(x: shown || reduceMotion ? 0 : (side == .bank ? -distance : distance))
-            .opacity(shown ? 1 : 0)
+            .modifier(SlideX(x: shown || reduceMotion ? 0 : (side == .bank ? -distance : distance)))
+            .opacity(shown || !reduceMotion ? 1 : 0)
             .animation(ScreenSwap.curve.delay(Double(order) * ScreenSwap.stagger), value: toMail)
+    }
+}
+
+/// Verschuift alleen het getekende beeld; animeerbaar, zodat SwiftUI per beeld alleen dit getal bijwerkt.
+private struct SlideX: ViewModifier, Animatable {
+    var x: CGFloat
+    var animatableData: CGFloat {
+        get { x }
+        set { x = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.transformEffect(CGAffineTransform(translationX: x, y: 0))
     }
 }
 

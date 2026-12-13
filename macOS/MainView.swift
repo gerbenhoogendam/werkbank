@@ -129,15 +129,11 @@ struct MainView: View {
             // te worden: alleen verschuiven, en dat neemt ook de mail zelf (een webweergave) mee.
             GeometryReader { proxy in
                 ZStack {
+                    // Niet `disabled`: dat tekent alles gedimd, en dat zie je tijdens het schuiven.
                     workbench
-                        .overlay {
-                            mailShade
-                                .allowsHitTesting(false)
-                                .animation(Self.swoop(receded: mailMode.isReceded), value: mailMode.isReceded)
-                        }
-                        .disabled(!workbenchLive)
+                        .allowsHitTesting(workbenchLive)
                         .accessibilityHidden(!workbenchLive)
-                    if mailMode.isActive {
+                    if mailMode.isPresented {
                         MailModeView()
                             .mailModePanel(edge: mailMode.isSlidIn)
                             // In de ronde hoeken de vensterkleur, niet de rechte hoeken van de werkbank erachter
@@ -147,7 +143,7 @@ struct MainView: View {
                             .background(alignment: .top) { swoopShadow }
                             .offset(y: mailMode.isReceded ? proxy.size.height + 48 : 0)
                             .animation(Self.swoop(receded: mailMode.isReceded), value: mailMode.isReceded)
-                            .allowsHitTesting(!mailMode.isReceded)
+                            .allowsHitTesting(mailMode.isActive && !mailMode.isReceded)
                     }
                     // Mail in kolommen: de inboxen van een paar mailboxen naast elkaar over het hele venster.
                     if columns.isActive && !mailMode.isActive {
@@ -412,17 +408,6 @@ struct MainView: View {
     /// Wegzwiepen: na een klein optillen versnellend naar beneden. Terug: veerkrachtig omhoog, licht doorschietend.
     private static func swoop(receded: Bool) -> Animation {
         receded ? .timingCurve(0.4, -0.12, 0.75, 0.3, duration: 0.32) : .spring(duration: 0.42, bounce: 0.12)
-    }
-
-    /// De werkbank achter de mail iets donkerder, in de vorm van het paneel; trekt weg terwijl de mail wegzwiept.
-    @ViewBuilder private var mailShade: some View {
-        let shade = Color.black.opacity(mailMode.isActive && !mailMode.isReceded ? 0.22 : 0)
-        let look = ThemeStore.shared.look
-        if look == .telemetrie {
-            shade.clipShape(ChamferedRect(cut: 16))
-        } else {
-            shade.clipShape(RoundedRectangle(cornerRadius: look.panelRadius, style: .continuous))
-        }
     }
 
     /// Schaduw boven de bovenrand van de mail terwijl hij wegzwiept; in rust valt hij buiten beeld.

@@ -1264,6 +1264,14 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      www.<domein> van een zakelijk mailadres (`ContactCard.website(fromAddress:)`, hoofddomein, niet bij gratis
      mail); dat geldt ook op de Mac. Getest in de simulator (naam, bedrijf, website); telefoon uit de handtekening
      alleen in de WerkbankCore-tests. Niet op een toestel gezien.
+141. **Mac: schuifanimatie soepeler, geen grijze laag** (13 dec, vervolg op 138). De grijze laag over de zwoegbank bij
+     het openen van de mail is weg (`mailShade`). Het schuiven verplaatst alleen het getekende beeld (`SlideX`,
+     animeerbaar met `transformEffect`); met `offset` rekende SwiftUI elk beeld de layout van het hele venster opnieuw uit
+     (gemeten met Instruments: de hoofdthread zat tijdens het schuiven vol). Geen doorzichtigheid meer op de onderdelen,
+     de zwoegbank niet meer `disabled` (dat dimde alles), de lijst en de mail zelf (webweergave) pas ná het inschuiven.
+     `isActive` gaat bij sluiten meteen uit; `isPresented` houdt de mail in beeld tot hij weggeschoven is (snel heen en
+     weer wisselen bleef eerst hangen). In de testmodus beide kanten op gezien, ook snel wisselen; de vloeiendheid zelf
+     niet op het scherm gemeten na de laatste wijziging. Niet op het toestel van de eigenaar gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

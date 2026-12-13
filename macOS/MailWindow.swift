@@ -161,7 +161,9 @@ struct MailWindowView: View {
         }
         taskTitle = ref.subject
         wasInList = gmail.messages.contains { $0.threadID == ref.threadID }
-        await model.load(notBefore: embedded ? nil : ContinuousClock.now + .seconds(FoldSpeed.mailOpen.duration))
+        // Mailmodus: niet tijdens het inschuiven (`ScreenSwap`), anders hapert dat.
+        let slideEnd = MailModeStore.shared.slideEnd.flatMap { $0 > .now ? $0 : nil }
+        await model.load(notBefore: embedded ? slideEnd : ContinuousClock.now + .seconds(FoldSpeed.mailOpen.duration))
         if opensDraft, replyRef == nil { await openDraft() }
         // Geen antwoordblok vooraf: dat komt pas bij ⌘R, Beantwoorden, Allen of Doorsturen.
         if ref.analyze, ClaudeKeychain.read() != nil {

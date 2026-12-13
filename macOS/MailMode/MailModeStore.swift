@@ -43,9 +43,13 @@ final class MailModeStore {
     /// De mail komt terug omhoog: de werkbank blijft bruikbaar tot hij er weer helemaal voor staat.
     private(set) var isReturning = false
     /// De onderdelen van de mail staan in beeld: na het openen een tel later (zodat ze kunnen inschuiven), bij het
-    /// sluiten meteen weg; `isActive` gaat pas uit als ze weggeschoven zijn (`ScreenSwap`).
+    /// sluiten meteen weg (`ScreenSwap`).
     private(set) var isSlidIn = false
+    /// De mailmodus staat in het venster: ook nog terwijl hij na het sluiten wegschuift (`isActive` is dan al uit).
+    private(set) var isPresented = false
     @ObservationIgnored private var swapTask: Task<Void, Never>?
+    /// Tot wanneer de mail inschuift: de mail zelf (een webweergave) komt pas daarna in beeld (`MailWindow.start`).
+    @ObservationIgnored private(set) var slideEnd: ContinuousClock.Instant?
     private(set) var scope: Scope = .all
     /// De map uit de kolom links (Postvak IN, Verstuurd, een label …); een klant gaat erboven.
     private(set) var folder: MailFolder = .inbox
@@ -140,22 +144,36 @@ final class MailModeStore {
         if selectedID == nil { selectedID = listed.first?.id }
         // De klantenkolom meteen uit wat bewaard is (de eerste keer na het starten stond die leeg tot Gmail antwoordde).
         if ranking.isEmpty { refreshRanking() }
+        let wasBuilt = isPresented  // nog aan het wegschuiven: de weergave staat er nog, onAppear komt niet opnieuw
         isActive = true
+        isPresented = true
         swapTask?.cancel()
-        swapTask = Task { @MainActor [weak self] in
-            // Eerst één beeld met de onderdelen buiten het venster, dan schuiven ze in.
-            try? await Task.sleep(for: .milliseconds(20))
-            guard !Task.isCancelled else { return }
-            self?.isSlidIn = true
-        }
+        slideEnd = .now + .seconds(ScreenSwap.total + 0.06)
+        if wasBuilt { slideIn() }
+        // Inschuiven start als de mailmodus opgebouwd en in beeld is (`slideIn`, vanuit MailModeView).
+        // Ophalen pas na het schuiven: een lijst die tijdens de beweging verandert laat hem haperen.
         // De mappen (één aanvraag per mailbox) tegelijk met de lijst; de klanten pas daarna, want die halen soms veel op
         // bij dezelfde mailboxen en Gmail begrenst het aantal aanvragen per seconde.
-        Task { await refreshLabels() }
-        Task {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(ScreenSwap.total))
+            guard let self, isActive else { return }
+            Task { await self.refreshLabels() }
             await reload()
             await refreshClients()
         }
         startRefreshing()
+    }
+
+    /// De mailmodus staat opgebouwd in beeld (buiten het venster): nu inschuiven. Eén beeld wachten, zodat het
+    /// opbouwen niet in de eerste stap van de beweging valt.
+    func slideIn() {
+        guard isActive, !isSlidIn else { return }
+        swapTask?.cancel()
+        swapTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(30))
+            guard !Task.isCancelled, let self, isActive else { return }
+            isSlidIn = true
+        }
     }
 
     /// `animated`: de onderdelen schuiven eerst weg (terug naar de zwoegbank); naar de kolommen meteen dicht.
@@ -164,14 +182,23 @@ final class MailModeStore {
         refreshLoop = nil
         for observer in wakeObservers { observer.center.removeObserver(observer.token) }
         wakeObservers = []
+        isActive = false
         isSlidIn = false
         swapTask?.cancel()
-        swapTask = Task { @MainActor [weak self] in
-            if animated { try? await Task.sleep(for: .seconds(ScreenSwap.total)) }
-            guard !Task.isCancelled, let self else { return }
-            isActive = false
+        let finish = { [weak self] in
+            guard let self else { return }
+            isPresented = false
             isReceded = false
             isReturning = false
+        }
+        if animated {
+            swapTask = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(ScreenSwap.total))
+                guard !Task.isCancelled else { return }
+                finish()
+            }
+        } else {
+            finish()
         }
         watchEscape(false)
         sheet = nil
