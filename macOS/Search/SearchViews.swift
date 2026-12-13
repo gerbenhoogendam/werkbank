@@ -21,8 +21,16 @@ final class SearchKeys {
         }
     }
 
+    /// Het tekstveld met de focus bevat precies de zoektekst: dan is het het zoekveld.
+    private static func isTypingInSearch(_ store: SearchStore) -> Bool {
+        guard let editor = NSApp.keyWindow?.firstResponder as? NSTextView else { return false }
+        return !store.text.isEmpty && editor.string == store.text
+    }
+
     private static func handle(_ event: NSEvent) -> Bool {
         let store = SearchStore.shared
+        // Alleen als je in het zoekveld typt (of de zoekmodus open is): elders blijven pijltjes en ↩ van wie ze zijn.
+        guard store.modeOpen || store.fieldActive || isTypingInSearch(store) else { return false }
         let command = event.modifierFlags.contains(.command)
         switch event.keyCode {
         case 125: store.moveSelection(1); return true            // ↓
@@ -184,8 +192,9 @@ private struct SearchFieldRow: View {
                 .font(size > 16 ? .geist(size, .medium) : .werk(size: size))
                 .focused(focused)
                 .accessibilityLabel("Zoeken")
-            if !text.isEmpty {
-                Button { text = "" } label: {
+            // Eén kruisje wist alles: de tekst, de gekozen soort en Mail.
+            if !text.isEmpty || store.mailOnly || store.filter != nil {
+                Button { store.clear() } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(ThingsColor.textTertiary)
                 }
                 .buttonStyle(.plain)
@@ -431,7 +440,8 @@ struct SearchModeView: View {
 struct SearchOverlay: View {
     var body: some View {
         let store = SearchStore.shared
-        let dropdown = store.fieldActive && !store.query.isEmpty && !store.modeOpen
+        // Zodra er tekst staat (de focus in de werkbalk van macOS is niet altijd te volgen).
+        let dropdown = !store.query.isEmpty && !store.modeOpen
         ZStack(alignment: .top) {
             if dropdown {
                 SearchDropdown()
@@ -446,7 +456,7 @@ struct SearchOverlay: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(.spring(response: 0.32, dampingFraction: 0.85), value: dropdown)
         .animation(.easeOut(duration: 0.2), value: store.modeOpen)
-        .onChange(of: store.fieldActive || store.modeOpen, initial: true) { _, active in
+        .onChange(of: store.fieldActive || store.modeOpen || !store.query.isEmpty, initial: true) { _, active in
             SearchKeys.shared.update(active: active)
         }
     }

@@ -145,6 +145,13 @@ final class SearchStore {
 
     func focusField() { focusRequest += 1 }
 
+    /// Het kruisje: tekst, soort en Mail weg.
+    func clear() {
+        text = ""
+        mailOnly = false
+        filter = nil
+    }
+
     func moveSelection(_ step: Int) {
         let list = hits
         guard !list.isEmpty else { return }

@@ -601,7 +601,7 @@ enum AgendaLook {
         case .rekenmachine, .sneeuwwitje: 10
         case .wandklok, .puls: 8
         case .tischsuper, .drukproef, .spark: 6
-        case .glas: 12
+        case .glas: 6
         case .standaard, .diskette: 4
         case .viertakt: 3
         case .karmijn, .telemetrie, .etiket: 0

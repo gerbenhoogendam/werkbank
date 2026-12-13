@@ -1778,3 +1778,8 @@ onbekend); plan mijn dag.
     - Niet met een echte agenda gezien; of het haperen helemaal weg is, moet de eigenaar zien.
 159. **Mac: afvinkrondje op een kaart even groot als de startknop van de timer** (13 dec). Glas: vak van 20 pt (was 12), gezien in de testmodus. Niet op een toestel gezien.
 160. **Mac: Mail-paneel in Glas met lucht langs de rand** (13 dec). Het paneel krijgt dezelfde binnenrand als agenda en Tijd schrijven (de titel zat tegen de ronde hoek); kop en lijst laten het matglas door; titel in lijn met de mails; mailboxknoppen links uitgelijnd en bij te weinig breedte op een tweede regel (`WrapStack`). Testargument `-gmailVisible YES`. Gezien in de testmodus zonder mailboxen (dus zonder knoppen en mails); niet op een toestel gezien.
+161. **Mac: zoeken toont de lijst zodra er tekst staat, één kruisje wist alles, glas nooit smaller dan rond, hoekjes van afspraken** (13 dec).
+    - Zoeken: de eigenaar zag geen resultaten. Vermoedelijk volgde de focus van het veld in de werkbalk van macOS niet; de lijst kwam alleen bij focus. Nu bij tekst. De toetsen (↑↓, ↩, Tab, Esc) alleen als het tekstveld met de focus precies de zoektekst bevat, of in de zoekmodus. Het kruisje wist tekst, soort en Mail in één keer. Niet geprobeerd met typen en klikken.
+    - `GlassHost`: breedte nooit kleiner dan de hoogte (een vaste breedte wordt opgehoogd, een vrije krijgt minstens de hoogte). De sluitknop van het afspraakvenster was 28 × 32.
+    - Glas: afspraken met hoeken van 6 pt (was 12).
+    - Gezien in de testmodus. Niet op een toestel gezien.

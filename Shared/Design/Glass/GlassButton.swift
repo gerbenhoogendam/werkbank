@@ -242,18 +242,22 @@ struct GlassHost<Content: View>: View {
     @Environment(\.isEnabled) private var enabled
     @Environment(\.glassStage) private var stage
 
+    /// Glas is nooit smaller dan rond: een vaste breedte minstens de hoogte, een vrije breedte ook (eis van de eigenaar).
+    private var roundWidth: CGFloat? { width.map { max($0, height) } }
+
     var body: some View {
-        let size = frame.size == .zero ? CGSize(width: width ?? height, height: height) : frame.size
+        let size = frame.size == .zero ? CGSize(width: roundWidth ?? height, height: height) : frame.size
         TimelineView(.animation(minimumInterval: nil, paused: !motion.running)) { timeline in
             let _ = motion.advance(timeline.date, size: size)
             let s = motion.stretch(size)
             content(motion)
-                .frame(width: width, height: height)
+                .frame(minWidth: width == nil ? height : nil)
+                .frame(width: roundWidth, height: height)
                 .scaleEffect(x: motion.scale.x * s.x, y: motion.scale.x * s.y)
                 .offset(x: motion.pullX.x, y: motion.pullY.x)
                 .background(alignment: .topLeading) { glass(size: size) }
         }
-        .frame(width: width, height: height)
+        .frame(width: roundWidth, height: height)
         .contentShape(Capsule())
         .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(GlassSpace.stage)) }) { frame = $0 }
         .onHover { inside in
