@@ -73,10 +73,12 @@ struct GlasSheen<S: InsettableShape>: View {
     @State private var hovered = false
 
     var body: some View {
+        // Onder de muis zwelt het glas iets op; wit glas wordt een tikje grijzer (lichter valt op wit papier weg).
         sheen
-            .brightness(hovered ? (scheme == .dark ? 0.07 : (tint == nil ? 0.02 : 0.05)) : 0)
-            .shadow(color: .black.opacity(hovered ? (scheme == .dark ? 0.35 : 0.12) : 0), radius: 7, y: 3)
-            .onHover { inside in
+            .overlay(shape.fill(tint == nil && scheme != .dark ? Color.black.opacity(hovered ? 0.05 : 0) : Color.clear))
+            .brightness(hovered && (tint != nil || scheme == .dark) ? 0.06 : 0)
+            .scaleEffect(hovered ? 1.04 : 1)
+            .hoverArea { inside in
                 guard interactive else { return }
                 withAnimation(.easeOut(duration: 0.15)) { hovered = inside }
             }

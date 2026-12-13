@@ -693,10 +693,12 @@ struct IconHover: ViewModifier {
             .background {
                 if hovered && enabled {
                     if ThemeStore.shared.look == .glas {
+                        // Op wit papier valt wit glas weg: in licht een getint rondje met een lichte rand van boven.
                         Circle()
-                            .fill(Color.white.opacity(scheme == .dark ? 0.12 : 0.75))
-                            .overlay(Circle().stroke(Color.black.opacity(scheme == .dark ? 0.4 : 0.08), lineWidth: 0.5))
-                            .shadow(color: .black.opacity(scheme == .dark ? 0.3 : 0.08), radius: 4, y: 2)
+                            .fill(scheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.07))
+                            .overlay(Circle().strokeBorder(LinearGradient(colors: [.white.opacity(scheme == .dark ? 0.3 : 0.9), .clear],
+                                                                          startPoint: .top, endPoint: .bottom), lineWidth: 0.75))
+                            .padding(-3)
                             .transition(.opacity.combined(with: .scale(scale: 0.8)))
                     } else {
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -705,10 +707,46 @@ struct IconHover: ViewModifier {
                     }
                 }
             }
-            .onHover { inside in withAnimation(.easeOut(duration: 0.12)) { hovered = inside } }
+            .hoverArea { inside in withAnimation(.easeOut(duration: 0.12)) { hovered = inside } }
     }
 }
 
 extension View {
     func iconHover() -> some View { modifier(IconHover()) }
+
+    /// Hover via een AppKit-volggebied: een volggebied reageert op de plek, ook achter het label van een knop. Op de iPhone niets.
+    @ViewBuilder func hoverArea(_ action: @escaping (Bool) -> Void) -> some View {
+        #if os(macOS)
+        background(HoverAreaView(action: action))
+        #else
+        self
+        #endif
+    }
 }
+
+#if os(macOS)
+private struct HoverAreaView: NSViewRepresentable {
+    let action: (Bool) -> Void
+
+    func makeNSView(context: Context) -> TrackingView { TrackingView(action: action) }
+    func updateNSView(_ view: TrackingView, context: Context) { view.action = action }
+
+    final class TrackingView: NSView {
+        var action: (Bool) -> Void
+        init(action: @escaping (Bool) -> Void) {
+            self.action = action
+            super.init(frame: .zero)
+            addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect],
+                                           owner: self, userInfo: nil))
+        }
+        required init?(coder: NSCoder) { nil }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }   // klikken gaan gewoon door
+        override func mouseEntered(with event: NSEvent) { action(true) }
+        override func mouseExited(with event: NSEvent) { action(false) }
+        override func viewWillMove(toWindow newWindow: NSWindow?) {
+            if newWindow == nil { action(false) }
+        }
+    }
+}
+#endif
+

@@ -348,6 +348,7 @@ private extension TimeListView {
             .menuIndicator(.hidden)
             .fixedSize()
             .frame(width: 24, height: 24)   // even groot als Dag afsluiten en de plus ernaast
+            .iconHover()
             .help("Exporteer afgeronde regels als CSV")
 
             // iOS: de Magic Plus rechtsonder opent de tijdinvoer.
