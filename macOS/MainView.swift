@@ -243,6 +243,9 @@ struct MainView: View {
         // De mailmodus neemt het venster over: de kolommen gaan dicht.
         .onChange(of: mailMode.isActive) { _, active in if active { columns.close() } }
         .providingSubtasks()
+        // Glas heeft een eigen Dock-icoon voor licht en donker: wisselen met het thema en de weergave.
+        .onChange(of: ThemeStore.shared.look, initial: true) { DockIcon.applyStored(dark: colorScheme == .dark) }
+        .onChange(of: colorScheme) { DockIcon.applyStored(dark: colorScheme == .dark) }
         .onAppear {
             SearchStore.shared.context = context
             // Testmodus: `-gmailVisible YES` toont het Mail-paneel.

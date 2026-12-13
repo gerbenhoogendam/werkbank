@@ -133,7 +133,34 @@ struct SheetButtonStyle: ButtonStyle {
     var isOn = false
     @Environment(\.isEnabled) private var isEnabled
 
-    func makeBody(configuration: Configuration) -> some View {
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        if ThemeStore.shared.look == .glas {
+            glas(configuration)
+        } else {
+            plain(configuration)
+        }
+    }
+
+    /// Glas: capsules zoals de knoppen van de mailmodus; de handeling (en een keuze die aan staat) in oranje glas.
+    private func glas(_ configuration: Configuration) -> some View {
+        let tinted = kind == .primary || isOn
+        return configuration.label
+            .font(.werk(size: 13.5, weight: kind == .primary ? .semibold : .medium))
+            .foregroundStyle(tinted ? ThingsColor.onAccent : ThingsColor.textPrimary)
+            .padding(.horizontal, kind == .plain ? 10 : 16)
+            .frame(height: 34)
+            .background {
+                if kind != .plain || isOn {
+                    GlasSheen(shape: Capsule(), raised: tinted, tint: tinted ? ThingsColor.accent : nil)
+                }
+            }
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
+            .opacity(isEnabled ? 1 : 0.4)
+            .contentShape(Capsule())
+    }
+
+    private func plain(_ configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: max(6, MailModeMetrics.radius + 2), style: .continuous)
         let onFill = ThemeStore.shared.look == .puls ? Puls.groen.solid : ThingsColor.accent
         return configuration.label
@@ -622,15 +649,23 @@ private struct WeekPreview: View {
                         .font(.werk(size: 10.5, weight: isTarget ? .semibold : .regular))
                         .foregroundStyle(isTarget ? ThingsColor.accent : ThingsColor.textSecondary)
                         .frame(height: 22)
-                    ZStack(alignment: .top) {
-                        Rectangle().fill(isTarget ? ThingsColor.selection.opacity(0.35) : ThingsColor.cardBackground)
-                        ForEach(events(on: day, cal)) { event in
-                            block(title: event.title, from: event.start, to: event.end, on: day, first: first, hourHeight: hourHeight,
-                                  fill: ThingsColor.tagBackground, ink: ThingsColor.textPrimary, cal: cal)
-                        }
-                        if isTarget {
-                            block(title: title, from: start, to: end, on: day, first: first, hourHeight: hourHeight,
-                                  fill: ThingsColor.accent, ink: Color.white, cal: cal)
+                    // Wat tegelijk valt naast elkaar (EventLayout, zoals de agenda), niet over elkaar heen.
+                    let dayEvents = events(on: day, cal)
+                    let spans = dayEvents.map { ($0.start, $0.end) } + (isTarget ? [(start, end)] : [])
+                    let slots = EventLayout.assign(spans)
+                    GeometryReader { geo in
+                        ZStack(alignment: .topLeading) {
+                            Rectangle().fill(isTarget ? ThingsColor.selection.opacity(0.35) : ThingsColor.cardBackground)
+                            ForEach(Array(dayEvents.enumerated()), id: \.element.id) { index, event in
+                                block(title: event.title, from: event.start, to: event.end, on: day, first: first,
+                                      hourHeight: hourHeight, slot: slots[index], width: geo.size.width,
+                                      fill: ThingsColor.tagBackground, ink: ThingsColor.textPrimary, cal: cal)
+                            }
+                            if isTarget {
+                                block(title: title, from: start, to: end, on: day, first: first, hourHeight: hourHeight,
+                                      slot: slots[dayEvents.count], width: geo.size.width,
+                                      fill: ThingsColor.accent, ink: Color.white, cal: cal)
+                            }
                         }
                     }
                     .frame(height: CGFloat(last - first) * hourHeight)
@@ -656,7 +691,8 @@ private struct WeekPreview: View {
     }
 
     private func block(title: String, from: Date, to: Date, on day: Date, first: Int, hourHeight: CGFloat,
-                       fill: Color, ink: Color, cal: Calendar) -> some View {
+                       slot: EventLayout.Slot, width: CGFloat, fill: Color, ink: Color, cal: Calendar) -> some View {
+        let lane = width / CGFloat(max(1, slot.laneCount))
         let dayStart = cal.date(bySettingHour: first, minute: 0, second: 0, of: day) ?? day
         let top = CGFloat(from.timeIntervalSince(dayStart) / 3600) * hourHeight
         let height = max(12, CGFloat(to.timeIntervalSince(from) / 3600) * hourHeight - 2)
@@ -666,11 +702,9 @@ private struct WeekPreview: View {
             .lineLimit(2)
             .padding(.horizontal, 4)
             .padding(.vertical, 2)
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-            .frame(height: height, alignment: .topLeading)
+            .frame(width: max(0, lane * CGFloat(slot.span) - 4), height: height, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: 3, style: .continuous).fill(fill))
-            .padding(.horizontal, 2)
-            .offset(y: top)
+            .offset(x: lane * CGFloat(slot.lane) + 2, y: top)
     }
 }
 

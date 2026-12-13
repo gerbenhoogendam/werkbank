@@ -1,0 +1,12 @@
+{
+  "images": [
+    {
+      "filename": "dock_glas_licht.png",
+      "idiom": "universal"
+    }
+  ],
+  "info": {
+    "author": "xcode",
+    "version": 1
+  }
+}

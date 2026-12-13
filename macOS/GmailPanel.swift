@@ -915,9 +915,15 @@ struct GmailRow: View {
             .help("Archiveren in Gmail")
             .accessibilityLabel("Archiveer mail van \(message.senderDisplay)")
         }
-        .padding(.horizontal, glass ? 0 : 2)
+        .padding(.horizontal, glass ? 3 : 2)
+        .padding(.vertical, glass ? 3 : 0)
         .background {
-            if !glass { Capsule().fill(ThingsColor.backgroundContent).shadow(color: ThingsColor.cardShadow, radius: 3, y: 1) }
+            if glass {
+                // Matglas achter de knopjes: de samenvatting eronder liep er anders doorheen.
+                Capsule().fill(.regularMaterial)
+            } else {
+                Capsule().fill(ThingsColor.backgroundContent).shadow(color: ThingsColor.cardShadow, radius: 3, y: 1)
+            }
         }
         .padding(.trailing, 8)
         .padding(.bottom, 6)

@@ -30,8 +30,15 @@ enum DockIcon: String, CaseIterable, Identifiable {
         }
     }
 
+    /// In Glas het eigen icoon, licht of donker zoals de app staat; anders je keuze in Voorkeuren.
     @MainActor
-    static func applyStored() {
+    /// `dark`: zoals het venster staat (SwiftUI weet het eerder dan `NSApp.effectiveAppearance`).
+    static func applyStored(dark: Bool? = nil) {
+        if ThemeStore.shared.look == .glas {
+            let dark = dark ?? (NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
+            NSApp.applicationIconImage = NSImage(named: dark ? "DockIconGlasDonker" : "DockIconGlasLicht")
+            return
+        }
         let stored = DockIcon(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .papier
         stored.apply()
     }

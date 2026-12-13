@@ -1800,3 +1800,9 @@ onbekend); plan mijn dag.
       - het lampje start ook in de testmodus de microfoon en de download van het spraakmodel (626 MB). Dat gebeurde in de test; de halve download staat in de prullenmand.
     - **Niet getest:** menu's (thema, kolomopties), popovers en sneltoetsen. Die kunnen op de achtergrond niet.
     - Niet op een toestel gezien.
+164. **Mac: Glas-iconen in het Dock en tweede ronde in de mailmodus** (13 dec).
+    - **Dock:** in Glas staat automatisch het Glas-icoon, licht of donker zoals de app (`DockIconGlasLicht`/`DockIconGlasDonker`, gemaakt van de plaatjes van de eigenaar, even groot als Papier). Het wisselt mee met thema en weergave. In Glas staat de Dock-keuze niet in Voorkeuren. Dat het Dock echt wisselt is niet gezien: daarvoor zou een schermafbeelding van het hele scherm nodig zijn.
+    - **Bladen van de mailmodus** (Taak maken, Tijd schrijven, Inplannen, …): in Glas glazen capsules, de handeling in oranje glas (`SheetButtonStyle`).
+    - **Inplannen:** afspraken die overlappen staan in de mini-week naast elkaar (`EventLayout`); ze stonden over elkaar heen.
+    - **Knopjes op een mail in de lijst** (Glas): matglas erachter, zodat de samenvatting er niet doorheen loopt.
+    - Gezien in de losse testkopie; niet op een toestel gezien.

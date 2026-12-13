@@ -374,6 +374,8 @@ private struct DisplayPreferences: View {
             }
 
             #if os(macOS)
+            // Glas kiest zijn eigen icoon (licht of donker).
+            if ThemeStore.shared.look != .glas {
             Section("Dock") {
                 Picker("Icoon", selection: $dockIcon) {
                     ForEach(DockIcon.allCases) { icon in
@@ -384,6 +386,7 @@ private struct DisplayPreferences: View {
                 .onChange(of: dockIcon) { _, value in
                     (DockIcon(rawValue: value) ?? .papier).apply()
                 }
+            }
             }
 
             Section {
