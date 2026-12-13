@@ -437,8 +437,8 @@ extension WerkbankTheme {
 
 extension WerkbankTheme {
     /// Liquid Glass UI (zie `Shared/Design/Glass/`): lichtgrijze panelen (#ECECEE) met ronde hoeken op bijna wit,
-    /// Geist, blauw (#0A6CFF) als accent en knaloranje (#FF6900) alleen voor wat nu loopt en vandaag. Knoppen,
-    /// vinkjes en tabs zijn glas.
+    /// Geist en knaloranje als accent (op verzoek van de eigenaar: knoppen, selectie, vinkjes, labels); het oranje
+    /// van de site (#FF6900) voor wat nu loopt en vandaag. Knoppen, vinkjes en tabs zijn glas.
     static let glas = WerkbankTheme(id: "glas", name: "Glas", colors: [
         // Letterlijk de tokens van de site (lg/src/styles.css): background, stage, surface, muted, foreground,
         // muted-foreground, faint, border, border-strong; blauw van de knoppen, brand voor selectie, oranje-500.
@@ -448,11 +448,11 @@ extension WerkbankTheme {
         .agenda: ThemeColor(0xECECEE, 0x121315), .timeList: ThemeColor(0xECECEE, 0x121315),
         .surface: ThemeColor(0xECECEE, 0x121315), .surfaceAlt: ThemeColor(0xF3F3F5, 0x131416),
         .text: ThemeColor(0x0B0B0C, 0xF4F4F5), .textSecondary: ThemeColor(0x66666E, 0x8E8F98),
-        .textTertiary: ThemeColor(0x6E6E75, 0x7C7D85), .fieldLabel: ThemeColor(0x0A6CFF, 0x3291FF),
+        .textTertiary: ThemeColor(0x6E6E75, 0x7C7D85), .fieldLabel: ThemeColor(0xE25A00, 0xFF8A3D),
         .separator: ThemeColor(0x000000, 0xFFFFFF, lightOpacity: 0.08, darkOpacity: 0.075),
         .checkbox: ThemeColor(0x000000, 0xFFFFFF, lightOpacity: 0.14, darkOpacity: 0.14),
-        .accent: ThemeColor(0x0A6CFF, 0x3291FF),
-        .selection: ThemeColor(0x3291FF, 0x3291FF, lightOpacity: 0.16, darkOpacity: 0.24),
+        .accent: ThemeColor(0xF56300, 0xFF7A1F),
+        .selection: ThemeColor(0xFF6900, 0xFF7A1F, lightOpacity: 0.14, darkOpacity: 0.24),
         .running: ThemeColor(0xFF6900, 0xFF6900), .today: ThemeColor(0xFF6900, 0xFF6900),
         .deadline: ThemeColor(0xB4234A, 0xF58AA6),
         .tag: ThemeColor(0x000000, 0xFFFFFF, lightOpacity: 0.05, darkOpacity: 0.08),

@@ -59,7 +59,8 @@ private extension GlassPalette {
     /// tokens.ts: de baan van een schakelaar en het verzonken vak van een vinkje.
     var track: Color { dark ? Color(glassHex: 0x34353B) : Color(glassHex: 0xC6C5C9) }
     var recess: Color { dark ? .white.opacity(0.06) : .black.opacity(0.055) }
-    static let accent = Color(glassHex: 0x3291FF)
+    /// Het accent van het thema (in Glas oranje).
+    static var accent: Color { ThingsColor.accent }
 }
 
 struct GlassSwitch: View {
@@ -190,7 +191,8 @@ struct GlassCheckbox: View {
         let p = Glass.clamp(m.pos.x)
         let shape = RoundedRectangle(cornerRadius: radius / 100 * box)
         return ZStack {
-            shape.fill(palette.recess)
+            // Ingetogen (subtaken): het lege vak een tik lichter.
+            shape.fill(palette.recess).opacity(subtle ? 0.55 : 1)
             shape.fill(GlassPalette.accent).opacity(p)
             Path { path in
                 path.move(to: CGPoint(x: box * 0.23, y: box * 0.52))

@@ -51,14 +51,21 @@ final class SearchKeys {
 
 // MARK: - Glas
 
-/// Het glas van het zoekveld: in Glas wit glas met een lichtrand, in andere thema's een kaart met een dunne rand.
-private struct SearchGlass<S: InsettableShape>: View {
+/// Glas: wit glas met een lichtrand (of getint, `tint`), in andere thema's een kaart met een dunne rand. Voor het
+/// zoekveld en de knoppen van de mailmodus.
+struct GlasSheen<S: InsettableShape>: View {
     let shape: S
     var raised = true
+    var tint: Color? = nil
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        if ThemeStore.shared.look == .glas {
+        if let tint, ThemeStore.shared.look == .glas {
+            shape.fill(tint)
+                .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .top, endPoint: .center)))
+                .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.7), .clear], startPoint: .top, endPoint: .center), lineWidth: 1))
+                .shadow(color: tint.opacity(raised ? 0.35 : 0), radius: 8, y: 4)
+        } else if ThemeStore.shared.look == .glas {
             let dark = scheme == .dark
             shape.fill(LinearGradient(colors: dark ? [.white.opacity(0.14), .white.opacity(0.06)] : [.white.opacity(0.95), .white.opacity(0.75)],
                                       startPoint: .top, endPoint: .bottom))
@@ -103,7 +110,7 @@ struct ToolbarSearchField: View {
         HStack(spacing: 8) {
             SearchFieldRow(text: $store.text, focused: $focused, size: 13)
                 .frame(width: focused || !store.text.isEmpty ? 440 : 300, height: 30)
-                .background(SearchGlass(shape: Capsule(), raised: false))
+                .background(GlasSheen(shape: Capsule(), raised: false))
                 .contentShape(Capsule())
                 .onTapGesture { focused = true }
             if drops && store.text.isEmpty && !focused {
@@ -116,7 +123,7 @@ struct ToolbarSearchField: View {
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(ThingsColor.textSecondary)
                             .frame(width: 28, height: 28)
-                            .background(SearchGlass(shape: Circle(), raised: false))
+                            .background(GlasSheen(shape: Circle(), raised: false))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Zoeken in \(kind.plural)")
@@ -211,7 +218,7 @@ struct SearchDropdown: View {
         }
         .padding(8)
         .frame(width: 640, alignment: .leading)
-        .background(SearchGlass(shape: RoundedRectangle(cornerRadius: 18, style: .continuous)))
+        .background(GlasSheen(shape: RoundedRectangle(cornerRadius: 18, style: .continuous)))
     }
 }
 
@@ -342,7 +349,7 @@ struct SearchModeView: View {
             VStack(spacing: 16) {
                 SearchFieldRow(text: $store.text, focused: $focused, size: 22)
                     .frame(width: 760, height: 56)
-                    .background(SearchGlass(shape: Capsule()))
+                    .background(GlasSheen(shape: Capsule()))
                 if !store.query.isEmpty { SearchChips(counts: true) }
                 ScrollView {
                     if store.mailOnly || store.filter != nil {
@@ -414,7 +421,7 @@ struct SearchModeView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(SearchGlass(shape: RoundedRectangle(cornerRadius: 22, style: .continuous)))
+        .background(GlasSheen(shape: RoundedRectangle(cornerRadius: 22, style: .continuous)))
     }
 }
 

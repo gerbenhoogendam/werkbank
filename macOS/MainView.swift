@@ -143,7 +143,13 @@ struct MainView: View {
                             // In de ronde hoeken de vensterkleur, niet de rechte hoeken van de werkbank erachter
                             // (weggezwiept juist niet: dan schuift hij als vlak over de werkbank). Tijdens het wisselen
                             // geen vlak: de onderdelen schuiven los (`ScreenSwap`).
-                            .background(ThingsColor.window.opacity(mailMode.isReceded ? 0 : 1).swapBackdrop())
+                            .background(ThingsColor.window.opacity(mailMode.isReceded || ThemeStore.shared.look == .glas ? 0 : 1).swapBackdrop())
+                            // Glas: hetzelfde verloop (of eigen afbeelding) als de werkbank, de tegels erop.
+                            .background {
+                                if ThemeStore.shared.look == .glas && !mailMode.isReceded {
+                                    WindowGradientView(gradient: WindowGradient.current).swapBackdrop()
+                                }
+                            }
                             .background(alignment: .top) { swoopShadow }
                             .offset(y: mailMode.isReceded ? proxy.size.height + 48 : 0)
                             .animation(Self.swoop(receded: mailMode.isReceded), value: mailMode.isReceded)
@@ -233,6 +239,10 @@ struct MainView: View {
         .providingSubtasks()
         .onAppear {
             SearchStore.shared.context = context
+            // Testmodus: `-mailMode YES` opent na het starten de mailmodus (met verzonnen mail).
+            if TestMode.isOn, UserDefaults.standard.bool(forKey: "mailMode") {
+                Task { try? await Task.sleep(for: .seconds(1)); MailModeStore.shared.open() }
+            }
             // Testmodus: `-searchText Esmee` vult het zoekveld, met `-searchMode YES` in de zoekmodus.
             if TestMode.isOn, let text = UserDefaults.standard.string(forKey: "searchText") {
                 Task {
@@ -522,9 +532,11 @@ extension View {
         if ThemeStore.shared.look == .telemetrie {
             themePanel()
         } else {
+            // Glas: zonder rand, de tegels erin dragen zichzelf.
             let shape = RoundedRectangle(cornerRadius: max(ThemeStore.shared.look.panelRadius, 12), style: .continuous)
             clipShape(shape)
-                .overlay(shape.strokeBorder(ThingsColor.separator, lineWidth: 1).swapBackdrop().allowsHitTesting(false))
+                .overlay(shape.strokeBorder(ThemeStore.shared.look == .glas ? Color.clear : ThingsColor.separator, lineWidth: 1)
+                    .swapBackdrop().allowsHitTesting(false))
         }
     }
 

@@ -1764,3 +1764,9 @@ onbekend); plan mijn dag.
     - Het kaartje komt na een halve seconde alleen bij afspraken korter dan een uur (daar staat alleen de titel op); bij de rest pas na twee seconden stilhouden.
     - Scheidingslijn tussen de panelen in Glas: bij de muis 1 pt in het oranje van het thema (zacht), het greepje ook oranje.
     - Testargument `-eventEditorOpen "<titel>"` opent die afspraak (gezien: het venster opent). De klik zelf en de hover niet geprobeerd (geen muis gebruikt). Niet op een toestel gezien.
+157. **Mac: mailmodus in Glas, oranje als accent van Glas, lichtere vinkjes** (13 dec).
+    - Mailmodus in Glas: het verloop (of eigen afbeelding) van de werkbank erachter; mappen, lijst, mail en klanten zijn losse matglazen tegels met lucht ertussen (het greepje tussen twee tegels oranje bij de muis). De kop is doorzichtig met "Mail" in Geist 30. Knoppen, handelingen en filterchips zijn capsules van wit glas; Archiveren, Nieuwe mail en een aangezette chip getint oranje (`GlasSheen`, gedeeld met het zoekveld).
+    - Glas heeft oranje als accent (#F56300, donker #FF7A1F) in plaats van blauw: knoppen, selectie, vinkjes en schakelaars (die hadden een vast blauw), veldlabels (#E25A00). Een eigen aanpassing van de accentkleur in Voorkeuren gaat voor.
+    - Lege ronde vinkjes (subtaken, kaarten) een tik lichter.
+    - Testmodus: de mailmodus toont de verzonnen mails van het zoeken (`-mailMode YES` opent hem). De mail zelf laadt daar niet (geen Gmail).
+    - Gezien in de testmodus, licht en donker. Niet op een toestel gezien; met echte mail niet bekeken.

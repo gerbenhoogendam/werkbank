@@ -501,6 +501,12 @@ final class MailModeStore {
     /// Laadt de lijst opnieuw. Een andere lijst dan net toont meteen wat er de vorige keer stond (ook na opnieuw
     /// starten), anders komt wat binnen is per mailbox erbij; de mailboxen worden tegelijk opgehaald.
     func reload() async {
+        // Testmodus (Mac, zonder Gmail): de verzonnen mails van het zoeken, om de mailmodus te bekijken.
+        if TestMode.isOn, gmail.state != .signedIn {
+            items = TestSearchData.mail
+            if selectedID == nil { selectedID = items.first?.id }
+            return
+        }
         guard gmail.state == .signedIn else { return }
         loadToken += 1
         let token = loadToken

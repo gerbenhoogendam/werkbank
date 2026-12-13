@@ -31,7 +31,7 @@ struct MailModeView: View {
         VStack(spacing: 0) {
             MailModeToolbar()
                 .swapSlide(.mail, index: 0, of: 4)
-            if ThemeStore.shared.look != .puls {
+            if ThemeStore.shared.look != .puls && ThemeStore.shared.look != .glas {
                 Rectangle().fill(ThingsColor.separator).frame(height: 1)
                     .swapSlide(.mail, index: 0, of: 4)
             }
@@ -39,6 +39,7 @@ struct MailModeView: View {
                 if ThemeStore.shared.look == .tischsuper { Veneer(vertical: true).frame(width: 7) }
                 if showsFolders {
                     MailModeFolders()
+                        .mailTile(glasOnly: true)
                         .frame(width: clamp(foldersWidth, Self.foldersRange))
                         .swapSlide(.mail, index: 0, of: 4)
                     ColumnResizer(onChanged: { foldersWidth = resized(foldersWidth, by: $0, Self.foldersRange) },
@@ -47,7 +48,7 @@ struct MailModeView: View {
                         .swapSlide(.mail, index: 0, of: 4)
                 }
                 MailModeList()
-                    .pulsTile()
+                    .mailTile()
                     .frame(width: clamp(listWidth, Self.listRange))
                     .swapSlide(.mail, index: 1, of: 4)
                 ColumnResizer(onChanged: { listWidth = resized(listWidth, by: $0, Self.listRange) },
@@ -55,7 +56,7 @@ struct MailModeView: View {
                               onReset: { listWidth = Self.defaultList })
                     .swapSlide(.mail, index: 1, of: 4)
                 MailModeReader()
-                    .pulsTile()
+                    .mailTile()
                     .frame(minWidth: 320, maxWidth: .infinity)
                     .swapSlide(.mail, index: 2, of: 4)
                 if showsClients {
@@ -64,14 +65,17 @@ struct MailModeView: View {
                                   onReset: { clientsWidth = Self.defaultClients })
                         .swapSlide(.mail, index: 2, of: 4)
                     MailModeClients()
-                        .pulsTile()
+                        .mailTile()
                         .frame(width: clamp(clientsWidth, Self.clientsRange))
                         .swapSlide(.mail, index: 3, of: 4)
                 }
                 if ThemeStore.shared.look == .tischsuper { Veneer(vertical: true).frame(width: 7) }
             }
+            // Glas: losse tegels op het verloop van het venster, met lucht langs de rand.
+            .padding(.horizontal, ThemeStore.shared.look == .glas ? 14 : 0)
+            .padding(.bottom, ThemeStore.shared.look == .glas ? 14 : 0)
         }
-        .background((ThemeStore.shared.look == .puls ? ThingsColor.window : ThingsColor.backgroundSidebar).swapBackdrop())
+        .background(mailBackdrop.swapBackdrop())
         .overlay {
             if let sheet = store.sheet, !sheet.needsMail || store.selected != nil {
                 MailModeSheetHost(sheet: sheet, item: store.selected)
@@ -90,6 +94,14 @@ struct MailModeView: View {
 
     private func clamp(_ value: Double, _ range: ClosedRange<Double>) -> Double {
         min(max(value, range.lowerBound), range.upperBound)
+    }
+
+    private var mailBackdrop: Color {
+        switch ThemeStore.shared.look {
+        case .puls: ThingsColor.window
+        case .glas: WindowGradient.current == .geen ? ThingsColor.window : .clear
+        default: ThingsColor.backgroundSidebar
+        }
     }
 
     /// De nieuwe breedte tijdens slepen: vanaf de breedte bij het begin van het slepen.
@@ -287,7 +299,7 @@ private struct MailModeToolbar: View {
             // Tischsuper: de kop is notenhoutfineer, zoals de kast van de RT 20.
             if ThemeStore.shared.look == .tischsuper {
                 Veneer()
-            } else {
+            } else if ThemeStore.shared.look != .glas {
                 ThemeStore.shared.look == .puls ? ThingsColor.window : ThingsColor.mailHeaderBackground
             }
         }
@@ -420,7 +432,7 @@ private struct MailModeList: View {
 
             content(listed: listed, bundle: bundle)
         }
-        .background(ThingsColor.mailBackground)
+        .mailColumnBackground(ThingsColor.mailBackground)
         .darkScheme(ThemeStore.shared.theme.darkMail)
         .onChange(of: store.searchFocusRequest) { _, _ in searchFocused = true }
     }
@@ -650,7 +662,7 @@ struct MailModeFolders: View {
             .padding(.vertical, 10)
         }
         .scrollIndicators(.never)
-        .background(ThemeStore.shared.look == .puls ? ThingsColor.window : ThingsColor.backgroundSidebar)
+        .mailColumnBackground(ThemeStore.shared.look == .puls ? ThingsColor.window : ThingsColor.backgroundSidebar)
     }
 
     private func row(_ folder: MailFolder, depth: Int) -> some View {
@@ -833,7 +845,7 @@ private struct MailModeReader: View {
         .padding(.horizontal, 22)
         .padding(.top, 16)
         .padding(.bottom, 12)
-        .background(ThemeStore.shared.look == .puls ? ThingsColor.mailPaper : ThingsColor.backgroundSidebar)
+        .mailColumnBackground(ThemeStore.shared.look == .puls ? ThingsColor.mailPaper : ThingsColor.backgroundSidebar)
     }
 
     /// Een datum of tijd uit de mail, met Inplannen ernaast.
@@ -930,7 +942,7 @@ private struct MailModeClients: View {
                 }
             }
         }
-        .background(ThingsColor.backgroundContent)
+        .mailColumnBackground(ThingsColor.backgroundContent)
         .onChange(of: directory.domainMap) { _, _ in store.refreshRanking() }
     }
 
@@ -1005,17 +1017,20 @@ private struct ColumnResizer: View {
     @State private var hovering = false
 
     var body: some View {
-        let puls = ThemeStore.shared.look == .puls
+        // Puls en Glas: lucht tussen de tegels in plaats van een lijn; in Glas bij de muis het oranje greepje.
+        let glas = ThemeStore.shared.look == .glas
+        let puls = ThemeStore.shared.look == .puls || glas
         Rectangle()
             .fill(puls ? Color.clear : ThingsColor.separator)
-            .frame(width: puls ? 10 : 1)
+            .frame(width: glas ? 14 : (puls ? 10 : 1))
             .overlay {
                 ZStack {
                     if hovering && !puls {
                         Rectangle().fill(ThingsColor.accent).frame(width: 2)
                     }
                     Capsule()
-                        .fill(hovering ? ThingsColor.accent : ThingsColor.textTertiary.opacity(0.45))
+                        .fill(hovering ? (glas ? ThingsColor.running.opacity(0.8) : ThingsColor.accent)
+                              : ThingsColor.textTertiary.opacity(0.45))
                         .frame(width: 3, height: 32)
                     // Een breder klikvlak dan de lijn zelf.
                     Color.clear
@@ -1051,6 +1066,21 @@ struct MailActionButton: View {
 
     var body: some View {
         let puls = ThemeStore.shared.look == .puls
+        if ThemeStore.shared.look == .glas {
+            Button(action: perform) {
+                HStack(spacing: 6) {
+                    Image(systemName: systemImage).font(.werk(size: 12, weight: .semibold))
+                    Text(title).font(.werk(size: 12.5, weight: .semibold))
+                }
+                .foregroundStyle(prominent ? ThingsColor.onAccent : ThingsColor.textPrimary)
+                .padding(.horizontal, 14)
+                .frame(height: 30)
+                .background(GlasSheen(shape: Capsule(), raised: prominent, tint: prominent ? ThingsColor.accent : nil))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(GlasPressStyle())
+            .help("\(title) (\(MailModeKeys.key(for: action)))")
+        } else {
         Button(action: perform) {
             HStack(spacing: 6) {
                 Image(systemName: systemImage).font(.werk(size: 12, weight: .medium))
@@ -1068,6 +1098,16 @@ struct MailActionButton: View {
         }
         .buttonStyle(.plain)
         .help("\(title) (\(MailModeKeys.key(for: action)))")
+        }
+    }
+}
+
+/// Glas: indrukken veert iets in.
+struct GlasPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
     }
 }
 
@@ -1075,7 +1115,24 @@ struct MailActionButton: View {
 struct MailModeButtonStyle: ButtonStyle {
     var prominent = false
 
-    func makeBody(configuration: Configuration) -> some View {
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        if ThemeStore.shared.look == .glas {
+            // Glas: capsules van wit glas; de hoofdknop getint in het oranje accent.
+            configuration.label
+                .font(.werk(size: 12.5, weight: .semibold))
+                .foregroundStyle(prominent ? ThingsColor.onAccent : ThingsColor.textPrimary)
+                .padding(.horizontal, 13)
+                .frame(height: 30)
+                .background(GlasSheen(shape: Capsule(), raised: prominent, tint: prominent ? ThingsColor.accent : nil))
+                .scaleEffect(configuration.isPressed ? 0.96 : 1)
+                .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
+                .contentShape(Capsule())
+        } else {
+            themed(configuration)
+        }
+    }
+
+    private func themed(_ configuration: Configuration) -> some View {
         // Puls: glazen capsules van 32 hoog; de hoofdknop felgroen met zwarte letters. Etiket: kleine kapitalen, recht,
         // de hoofdknop limoen met inkt en de rest alleen een rand.
         let puls = ThemeStore.shared.look == .puls
@@ -1136,7 +1193,21 @@ struct ToolbarSwitchStyle: ButtonStyle {
 struct MailFilterChipStyle: ButtonStyle {
     let isOn: Bool
 
-    func makeBody(configuration: Configuration) -> some View {
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        if ThemeStore.shared.look == .glas {
+            configuration.label
+                .font(.werk(size: 11.5, weight: .semibold))
+                .foregroundStyle(isOn ? ThingsColor.onAccent : ThingsColor.textPrimary)
+                .padding(.horizontal, 11)
+                .frame(height: 26)
+                .background(GlasSheen(shape: Capsule(), raised: false, tint: isOn ? ThingsColor.accent : nil))
+                .opacity(configuration.isPressed ? 0.75 : 1)
+        } else {
+            themed(configuration)
+        }
+    }
+
+    private func themed(_ configuration: Configuration) -> some View {
         let puls = ThemeStore.shared.look == .puls
         let etiket = ThemeStore.shared.look == .etiket
         return configuration.label
@@ -1227,11 +1298,24 @@ private extension View {
     }
 
     /// Puls: een kolom van de mailmodus als losse tegel met ronde hoeken op het zwart; in andere thema's niets.
-    @ViewBuilder func pulsTile() -> some View {
-        if ThemeStore.shared.look == .puls {
+    /// Puls en Glas: elke kolom een losse tegel met ronde hoeken (`glasOnly`: alleen in Glas).
+    @ViewBuilder func mailTile(glasOnly: Bool = false) -> some View {
+        let look = ThemeStore.shared.look
+        if look == .glas {
+            clipShape(RoundedRectangle(cornerRadius: look.panelRadius, style: .continuous))
+        } else if look == .puls && !glasOnly {
             clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         } else {
             self
+        }
+    }
+
+    /// De achtergrond van een kolom; in Glas mat glas met het verloop erdoorheen.
+    @ViewBuilder func mailColumnBackground(_ color: Color) -> some View {
+        if ThemeStore.shared.look == .glas {
+            background(WindowGradient.paneBackground(color))
+        } else {
+            background(color)
         }
     }
 }

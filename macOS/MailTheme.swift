@@ -158,7 +158,13 @@ struct MailHeaderTitle: View {
                 DisketteLabel(text: "ongelezen")
             }
             .lineLimit(1)
-        case .glas, .sneeuwwitje, .standaard:
+        case .glas:
+            // Zoals de kolomkoppen van het bord, iets kleiner.
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(title).font(.geist(30, .semibold)).tracking(-1).foregroundStyle(ThingsColor.textPrimary)
+                Text("\(unread) ongelezen").font(.geist(12, .medium)).monospacedDigit().foregroundStyle(ThingsColor.textSecondary)
+            }
+        case .sneeuwwitje, .standaard:
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(title).font(.werk(size: 15, weight: .semibold)).foregroundStyle(ThingsColor.textPrimary)
                 Text("\(unread) ongelezen").font(.werk(size: 11)).monospacedDigit().foregroundStyle(ThingsColor.textSecondary)
