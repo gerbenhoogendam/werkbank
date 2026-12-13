@@ -287,7 +287,7 @@ struct TijdEntryRow: View {
                     .font(Ph.text(14, .semibold))
                     .foregroundStyle(Ph.ink)
                     .lineLimit(1)
-                if !entry.title.isEmpty && !entry.workDescription.isEmpty {
+                if !entry.title.isEmpty && !entry.workDescription.isEmpty && entry.workDescription != entry.title {
                     Text(entry.workDescription)
                         .font(Ph.text(12))
                         .foregroundStyle(Ph.ink2)
