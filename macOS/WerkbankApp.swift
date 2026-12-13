@@ -140,6 +140,8 @@ struct WerkbankApp: App {
                     .keyboardShortcut("2", modifiers: .command)
                 Button("Mail in kolommen") { WindowRouter.showColumns() }
                     .keyboardShortcut("3", modifiers: .command)
+                Button("Zoeken") { WindowRouter.showMain(); SearchStore.shared.openMode() }
+                    .keyboardShortcut("k", modifiers: .command)
                 Divider()
             }
         }

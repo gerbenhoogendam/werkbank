@@ -614,18 +614,16 @@ struct AgendaView: View {
                             .lineLimit(1)
                     }
                 } else {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text(titleParts.main)
-                            .font(.werk(size: 15, weight: look == .spark ? .bold : (look == .wandklok || look == .sneeuwwitje ? .semibold : .medium)))
-                            .foregroundStyle(ThingsColor.textPrimary)
-                        if !titleParts.detail.isEmpty {
-                            Text(titleParts.detail)
-                                .font(.werk(size: 11.5))
-                                .monospacedDigit()
-                                .foregroundStyle(ThingsColor.textSecondary)
-                        }
+                    // Vaste breedte (de breedste week of dag, onzichtbaar eronder): de knoppen ernaast blijven staan
+                    // als je doorklikt, hoe breed de data ook zijn. In Glas is "Week 3" 70% groter.
+                    ZStack(alignment: .leading) {
+                        headerTitle(look, main: isDayMode ? "woensdag 28 september" : "Week 53",
+                                    detail: isDayMode ? "" : "28 mmm – 28 mmm")
+                            .hidden()
+                        headerTitle(look, main: titleParts.main, detail: titleParts.detail)
                     }
                     .lineLimit(1)
+                    .fixedSize()
                 }
                 if look == .spark { sparkTabs }
                 if !buttonsFirst { navigation(look) }
@@ -636,6 +634,21 @@ struct AgendaView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, look == .standaard ? 8 : 10)
+        }
+    }
+
+    private func headerTitle(_ look: ThemeLook, main: String, detail: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(main)
+                .font(.werk(size: look == .glas ? 25.5 : 15,
+                            weight: look == .spark ? .bold : (look == .wandklok || look == .sneeuwwitje ? .semibold : .medium)))
+                .foregroundStyle(ThingsColor.textPrimary)
+            if !detail.isEmpty {
+                Text(detail)
+                    .font(.werk(size: 11.5))
+                    .monospacedDigit()
+                    .foregroundStyle(ThingsColor.textSecondary)
+            }
         }
     }
 

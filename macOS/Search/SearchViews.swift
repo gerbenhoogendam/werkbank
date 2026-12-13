@@ -1,0 +1,446 @@
+import AppKit
+import SwiftUI
+
+// MARK: - Toetsen
+
+/// Pijltjes, Tab, ↩, ⌘↩, Esc en Backspace (in een leeg veld) terwijl het zoekveld of de zoekmodus open is. Via een
+/// lokale monitor: een tekstveld slikt pijltjes en ↩ anders zelf in.
+@MainActor
+final class SearchKeys {
+    static let shared = SearchKeys()
+    private var monitor: Any?
+
+    func update(active: Bool) {
+        if active, monitor == nil {
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                SearchKeys.handle(event) ? nil : event
+            }
+        } else if !active, let monitor {
+            NSEvent.removeMonitor(monitor)
+            self.monitor = nil
+        }
+    }
+
+    private static func handle(_ event: NSEvent) -> Bool {
+        let store = SearchStore.shared
+        let command = event.modifierFlags.contains(.command)
+        switch event.keyCode {
+        case 125: store.moveSelection(1); return true            // ↓
+        case 126: store.moveSelection(-1); return true           // ↑
+        case 48: store.toggleMail(); return true                 // Tab
+        case 53: store.cancel(); return true                     // Esc
+        case 36, 76:                                             // ↩
+            if command {
+                store.mailOnly ? store.openInMailMode() : store.openMode()
+            } else if let hit = store.selectedHit {
+                store.open(hit)
+            } else if store.mailOnly, !store.query.isEmpty {
+                store.openInMailMode()
+            }
+            return true
+        case 51:                                                 // Backspace: in een leeg veld laat Mail of de chip los
+            guard store.text.isEmpty, store.mailOnly || store.filter != nil else { return false }
+            store.mailOnly = false
+            store.filter = nil
+            return true
+        default:
+            return false
+        }
+    }
+}
+
+// MARK: - Glas
+
+/// Het glas van het zoekveld: in Glas wit glas met een lichtrand, in andere thema's een kaart met een dunne rand.
+private struct SearchGlass<S: InsettableShape>: View {
+    let shape: S
+    var raised = true
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        if ThemeStore.shared.look == .glas {
+            let dark = scheme == .dark
+            shape.fill(LinearGradient(colors: dark ? [.white.opacity(0.14), .white.opacity(0.06)] : [.white.opacity(0.95), .white.opacity(0.75)],
+                                      startPoint: .top, endPoint: .bottom))
+                .background(shape.fill(.ultraThinMaterial))
+                .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.25 : 1), .clear], startPoint: .top, endPoint: .center), lineWidth: 1))
+                .overlay(shape.stroke(Color.black.opacity(dark ? 0.6 : 0.12), lineWidth: 0.5))
+                .shadow(color: .black.opacity(raised ? (dark ? 0.5 : 0.16) : 0), radius: 10, y: 5)
+        } else {
+            shape.fill(ThingsColor.cardBackground)
+                .overlay(shape.strokeBorder(ThingsColor.separator, lineWidth: 1))
+                .shadow(color: ThingsColor.cardShadow.opacity(raised ? 1 : 0), radius: 8, y: 3)
+        }
+    }
+}
+
+/// Het tegeltje met het SF Symbol van een soort, in zijn tint.
+struct SearchKindIcon: View {
+    let kind: SearchKind
+    var size: CGFloat = 28
+
+    var body: some View {
+        Image(systemName: kind.symbol)
+            .font(.system(size: size * 0.5, weight: .semibold))
+            .foregroundStyle(kind.tint)
+            .frame(width: size, height: size)
+            .background(RoundedRectangle(cornerRadius: size * 0.28, style: .continuous).fill(kind.tint.opacity(0.14)))
+            .accessibilityHidden(true)
+    }
+}
+
+// MARK: - Veld in de balk
+
+/// Het zoekveld midden in de balk. Klikken en typen: de lijst eronder (`SearchDropdown`). Leeg met de muis erop
+/// komen de soorten eruit als druppels; een druppel zoekt alleen in die soort.
+struct ToolbarSearchField: View {
+    @FocusState private var focused: Bool
+    @State private var hover = false
+    @State private var drops = false
+
+    var body: some View {
+        @Bindable var store = SearchStore.shared
+        HStack(spacing: 8) {
+            SearchFieldRow(text: $store.text, focused: $focused, size: 13)
+                .frame(width: focused || !store.text.isEmpty ? 440 : 300, height: 30)
+                .background(SearchGlass(shape: Capsule(), raised: false))
+                .contentShape(Capsule())
+                .onTapGesture { focused = true }
+            if drops && store.text.isEmpty && !focused {
+                ForEach([SearchKind.task, .contact, .mail, .time]) { kind in
+                    Button {
+                        if kind == .mail { store.mailOnly = true } else { store.filter = kind }
+                        focused = true
+                    } label: {
+                        Image(systemName: kind.symbol)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(ThingsColor.textSecondary)
+                            .frame(width: 28, height: 28)
+                            .background(SearchGlass(shape: Circle(), raised: false))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Zoeken in \(kind.plural)")
+                    .transition(.scale(scale: 0.3, anchor: .leading).combined(with: .opacity))
+                }
+            }
+        }
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: focused)
+        .animation(.spring(response: 0.4, dampingFraction: 0.7), value: drops)
+        .onHover { hover = $0 }
+        .task(id: hover) {
+            if hover {
+                try? await Task.sleep(for: .seconds(1.2))
+                if !Task.isCancelled { drops = true }
+            } else {
+                try? await Task.sleep(for: .seconds(0.6))
+                if !Task.isCancelled { drops = false }
+            }
+        }
+        .onChange(of: focused) { _, now in
+            if now {
+                store.fieldActive = true
+            } else {
+                // Even wachten: een klik in de lijst haalt de focus weg voordat hij aankomt.
+                Task { try? await Task.sleep(for: .milliseconds(250)); if !focused { store.fieldActive = false } }
+            }
+        }
+        .onChange(of: store.focusRequest) { _, _ in if !store.modeOpen { focused = true } }
+        .onChange(of: store.fieldActive) { _, active in if !active { focused = false } }
+    }
+}
+
+/// Vergrootglas, Mail-label en het tekstveld; gedeeld door de balk en de zoekmodus.
+private struct SearchFieldRow: View {
+    @Binding var text: String
+    var focused: FocusState<Bool>.Binding
+    let size: CGFloat
+
+    var body: some View {
+        let store = SearchStore.shared
+        HStack(spacing: size * 0.6) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: size, weight: .medium))
+                .foregroundStyle(ThingsColor.textSecondary)
+            if store.mailOnly || store.filter != nil {
+                let kind = store.mailOnly ? SearchKind.mail : store.filter!
+                HStack(spacing: 4) {
+                    Image(systemName: kind.symbol).font(.system(size: size * 0.8, weight: .semibold))
+                    Text(kind.plural).font(.werk(size: size * 0.9, weight: .semibold))
+                }
+                .foregroundStyle(kind.tint)
+                .padding(.horizontal, 8)
+                .frame(height: size * 1.6)
+                .background(Capsule().fill(kind.tint.opacity(0.14)))
+            }
+            TextField("Zoeken", text: $text)
+                .textFieldStyle(.plain)
+                .font(size > 16 ? .geist(size, .medium) : .werk(size: size))
+                .focused(focused)
+                .accessibilityLabel("Zoeken")
+            if !text.isEmpty {
+                Button { text = "" } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(ThingsColor.textTertiary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Zoektekst wissen")
+            }
+        }
+        .padding(.horizontal, size * 0.9)
+    }
+}
+
+// MARK: - Lijst onder het veld
+
+struct SearchDropdown: View {
+    var body: some View {
+        let store = SearchStore.shared
+        let hits = Array(store.hits.prefix(8))
+        VStack(alignment: .leading, spacing: 2) {
+            SearchChips(counts: false)
+                .padding(.bottom, 4)
+            if hits.isEmpty {
+                Text(store.mailLoading ? "Zoeken…" : "Niets gevonden")
+                    .font(.werk(size: 13))
+                    .foregroundStyle(ThingsColor.textTertiary)
+                    .padding(10)
+            }
+            ForEach(hits) { hit in
+                SearchHitRow(hit: hit, selected: hit.id == (store.selection ?? hits.first?.id))
+            }
+            SearchKeyFooter()
+        }
+        .padding(8)
+        .frame(width: 640, alignment: .leading)
+        .background(SearchGlass(shape: RoundedRectangle(cornerRadius: 18, style: .continuous)))
+    }
+}
+
+/// Alles en de soorten; in de zoekmodus met aantallen. Met Mail alleen: geen chips.
+private struct SearchChips: View {
+    let counts: Bool
+
+    var body: some View {
+        let store = SearchStore.shared
+        if !store.mailOnly {
+            HStack(spacing: 6) {
+                chip(title: counts ? "Alles \(store.totalCount)" : "Alles", symbol: nil, on: store.filter == nil) {
+                    store.filter = nil
+                }
+                ForEach(SearchKind.allCases) { kind in
+                    let n = store.count(kind)
+                    if !counts || n > 0 {
+                        chip(title: counts ? "\(kind.plural) \(n)" : kind.plural, symbol: kind.symbol, on: store.filter == kind) {
+                            if kind == .mail { store.mailOnly = true } else { store.filter = store.filter == kind ? nil : kind }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func chip(title: String, symbol: String?, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                if let symbol { Image(systemName: symbol).font(.system(size: 10, weight: .semibold)) }
+                Text(title).font(.werk(size: 12, weight: .medium)).monospacedDigit()
+            }
+            .foregroundStyle(on ? ThingsColor.onAccent : ThingsColor.textSecondary)
+            .padding(.horizontal, 10)
+            .frame(height: 24)
+            .fixedSize()
+            .background(Capsule().fill(on ? ThingsColor.accent : ThingsColor.textPrimary.opacity(0.05)))
+            .overlay(Capsule().strokeBorder(on ? Color.clear : ThingsColor.separator, lineWidth: 0.5))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+private struct SearchHitRow: View {
+    let hit: SearchHit
+    let selected: Bool
+    var compact = false
+
+    var body: some View {
+        Button { SearchStore.shared.open(hit) } label: {
+            HStack(spacing: 11) {
+                if !compact { SearchKindIcon(kind: hit.kind) }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(hit.title)
+                        .font(.werk(size: 13.5, weight: .medium))
+                        .foregroundStyle(ThingsColor.textPrimary)
+                        .lineLimit(1)
+                    if !hit.detail.isEmpty {
+                        Text(hit.detail)
+                            .font(.werk(size: 12))
+                            .foregroundStyle(ThingsColor.textSecondary)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 8)
+                Text(hit.trailing ?? (compact ? "" : hit.kind.singular))
+                    .font(.werk(size: 12))
+                    .foregroundStyle(ThingsColor.textTertiary)
+                    .monospacedDigit()
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(selected ? ThingsColor.accent.opacity(0.12) : Color.clear))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { if $0 { SearchStore.shared.selection = hit.id } }
+        .accessibilityLabel("\(hit.kind.singular): \(hit.title), \(hit.detail)")
+    }
+}
+
+private struct SearchKeyFooter: View {
+    var big = false
+
+    var body: some View {
+        let store = SearchStore.shared
+        HStack(spacing: 18) {
+            Spacer()
+            key("⇥", store.mailOnly ? "Terug naar alles" : "Zoeken in mail")
+            key("↩", "Openen")
+            if !big { key("⌘↩", store.mailOnly ? "In de mailmodus" : "Alles in de zoekmodus") }
+            if big { key("esc", "Terug") }
+        }
+        .padding(.horizontal, 10)
+        .padding(.top, 8)
+        .padding(.bottom, 2)
+    }
+
+    private func key(_ k: String, _ label: String) -> some View {
+        HStack(spacing: 5) {
+            Text(k)
+                .font(.geistMono(11, .medium))
+                .padding(.horizontal, 5)
+                .frame(height: 18)
+                .background(RoundedRectangle(cornerRadius: 5).fill(ThingsColor.textPrimary.opacity(0.06)))
+            Text(label).font(.werk(size: 12))
+        }
+        .foregroundStyle(ThingsColor.textSecondary)
+    }
+}
+
+// MARK: - Zoekmodus
+
+/// Over het hele venster: matglas, het veld groot bovenin, de treffers in secties over de volle breedte.
+struct SearchModeView: View {
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        @Bindable var store = SearchStore.shared
+        let hits = store.hits
+        let selected = store.selection ?? hits.first?.id
+        ZStack(alignment: .top) {
+            Rectangle().fill(.regularMaterial)
+                .overlay(ThingsColor.backgroundContent.opacity(0.35))
+                .ignoresSafeArea()
+                .onTapGesture { store.closeMode() }
+            VStack(spacing: 16) {
+                SearchFieldRow(text: $store.text, focused: $focused, size: 22)
+                    .frame(width: 760, height: 56)
+                    .background(SearchGlass(shape: Capsule()))
+                if !store.query.isEmpty { SearchChips(counts: true) }
+                ScrollView {
+                    if store.mailOnly || store.filter != nil {
+                        let kind = store.mailOnly ? SearchKind.mail : store.filter!
+                        section(kind, hits: hits, selected: selected, limit: 60)
+                            .frame(maxWidth: 820)
+                    } else {
+                        // Alleen soorten met treffers, om en om over drie kolommen: geen gaten.
+                        let kinds: [SearchKind] = [.contact, .task, .mail, .time, .subtask, .event].filter { kind in
+                            hits.contains { $0.kind == kind } || (kind == .mail && store.mailLoading)
+                        }
+                        HStack(alignment: .top, spacing: 22) {
+                            ForEach(0..<3, id: \.self) { index in
+                                column(kinds.enumerated().filter { $0.offset % 3 == index }.map(\.element),
+                                       hits: hits, selected: selected)
+                            }
+                        }
+                    }
+                }
+                .scrollIndicators(.never)
+                SearchKeyFooter(big: true)
+                    .frame(maxWidth: 760)
+                    .padding(.bottom, 14)
+            }
+            .padding(.top, 36)
+            .padding(.horizontal, 40)
+        }
+        .onAppear { focused = true }
+        .onChange(of: store.focusRequest) { _, _ in focused = true }
+        .transition(.opacity.combined(with: .scale(scale: 1.02)))
+    }
+
+    private func column(_ kinds: [SearchKind], hits: [SearchHit], selected: String?) -> some View {
+        VStack(spacing: 22) {
+            ForEach(kinds) { kind in
+                section(kind, hits: hits, selected: selected, limit: 6)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
+    }
+
+    private func section(_ kind: SearchKind, hits: [SearchHit], selected: String?, limit: Int) -> some View {
+        let list = hits.filter { $0.kind == kind }
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 9) {
+                SearchKindIcon(kind: kind, size: 30)
+                Text(kind == .time ? "Tijd schrijven" : kind.plural)
+                    .font(.geist(22, .semibold))
+                    .tracking(-0.7)
+                    .foregroundStyle(ThingsColor.textPrimary)
+                Text("\(list.count)").font(.werk(size: 13)).foregroundStyle(ThingsColor.textTertiary)
+                Spacer()
+                if list.count > limit {
+                    Button("Alle \(list.count)") {
+                        if kind == .mail { SearchStore.shared.mailOnly = true } else { SearchStore.shared.filter = kind }
+                    }
+                    .buttonStyle(.plain)
+                    .font(.werk(size: 12, weight: .medium))
+                    .foregroundStyle(ThingsColor.accent)
+                }
+            }
+            .padding(.bottom, 4)
+            if list.isEmpty {
+                Text("Zoeken…").font(.werk(size: 13)).foregroundStyle(ThingsColor.textTertiary).padding(.horizontal, 10)
+            }
+            ForEach(list.prefix(limit)) { hit in
+                SearchHitRow(hit: hit, selected: hit.id == selected, compact: true)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(SearchGlass(shape: RoundedRectangle(cornerRadius: 22, style: .continuous)))
+    }
+}
+
+// MARK: - In het hoofdvenster
+
+/// De lijst onder het veld in de balk, en de zoekmodus over het hele venster.
+struct SearchOverlay: View {
+    var body: some View {
+        let store = SearchStore.shared
+        let dropdown = store.fieldActive && !store.query.isEmpty && !store.modeOpen
+        ZStack(alignment: .top) {
+            if dropdown {
+                SearchDropdown()
+                    .padding(.top, 6)
+                    .transition(.asymmetric(insertion: .scale(scale: 0.96, anchor: .top).combined(with: .opacity),
+                                            removal: .opacity))
+            }
+            if store.modeOpen {
+                SearchModeView()
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .animation(.spring(response: 0.32, dampingFraction: 0.85), value: dropdown)
+        .animation(.easeOut(duration: 0.2), value: store.modeOpen)
+        .onChange(of: store.fieldActive || store.modeOpen, initial: true) { _, active in
+            SearchKeys.shared.update(active: active)
+        }
+    }
+}

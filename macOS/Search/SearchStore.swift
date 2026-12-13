@@ -1,0 +1,363 @@
+import AppKit
+import Contacts
+import Observation
+import SwiftData
+import SwiftUI
+import WerkbankCore
+
+/// Wat het zoekveld vindt.
+enum SearchKind: String, CaseIterable, Identifiable {
+    case contact, task, subtask, mail, time, event
+
+    var id: String { rawValue }
+
+    var plural: String {
+        switch self {
+        case .contact: "Contacten"
+        case .task: "Taken"
+        case .subtask: "Subtaken"
+        case .mail: "Mail"
+        case .time: "Tijd"
+        case .event: "Afspraken"
+        }
+    }
+
+    var singular: String {
+        switch self {
+        case .contact: "Contact"
+        case .task: "Taak"
+        case .subtask: "Subtaak"
+        case .mail: "Mail"
+        case .time: "Tijd schrijven"
+        case .event: "Afspraak"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .contact: "person.crop.circle"
+        case .task: "checkmark.circle"
+        case .subtask: "checklist"
+        case .mail: "envelope"
+        case .time: "clock"
+        case .event: "calendar"
+        }
+    }
+
+    /// De kleuren van Glas (`GlasEventPalette`): elke soort herkenbaar aan zijn tint.
+    var tint: Color {
+        switch self {
+        case .contact: Color(red: 10 / 255, green: 132 / 255, blue: 1)
+        case .task, .subtask: Color(red: 48 / 255, green: 209 / 255, blue: 88 / 255)
+        case .mail: Color(red: 191 / 255, green: 90 / 255, blue: 242 / 255)
+        case .time: Color(red: 1, green: 107 / 255, blue: 61 / 255)
+        case .event: Color(red: 1, green: 55 / 255, blue: 95 / 255)
+        }
+    }
+}
+
+enum SearchAction {
+    case card(UUID)
+    case timeEntry(UUID)
+    case event(AgendaEvent)
+    case mail(MailRef)
+    case contact(String)
+    case none
+}
+
+struct SearchHit: Identifiable {
+    let id: String
+    let kind: SearchKind
+    let title: String
+    let detail: String
+    var trailing: String?
+    let score: Int
+    let action: SearchAction
+}
+
+/// Het zoekveld in de balk en de zoekmodus: fuzzy over contacten, taken, subtaken, uren en afspraken (lokaal,
+/// `FuzzyMatch`), mail via Gmail. Tab zet het veld op mail alleen (de Gmail-zoektaal, zoals in de mailmodus).
+@MainActor
+@Observable
+final class SearchStore {
+    static let shared = SearchStore()
+
+    var text = "" { didSet { if text != oldValue { schedule() } } }
+    /// Eén soort (een chip), of alles.
+    var filter: SearchKind? { didSet { selection = nil } }
+    /// Tab: alleen mail, met de Gmail-zoektaal.
+    var mailOnly = false { didSet { if mailOnly != oldValue { filter = nil; schedule() } } }
+    /// Het veld in de balk heeft de focus.
+    var fieldActive = false
+    /// De zoekmodus over het hele venster.
+    private(set) var modeOpen = false
+    /// Verhoogt om het veld (in de balk of de zoekmodus) de focus te geven.
+    private(set) var focusRequest = 0
+    var selection: String?
+
+    private(set) var localHits: [SearchHit] = []
+    private(set) var mailHits: [SearchHit] = []
+    private(set) var mailLoading = false
+
+    /// Openen vanuit het zoeken: het bord en Tijd schrijven kijken hiernaar.
+    var cardToOpen: UUID?
+    var entryToShow: UUID?
+
+    @ObservationIgnored var context: ModelContext?
+    @ObservationIgnored private var localTask: Task<Void, Never>?
+    @ObservationIgnored private var mailTask: Task<Void, Never>?
+    @ObservationIgnored private var contacts: [ContactEntry]?
+
+    var query: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// Alles op volgorde van treffer, met het filter toegepast.
+    var hits: [SearchHit] {
+        let all = mailOnly ? mailHits : (localHits + mailHits).sorted { $0.score > $1.score }
+        guard let filter else { return all }
+        return all.filter { $0.kind == filter }
+    }
+
+    func count(_ kind: SearchKind) -> Int { (localHits + mailHits).filter { $0.kind == kind }.count }
+
+    var totalCount: Int { mailOnly ? mailHits.count : localHits.count + mailHits.count }
+
+    var selectedHit: SearchHit? { hits.first { $0.id == selection } ?? hits.first }
+
+    // MARK: Openen en sluiten
+
+    func openMode() {
+        modeOpen = true
+        focusRequest += 1
+        if !query.isEmpty { schedule() }
+    }
+
+    func closeMode() {
+        modeOpen = false
+    }
+
+    /// Esc: eerst de zoekmodus dicht, dan het veld leeg.
+    func cancel() {
+        if modeOpen { closeMode(); return }
+        text = ""
+        mailOnly = false
+        filter = nil
+    }
+
+    func focusField() { focusRequest += 1 }
+
+    func moveSelection(_ step: Int) {
+        let list = hits
+        guard !list.isEmpty else { return }
+        let index = list.firstIndex { $0.id == selection } ?? (step > 0 ? -1 : 0)
+        selection = list[max(0, min(list.count - 1, index + step))].id
+    }
+
+    /// Tab: wisselen tussen alles en alleen mail.
+    func toggleMail() { mailOnly.toggle() }
+
+    func open(_ hit: SearchHit) {
+        switch hit.action {
+        case .card(let id):
+            WindowRouter.show(mail: false)
+            cardToOpen = id
+        case .timeEntry(let id):
+            WindowRouter.show(mail: false)
+            entryToShow = id
+        case .event(let event):
+            PanelStore.shared.open(.event(event))
+        case .mail(let ref):
+            PanelStore.shared.open(.mail(ref))
+        case .contact(let identifier):
+            if let url = URL(string: "addressbook://\(identifier)") { NSWorkspace.shared.open(url) }
+        case .none:
+            AppState.shared.announce("Testmodus: \(hit.title)")
+        }
+        closeMode()
+        text = ""
+        mailOnly = false
+        filter = nil
+        fieldActive = false
+    }
+
+    /// ⌘↩ met mail alleen: de zoekopdracht in de mailmodus.
+    func openInMailMode() {
+        let q = query
+        closeMode()
+        text = ""
+        mailOnly = false
+        WindowRouter.show(mail: true)
+        MailModeStore.shared.setQuery(q)
+    }
+
+    // MARK: Zoeken
+
+    private func schedule() {
+        localTask?.cancel()
+        mailTask?.cancel()
+        selection = nil
+        let q = query
+        guard !q.isEmpty else {
+            localHits = []
+            mailHits = []
+            mailLoading = false
+            return
+        }
+        localTask = Task {
+            try? await Task.sleep(for: .milliseconds(90))
+            guard !Task.isCancelled else { return }
+            if !mailOnly { localHits = await searchLocal(q) } else { localHits = [] }
+        }
+        mailLoading = true
+        mailTask = Task {
+            try? await Task.sleep(for: .milliseconds(TestMode.isOn ? 120 : 450))
+            guard !Task.isCancelled else { return }
+            let found = await searchMail(q, limit: mailOnly ? 40 : (modeOpen ? 12 : 6))
+            guard !Task.isCancelled else { return }
+            mailHits = found
+            mailLoading = false
+        }
+    }
+
+    private func searchLocal(_ q: String) async -> [SearchHit] {
+        var hits: [SearchHit] = []
+        if let context {
+            let cards = (try? context.fetch(FetchDescriptor<TodoCard>())) ?? []
+            let titles = Dictionary(cards.map { ($0.id, $0.title) }, uniquingKeysWith: { a, _ in a })
+            for card in cards {
+                guard let score = FuzzyMatch.best(q, title: card.title,
+                                                  other: [card.clientLabel ?? "", card.notes, card.senderLine ?? ""]) else { continue }
+                let place = card.completedAt != nil ? "Afgerond" : card.column.title
+                let detail = [place, card.clientLabel].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+                hits.append(SearchHit(id: "card-\(card.id)", kind: .task, title: card.title, detail: detail,
+                                      score: score - (card.completedAt != nil ? 300 : 0), action: .card(card.id)))
+            }
+            for subtask in (try? context.fetch(FetchDescriptor<Subtask>())) ?? [] {
+                guard let score = FuzzyMatch.score(q, in: subtask.title), let parent = titles[subtask.cardID] else { continue }
+                hits.append(SearchHit(id: "sub-\(subtask.id)", kind: .subtask, title: subtask.title,
+                                      detail: "in \(parent)", score: score - (subtask.isDone ? 200 : 0),
+                                      action: .card(subtask.cardID)))
+            }
+            for entry in (try? context.fetch(FetchDescriptor<TimeEntry>())) ?? [] {
+                guard let score = FuzzyMatch.best(q, title: entry.title, other: [entry.client, entry.workDescription]) else { continue }
+                let date = (entry.firstStart ?? entry.createdAt).formatted(.dateTime.day().month(.abbreviated)
+                    .locale(Locale(identifier: "nl_NL")))
+                hits.append(SearchHit(id: "time-\(entry.id)", kind: .time, title: entry.title,
+                                      detail: [entry.client, date].filter { !$0.isEmpty }.joined(separator: " · "),
+                                      trailing: "\(Billing.formatHours(TimerService.billedHours(entry))) u",
+                                      score: score - (entry.isWritten ? 150 : 0), action: .timeEntry(entry.id)))
+            }
+        }
+        let now = Date()
+        let events = CalendarService.shared.events(from: now.addingTimeInterval(-120 * 86400),
+                                                   to: now.addingTimeInterval(180 * 86400), hiddenCalendarIDs: [])
+        for event in events {
+            guard let score = FuzzyMatch.best(q, title: event.title, other: [event.location ?? ""]) else { continue }
+            let when = event.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)
+                .locale(Locale(identifier: "nl_NL")))
+            let time = event.isAllDay ? "hele dag" : DutchDate.range(event.start, event.end)
+            // Wat dichtbij ligt eerst.
+            let distance = Int(abs(event.start.timeIntervalSince(now)) / 86400)
+            hits.append(SearchHit(id: "event-\(event.id)", kind: .event, title: event.title,
+                                  detail: "\(when) · \(time)", score: score - 100 - distance, action: .event(event)))
+        }
+        for contact in await loadContacts() {
+            guard let score = FuzzyMatch.best(q, title: contact.name, other: [contact.organization, contact.email]) else { continue }
+            let detail = [contact.organization, contact.email.isEmpty ? contact.phone : contact.email]
+                .filter { !$0.isEmpty }.joined(separator: " · ")
+            hits.append(SearchHit(id: "contact-\(contact.id)", kind: .contact, title: contact.name, detail: detail,
+                                  score: score + 20, action: TestMode.isOn ? .none : .contact(contact.id)))
+        }
+        // Per soort hooguit 30, zodat één soort de rest niet wegdrukt.
+        var perKind: [SearchKind: Int] = [:]
+        return hits.sorted { $0.score > $1.score }.filter { hit in
+            perKind[hit.kind, default: 0] += 1
+            return perKind[hit.kind]! <= 30
+        }
+    }
+
+    private func searchMail(_ q: String, limit: Int) async -> [SearchHit] {
+        let items: [GmailMailItem]
+        if TestMode.isOn {
+            items = TestSearchData.mail.filter {
+                FuzzyMatch.best(q, title: $0.subject, other: [$0.fromName ?? "", $0.snippet]) != nil
+            }
+        } else {
+            let gmail = GmailSession.shared
+            guard !gmail.accounts.isEmpty else { return [] }
+            var form = MailSearchForm()
+            form.words = q
+            items = await MailModeStore.shared.searchPreview(form, mailboxes: gmail.accounts).items
+        }
+        let gmail = GmailSession.shared
+        return items.prefix(limit).enumerated().map { offset, item in
+            let score = FuzzyMatch.best(q, title: item.fromName ?? "", other: [item.subject, item.snippet]) ?? 0
+            let date = item.date?.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "nl_NL"))) ?? ""
+            let ref = MailRef(messageID: item.id, threadID: item.threadID, subject: item.subject, fromName: item.fromName,
+                              fromAddress: item.fromAddress, account: gmail.account(for: item.id))
+            return SearchHit(id: "mail-\(item.id)", kind: .mail, title: item.subject.isEmpty ? "(geen onderwerp)" : item.subject,
+                             detail: [item.fromName ?? item.fromAddress ?? "", item.snippet].filter { !$0.isEmpty }
+                                .joined(separator: " · "),
+                             trailing: date, score: score - 50 - offset * 5,
+                             action: TestMode.isOn ? .none : .mail(ref))
+        }
+    }
+
+    private func loadContacts() async -> [ContactEntry] {
+        if let contacts { return contacts }
+        if TestMode.isOn {
+            contacts = TestSearchData.contacts
+            return TestSearchData.contacts
+        }
+        guard await ContactBook.access() else { contacts = []; return [] }
+        let list = await Task.detached { ContactEntry.loadAll() }.value
+        contacts = list
+        // Na tien minuten opnieuw inlezen (nieuwe contacten).
+        Task { try? await Task.sleep(for: .seconds(600)); self.contacts = nil }
+        return list
+    }
+}
+
+struct ContactEntry: Sendable {
+    let id: String
+    let name: String
+    let organization: String
+    let email: String
+    let phone: String
+
+    nonisolated static func loadAll() -> [ContactEntry] {
+        let keys = [CNContactGivenNameKey, CNContactFamilyNameKey, CNContactOrganizationNameKey,
+                    CNContactEmailAddressesKey, CNContactPhoneNumbersKey].map { $0 as CNKeyDescriptor }
+        var list: [ContactEntry] = []
+        try? CNContactStore().enumerateContacts(with: CNContactFetchRequest(keysToFetch: keys)) { contact, _ in
+            let name = [contact.givenName, contact.familyName].filter { !$0.isEmpty }.joined(separator: " ")
+            list.append(ContactEntry(id: contact.identifier, name: name.isEmpty ? contact.organizationName : name,
+                                     organization: name.isEmpty ? "" : contact.organizationName,
+                                     email: (contact.emailAddresses.first?.value as String?) ?? "",
+                                     phone: contact.phoneNumbers.first?.value.stringValue ?? ""))
+        }
+        return list.filter { !$0.name.isEmpty }
+    }
+}
+
+/// Testmodus: verzonnen contacten en mail om het zoeken te bekijken (de Mac-testmodus heeft geen Gmail).
+enum TestSearchData {
+    static let contacts: [ContactEntry] = [
+        ContactEntry(id: "c1", name: "Esmee de Wit", organization: "Studio Licht", email: "esmee@voorbeeld.nl", phone: ""),
+        ContactEntry(id: "c2", name: "Esmee Bakker", organization: "Helpdesk Noord", email: "e.bakker@voorbeeld.nl", phone: ""),
+        ContactEntry(id: "c3", name: "Jan Vos", organization: "Bakkerij Zon", email: "jan@voorbeeld.nl", phone: "06 12 34 56 78"),
+        ContactEntry(id: "c4", name: "Robin Smit", organization: "", email: "robin@voorbeeld.nl", phone: ""),
+    ]
+
+    static let mail: [GmailMailItem] = [
+        item("m1", "Esmee de Wit", "Re: planning migratie", "Dinsdag lukt, dan zet ik de laptops klaar voor de overstap.", -1),
+        item("m2", "Esmee de Wit", "Offerte werkplekken", "In de bijlage de getekende offerte.", -4),
+        item("m3", "Esmee Bakker", "Wachtwoord vergeten", "Ik kom niet meer in mijn mail sinds gisteren.", -9),
+        item("m4", "Jan Vos", "Kassa Bakkerij Zon", "De nieuwe kassa staat klaar, wanneer kun je langskomen?", -2),
+    ]
+
+    private static func item(_ id: String, _ from: String, _ subject: String, _ snippet: String, _ days: Double) -> GmailMailItem {
+        GmailMailItem(id: id, threadID: id, fromName: from, fromAddress: nil, recipients: [], subject: subject,
+                      snippet: snippet, date: Date().addingTimeInterval(days * 86400), labels: ["INBOX"],
+                      mimeType: "text/plain", listUnsubscribe: false)
+    }
+}

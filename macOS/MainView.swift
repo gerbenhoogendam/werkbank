@@ -201,6 +201,7 @@ struct MainView: View {
             DragOverlay()
             ToastOverlay(message: appState.toast)
             ContactCardOverlay()
+            SearchOverlay()
 
             // ⇧⌘A: open gesprek of geselecteerde mail archiveren.
             Button("") { MailCommands.archiveFocused(appState: appState) }
@@ -230,6 +231,18 @@ struct MainView: View {
         // De mailmodus neemt het venster over: de kolommen gaan dicht.
         .onChange(of: mailMode.isActive) { _, active in if active { columns.close() } }
         .providingSubtasks()
+        .onAppear {
+            SearchStore.shared.context = context
+            // Testmodus: `-searchText Esmee` vult het zoekveld, met `-searchMode YES` in de zoekmodus.
+            if TestMode.isOn, let text = UserDefaults.standard.string(forKey: "searchText") {
+                Task {
+                    try? await Task.sleep(for: .seconds(1))
+                    if UserDefaults.standard.bool(forKey: "searchMode") { SearchStore.shared.openMode() }
+                    else { SearchStore.shared.fieldActive = true }
+                    SearchStore.shared.text = text
+                }
+            }
+        }
         .coordinateSpace(.named("main"))
         // Openen en sluiten met de Duo-vouw.
         .background(DuoWindowHook(isMain: true).frame(width: 0, height: 0))
@@ -259,6 +272,13 @@ struct MainView: View {
                 navigationItems.sharedBackgroundVisibility(ThemeStore.shared.look == .etiket ? .hidden : .automatic)
             } else {
                 navigationItems
+            }
+            // Zoeken midden in de balk (eigen glas, zonder het vlak van macOS eromheen).
+            if #available(macOS 26.0, *) {
+                ToolbarItem(placement: .principal) { ToolbarSearchField() }
+                    .sharedBackgroundVisibility(.hidden)
+            } else {
+                ToolbarItem(placement: .principal) { ToolbarSearchField() }
             }
             // De naam van het venster staat niet in de balk (`DuoWindowFold.attach`), en daarmee verviel de ruimte die
             // de knoppen hierna rechts hield: deze rekbare ruimte doet dat nu.

@@ -1749,3 +1749,13 @@ onbekend); plan mijn dag.
   per mail via `parsedTask`, gedeeld met `loadContent`); in beeld komt alles pas als het paneel open is.
 - Kolommen hebben vaste sleutels (`inbox`, `todo`, `doing`, `waiting`); de namen zijn aanpasbaar.
 - `GmailSession.api(_:query:method:body:account:)` regelt het token per mailbox en één nieuwe poging bij 401.
+
+154. **Mac: zoeken in de balk en een zoekmodus over het hele venster** (13 dec). Ontwerp: canvas "Glas en diepte: knoppen", bord Zoeken.
+    - `FuzzyMatch` (WerkbankCore, met tests): zonder hoofdletters en accenten; begin van de tekst, dan woordbegin, dan ergens, dan letters op volgorde. Alle woorden moeten passen.
+    - `macOS/Search/SearchStore.swift`: zoekt in taken, subtaken, tijdregels, afspraken (vier maanden terug, een half jaar vooruit), contacten (Contacten van macOS) en mail (Gmail via `searchPreview`, in alle mailboxen). Testmodus: verzonnen contacten en mail (`TestSearchData`).
+    - `SearchViews.swift`: veld midden in de balk; leeg met de muis erop komen druppels (Taken, Contacten, Mail, Tijd). Typen geeft een lijst met chips en rijen met een SF Symbol per soort. ↑↓ kiezen, ↩ openen, Tab naar mail alleen (Gmail-zoektaal), Backspace in een leeg veld laat Mail of de chip los, Esc sluit.
+    - ⌘↩ of Weergave › Zoeken (⌘K): de zoekmodus, matglas over het hele venster met secties in drie kolommen. Met Mail alleen gaat ⌘↩ naar de mailmodus met de zoekopdracht.
+    - Openen: een taak of subtaak opent het kaartvenster, een tijdregel scrolt in Tijd schrijven en licht op, een afspraak opent het afspraakvenster, een mail het mailpaneel, een contact de app Contacten.
+    - Testargumenten: `-searchText Esmee`, met `-searchMode YES` in de zoekmodus.
+    - Gezien in de testmodus (Glas, schermafbeeldingen van de lijst en de zoekmodus). Niet geprobeerd: toetsen, klikken en openen, echte Gmail en Contacten, andere thema's. Niet op een toestel gezien.
+155. **Mac: agendakop met vaste breedte** (13 dec). De titel ("Week 3" en de data) neemt de breedte van de breedste week in, zodat Vorige, Vandaag en Volgende niet meer verspringen bij doorklikken. In Glas is "Week 3" 70% groter (25,5 pt). Geldt voor de thema's met de gewone kop. Niet op een toestel gezien.

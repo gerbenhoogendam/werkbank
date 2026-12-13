@@ -31,6 +31,8 @@ struct TimeListView: View {
     /// "Al geschreven" is standaard ingeklapt; de keuze blijft bewaard.
     @AppStorage("timeList.writtenExpanded") private var showWritten = false
     @State private var showSupport = false
+    /// Uit het zoeken gekozen: even oplichten.
+    @State private var flashID: UUID?
     #if os(macOS)
     @State private var showDayClose = false
     #endif
@@ -71,14 +73,19 @@ struct TimeListView: View {
             if entries.isEmpty && writtenCount == 0 {
                 ThingsEmptyStateSymbol(symbol: "clock", text: "Nog geen tijdregels")
             } else {
+                ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 0) {
                         ForEach(running) { entry in
                             RunningTimerRow(entry: entry)
                                 .padding(.bottom, 6)
+                                .id(entry.id)
                         }
                         ForEach(Array(toWrite.enumerated()), id: \.element.id) { offset, entry in
                             TimeEntryRow(entry: entry, index: offset + 1)
+                                .id(entry.id)
+                                .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .fill(ThingsColor.accent.opacity(flashID == entry.id ? 0.16 : 0)))
                         }
                         if showWritten {
                             WrittenTimeEntries()
@@ -89,6 +96,23 @@ struct TimeListView: View {
                     .animation(ThingsMotion.reorder, value: toWrite.map(\.id))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
+                }
+                #if os(macOS)
+                // Een tijdregel gekozen in het zoeken: erheen scrollen (bij een geschreven regel eerst die lijst open).
+                .onChange(of: SearchStore.shared.entryToShow) { _, id in
+                    guard let id else { return }
+                    SearchStore.shared.entryToShow = nil
+                    let written = !toWrite.contains { $0.id == id } && !running.contains { $0.id == id }
+                    if written { showWritten = true }
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(written ? 300 : 50))
+                        withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo(id, anchor: .center) }
+                        withAnimation(.easeOut(duration: 0.2)) { flashID = id }
+                        try? await Task.sleep(for: .seconds(1.6))
+                        withAnimation(.easeOut(duration: 0.6)) { flashID = nil }
+                    }
+                }
+                #endif
                 }
             }
             if look != .standaard {
@@ -144,6 +168,7 @@ private struct WrittenTimeEntries: View {
             WrittenHeader(count: written.count)
             ForEach(Array(written.enumerated()), id: \.element.id) { offset, entry in
                 TimeEntryRow(entry: entry, index: offset + 1)
+                    .id(entry.id)
             }
         }
     }

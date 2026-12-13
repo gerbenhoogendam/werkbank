@@ -178,6 +178,12 @@ struct BoardView: View {
         // Ook na wijzigingen van buiten (iCloud): dubbele kolommen opruimen, zwevende kaarten onderbrengen.
         .onChange(of: columnRecords.count) { BoardService.ensureColumns(in: context) }
         .sheet(item: $editing) { TaskDetailView(card: $0) }
+        // Een taak of subtaak gekozen in het zoeken: het venster van die kaart (ook als hij al is afgerond).
+        .onChange(of: SearchStore.shared.cardToOpen) { _, id in
+            guard let id else { return }
+            SearchStore.shared.cardToOpen = nil
+            editing = try? context.fetch(FetchDescriptor<TodoCard>(predicate: #Predicate { $0.id == id })).first
+        }
         // Testmodus: `-openCardSheet YES` opent na het starten het venster van de eerste kaart (om te bekijken).
         .task {
             guard TestMode.isOn, UserDefaults.standard.bool(forKey: "openCardSheet") else { return }
