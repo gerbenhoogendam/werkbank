@@ -272,7 +272,7 @@ private struct ReelFace: View, Animatable {
 }
 
 /// Vangt scrollen (muiswiel en trackpad) boven de rol, zodat de editor eronder niet meescrolt. Klikken gaan erdoor.
-private struct ScrollCatcher: NSViewRepresentable {
+struct ScrollCatcher: NSViewRepresentable {
     let onScroll: (NSEvent) -> Void
 
     func makeNSView(context: Context) -> CatcherView {

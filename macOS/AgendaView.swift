@@ -1928,7 +1928,6 @@ private struct AgendaWheel: View {
     @State private var hover = false
     @State private var dragged: CGFloat = 0
     @State private var phase: CGFloat = 0
-    @State private var scrollMonitor: Any?
     @State private var scrolled: CGFloat = 0
     private static let stepWidth: CGFloat = 24
     private static let opacities: [Double] = [0.08, 0.2, 0.42, 0.75, 0.42, 0.2, 0.08]
@@ -1946,11 +1945,11 @@ private struct AgendaWheel: View {
         .clipped()
         .foregroundStyle(hover ? ThingsColor.running : ThingsColor.textTertiary)
         .contentShape(Rectangle())
+        .background(ScrollCatcher(onScroll: scrolledBy))
         .onHover { inside in
             hover = inside
-            inside ? startScrolling() : stopScrolling()
+            if !inside { scrolled = 0; withAnimation(.easeOut(duration: 0.2)) { phase = 0 } }
         }
-        .onDisappear { stopScrolling() }
         .gesture(DragGesture(minimumDistance: 2)
             .onChanged { value in
                 let delta = value.translation.width - dragged
@@ -1970,30 +1969,19 @@ private struct AgendaWheel: View {
         }
     }
 
-    /// Het scrollwiel (horizontaal en verticaal) draait het wieltje zolang de muis erop staat; de agenda eronder
-    /// scrolt dan niet mee.
-    private func startScrolling() {
-        guard scrollMonitor == nil else { return }
-        scrolled = 0
-        scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
-            let raw = -(event.scrollingDeltaX + event.scrollingDeltaY)
-            // Een muiswiel geeft regels (één tik is één stap), een trackpad punten.
-            let delta = event.hasPreciseScrollingDeltas ? raw : raw * Self.stepWidth
-            phase = (phase + delta / 3).truncatingRemainder(dividingBy: 5)
-            scrolled += delta
-            if abs(scrolled) >= Self.stepWidth {
-                let steps = Int(scrolled / Self.stepWidth)
-                scrolled -= CGFloat(steps) * Self.stepWidth
-                onStep(steps)
-            }
-            return nil
+    /// Het scrollwiel (horizontaal en verticaal) draait het wieltje; alleen boven het wieltje (`ScrollCatcher` kijkt
+    /// naar de plek van de muis), dus een gemist verlaten van de muis houdt het scrollen in de rest niet tegen.
+    private func scrolledBy(_ event: NSEvent) {
+        let raw = -(event.scrollingDeltaX + event.scrollingDeltaY)
+        // Een muiswiel geeft regels (één tik is één stap), een trackpad punten.
+        let delta = event.hasPreciseScrollingDeltas ? raw : raw * Self.stepWidth
+        phase = (phase + delta / 3).truncatingRemainder(dividingBy: 5)
+        scrolled += delta
+        if abs(scrolled) >= Self.stepWidth {
+            let steps = Int(scrolled / Self.stepWidth)
+            scrolled -= CGFloat(steps) * Self.stepWidth
+            onStep(steps)
         }
-    }
-
-    private func stopScrolling() {
-        if let scrollMonitor { NSEvent.removeMonitor(scrollMonitor) }
-        scrollMonitor = nil
-        withAnimation(.easeOut(duration: 0.2)) { phase = 0 }
     }
 }
 
