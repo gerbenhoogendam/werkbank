@@ -235,6 +235,7 @@ struct BoardView: View {
                             .frame(width: 22, height: 22)
                             .contentShape(Rectangle())
                     }
+                    .iconHover()
                     .buttonStyle(.plain)
                     .help("Icoon en kleur kiezen")
                     .accessibilityLabel("Icoon en kleur van \(column.title) kiezen")

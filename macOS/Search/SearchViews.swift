@@ -67,9 +67,22 @@ struct GlasSheen<S: InsettableShape>: View {
     let shape: S
     var raised = true
     var tint: Color? = nil
+    /// Een knop: onder de muis iets lichter en hoger (vlakken waar je niet op klikt reageren niet).
+    var interactive = false
     @Environment(\.colorScheme) private var scheme
+    @State private var hovered = false
 
     var body: some View {
+        sheen
+            .brightness(hovered ? (scheme == .dark ? 0.07 : (tint == nil ? 0.02 : 0.05)) : 0)
+            .shadow(color: .black.opacity(hovered ? (scheme == .dark ? 0.35 : 0.12) : 0), radius: 7, y: 3)
+            .onHover { inside in
+                guard interactive else { return }
+                withAnimation(.easeOut(duration: 0.15)) { hovered = inside }
+            }
+    }
+
+    @ViewBuilder private var sheen: some View {
         if let tint, ThemeStore.shared.look == .glas {
             shape.fill(tint)
                 .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.28), .clear], startPoint: .top, endPoint: .center)))
@@ -120,7 +133,7 @@ struct ToolbarSearchField: View {
         HStack(spacing: 8) {
             SearchFieldRow(text: $store.text, focused: $focused, size: 13)
                 .frame(width: focused || !store.text.isEmpty ? 440 : 300, height: 30)
-                .background(GlasSheen(shape: Capsule(), raised: false))
+                .background(GlasSheen(shape: Capsule(), raised: false, interactive: true))
                 .contentShape(Capsule())
                 .onTapGesture { focused = true }
             if drops && store.text.isEmpty && !focused {
@@ -130,10 +143,10 @@ struct ToolbarSearchField: View {
                         focused = true
                     } label: {
                         Image(systemName: kind.symbol)
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.werk(size: 12, weight: .semibold))
                             .foregroundStyle(ThingsColor.textSecondary)
                             .frame(width: 28, height: 28)
-                            .background(GlasSheen(shape: Circle(), raised: false))
+                            .background(GlasSheen(shape: Circle(), raised: false, interactive: true))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Zoeken in \(kind.plural)")

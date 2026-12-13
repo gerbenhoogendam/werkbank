@@ -384,6 +384,7 @@ struct AgendaView: View {
                     .contentShape(Rectangle())
             }
         }
+        .iconHover()
         .buttonStyle(.plain)
         .accessibilityLabel(store.enlarged ? "Verkleinen" : "Vergroten")
     }

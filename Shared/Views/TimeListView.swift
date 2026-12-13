@@ -327,6 +327,7 @@ private extension TimeListView {
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
             }
+            .iconHover()
             .buttonStyle(.plain)
             .keyboardShortcut("e", modifiers: [.command, .shift])
             .help("Dag afsluiten (⇧⌘E)")
@@ -358,6 +359,7 @@ private extension TimeListView {
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
             }
+            .iconHover()
             .buttonStyle(.plain)
             .help("Snelle support")
             .accessibilityLabel("Snelle support")
@@ -1107,6 +1109,7 @@ struct CopyButton: View {
                 .frame(width: 22, height: 22)
                 .contentShape(Rectangle())
         }
+        .iconHover()
         .buttonStyle(.plain)
         .disabled(text.isEmpty)
         .help(help)

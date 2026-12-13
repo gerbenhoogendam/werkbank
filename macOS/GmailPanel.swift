@@ -216,6 +216,7 @@ struct GmailPanel: View {
                     .frame(width: 22, height: 22)
                     .contentShape(Rectangle())
                 }
+                .iconHover()
                 .buttonStyle(.plain)
                 .foregroundStyle(ThingsColor.textSecondary)
                 .help("Inbox verversen")
@@ -226,6 +227,7 @@ struct GmailPanel: View {
                         .frame(width: 22, height: 22)
                         .contentShape(Rectangle())
                 }
+                .iconHover()
                 .buttonStyle(.plain)
                 .foregroundStyle(ThingsColor.textSecondary)
                 .keyboardShortcut("n", modifiers: [.command, .shift])

@@ -678,3 +678,37 @@ private struct TodayPreview: View {
     .padding()
     .background(ThingsColor.backgroundSidebar)
 }
+
+// MARK: - Hover op losse iconen
+
+/// Een losse icoonknop onder de muis: in Glas een zacht glazen rondje erachter, anders een licht vlakje.
+/// Op de iPhone doet dit niets.
+struct IconHover: ViewModifier {
+    @State private var hovered = false
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.isEnabled) private var enabled
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                if hovered && enabled {
+                    if ThemeStore.shared.look == .glas {
+                        Circle()
+                            .fill(Color.white.opacity(scheme == .dark ? 0.12 : 0.75))
+                            .overlay(Circle().stroke(Color.black.opacity(scheme == .dark ? 0.4 : 0.08), lineWidth: 0.5))
+                            .shadow(color: .black.opacity(scheme == .dark ? 0.3 : 0.08), radius: 4, y: 2)
+                            .transition(.opacity.combined(with: .scale(scale: 0.8)))
+                    } else {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(ThingsColor.textPrimary.opacity(0.07))
+                            .transition(.opacity)
+                    }
+                }
+            }
+            .onHover { inside in withAnimation(.easeOut(duration: 0.12)) { hovered = inside } }
+    }
+}
+
+extension View {
+    func iconHover() -> some View { modifier(IconHover()) }
+}

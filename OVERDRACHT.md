@@ -1806,3 +1806,4 @@ onbekend); plan mijn dag.
     - **Inplannen:** afspraken die overlappen staan in de mini-week naast elkaar (`EventLayout`); ze stonden over elkaar heen.
     - **Knopjes op een mail in de lijst** (Glas): matglas erachter, zodat de samenvatting er niet doorheen loopt.
     - Gezien in de losse testkopie; niet op een toestel gezien.
+165. **Mac: hover op knoppen en losse iconen** (13 dec). De glazen capsules (mailmodus, bladen, zoekveld) worden onder de muis iets lichter en krijgen een zachte schaduw (`GlasSheen(interactive:)`). Losse icoonknoppen krijgen `.iconHover()`: in Glas een glazen rondje, in andere thema's een licht vlakje. Het staat op verversen, nieuwe mail, klanten, sluiten, de koppen van Tijd schrijven, kopiëren, de agendapijlen en de kolomknop. Niet op een toestel gezien.

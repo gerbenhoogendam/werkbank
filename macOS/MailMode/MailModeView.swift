@@ -267,6 +267,7 @@ private struct MailModeToolbar: View {
                 .frame(width: 26, height: 26)
                 .contentShape(Rectangle())
             }
+            .iconHover()
             .buttonStyle(.plain)
             .foregroundStyle(ThingsColor.textSecondary)
             .help("Verversen")
@@ -281,6 +282,7 @@ private struct MailModeToolbar: View {
                         .background(Circle().fill(ThemeStore.shared.look == .puls ? Puls.blauw.solid : ThingsColor.accent))
                         .contentShape(Circle())
                 }
+                .iconHover()
                 .buttonStyle(.plain)
                 .help("Klanten tonen")
                 .accessibilityLabel("Klanten tonen")
@@ -900,6 +902,7 @@ private struct MailModeClients: View {
                             .background(Circle().fill(ThemeStore.shared.look == .puls ? Puls.glass : ThingsColor.backgroundSidebar))
                             .contentShape(Circle())
                     }
+                    .iconHover()
                     .buttonStyle(.plain)
                     .help("Klanten verbergen")
                     .accessibilityLabel("Klanten verbergen")
@@ -1075,7 +1078,7 @@ struct MailActionButton: View {
                 .foregroundStyle(prominent ? ThingsColor.onAccent : ThingsColor.textPrimary)
                 .padding(.horizontal, 14)
                 .frame(height: 30)
-                .background(GlasSheen(shape: Capsule(), raised: prominent, tint: prominent ? ThingsColor.accent : nil))
+                .background(GlasSheen(shape: Capsule(), raised: prominent, tint: prominent ? ThingsColor.accent : nil, interactive: true))
                 .contentShape(Capsule())
             }
             .buttonStyle(GlasPressStyle())
@@ -1123,7 +1126,7 @@ struct MailModeButtonStyle: ButtonStyle {
                 .foregroundStyle(prominent ? ThingsColor.onAccent : ThingsColor.textPrimary)
                 .padding(.horizontal, 13)
                 .frame(height: 30)
-                .background(GlasSheen(shape: Capsule(), raised: prominent, tint: prominent ? ThingsColor.accent : nil))
+                .background(GlasSheen(shape: Capsule(), raised: prominent, tint: prominent ? ThingsColor.accent : nil, interactive: true))
                 .scaleEffect(configuration.isPressed ? 0.96 : 1)
                 .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
                 .contentShape(Capsule())
@@ -1200,7 +1203,7 @@ struct MailFilterChipStyle: ButtonStyle {
                 .foregroundStyle(isOn ? ThingsColor.onAccent : ThingsColor.textPrimary)
                 .padding(.horizontal, 11)
                 .frame(height: 26)
-                .background(GlasSheen(shape: Capsule(), raised: false, tint: isOn ? ThingsColor.accent : nil))
+                .background(GlasSheen(shape: Capsule(), raised: false, tint: isOn ? ThingsColor.accent : nil, interactive: true))
                 .opacity(configuration.isPressed ? 0.75 : 1)
         } else {
             themed(configuration)

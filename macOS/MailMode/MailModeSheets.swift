@@ -151,7 +151,7 @@ struct SheetButtonStyle: ButtonStyle {
             .frame(height: 34)
             .background {
                 if kind != .plain || isOn {
-                    GlasSheen(shape: Capsule(), raised: tinted, tint: tinted ? ThingsColor.accent : nil)
+                    GlasSheen(shape: Capsule(), raised: tinted, tint: tinted ? ThingsColor.accent : nil, interactive: true)
                 }
             }
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
