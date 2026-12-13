@@ -96,8 +96,8 @@ struct MainView: View {
                             .swapSlide(.bank, index: 2, of: 3)
                     }
                 }
-                // Met een afspraak open groeit de agenda over het board en Tijd schrijven heen: linksonder blijft staan,
-                // rechtsboven schiet snel naar de hoek van het venster en veert een klein beetje na.
+                // Vergroot (de knop in de agendakop) groeit de agenda over het board en Tijd schrijven heen: linksonder
+                // blijft staan, rechtsboven schiet snel naar de hoek van het venster en veert een klein beetje na.
                 .overlay(alignment: .bottomLeading) {
                     let expanded = EventDetailStore.shared.isExpanded
                     AgendaView()

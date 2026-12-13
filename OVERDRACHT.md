@@ -1295,6 +1295,15 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      als de mails erboven intussen hoger zijn geworden. In de knoppen bovenaan staat Contact (de afzender in Contacten,
      vanuit zijn nieuwste mail in het gesprek); Verplaats naar is daar weg (in het Mail-paneel kan het nog). Gebouwd,
      niet gezien: de testmodus op de Mac heeft geen Gmail. Niet op het toestel van de eigenaar gezien.
+146. **Mac: een afspraak opent in de gewone agenda** (13 dec, naar het canvas "Afspraak openen in de agenda"). De
+     agenda springt niet meer naar de grote weergave als je een afspraak opent; alleen de knop Vergroten doet dat nog
+     (`EventDetailStore.isExpanded`). Het venster beslaat drie dagkolommen naast de aangeklikte dag
+     (`AgendaView.detailStart`; midden in een week van vijf eroverheen) en de hoogte van het rooster. De koppen van de
+     bedekte dagen worden grijs, de dag van de afspraak krijgt een streep onder de kop en de afspraak een inktrand.
+     Vanaf 600 pt breed staan de velden in twee kolommen (kaart, agenda, notities rechts), ook in de lezer; in Etiket
+     een vierkant sluitknopje, koppen in smalle kapitalen en een inktrand om het venster. Bekend: een klik op een
+     andere afspraak opent die ook als er niet-bewaarde wijzigingen zijn (was al zo). Gebouwd, niet gezien (niet in de
+     testmodus en niet op het toestel van de eigenaar).
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

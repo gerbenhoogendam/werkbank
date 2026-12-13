@@ -53,6 +53,8 @@ struct EventDetailView: View {
     @State private var scrollTarget: String?
     /// Het zwevende venster waar je de afspraak met de greep naartoe sleept.
     @State private var floatingPanel: NSPanel?
+    /// Breed genoeg (drie dagkolommen of een zwevend venster) voor de velden in twee kolommen, zonder scrollen.
+    @State private var wide = false
 
     private enum SpanAction: Hashable, Identifiable {
         case save, delete
@@ -76,15 +78,23 @@ struct EventDetailView: View {
         .background(OutsideClickCatcher {
             if !floating, !isEditing || draft == original { onClose() }
         })
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 600 } action: { wide = $0 }
         .overlay(alignment: .topTrailing) {
             Button(action: onClose) {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.werk(size: 17))
-                    .foregroundStyle(ThingsColor.textTertiary)
-                    .padding(10)
+                if ThemeStore.shared.look == .etiket {
+                    EtiketKey(symbol: "xmark", size: 24)
+                        .padding(.top, floating ? 10 : 14)
+                        .padding(.trailing, 14)
+                } else {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.werk(size: 17))
+                        .foregroundStyle(ThingsColor.textTertiary)
+                        .padding(10)
+                }
             }
             .buttonStyle(.plain)
             .help("Sluiten")
+            .accessibilityLabel("Sluiten")
         }
         .task {
             if let carry {
@@ -257,7 +267,7 @@ struct EventDetailView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(event.title)
-                            .font(.werk(size: 20, weight: .semibold))
+                            .font(ThemeStore.shared.look == .etiket ? .werkPoster(size: 32) : .werk(size: 20, weight: .semibold))
                             .foregroundStyle(ThingsColor.textPrimary)
                             .textSelection(.enabled)
                         HStack(spacing: 6) {
@@ -271,25 +281,16 @@ struct EventDetailView: View {
                     }
                     .padding(.trailing, 28)
 
-                    row("clock", whenText)
-                    if let location = event.location {
-                        row("mappin.and.ellipse", location)
-                        EventLocationView(location: location, arrival: event.start)
-                    }
-                    if let url = event.url {
-                        row("link", url.absoluteString) { NSWorkspace.shared.open(url) }
-                    }
-                    if let organizer = event.organizer { row("person.crop.circle", "Organisator: \(organizer)") }
-                    if !event.attendees.isEmpty {
-                        row("person.2", event.attendees.joined(separator: ", "))
-                    }
-                    if let notes = event.notes {
-                        Rectangle().fill(ThingsColor.separator).frame(height: 1)
-                        Text(notes)
-                            .thingsFont(.notes)
-                            .foregroundStyle(ThingsColor.textPrimary)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                    if wide, let location = event.location {
+                        // Breed: de gegevens links, de kaart rechts.
+                        HStack(alignment: .top, spacing: 24) {
+                            VStack(alignment: .leading, spacing: 16) { readerRows }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            EventLocationView(location: location, arrival: event.start)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    } else {
+                        readerRows
                     }
                 }
                 .padding(20)
@@ -297,27 +298,7 @@ struct EventDetailView: View {
                 .contentShape(Rectangle())
                 .simultaneousGesture(TapGesture(count: 2).onEnded { startEditing() })
             }
-            Rectangle().fill(ThingsColor.separator).frame(height: 1)
-            HStack {
-                Button(action: addToTimesheet) {
-                    Label("Toevoegen aan Tijd schrijven", systemImage: "clock.badge.checkmark")
-                }
-                Spacer()
-                if canDelete {
-                    Button(role: .destructive, action: requestDelete) {
-                        Label("Verwijderen", systemImage: "trash")
-                    }
-                    .help("Verwijderen (⌫)")
-                }
-                if let original, original.canModify {
-                    Button(action: startEditing) {
-                        Label("Bewerken", systemImage: "pencil")
-                    }
-                }
-            }
-            // Zelfde inspringing als de inhoud erboven, zodat de knoppen in de lijn van de tekst staan.
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
+            readerFooter
         }
         .confirmationDialog("Afspraak met deelnemers verwijderen?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Verwijderen", role: .destructive) { commit(.delete, future: false) }
@@ -325,6 +306,53 @@ struct EventDetailView: View {
         } message: {
             Text("\(event.title) · \(event.attendees.count) deelnemers")
         }
+    }
+
+    @ViewBuilder private var readerRows: some View {
+        row("clock", whenText)
+        if let location = event.location {
+            row("mappin.and.ellipse", location)
+            if !wide { EventLocationView(location: location, arrival: event.start) }
+        }
+        if let url = event.url {
+            row("link", url.absoluteString) { NSWorkspace.shared.open(url) }
+        }
+        if let organizer = event.organizer { row("person.crop.circle", "Organisator: \(organizer)") }
+        if !event.attendees.isEmpty {
+            row("person.2", event.attendees.joined(separator: ", "))
+        }
+        if let notes = event.notes {
+            Rectangle().fill(ThingsColor.separator).frame(height: 1)
+            Text(notes)
+                .thingsFont(.notes)
+                .foregroundStyle(ThingsColor.textPrimary)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder private var readerFooter: some View {
+        Rectangle().fill(ThingsColor.separator).frame(height: 1)
+        HStack {
+            Button(action: addToTimesheet) {
+                Label("Toevoegen aan Tijd schrijven", systemImage: "clock.badge.checkmark")
+            }
+            Spacer()
+            if canDelete {
+                Button(role: .destructive, action: requestDelete) {
+                    Label("Verwijderen", systemImage: "trash")
+                }
+                .help("Verwijderen (⌫)")
+            }
+            if let original, original.canModify {
+                Button(action: startEditing) {
+                    Label("Bewerken", systemImage: "pencil")
+                }
+            }
+        }
+        // Zelfde inspringing als de inhoud erboven, zodat de knoppen in de lijn van de tekst staan.
+        .padding(.horizontal, 20)
+        .padding(.vertical, 12)
     }
 
     // MARK: Bewerken
@@ -346,7 +374,7 @@ struct EventDetailView: View {
                         Image(systemName: "calendar")
                             .font(.werk(size: 17, weight: .semibold))
                         Text(existing == nil ? "Nieuwe afspraak" : "Afspraak")
-                            .font(.werk(size: 22, weight: .bold))
+                            .font(ThemeStore.shared.look == .etiket ? .werkPoster(size: 30) : .werk(size: 22, weight: .bold))
                         if let name = service.writableCalendars.first(where: { $0.id == value.calendarID })?.title {
                             Text(name)
                                 .font(.werk(size: 13))
@@ -356,54 +384,16 @@ struct EventDetailView: View {
                     .foregroundStyle(ThingsColor.textPrimary)
                     .padding(.trailing, 28)
 
-                    titleField(edit).id("titel")
-                    SheetField(label: "Locatie") {
-                        TextField("", text: edit.location)
-                            .sheetInput()
-                            .focused($editorField, equals: .location)
-                    }
-                    .id("locatie")
-                    if !mapLocation.isEmpty {
-                        EventLocationView(location: mapLocation, arrival: value.start, sideBySide: true)
-                    }
-                    dateFields(edit).id("tijd")
-                    KeyChip(title: "Hele dag", isOn: value.isAllDay, checkbox: true,
-                            onFocus: { if $0 { scrollTarget = "heledag" } }) {
-                        edit.wrappedValue.isAllDay.toggle()
-                    }
-                    .id("heledag")
-                    HStack(alignment: .top, spacing: 24) {
-                        chipRow("Herhalen", Self.options([.none, .daily, .weekly, .monthly], current: value.repeatOption),
-                                selection: edit.repeatOption, title: Self.repeatTitle)
-                        chipRow("Herinnering", Self.options([.none, .min15, .hour1, .day1], current: value.alert),
-                                selection: edit.alert, title: Self.alertTitle)
-                    }
-                    HStack(alignment: .top, spacing: 24) {
-                        chipRow("Agenda", service.writableCalendars.map(\.id), selection: edit.calendarID) { id in
-                            service.writableCalendars.first { $0.id == id }?.title ?? id
+                    if wide {
+                        HStack(alignment: .top, spacing: 24) {
+                            VStack(alignment: .leading, spacing: 14) { mainFields(edit) }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            VStack(alignment: .leading, spacing: 14) { sideFields(edit) }
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        chipRow("Toon als", Self.options([.busy, .free], current: value.availability),
-                                selection: edit.availability) { $0 == .free ? "Vrij" : $0.title }
-                    }
-                    SheetField(label: "Notities") {
-                        TextEditor(text: edit.notes)
-                            .focused($editorField, equals: .notes)
-                            .font(.werk(size: 13))
-                            .scrollContentBackground(.hidden)
-                            .padding(6)
-                            .frame(minHeight: 90)
-                            .background(RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous)
-                                .fill(ThingsColor.cardBackground))
-                            .overlay(RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous)
-                                .strokeBorder(ThingsColor.separator))
-                    }
-                    .id("notities")
-                    if !event.attendees.isEmpty {
-                        SheetField(label: "Deelnemers") {
-                            Text(event.attendees.joined(separator: ", "))
-                                .font(.werk(size: 13))
-                                .foregroundStyle(ThingsColor.textSecondary)
-                        }
+                    } else {
+                        mainFields(edit)
+                        sideFields(edit)
                     }
                 }
                 .padding(.horizontal, 24)
@@ -461,6 +451,83 @@ struct EventDetailView: View {
             // Zelfde inspringing als de inhoud erboven, zodat de knoppen in de lijn van de tekst staan.
             .padding(.horizontal, 24)
             .padding(.vertical, 12)
+        }
+    }
+
+    /// Titel, locatie, tijd en herhalen: links in het brede venster.
+    @ViewBuilder private func mainFields(_ edit: Binding<EventEdit>) -> some View {
+        let value = edit.wrappedValue
+        titleField(edit).id("titel")
+        SheetField(label: "Locatie") {
+            TextField("", text: edit.location)
+                .sheetInput()
+                .focused($editorField, equals: .location)
+        }
+        .id("locatie")
+        if !wide, !mapLocation.isEmpty {
+            EventLocationView(location: mapLocation, arrival: value.start, sideBySide: true)
+        }
+        dateFields(edit).id("tijd")
+        KeyChip(title: "Hele dag", isOn: value.isAllDay, checkbox: true,
+                onFocus: { if $0 { scrollTarget = "heledag" } }) {
+            edit.wrappedValue.isAllDay.toggle()
+        }
+        .id("heledag")
+        if wide {
+            chipRow("Herhalen", Self.options([.none, .daily, .weekly, .monthly], current: value.repeatOption),
+                    selection: edit.repeatOption, title: Self.repeatTitle)
+            chipRow("Herinnering", Self.options([.none, .min15, .hour1, .day1], current: value.alert),
+                    selection: edit.alert, title: Self.alertTitle)
+        } else {
+            HStack(alignment: .top, spacing: 24) {
+                chipRow("Herhalen", Self.options([.none, .daily, .weekly, .monthly], current: value.repeatOption),
+                        selection: edit.repeatOption, title: Self.repeatTitle)
+                chipRow("Herinnering", Self.options([.none, .min15, .hour1, .day1], current: value.alert),
+                        selection: edit.alert, title: Self.alertTitle)
+            }
+        }
+    }
+
+    /// Kaart, agenda, notities en deelnemers: rechts in het brede venster.
+    @ViewBuilder private func sideFields(_ edit: Binding<EventEdit>) -> some View {
+        let value = edit.wrappedValue
+        if wide, !mapLocation.isEmpty {
+            EventLocationView(location: mapLocation, arrival: value.start)
+        }
+        if wide {
+            chipRow("Agenda", service.writableCalendars.map(\.id), selection: edit.calendarID) { id in
+                service.writableCalendars.first { $0.id == id }?.title ?? id
+            }
+            chipRow("Toon als", Self.options([.busy, .free], current: value.availability),
+                    selection: edit.availability) { $0 == .free ? "Vrij" : $0.title }
+        } else {
+            HStack(alignment: .top, spacing: 24) {
+                chipRow("Agenda", service.writableCalendars.map(\.id), selection: edit.calendarID) { id in
+                    service.writableCalendars.first { $0.id == id }?.title ?? id
+                }
+                chipRow("Toon als", Self.options([.busy, .free], current: value.availability),
+                        selection: edit.availability) { $0 == .free ? "Vrij" : $0.title }
+            }
+        }
+        SheetField(label: "Notities") {
+            TextEditor(text: edit.notes)
+                .focused($editorField, equals: .notes)
+                .font(.werk(size: 13))
+                .scrollContentBackground(.hidden)
+                .padding(6)
+                .frame(minHeight: 90)
+                .background(RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous)
+                    .fill(ThingsColor.cardBackground))
+                .overlay(RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous)
+                    .strokeBorder(ThingsColor.separator))
+        }
+        .id("notities")
+        if !event.attendees.isEmpty {
+            SheetField(label: "Deelnemers") {
+                Text(event.attendees.joined(separator: ", "))
+                    .font(.werk(size: 13))
+                    .foregroundStyle(ThingsColor.textSecondary)
+            }
         }
     }
 

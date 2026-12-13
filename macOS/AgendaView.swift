@@ -289,7 +289,7 @@ struct AgendaView: View {
                 .frame(width: width, height: max(200, size.height - 8))
                 .background(ThingsColor.backgroundContent)
                 .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(ThingsColor.separator))
+                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Self.detailEdge))
                 .modifier(EditorDropShadow())
                 .offset(x: x, y: 4)
             // Naar een andere dag in de editor: die dag klapt open in de kolom van de aangeklikte dag, naast de editor
@@ -332,14 +332,26 @@ struct AgendaView: View {
         .accessibilityLabel(store.enlarged ? "Verkleinen" : "Vergroten")
     }
 
-    /// Het afspraakvenster beslaat drie dagkolommen naast de aangeklikte dag (liefst links ervan, anders rechts),
-    /// zodat die dag zichtbaar blijft; met minder dan drie dagen in beeld zo breed als past (hoogstens 680).
+    /// De rand van het afspraakvenster: in Etiket een inktlijn (in Etiket donker gedempt), anders de haarlijn.
+    static var detailEdge: Color {
+        guard ThemeStore.shared.look == .etiket else { return ThingsColor.separator }
+        return Etiket.isDonker ? ThingsColor.textTertiary : ThingsColor.textPrimary
+    }
+
+    /// De eerste van de drie dagkolommen onder het afspraakvenster: naast de aangeklikte dag (liefst links ervan,
+    /// anders rechts), zodat die dag zichtbaar blijft; past dat niet (midden in een week van vijf), dan eroverheen.
+    static func detailStart(index: Int, dayCount: Int) -> Int {
+        index >= 3 ? index - 3 : (index + 3 < dayCount ? index + 1 : max(0, min(index - 1, dayCount - 3)))
+    }
+
+    /// Het afspraakvenster beslaat drie dagkolommen (`detailStart`); met minder dan drie dagen in beeld zo breed als
+    /// past (hoogstens 680).
     static func detailFrame(index: Int, dayCount: Int, columnWidth: CGFloat, width: CGFloat) -> (x: CGFloat, width: CGFloat) {
         guard dayCount >= 3 else {
             let w = min(680, max(360, width - gutterWidth - 8))
             return (max(4, min(gutterWidth, width - w - 4)), min(w, width - 8))
         }
-        let start = index >= 3 ? index - 3 : (index + 3 < dayCount ? index + 1 : max(0, min(index - 1, dayCount - 3)))
+        let start = detailStart(index: index, dayCount: dayCount)
         let w = min(max(columnWidth * 3, 440), width - 8)
         return (max(4, min(gutterWidth + columnWidth * CGFloat(start), width - w - 4)), w)
     }
@@ -667,29 +679,49 @@ struct AgendaView: View {
             } else {
                 Color.clear.frame(width: gutterWidth, height: 1)
             }
-            ForEach(days, id: \.self) { day in
-                let isToday = calendar.isDateInToday(day)
-                if ThemeStore.shared.look == .standaard {
-                    HStack(spacing: 6) {
-                        Text(DutchDate.weekdayShort(day))
-                            .thingsFont(.upcomingWeekday)
-                            .foregroundStyle(isToday ? ThingsColor.accent : ThingsColor.textSecondary)
-                        Text("\(calendar.component(.day, from: day))")
-                            .font(.werk(size: 13, weight: .bold))
-                            .foregroundStyle(isToday ? Color.white : ThingsColor.textPrimary)
-                            .frame(minWidth: 22, minHeight: 22)
-                            .background(Circle().fill(isToday ? ThingsColor.accent : .clear))
+            // Met een afspraak open: de dagen onder het venster grijs, een streep onder de dag van de afspraak.
+            let opened = EventDetailStore.shared.presented.flatMap { presented in
+                days.firstIndex { calendar.isDate($0, inSameDayAs: presented.day) }
+            }
+            let covered = opened.map { index -> Range<Int> in
+                guard days.count >= 3 else { return 0..<0 }
+                let start = Self.detailStart(index: index, dayCount: days.count)
+                return start..<(start + 3)
+            } ?? 0..<0
+            ForEach(Array(days.enumerated()), id: \.element) { index, day in
+                dayHeader(day)
+                    .opacity(covered.contains(index) && index != opened ? 0.35 : 1)
+                    .overlay(alignment: .bottom) {
+                        if index == opened {
+                            Rectangle().fill(ThingsColor.accent).frame(height: 3).padding(.horizontal, 6)
+                                .accessibilityHidden(true)
+                        }
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.bottom, 6)
-                } else {
-                    AgendaDayHeader(weekday: DutchDate.weekdayShort(day), number: "\(calendar.component(.day, from: day))",
-                                    isToday: isToday)
-                        .frame(maxWidth: .infinity)
-                        .padding(.bottom, 6)
-                }
             }
             Color.clear.frame(width: 4, height: 1)
+        }
+    }
+
+    @ViewBuilder private func dayHeader(_ day: Date) -> some View {
+        let isToday = calendar.isDateInToday(day)
+        if ThemeStore.shared.look == .standaard {
+            HStack(spacing: 6) {
+                Text(DutchDate.weekdayShort(day))
+                    .thingsFont(.upcomingWeekday)
+                    .foregroundStyle(isToday ? ThingsColor.accent : ThingsColor.textSecondary)
+                Text("\(calendar.component(.day, from: day))")
+                    .font(.werk(size: 13, weight: .bold))
+                    .foregroundStyle(isToday ? Color.white : ThingsColor.textPrimary)
+                    .frame(minWidth: 22, minHeight: 22)
+                    .background(Circle().fill(isToday ? ThingsColor.accent : .clear))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 6)
+        } else {
+            AgendaDayHeader(weekday: DutchDate.weekdayShort(day), number: "\(calendar.component(.day, from: day))",
+                            isToday: isToday)
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 6)
         }
     }
 
@@ -977,6 +1009,7 @@ struct DayColumn: View {
                         let height = max(18, bottom - top - 1)
                         EventBlock(event: event)
                             .frame(width: max(0, laneWidth * CGFloat(slot.span) - 3), height: height)
+                            .overlay { if isOpened(event) { openedRing } }
                             .overlay { if draggable { resizeEdges(event, height: height) } }
                             .opacity(eventDrag?.isLifted(event) == true ? 0.3 : 1)
                             .offset(x: laneWidth * CGFloat(slot.lane) + 1.5, y: top)
@@ -1092,6 +1125,20 @@ struct DayColumn: View {
     }
 
     /// Grepen op de boven- en onderrand, alleen waar het echte begin of einde in deze kolom valt.
+    /// De afspraak die nu in het detailvenster open staat (die krijgt een inktrand).
+    private func isOpened(_ event: AgendaEvent) -> Bool {
+        guard case .existing(let shown) = EventDetailStore.shared.presented?.target else { return false }
+        return shown.id == event.id && calendar.isDate(EventDetailStore.shared.presented?.day ?? .distantPast, inSameDayAs: day)
+    }
+
+    private var openedRing: some View {
+        let radius: CGFloat = ThemeStore.shared.look == .etiket ? 0 : 6
+        return RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .strokeBorder(ThingsColor.textPrimary, lineWidth: 2)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
     @ViewBuilder private func resizeEdges(_ event: AgendaEvent, height: CGFloat) -> some View {
         let grip = min(6, height / 4)
         VStack(spacing: 0) {
