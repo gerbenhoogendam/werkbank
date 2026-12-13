@@ -14,8 +14,11 @@ struct KeyChip: View {
     @FocusState private var focused: Bool
 
     var body: some View {
-        label
+        let glas = ThemeStore.shared.look == .glas
+        Group { if glas { glassLabel } else { label } }
             .contentShape(Rectangle())
+            // In Glas vangt het glas zelf de klik (een gebaar van de knop gaat voor dit gebaar); de tekst naast het
+            // vinkje valt hierop terug.
             .onTapGesture(perform: action)
             .focusable()
             .focused($focused)
@@ -25,7 +28,7 @@ struct KeyChip: View {
             .onKeyPress(.space) { action(); return .handled }
             .overlay {
                 if focused {
-                    RoundedRectangle(cornerRadius: min(6, MailModeMetrics.radius) + 2, style: .continuous)
+                    RoundedRectangle(cornerRadius: glas && !checkbox ? 16 : min(6, MailModeMetrics.radius) + 2, style: .continuous)
                         .strokeBorder(ThingsColor.textPrimary, lineWidth: 2)
                         .padding(-3)
                 }
@@ -34,6 +37,29 @@ struct KeyChip: View {
             .accessibilityLabel(title)
             .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { action() }
+    }
+
+    /// Glas: knopjes als helder glas, gekozen als getint accent; het vinkje als GlassCheckbox.
+    @ViewBuilder private var glassLabel: some View {
+        if checkbox {
+            HStack(spacing: 8) {
+                GlassCheckbox(isOn: Binding(get: { isOn }, set: { if $0 != isOn { action() } }), box: 18)
+                Text(title)
+                    .font(.werk(size: 13))
+                    .foregroundStyle(ThingsColor.textPrimary)
+            }
+            .padding(.vertical, 2)
+        } else {
+            GlassHost(material: isOn ? .tinted(ThemeStore.shared.rgb(.accent)) : .clear(tint: 0.6), height: 26,
+                      action: action) { _ in
+                Text(title)
+                    .font(.werk(size: 12, weight: .semibold))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .padding(.horizontal, 12)
+                    .foregroundStyle(isOn ? ThingsColor.onAccent : ThingsColor.textPrimary)
+            }
+        }
     }
 
     @ViewBuilder private var label: some View {
@@ -75,117 +101,238 @@ struct KeyChip: View {
     }
 }
 
-/// Datum of tijd als tekstveld met pijltjes (AppKit), met een melding als het de focus krijgt of kwijtraakt.
-/// Tijd: de pijltjes zijn eerst de uren, Tab gaat naar de minuten; daar gaan pijltjes en stepper per kwartier
-/// (naar het volgende of vorige hele kwartier); getypte minuten blijven zoals getypt.
-struct StepDatePicker: NSViewRepresentable {
-    @Binding var date: Date
-    var elements: NSDatePicker.ElementFlags = .hourMinute
-    /// Bij openen meteen in dit veld staan.
+/// Een draaiende rol, zelf gebouwd naar het idee van "Date Reel" (Liquid Glass UI): de gekozen waarde staat in het
+/// midden op de lens, de waarden erboven en eronder draaien weg en vervagen. Scrollen (muis of trackpad) en klikken
+/// op een waarde kiest; met de focus gaan pijltjes een stap (omhoog is later). Teken hem in een `ReelBox`.
+struct Reel<Value: Hashable>: View {
+    let values: [Value]
+    @Binding var selection: Value
+    let label: (Value) -> String
     var focusOnAppear = false
     var onFocus: (Bool) -> Void = { _ in }
 
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    /// De stand van de rol in rijen (de index die in het midden staat, tijdens draaien met een fractie).
+    @State private var offset: Double
+    /// Na de laatste scrolltik (ook de nadraai van het trackpad) landt de rol op de dichtstbijzijnde waarde.
+    @State private var settle: Task<Void, Never>?
+    @FocusState private var focused: Bool
 
-    func makeNSView(context: Context) -> FocusPicker {
-        let picker = FocusPicker()
-        picker.datePickerStyle = .textFieldAndStepper
-        picker.datePickerElements = elements
-        picker.isBezeled = false
-        picker.isBordered = false
-        picker.drawsBackground = false
-        picker.font = .monospacedDigitSystemFont(ofSize: 13, weight: .regular)
-        picker.dateValue = date
-        picker.target = context.coordinator
-        picker.action = #selector(Coordinator.changed(_:))
-        picker.onFocus = { focused in DispatchQueue.main.async { context.coordinator.parent.onFocus(focused) } }
-        if focusOnAppear {
-            DispatchQueue.main.async { picker.window?.makeFirstResponder(picker) }
-        }
-        return picker
+    init(_ values: [Value], selection: Binding<Value>, focusOnAppear: Bool = false,
+         onFocus: @escaping (Bool) -> Void = { _ in }, label: @escaping (Value) -> String) {
+        self.values = values
+        _selection = selection
+        self.label = label
+        self.focusOnAppear = focusOnAppear
+        self.onFocus = onFocus
+        _offset = State(initialValue: Double(values.firstIndex(of: selection.wrappedValue) ?? 0))
     }
 
-    func updateNSView(_ picker: FocusPicker, context: Context) {
-        context.coordinator.parent = self
-        if picker.datePickerElements != elements { picker.datePickerElements = elements }
-        if picker.dateValue != date { picker.dateValue = date }
-    }
+    private var index: Int { values.firstIndex(of: selection) ?? 0 }
 
-    final class FocusPicker: NSDatePicker {
-        var onFocus: ((Bool) -> Void)?
-        /// Welk deel (dag, maand, jaar of uur, minuut) de cursor heeft. NSDatePicker zegt dat niet, en tabt in
-        /// SwiftUI niet uit het laatste deel weg; daarom houden we het zelf bij en geven de Tab dan door.
-        private var field = 0
-        private var fieldCount: Int { datePickerElements.contains(.yearMonthDay) ? 3 : 2 }
-
-        override func becomeFirstResponder() -> Bool {
-            let became = super.becomeFirstResponder()
-            if became {
-                let backwards = NSApp.currentEvent.map { $0.type == .keyDown && $0.modifierFlags.contains(.shift) } ?? false
-                field = backwards ? fieldCount - 1 : 0
-                onFocus?(true)
+    var body: some View {
+        ReelFace(offset: offset, count: values.count, label: { label(values[$0]) }, tap: { i in
+            focused = true
+            land(on: i)
+        })
+        .frame(maxWidth: .infinity)
+        .frame(height: ReelStyle.height)
+        .contentShape(Rectangle())
+        .background(ScrollCatcher(onScroll: scrolled))
+        .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        .onKeyPress(.upArrow) { step(1) }
+        .onKeyPress(.downArrow) { step(-1) }
+        .onChange(of: focused) { _, now in onFocus(now) }
+        .onChange(of: selection) { _, _ in
+            // Van buitenaf gezet (een ander begin schuift het einde mee): de rol draait mee.
+            if settle == nil, Int(offset.rounded()) != index {
+                withAnimation(.snappy(duration: 0.3)) { offset = Double(index) }
             }
-            return became
         }
-
-        override func keyDown(with event: NSEvent) {
-            guard event.keyCode == 48 else { return super.keyDown(with: event) }
-            let backwards = event.modifierFlags.contains(.shift)
-            let next = field + (backwards ? -1 : 1)
-            guard next < 0 || next >= fieldCount else {
-                field = next
-                return super.keyDown(with: event)
-            }
-            // Uit het laatste (of eerste) deel: SwiftUI kiest het volgende veld.
-            nextResponder?.keyDown(with: event)
+        // Er kwam een waarde bij (een minuut buiten de stappen van 5): de rol blijft op de keuze.
+        .onChange(of: values) { _, _ in if settle == nil { offset = Double(index) } }
+        .onAppear {
+            if focusOnAppear { DispatchQueue.main.async { focused = true } }
         }
-
-        override func mouseDown(with event: NSEvent) {
-            // shortcut: het deel schatten we uit de klikplek (dag/maand ~ een kwart, uur ~ de helft); goed genoeg.
-            let x = convert(event.locationInWindow, from: nil).x / max(bounds.width, 1)
-            field = fieldCount == 3 ? (x < 0.25 ? 0 : x < 0.45 ? 1 : 2) : (x < 0.45 ? 0 : 1)
-            super.mouseDown(with: event)
-        }
-
-        override func resignFirstResponder() -> Bool {
-            let resigned = super.resignFirstResponder()
-            if resigned { onFocus?(false) }
-            return resigned
+        .accessibilityElement(children: .ignore)
+        .accessibilityValue(label(selection))
+        .accessibilityAdjustableAction { direction in
+            _ = step(direction == .increment ? 1 : -1)
         }
     }
 
-    final class Coordinator: NSObject {
-        var parent: StepDatePicker
-        init(_ parent: StepDatePicker) { self.parent = parent }
+    private func clamp(_ i: Int) -> Int { min(max(i, 0), values.count - 1) }
 
-        @MainActor @objc func changed(_ picker: NSDatePicker) {
-            let old = parent.date
-            var new = picker.dateValue
-            if !parent.elements.contains(.yearMonthDay),
-               let step = Self.minuteStep(from: old, to: new, event: NSApp.currentEvent) {
-                new = Self.quarter(from: old, up: step > 0)
-                picker.dateValue = new
+    private func scrolled(_ event: NSEvent) {
+        guard !values.isEmpty else { return }
+        if !focused { focused = true }
+        if event.hasPreciseScrollingDeltas {
+            let next = offset - Double(event.scrollingDeltaY) / Double(ReelStyle.row)
+            offset = min(max(next, -0.4), Double(values.count - 1) + 0.4)
+        } else if event.scrollingDeltaY != 0 {
+            let next = clamp(Int(offset.rounded()) + (event.scrollingDeltaY < 0 ? 1 : -1))
+            withAnimation(.snappy(duration: 0.2)) { offset = Double(next) }
+        }
+        settle?.cancel()
+        settle = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(140))
+            guard !Task.isCancelled else { return }
+            land(on: Int(offset.rounded()))
+        }
+    }
+
+    private func land(on i: Int) {
+        guard !values.isEmpty else { return }
+        settle?.cancel()
+        settle = nil
+        let target = clamp(i)
+        withAnimation(.snappy(duration: 0.3)) { offset = Double(target) }
+        if values[target] != selection { selection = values[target] }
+    }
+
+    private func step(_ by: Int) -> KeyPress.Result {
+        guard !values.isEmpty else { return .ignored }
+        land(on: Int(offset.rounded()) + by)
+        return .handled
+    }
+}
+
+/// De trommel zelf; animeerbaar, zodat de rijen bij landen over de trommel draaien en niet recht schuiven.
+private struct ReelFace: View, Animatable {
+    var offset: Double
+    let count: Int
+    let label: (Int) -> String
+    let tap: (Int) -> Void
+
+    var animatableData: Double {
+        get { offset }
+        set { offset = newValue }
+    }
+
+    var body: some View {
+        let row = Double(ReelStyle.row)
+        // Elke rij 20° verder op de trommel; de straal zo dat de buren een rij verderop staan.
+        let radius = row / sin(.pi / 9)
+        let near = min(max(Int(offset.rounded()), 0), max(count - 1, 0))
+        ZStack {
+            ForEach(Array(max(0, near - 3)...max(0, min(count - 1, near + 3))), id: \.self) { i in
+                let angle = max(-85, min(85, (Double(i) - offset) * 20))
+                Text(label(i))
+                    .font(.werk(size: 13.5, weight: i == near ? .semibold : .regular))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize()
+                    .foregroundStyle(i == near ? ReelStyle.lensInk : ThingsColor.textPrimary)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: row)
+                    .contentShape(Rectangle())
+                    .onTapGesture { tap(i) }
+                    .rotation3DEffect(.degrees(-angle), axis: (x: 1, y: 0, z: 0), perspective: 0.4)
+                    .opacity(max(0, 1 - abs(angle) / 20 * 0.3))
+                    .offset(y: radius * sin(angle * .pi / 180))
             }
-            parent.date = new
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .opacity(count == 0 ? 0 : 1)
+    }
+}
+
+/// Vangt scrollen (muiswiel en trackpad) boven de rol, zodat de editor eronder niet meescrolt. Klikken gaan erdoor.
+private struct ScrollCatcher: NSViewRepresentable {
+    let onScroll: (NSEvent) -> Void
+
+    func makeNSView(context: Context) -> CatcherView {
+        let view = CatcherView()
+        view.onScroll = onScroll
+        return view
+    }
+
+    func updateNSView(_ view: CatcherView, context: Context) { view.onScroll = onScroll }
+
+    static func dismantleNSView(_ view: CatcherView, coordinator: ()) { view.stop() }
+
+    final class CatcherView: NSView {
+        var onScroll: ((NSEvent) -> Void)?
+        private var monitor: Any?
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            stop()
+            guard window != nil else { return }
+            monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { [weak self] event in
+                guard let self, let window = self.window, event.window === window,
+                      self.bounds.contains(self.convert(event.locationInWindow, from: nil)) else { return event }
+                MainActor.assumeIsolated { self.onScroll?(event) }
+                return nil
+            }
         }
 
-        /// +1 of -1 als alleen de minuten één stap verschoven zijn door een pijltje of de stepper (niet door typen).
-        static func minuteStep(from old: Date, to new: Date, event: NSEvent?) -> Int? {
-            if let event, event.type == .keyDown, event.keyCode != 125, event.keyCode != 126 { return nil }
-            let calendar = Calendar.current
-            let a = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: old)
-            let b = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: new)
-            guard a.year == b.year, a.month == b.month, a.day == b.day, a.hour == b.hour,
-                  let m0 = a.minute, let m1 = b.minute else { return nil }
-            return QuarterStep.direction(oldMinute: m0, newMinute: m1)
+        func stop() {
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = nil
         }
 
-        /// Het volgende of vorige hele kwartier (over het uur heen), op hele minuten.
-        static func quarter(from date: Date, up: Bool) -> Date {
-            let minute = Calendar.current.component(.minute, from: date)
-            let base = (date.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60
-            return Date(timeIntervalSinceReferenceDate: base + Double(QuarterStep.delta(fromMinute: minute, up: up) * 60))
+        deinit {
+            if let monitor { NSEvent.removeMonitor(monitor) }
         }
+    }
+}
+
+/// Het vak om een of meer rollen: de lens in het midden, boven en onder vervagend. Glas: een wit pilletje in de
+/// goot (zoals de keuze van GlassTabs); Etiket: een limoen balk met inkt; anders de selectiekleur.
+struct ReelBox<Content: View>: View {
+    var focused = false
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        let look = ThemeStore.shared.look
+        let shape = RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous)
+        HStack(spacing: 2) { content }
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity)
+            .background(alignment: .center) { lens.padding(.horizontal, 4) }
+            .mask(LinearGradient(stops: [.init(color: .black.opacity(0.15), location: 0), .init(color: .black, location: 0.32),
+                                         .init(color: .black, location: 0.68), .init(color: .black.opacity(0.15), location: 1)],
+                                 startPoint: .top, endPoint: .bottom))
+            .frame(height: ReelStyle.height)
+            .background(shape.fill(look == .glas ? GlassPalette(dark: ThemeStore.shared.isDark).well : ThingsColor.cardBackground))
+            .overlay(shape.strokeBorder(focused ? ThingsColor.textPrimary : ThingsColor.separator, lineWidth: focused ? 1.5 : 1))
+    }
+
+    @ViewBuilder private var lens: some View {
+        let height = ReelStyle.row + 4
+        switch ThemeStore.shared.look {
+        case .glas:
+            let dark = ThemeStore.shared.isDark
+            RoundedRectangle(cornerRadius: height / 2, style: .continuous)
+                .fill(dark ? Color.white.opacity(0.14) : Color.white)
+                .shadow(color: .black.opacity(dark ? 0.4 : 0.1), radius: 3, y: 1.5)
+                .overlay(RoundedRectangle(cornerRadius: height / 2, style: .continuous).strokeBorder(ThingsColor.separator))
+                .frame(height: height)
+        case .etiket:
+            Rectangle().fill(Etiket.lime).frame(height: height)
+        default:
+            RoundedRectangle(cornerRadius: min(6, MailModeMetrics.radius), style: .continuous)
+                .fill(ThingsColor.selection).frame(height: height)
+        }
+    }
+
+}
+
+enum ReelStyle {
+    static let row: CGFloat = 22
+    static let height: CGFloat = 104
+    /// Tekst op de lens: inkt op limoen in Etiket.
+    static var lensInk: Color { ThemeStore.shared.look == .etiket ? Etiket.ink : ThingsColor.textPrimary }
+
+    /// Wat er tussen of naast de rollen staat (de dubbele punt), op de hoogte van de lens.
+    static func text(_ text: String) -> some View {
+        Text(text)
+            .font(.werk(size: 13.5, weight: .semibold))
+            .foregroundStyle(lensInk)
     }
 }
 

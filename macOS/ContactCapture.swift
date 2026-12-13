@@ -211,6 +211,7 @@ private struct ContactProposalCard: View {
 
     private var isUpdate: Bool { proposal.existing != nil }
     private var etiket: Bool { ThemeStore.shared.look == .etiket }
+    private var glass: Bool { ThemeStore.shared.look == .glas }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: ThingsMetrics.cardRadius) }
 
     var body: some View {
@@ -252,20 +253,22 @@ private struct ContactProposalCard: View {
             }
             HStack {
                 Spacer()
-                Button(action: capture.save) {
-                    Text(isUpdate ? "Bijwerken" : "Toevoegen")
-                        .font(.werk(size: 12, weight: .semibold))
-                        .foregroundStyle(Etiket.ink)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
-                        .background(Etiket.lime, in: RoundedRectangle(cornerRadius: etiket ? 0 : 6))
-                        .overlay(RoundedRectangle(cornerRadius: etiket ? 0 : 6).strokeBorder(Etiket.ink, lineWidth: 1))
-                        .contentShape(Rectangle())
+                if glass {
+                    MailGlassButton(surface: ThemeStore.shared.rgb(.surface), tinted: true, height: 32, action: capture.save) {
+                        Text(isUpdate ? "Bijwerken" : "Toevoegen")
+                    }
+                    .disabled(!capture.canSave)
+                    // GlassHost is geen Button: ⌘↩ via een onzichtbare knop.
+                    .background {
+                        Button("", action: capture.save)
+                            .keyboardShortcut(.return, modifiers: .command)
+                            .disabled(!capture.canSave)
+                            .opacity(0)
+                            .allowsHitTesting(false)
+                    }
+                } else {
+                    saveButton
                 }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.return, modifiers: .command)
-                .disabled(!capture.canSave)
-                .opacity(capture.canSave ? 1 : 0.5)
             }
         }
         .padding(20)
@@ -277,11 +280,48 @@ private struct ContactProposalCard: View {
         .shadow(color: .black.opacity(0.22), radius: 26, y: 12)
     }
 
+    private var saveButton: some View {
+        Button(action: capture.save) {
+            Text(isUpdate ? "Bijwerken" : "Toevoegen")
+                .font(.werk(size: 12, weight: .semibold))
+                .foregroundStyle(Etiket.ink)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 7)
+                .background(Etiket.lime, in: RoundedRectangle(cornerRadius: etiket ? 0 : 6))
+                .overlay(RoundedRectangle(cornerRadius: etiket ? 0 : 6).strokeBorder(Etiket.ink, lineWidth: 1))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .keyboardShortcut(.return, modifiers: .command)
+        .disabled(!capture.canSave)
+        .opacity(capture.canSave ? 1 : 0.5)
+    }
+
     /// Een tekstveld. Bij bijwerken staat wat je toevoegt in limoen met inkt erop; bij een nieuw contact gewoon.
+    /// Glas: wat je toevoegt op wit, de rest op het vlak van het kaartje, met een rand van 8 % en ronde hoeken.
+    @ViewBuilder
     private func field(_ row: ContactRow) -> some View {
         let text = capture.draft[keyPath: row.path]
         let lime = isUpdate && !text.trimmingCharacters(in: .whitespaces).isEmpty
-        return TextField("", text: $capture.draft[dynamicMember: row.path])
+        if glass {
+            let box = RoundedRectangle(cornerRadius: 8, style: .continuous)
+            TextField("", text: $capture.draft[dynamicMember: row.path])
+                .textFieldStyle(.plain)
+                .font(.werk(size: 13, weight: lime ? .medium : .regular))
+                .foregroundStyle(ThingsColor.textPrimary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(lime || !isUpdate ? ThingsColor.cardBackground : ThingsColor.backgroundContent, in: box)
+                .overlay(box.strokeBorder(ThingsColor.separator, lineWidth: 1))
+                .disabled(capture.isSaving)
+                .accessibilityLabel(row.label)
+        } else {
+            limeField(row, lime: lime)
+        }
+    }
+
+    private func limeField(_ row: ContactRow, lime: Bool) -> some View {
+        TextField("", text: $capture.draft[dynamicMember: row.path])
             .textFieldStyle(.plain)
             .font(.werk(size: 13, weight: lime ? .medium : .regular))
             .foregroundStyle(lime ? Etiket.ink : ThingsColor.textPrimary)

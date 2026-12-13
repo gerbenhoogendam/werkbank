@@ -60,7 +60,6 @@ struct BoardView: View {
     @State private var columnRequest: ColumnRequest?
     // Een kolom verplaatsen door aan de kolomkop te slepen.
     @State private var movingColumn: String?
-    @State private var glasBoardSize: CGSize = .zero
     @State private var moveTranslation: CGFloat = 0
     @State private var moveTarget = 0
     /// Kolomframes bij het begin van het slepen: de kolommen schuiven pas na het loslaten.
@@ -81,7 +80,7 @@ struct BoardView: View {
         // De kaarten één keer over de kolommen verdelen (niet per kolom opnieuw filteren en sorteren).
         let columns = self.columns
         let grouped = BoardService.grouped(cards, into: columns)
-        return HStack(alignment: .top, spacing: look == .drukproef || look == .karmijn ? 0 : (look == .principes ? 16 : (look == .glas ? 20 : 10))) {
+        return HStack(alignment: .top, spacing: look == .drukproef || look == .karmijn ? 0 : (look == .principes ? 16 : (look == .glas ? 0 : 10))) {
             ForEach(Array(columns.enumerated()), id: \.element.id) { index, column in
                 columnView(column, cards: grouped[column.id] ?? [], index: index, columns: columns)
                     .offset(x: movingColumn == column.id ? moveTranslation : 0)
@@ -100,13 +99,9 @@ struct BoardView: View {
             }
         }
         // Puls: de kolommen zijn zelf tegels, direct op het zwart.
-        // Glas: de kolommen zijn zelf de panelen, op de achtergrond van het venster.
+        // Glas: alle kolommen samen zijn één paneel met één raster (zonder kolomvlakken).
         .padding(look == .drukproef || look == .karmijn ? 6 : (look == .puls || look == .glas ? 0 : 12))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        // Glas: het raster loopt over het hele bord; elke kolom tekent zijn stuk ervan.
-        .coordinateSpace(.named(GlasBoard.space))
-        .onGeometryChange(for: CGSize.self, of: { $0.size }) { glasBoardSize = $0 }
-        .environment(\.glasBoardSize, glasBoardSize)
         // Slepen van een mail afgebroken (Esc): geen kolom meer opgelicht.
         .onChange(of: MailDragState.shared.isDragging) { _, dragging in if !dragging { dropTargetColumn = nil } }
         // Tischsuper: één balk notenhoutfineer achter alle kolomkoppen, met een oranje rand eronder (de kast en de
@@ -121,7 +116,13 @@ struct BoardView: View {
                 KarmijnGlow()
             }
         }
-        .background(WindowGradient.inner(ThingsColor.boardBackground))
+        .background {
+            if look == .glas {
+                GlasBoardPanel()
+            } else {
+                WindowGradient.inner(ThingsColor.boardBackground)
+            }
+        }
         .background(
             GeometryReader { geo in
                 Color.clear.preference(key: BoardFrameKey.self, value: geo.frame(in: .main))
@@ -306,6 +307,7 @@ struct BoardView: View {
                         switch item {
                         case .card(let card):
                             cell(card, in: column)
+                                .modifier(GlasSinkEffect(active: look == .glas))
                         case .placeholder:
                             RoundedRectangle(cornerRadius: ThingsMetrics.cardRadius, style: .continuous)
                                 .strokeBorder(ThingsColor.accent.opacity(0.55),
@@ -536,7 +538,6 @@ private struct ColumnSurface: View {
     let targetColor: Color
     let isFirst: Bool
     @Environment(\.colorScheme) private var scheme
-    @Environment(\.glasBoardSize) private var glasBoardSize
 
     var body: some View {
         let fill = isTarget ? targetColor.opacity(0.10) : ThingsColor.columnBackground
@@ -544,18 +545,10 @@ private struct ColumnSurface: View {
         case .standaard:
             RoundedRectangle(cornerRadius: ThingsMetrics.cardRadius, style: .continuous).fill(fill)
         case .glas:
-            // Een paneel van de site: het vlak met het raster van 40 pt, dat vanuit het midden naar de randen vervaagt.
-            let shape = RoundedRectangle(cornerRadius: ThemeLook.glas.panelRadius, style: .continuous)
-            WindowGradient.paneBackground(fill)
-                .clipShape(shape)
-                .overlay {
-                    // Eén raster over het hele bord, niet per kolom.
-                    GeometryReader { g in
-                        GlassSpanGrid(whole: glasBoardSize, frame: g.frame(in: .named(GlasBoard.space)),
-                                      color: GlassPalette(dark: scheme == .dark).gridLine)
-                    }
-                }
-                .clipShape(shape)
+            // Geen eigen vlak: het bord is één paneel (`GlasBoardPanel`); alleen een kolom waar iets boven hangt licht op.
+            RoundedRectangle(cornerRadius: 18, style: .continuous)
+                .fill(isTarget ? targetColor.opacity(0.10) : Color.clear)
+                .padding(6)
         case .wandklok:
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(fill)
@@ -720,11 +713,44 @@ struct DragOverlay: View {
     }
 }
 
-/// Het bord als geheel, voor het doorlopende raster in Glas.
-enum GlasBoard {
-    static let space = "glasBoard"
+/// Glas: het hele bord als één paneel (mat glas boven een verloop of afbeelding) met één raster, en onderaan een zachte
+/// schaduw: de rand waar kaarten onder wegzakken.
+private struct GlasBoardPanel: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        GeometryReader { g in
+            WindowGradient.paneBackground(ThingsColor.columnBackground)
+                .overlay { GlassSpanGrid(size: g.size, color: GlassPalette(dark: scheme == .dark).gridLine) }
+                .overlay(alignment: .bottom) {
+                    LinearGradient(colors: [.clear, .black.opacity(scheme == .dark ? 0.3 : 0.07)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 28)
+                }
+        }
+        .allowsHitTesting(false)
+    }
 }
 
-extension EnvironmentValues {
-    @Entry var glasBoardSize: CGSize = .zero
+/// Glas: een kaart die de onderrand van het bord raakt, zakt erin weg: kleiner, vager en dieper naarmate hij verder
+/// onder de rand ligt.
+private struct GlasSinkEffect: ViewModifier {
+    let active: Bool
+
+    func body(content: Content) -> some View {
+        if active {
+            content.visualEffect { effect, proxy in
+                let frame = proxy.frame(in: .scrollView)
+                let visible = proxy.bounds(of: .scrollView)?.height ?? .infinity
+                // 0 zolang de kaart boven de rand blijft, 1 als hij er (bijna) helemaal onder zit.
+                let depth = min(1, max(0, (frame.maxY - visible + 8) / max(1, frame.height)))
+                return effect
+                    .scaleEffect(1 - 0.06 * depth, anchor: .top)
+                    .offset(y: 6 * depth)
+                    .brightness(-0.06 * depth)
+                    .opacity(1 - 0.35 * depth)
+            }
+        } else {
+            content
+        }
+    }
 }

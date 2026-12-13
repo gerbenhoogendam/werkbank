@@ -268,15 +268,32 @@ struct GlassGrid: View {
 
 /// Eén raster over een heel vlak (het bord), getekend door elk deel ervan (een kolom) voor zijn eigen stuk: de lijnen
 /// lopen door van kolom tot kolom en vervagen vanuit het midden van het hele vlak.
+/// Afstand, dikte en kleur komen uit Voorkeuren › Weergave (alleen Glas).
 struct GlassSpanGrid: View {
     /// Het hele vlak en waar dit deel erin ligt.
     var whole: CGSize
     var frame: CGRect
     var color: Color
+    @AppStorage(SettingsKey.glasGridCell) private var cellSetting = 40.0
+    @AppStorage(SettingsKey.glasGridWidth) private var lineWidth = 1.0
+    @AppStorage(SettingsKey.glasGridColor) private var colorHex = -1
+
+    /// Het hele vlak in één keer.
+    init(size: CGSize, color: Color) {
+        self.init(whole: size, frame: CGRect(origin: .zero, size: size), color: color)
+    }
+
+    init(whole: CGSize, frame: CGRect, color: Color) {
+        self.whole = whole
+        self.frame = frame
+        self.color = color
+    }
 
     var body: some View {
+        // Een eigen kleur krijgt dezelfde dekking als de standaardlijn (10 %), anders overstemt hij alles.
+        let color = colorHex < 0 ? color : Color(hex: UInt32(colorHex), opacity: 0.35)
         Canvas { ctx, _ in
-            let cell = 40.0
+            let cell = max(12, cellSetting)
             guard whole.width > 0, whole.height > 0 else { return }
             let cols = max(3, Int(whole.width / cell)), rows = max(3, Int(whole.height / cell))
             let ox = (whole.width - Double(cols) * cell) / 2
@@ -294,8 +311,8 @@ struct GlassSpanGrid: View {
                     guard fade > 0 else { continue }
                     let x = ox + Double(c) * cell - frame.minX, y = oy + Double(r) * cell - frame.minY
                     var lines = Path()
-                    lines.addRect(CGRect(x: x, y: y, width: cell, height: 1))
-                    lines.addRect(CGRect(x: x, y: y, width: 1, height: cell))
+                    lines.addRect(CGRect(x: x, y: y, width: cell, height: lineWidth))
+                    lines.addRect(CGRect(x: x, y: y, width: lineWidth, height: cell))
                     ctx.fill(lines, with: .color(color.opacity(fade)))
                 }
             }

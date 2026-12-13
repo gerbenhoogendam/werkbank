@@ -869,68 +869,71 @@ struct GmailRow: View {
     }
 
     private var hoverActions: some View {
-        HStack(spacing: 0) {
+        let glass = ThemeStore.shared.look == .glas
+        return HStack(spacing: glass ? 4 : 0) {
             if let onStar {
-                Button(action: onStar) {
+                hoverButton(onStar) {
                     Image(systemName: "star")
-                        .font(.werk(size: 12))
+                        .font(.werk(size: 14.5))
                         .foregroundStyle(ThingsColor.textSecondary)
-                        .frame(width: 26, height: 24)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .disabled(isBusy)
                 .help("Ster: bovenin de kolom")
                 .accessibilityLabel("Ster op mail van \(message.senderDisplay)")
             }
-            Button { addingNote = true } label: {
+            hoverButton({ addingNote = true }) {
                 Image(systemName: "note.text")
-                    .font(.werk(size: 12))
+                    .font(.werk(size: 14.5))
                     .foregroundStyle(ThingsColor.textSecondary)
-                    .frame(width: 26, height: 24)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .help("Aantekening toevoegen")
             .accessibilityLabel("Aantekening bij mail van \(message.senderDisplay)")
-            Button(action: analyze) {
+            hoverButton(analyze) {
                 ClaudeSpark()
-                    .frame(width: 14, height: 14)
-                    .frame(width: 26, height: 24)
-                    .contentShape(Rectangle())
+                    .frame(width: 17, height: 17)
             }
-            .buttonStyle(.plain)
             .disabled(isBusy)
             .help("Laat Claude deze mail analyseren")
             .accessibilityLabel("Analyseer mail van \(message.senderDisplay) met Claude")
-            Button { ContactCapture.run(MailRef(message: message)) } label: {
+            hoverButton({ ContactCapture.run(MailRef(message: message)) }) {
                 Image(systemName: "person.crop.circle.badge.plus")
-                    .font(.werk(size: 12))
+                    .font(.werk(size: 14.5))
                     .foregroundStyle(ThingsColor.textSecondary)
-                    .frame(width: 26, height: 24)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .disabled(isBusy)
             .help("Afzender in Contacten")
             .accessibilityLabel("Zet \(message.senderDisplay) in Contacten")
 
-            Button(action: onArchive) {
+            hoverButton(onArchive) {
                 Image(systemName: "archivebox")
-                    .font(.werk(size: 12))
+                    .font(.werk(size: 14.5))
                     .foregroundStyle(ThingsColor.textSecondary)
-                    .frame(width: 26, height: 24)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
             .disabled(isBusy)
             .help("Archiveren in Gmail")
             .accessibilityLabel("Archiveer mail van \(message.senderDisplay)")
         }
-        .padding(.horizontal, 2)
-        .background(Capsule().fill(ThingsColor.backgroundContent).shadow(color: ThingsColor.cardShadow, radius: 3, y: 1))
+        .padding(.horizontal, glass ? 0 : 2)
+        .background {
+            if !glass { Capsule().fill(ThingsColor.backgroundContent).shadow(color: ThingsColor.cardShadow, radius: 3, y: 1) }
+        }
         .padding(.trailing, 8)
         .padding(.bottom, 6)
+    }
+
+    /// Een knop in het rijtje bij hover: in Glas een rond glazen knopje, anders een icoon op het pilletje.
+    @ViewBuilder
+    private func hoverButton<L: View>(_ action: @escaping () -> Void, @ViewBuilder label: () -> L) -> some View {
+        if ThemeStore.shared.look == .glas {
+            MailGlassButton(surface: ThemeStore.shared.rgb(.mail), height: 29, width: 29, action: action, label: label)
+        } else {
+            Button(action: action) {
+                label()
+                    .frame(width: 31, height: 29)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     /// Opent het gesprek en zet er een analyse van deze mail in.

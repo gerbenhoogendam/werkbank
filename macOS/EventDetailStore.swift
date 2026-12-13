@@ -35,6 +35,16 @@ final class EventDetailStore {
     /// Vergroot: alleen met de knop. Een open afspraak staat in de gewone agenda, over drie dagkolommen.
     var isExpanded: Bool { enlarged }
 
+    private init() {
+        // Testmodus: `-eventEditorNew YES` opent bij het starten een nieuwe afspraak, vandaag 10:00–11:00, in de
+        // vergrote agenda (dan past de editor).
+        if TestMode.isOn, UserDefaults.standard.bool(forKey: "eventEditorNew") {
+            enlarged = true
+            let day = Calendar.current.startOfDay(for: Date())
+            present(.new(start: day.addingTimeInterval(10 * 3600), end: day.addingTimeInterval(11 * 3600)), day: day)
+        }
+    }
+
     func present(_ target: EventTarget, day: Date) {
         presented = Presented(day: day, target: target)
         preview = nil

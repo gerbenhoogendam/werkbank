@@ -244,8 +244,8 @@ struct MailWindowView: View {
                 .foregroundStyle(ThingsColor.textPrimary)
                 .textSelection(.enabled)
                 .padding(.trailing, 28)
-            HStack(spacing: 10) {
-                Button {
+            HStack(spacing: ThemeStore.shared.look == .glas ? 6 : 10) {
+                headerButton {
                     Task {
                         gmail.note(account: ref.account, forMessageID: ref.threadID)
                         await gmail.archiveMessage(ref.summary, appState: appState)
@@ -257,7 +257,7 @@ struct MailWindowView: View {
                 .disabled(isBusy)
                 .help("Gesprek archiveren (⇧⌘A)")
 
-                Button {
+                headerButton {
                     Task {
                         gmail.note(account: ref.account, forMessageID: ref.threadID)
                         if await gmail.trashBulk(threadIDs: [ref.threadID]).isEmpty {
@@ -272,7 +272,7 @@ struct MailWindowView: View {
                 }
                 .disabled(isBusy)
 
-                Button {
+                headerButton {
                     if let newest = model.mails.last, let block = model.analyze(messageID: newest.id) {
                         scrollTarget = "analyse-\(block.id)"
                     }
@@ -284,21 +284,22 @@ struct MailWindowView: View {
                 }
                 .disabled(model.mails.isEmpty)
 
-                Button {
+                headerButton {
                     withAnimation(.easeOut(duration: 0.15)) { showTaskRow.toggle() }
                 } label: {
                     Label("Taak maken", systemImage: "checkmark.circle")
                 }
 
-                Button { addingNote = true } label: {
+                headerButton { addingNote = true } label: {
                     Label("Aantekening", systemImage: "note.text")
                 }
 
                 MailTimerButton(threadID: ref.threadID, subject: ref.subject,
                                 senders: model.mails.filter { !$0.isSent }.map(\.from)
-                                    + [ref.fromAddress.map { MailAddress(name: ref.fromName, address: $0).displayString } ?? ""])
+                                    + [ref.fromAddress.map { MailAddress(name: ref.fromName, address: $0).displayString } ?? ""],
+                                glassSurface: .surface)
 
-                Button {
+                headerButton {
                     // De nieuwste mail van de afzender (niet een eigen antwoord): daar staat de handtekening in.
                     var sender = ref
                     if let mail = model.mails.last(where: { !$0.isSent }) { sender.messageID = mail.id }
@@ -317,7 +318,7 @@ struct MailWindowView: View {
                         openWindow(value: loose)
                         dismiss()
                     } label: {
-                        Image(systemName: "macwindow.badge.plus")
+                        Image(systemName: "arrow.up.forward.square")
                     }
                     .buttonStyle(.borderless)
                     .help("In een eigen venster (⌘O)")
@@ -328,6 +329,16 @@ struct MailWindowView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.bottom, 10)
+    }
+
+    /// Een knop in de kop: in Glas glas op het vlak van het paneel, anders een gewone knop.
+    @ViewBuilder
+    private func headerButton<L: View>(_ action: @escaping () -> Void, @ViewBuilder label: () -> L) -> some View {
+        if ThemeStore.shared.look == .glas {
+            MailGlassButton(surface: ThemeStore.shared.rgb(.surface), action: action, label: label)
+        } else {
+            Button(action: action, label: label)
+        }
     }
 
     /// Aantekeningen bij dit gesprek, voluit, en de regel voor een nieuwe.
@@ -685,19 +696,30 @@ private struct ThreadMailCard: View {
                 MailAttachmentsView(files: files, folderName: mail.id)
             }
 
-            HStack(spacing: 14) {
+            HStack(spacing: glass ? 6 : 14) {
                 Spacer()
                 action("Beantwoorden", "arrowshape.turn.up.left") { onReply(.reply) }
                 action("Allen", "arrowshape.turn.up.left.2") { onReply(.replyAll) }
                 action("Doorsturen", "arrowshape.turn.up.right") { onReply(.forward) }
-                Button(action: onAnalyze) {
-                    HStack(spacing: 4) {
-                        ClaudeSpark().frame(width: 12, height: 12)
-                        Text("Analyse").thingsFont(.metadata)
+                Group {
+                    if glass {
+                        MailGlassButton(surface: paperRGB, action: onAnalyze) {
+                            HStack(spacing: 5) {
+                                ClaudeSpark().frame(width: 12, height: 12)
+                                Text("Analyse")
+                            }
+                        }
+                    } else {
+                        Button(action: onAnalyze) {
+                            HStack(spacing: 4) {
+                                ClaudeSpark().frame(width: 12, height: 12)
+                                Text("Analyse").thingsFont(.metadata)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(ThingsColor.textSecondary)
                     }
                 }
-                .buttonStyle(.plain)
-                .foregroundStyle(ThingsColor.textSecondary)
                 .help("Laat Claude deze mail analyseren, met het hele gesprek als context")
                 Spacer()
             }
@@ -777,12 +799,24 @@ private struct ThreadMailCard: View {
         return (entries, hidden)
     }
 
+    @ViewBuilder
     private func action(_ title: String, _ symbol: String, perform: @escaping () -> Void) -> some View {
-        Button(action: perform) {
-            Label(title, systemImage: symbol).thingsFont(.metadata)
+        if glass {
+            MailGlassButton(surface: paperRGB, action: perform) { Label(title, systemImage: symbol) }
+        } else {
+            Button(action: perform) {
+                Label(title, systemImage: symbol).thingsFont(.metadata)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(ThingsColor.textSecondary)
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(ThingsColor.textSecondary)
+    }
+
+    private var glass: Bool { ThemeStore.shared.look == .glas }
+
+    /// De kleur van het papier onder de knoppen (`messagePaper`), voor het glas.
+    private var paperRGB: SIMD3<Double> {
+        ThemeStore.shared.isDark ? ThemeStore.shared.rgb(.surface) : GlassPalette.rgb(ThingsColor.messagePaperLight)
     }
 
     private static func dateText(_ date: Date) -> String {

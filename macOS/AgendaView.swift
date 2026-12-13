@@ -57,6 +57,7 @@ struct AgendaView: View {
     @State private var zoom: CGFloat = 1
     @State private var agendaSize: CGSize = .zero
     @State private var eventDrag = EventDrag()
+    @State private var weekSlide = WeekSlide()
     /// Een afspraak van de hele dag die na een vraag weg moet (rechtermuisknop › Verwijderen).
     @State private var pendingDelete: AgendaEvent?
     /// Breedte van alle agenda-knoppen samen (boven de agenda).
@@ -80,6 +81,7 @@ struct AgendaView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .environment(\.weekSlide, weekSlide)
         // Karmijn: tekst en lijnen altijd voor een donker vlak; de achtergrond eronder volgt wel licht of donker.
         .darkScheme(ThemeStore.shared.theme.darkAgenda)
         .background(WindowGradient.inner(ThingsColor.agendaBackground))
@@ -111,11 +113,28 @@ struct AgendaView: View {
     /// Naar de week (of dag) van `date`, vanuit de tijdlijn.
     private func jump(to date: Date) {
         let today = calendar.startOfDay(for: .now)
+        let target: Int
         if isDayMode {
-            offset = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: date)).day ?? 0
+            target = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: date)).day ?? 0
         } else {
             let week = { (d: Date) in calendar.dateInterval(of: .weekOfYear, for: d)?.start ?? d }
-            offset = calendar.dateComponents([.weekOfYear], from: week(today), to: week(date)).weekOfYear ?? 0
+            target = calendar.dateComponents([.weekOfYear], from: week(today), to: week(date)).weekOfYear ?? 0
+        }
+        go(target - offset)
+    }
+
+    /// Een week (of dag) verder of terug, met de schuifbeweging van `WeekSlide`. Komt er een stap bij terwijl het nog
+    /// schuift (het wieltje), dan gaat die meteen.
+    private func go(_ delta: Int) {
+        guard delta != 0 else { return }
+        guard weekSlide.phase == .rest else { offset += delta; return }
+        weekSlide = WeekSlide(phase: .out, direction: delta > 0 ? 1 : -1, distance: max(600, agendaSize.width))
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(WeekSlide.outTotal))
+            offset += delta
+            weekSlide.phase = .before
+            try? await Task.sleep(for: .milliseconds(20))
+            weekSlide.phase = .rest
         }
     }
 
@@ -190,7 +209,7 @@ struct AgendaView: View {
                     .padding(.bottom, 37)
             }
             if ThemeStore.shared.look == .glas {
-                AgendaWheels(onDays: { offset += $0 }, zoom: $zoom)
+                AgendaWheels(onDays: { go($0) }, zoom: $zoom)
                     .padding(.leading, 14)
                     .padding(.bottom, 6)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -411,9 +430,9 @@ struct AgendaView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
                     Spacer(minLength: 8)
-                    AgendaNavButton(symbol: "chevron.left", label: "Vorige") { offset -= 1 }
-                    AgendaNavButton(symbol: "chevron.right", label: "Volgende") { offset += 1 }
-                    AgendaTodayButton { offset = 0 }
+                    AgendaNavButton(symbol: "chevron.left", label: "Vorige") { go(-1) }
+                    AgendaNavButton(symbol: "chevron.right", label: "Volgende") { go(1) }
+                    AgendaTodayButton { go(-offset) }
                 }
             }
             .padding(.horizontal, 18)
@@ -440,9 +459,9 @@ struct AgendaView: View {
                 VStack(alignment: .trailing, spacing: 10) {
                     calendarFilters
                     HStack(spacing: 8) {
-                        AgendaNavButton(symbol: "chevron.left", label: "Vorige") { offset -= 1 }
-                        AgendaNavButton(symbol: "chevron.right", label: "Volgende") { offset += 1 }
-                        AgendaTodayButton { offset = 0 }
+                        AgendaNavButton(symbol: "chevron.left", label: "Vorige") { go(-1) }
+                        AgendaNavButton(symbol: "chevron.right", label: "Volgende") { go(1) }
+                        AgendaTodayButton { go(-offset) }
                     }
                 }
             }
@@ -647,13 +666,13 @@ struct AgendaView: View {
 
     private func navigation(_ look: ThemeLook) -> some View {
         HStack(spacing: look == .standaard ? 2 : 6) {
-            AgendaNavButton(symbol: "chevron.left", label: "Vorige") { offset -= 1 }
+            AgendaNavButton(symbol: "chevron.left", label: "Vorige") { go(-1) }
             if look == .tischsuper || look == .rekenmachine || look == .principes {
-                AgendaNavButton(symbol: "chevron.right", label: "Volgende") { offset += 1 }
-                AgendaTodayButton { offset = 0 }
+                AgendaNavButton(symbol: "chevron.right", label: "Volgende") { go(1) }
+                AgendaTodayButton { go(-offset) }
             } else {
-                AgendaTodayButton { offset = 0 }
-                AgendaNavButton(symbol: "chevron.right", label: "Volgende") { offset += 1 }
+                AgendaTodayButton { go(-offset) }
+                AgendaNavButton(symbol: "chevron.right", label: "Volgende") { go(1) }
             }
         }
     }
@@ -717,6 +736,7 @@ struct AgendaView: View {
             } ?? 0..<0
             ForEach(Array(days.enumerated()), id: \.element) { index, day in
                 dayHeader(day)
+                    .weekSlide(column: index)
                     .opacity(covered.contains(index) && index != opened ? 0.35 : 1)
                     .overlay(alignment: .bottom) {
                         if index == opened {
@@ -1036,6 +1056,7 @@ struct DayColumn: View {
                         let height = max(18, bottom - top - 1)
                         EventBlock(event: event)
                             .frame(width: max(0, laneWidth * CGFloat(slot.span) - 3), height: height)
+                            .weekSlide(column: (calendar.component(.weekday, from: day) + 5) % 7, seed: event.id.hashValue)
                             .eventHoverCard(event, enabled: eventDrag?.preview == nil && !isOpened(event))
                             .overlay { if isOpened(event) { openedRing } }
                             .overlay { if draggable { resizeEdges(event, height: height) } }
@@ -1380,6 +1401,7 @@ struct EventBlock: View {
     var isLifted = false
 
     @AppStorage(SettingsKey.eventOpacity) private var opacity = EventStyle.defaultOpacity
+    @AppStorage(SettingsKey.glasEventOpacity) private var glasOpacity = 1.0
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -1392,7 +1414,10 @@ struct EventBlock: View {
         let now = Date()
         let pulsNow = look == .puls && event.start <= now && event.end > now
         let pulsPast = look == .puls && event.end <= now && !isLifted
-        let text: (primary: Color, secondary: Color) = pulsNow
+        let glas = look == .glas
+        let text: (primary: Color, secondary: Color) = glas
+            ? (Color.white, Color.white.opacity(0.85))
+            : pulsNow
             ? (Color.black, Color.black.opacity(0.62))
             : (look == .standaard || solid
                 ? EventStyle.textColors(on: event.color, opacity: solid ? 1 : opacity, dark: dark)
@@ -1435,6 +1460,8 @@ struct EventBlock: View {
                         .padding(.leading, look == .spark ? 8 : 0)
                 }
             }
+            // Glas: witte letters op volle kleur, met een korte slagschaduw zodat ze ook op geel leesbaar blijven.
+            .shadow(color: glas ? .black.opacity(0.35) : .clear, radius: 1, y: 0.5)
             .padding(.horizontal, look == .standaard ? 5 : 7)
             .padding(.vertical, look == .standaard ? 2 : 4)
             Spacer(minLength: 0)
@@ -1445,8 +1472,8 @@ struct EventBlock: View {
             case .standaard:
                 event.color.opacity(opacity)
             case .glas:
-                // Zoals de afspraken op de site: een zachte tint, donkere letters.
-                shape.fill(event.color.opacity(dark ? 0.22 : 0.14))
+                // De kleuren die achter de glaskaart van de site langs drijven, vol (dekking instelbaar).
+                shape.fill(GlasEventPalette.color(for: event.color).opacity(isLifted ? 1 : glasOpacity))
             case .wandklok:
                 shape.fill(event.color.opacity(dark ? 0.2 : 0.11))
                     .overlay(shape.strokeBorder(event.color.opacity(0.35), lineWidth: 1))
@@ -1497,7 +1524,8 @@ struct EventBlock: View {
         .shadow(color: pulsNow ? event.color.opacity(dark ? 0.5 : 0.35) : .clear, radius: 13, y: 6)
         .opacity(pulsPast ? (dark ? 0.5 : 0.6) : 1)
         .contentShape(Rectangle())
-        .help("\(event.title)\n\(DutchDate.range(event.start, event.end))")
+        // Glas en Etiket hebben het afspraakkaartje bij hover; daar geen systeemtooltip.
+        .help(look == .glas || look == .etiket ? "" : "\(event.title)\n\(DutchDate.range(event.start, event.end))")
         .accessibilityLabel("\(event.title), \(DutchDate.range(event.start, event.end))")
         .accessibilityHint("Opent de details van de afspraak")
     }
@@ -1849,6 +1877,8 @@ private struct AgendaWheel: View {
     @State private var hover = false
     @State private var dragged: CGFloat = 0
     @State private var phase: CGFloat = 0
+    @State private var scrollMonitor: Any?
+    @State private var scrolled: CGFloat = 0
     private static let stepWidth: CGFloat = 24
     private static let opacities: [Double] = [0.08, 0.2, 0.42, 0.75, 0.42, 0.2, 0.08]
 
@@ -1865,7 +1895,11 @@ private struct AgendaWheel: View {
         .clipped()
         .foregroundStyle(hover ? ThingsColor.running : ThingsColor.textTertiary)
         .contentShape(Rectangle())
-        .onHover { hover = $0 }
+        .onHover { inside in
+            hover = inside
+            inside ? startScrolling() : stopScrolling()
+        }
+        .onDisappear { stopScrolling() }
         .gesture(DragGesture(minimumDistance: 2)
             .onChanged { value in
                 let delta = value.translation.width - dragged
@@ -1884,9 +1918,60 @@ private struct AgendaWheel: View {
             onStep(direction == .increment ? 1 : -1)
         }
     }
+
+    /// Het scrollwiel (horizontaal en verticaal) draait het wieltje zolang de muis erop staat; de agenda eronder
+    /// scrolt dan niet mee.
+    private func startScrolling() {
+        guard scrollMonitor == nil else { return }
+        scrolled = 0
+        scrollMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
+            let raw = -(event.scrollingDeltaX + event.scrollingDeltaY)
+            // Een muiswiel geeft regels (één tik is één stap), een trackpad punten.
+            let delta = event.hasPreciseScrollingDeltas ? raw : raw * Self.stepWidth
+            phase = (phase + delta / 3).truncatingRemainder(dividingBy: 5)
+            scrolled += delta
+            if abs(scrolled) >= Self.stepWidth {
+                let steps = Int(scrolled / Self.stepWidth)
+                scrolled -= CGFloat(steps) * Self.stepWidth
+                onStep(steps)
+            }
+            return nil
+        }
+    }
+
+    private func stopScrolling() {
+        if let scrollMonitor { NSEvent.removeMonitor(scrollMonitor) }
+        scrollMonitor = nil
+        withAnimation(.easeOut(duration: 0.2)) { phase = 0 }
+    }
 }
 
-/// 60 dagen vanaf vandaag: hoe drukker, hoe hoger het streepje; weekend een grijze stip, vandaag een oranje ring.
+/// Glas: de kleuren die op de site achter de glaskaart langs drijven; elke agenda krijgt de dichtstbijzijnde tint.
+enum GlasEventPalette {
+    private static let colors: [(hue: Double, color: Color)] = [
+        (211, Color(red: 10 / 255, green: 132 / 255, blue: 1)),        // blauw
+        (15, Color(red: 1, green: 107 / 255, blue: 61 / 255)),         // oranje
+        (135, Color(red: 48 / 255, green: 209 / 255, blue: 88 / 255)), // groen
+        (348, Color(red: 1, green: 55 / 255, blue: 95 / 255)),         // roze
+        (50, Color(red: 1, green: 214 / 255, blue: 10 / 255)),         // geel
+        (280, Color(red: 191 / 255, green: 90 / 255, blue: 242 / 255)), // paars
+    ]
+
+    static func color(for calendar: Color) -> Color {
+        guard let rgb = NSColor(calendar).usingColorSpace(.sRGB), rgb.saturationComponent > 0.15 else {
+            return colors[0].color
+        }
+        let hue = rgb.hueComponent * 360
+        return colors.min { distance($0.hue, hue) < distance($1.hue, hue) }!.color
+    }
+
+    private static func distance(_ a: Double, _ b: Double) -> Double {
+        let d = abs(a - b).truncatingRemainder(dividingBy: 360)
+        return min(d, 360 - d)
+    }
+}
+
+/// 60 dagen vanaf vandaag: hoe drukker, hoe hoger het oranje streepje; weekend een grijze stip, vandaag een ring.
 /// Onder de muis groeit de rij als het Dock en staat de datum erboven; klikken gaat naar die week.
 private struct AgendaTimeline: View {
     let hiddenIDs: Set<String>
@@ -1939,7 +2024,8 @@ private struct AgendaTimeline: View {
 
     @ViewBuilder private func mark(day: Date, count: Int, index: Int, inView: Bool) -> some View {
         let lit = hover == index || inView
-        let color = lit ? ThingsColor.running : ThingsColor.textTertiary.opacity(0.6)
+        // Werkdagen oranje (wat in beeld is voller), het weekend een grijs bolletje.
+        let color = ThingsColor.running.opacity(lit ? 1 : 0.6)
         if index == 0 {
             Circle().strokeBorder(ThingsColor.running, lineWidth: 1.5).frame(width: 7, height: 7)
         } else if calendar.isDateInWeekend(day) {

@@ -564,7 +564,7 @@ struct ComposeView: View {
                     MailTimerButton(threadID: source.threadID, subject: source.subject, senders: senders(of: source))
                 }
                 if !detached {
-                    Button { detach() } label: { Image(systemName: "macwindow.badge.plus") }
+                    Button { detach() } label: { Image(systemName: "arrow.up.forward.square") }
                         .keyboardShortcut("o", modifiers: [.command, .shift])
                         .help("Loshalen in een eigen venster (⇧⌘O)")
                 }

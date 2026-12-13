@@ -6,6 +6,9 @@ enum SettingsKey {
     static let windowGradient   = "windowGradient"      // `WindowGradient` (Glas)
     static let wallpaperVersion = "windowWallpaperVersion" // tijdstip van de laatst gekozen eigen achtergrond
     static let wallpaperOpacity = "windowWallpaperOpacity" // dekking van de eigen achtergrond, 0…1
+    static let glasGridCell = "glasGridCell"   // Glas: afstand tussen de rasterlijnen in pt
+    static let glasGridWidth = "glasGridWidth" // Glas: dikte van de rasterlijnen in pt
+    static let glasGridColor = "glasGridColor" // Glas: kleur van de rasterlijnen als sRGB-hex, -1 = standaard
     static let agendaMode       = "agendaMode"          // "week" | "day"
     static let workDays         = "workDays"            // "1,2,3,4,5" (ISO: 1 = maandag)
     static let startHour        = "agendaStartHour"
@@ -25,6 +28,7 @@ enum SettingsKey {
     static let homeAddress      = "travelHomeAddress"
     /// Dekking van de kleur van een afspraak in de agenda (0,1 … 1).
     static let eventOpacity     = "agendaEventOpacity"
+    static let glasEventOpacity = "agendaEventOpacityGlas" // Glas: volle kleuren, standaard 100 %
     /// Logo van de website van de afzender (of de initialen) vooraan in de maillijst.
     static let mailLogos        = "mailSenderLogos"
 }

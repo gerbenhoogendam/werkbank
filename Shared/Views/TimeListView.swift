@@ -105,7 +105,7 @@ struct TimeListView: View {
             WindowGradient.inner(ThingsColor.timeListBackground)
             if look == .glas {
                 GeometryReader { g in
-                    GlassGrid(cols: max(3, Int(g.size.width / 40)), rows: max(3, Int(g.size.height / 40)),
+                    GlassSpanGrid(size: g.size,
                               color: GlassPalette(dark: ThemeStore.shared.isDark).gridLine)
                 }
             }

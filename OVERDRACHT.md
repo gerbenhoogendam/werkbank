@@ -1386,6 +1386,37 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
        reopen-Apple-event naar het pid opent het wel.
      - Eigen afbeelding: schuif "Transparantie" (0–90 %) onder de stalen, alleen bij Eigen
        (`SettingsKey.wallpaperOpacity`, de dekking van de afbeelding boven de vensterkleur).
+152. **Mac: twaalf punten van de eigenaar voor Glas** (13 dec). Niet op een toestel gezien, tenzij erbij staat.
+     - Wieltjes onder de agendakop: het scrollwiel (horizontaal en verticaal) draait ze zolang de muis erop staat
+       (lokale `scrollWheel`-monitor in `AgendaWheel`; de agenda scrolt dan niet mee). Slepen werkt nog steeds.
+     - Tijdlijn: werkdagen oranje (in beeld voller), het grijze bolletje alleen voor het weekend.
+     - Afspraken in Glas en Etiket: geen systeemtooltip meer (het kaartje bij hover vervangt hem).
+     - Afspraken in Glas: de zes kleuren die op liquidglass.onemorethink.dev achter de glaskaart drijven (blauw
+       #0A84FF, oranje #FF6B3D, groen #30D158, roze #FF375F, geel #FFD60A, paars #BF5AF2); elke agenda krijgt de
+       dichtstbijzijnde tint (`GlasEventPalette`). Vol (eigen dekking `SettingsKey.glasEventOpacity`, standaard 100 %,
+       de schuif Dekking in Voorkeuren › Agenda stelt in Glas die in), witte letters met een korte slagschaduw.
+     - Week (of dag) verder of terug, Vandaag, het wieltje en de tijdlijn: dezelfde beweging als wisselen tussen
+       zwoegbank en mail (`WeekSlide` in `ScreenSwap.swift`): dagkoppen en afspraken schuiven los weg, elk met een
+       eigen vertraging en snelheid, en de nieuwe week schuift van de andere kant in. Stappen tijdens het schuiven
+       gaan meteen. In alle thema's; met "Verminder beweging" vervagen.
+     - Bord in Glas: één paneel met één raster (`GlasBoardPanel`), geen kolomvlakken meer; een kolom waar iets boven
+       hangt licht op. Onderaan een zachte schaduw; een kaart die de onderrand raakt zakt weg (kleiner, donkerder,
+       vager: `GlasSinkEffect`, met `visualEffect` op de plek in de scrollview).
+     - Raster instelbaar (Voorkeuren › Weergave, alleen Glas): afstand (20–80 pt), lijndikte (0,5–3 pt) en lijnkleur
+       (eigen kleur op 35 %, knop Standaard). Geldt voor het bord en Tijd schrijven (`GlassSpanGrid`).
+     - Afspraakvenster (`EventDetailView`, `EventEditorParts`): Esc sluit zonder bewaren als er niets is ingevuld of
+       gewijzigd (een titel met alleen "GH:" telt als leeg), anders doet Esc hetzelfde als Bewaren. Esc staat niet
+       meer op Annuleren. In Glas glasknoppen voor Agenda, Toon als, Herhalen, Herinnering, Annuleren/Bewaren en het
+       kruisje, "Hele dag" een `GlassCheckbox`. Datum, Begin en Einde zijn rollen naar de Date Reel van
+       liquidglass.onemorethink.dev (zelf gebouwd): dagen, uren en minuten per 5; scrollen, klikken en pijltjes. In
+       elk thema (Etiket: limoen balk). Een tijd intikken kan niet meer; de rollen draaien niet rond. Testmodus:
+       `-eventEditorNew YES` opent bij het starten een nieuwe afspraak. Glas stilstaand bekeken (licht, donker,
+       Etiket, Standaard); scrollen, klikken en Esc niet.
+     - Mail in Glas (`MailGlassButton` in `MailTheme.swift`): de knoppen per mailbox, de knoppenrij boven een geopende
+       mail en de knoppen eronder zijn glasknoppen; het contactkaartje heeft glasvelden en een glasknop (⌘↩ via een
+       onzichtbare knop). Hoverknoppen in de maillijst zo'n 20 % groter (alle thema's), in Glas ronde glasknopjes.
+       "In eigen venster" en loshalen van het opstelvenster: `arrow.up.forward.square`. Niets hiervan gezien: de
+       Mac-testmodus heeft geen Gmail. Let op: de knoppenrij boven een mail is in Glas breder en krimpt niet.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

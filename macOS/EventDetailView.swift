@@ -63,6 +63,15 @@ struct EventDetailView: View {
     }
 
     var body: some View {
+        // Glas: de knoppen en vinkjes zijn glas, en glas moet weten op welk vlak het ligt.
+        if ThemeStore.shared.look == .glas {
+            panel.glassSurface(ThemeStore.shared.rgb(.surface))
+        } else {
+            panel
+        }
+    }
+
+    private var panel: some View {
         VStack(spacing: 0) {
             if !floating { grabber }
             if isEditing, let binding = Binding($draft) {
@@ -80,6 +89,15 @@ struct EventDetailView: View {
         })
         .onGeometryChange(for: Bool.self) { $0.size.width >= 600 } action: { wide = $0 }
         .overlay(alignment: .topTrailing) {
+            if ThemeStore.shared.look == .glas {
+                GlassButton(size: .sm, width: 28, action: onClose) {
+                    Image(systemName: "xmark").font(.werk(size: 10, weight: .bold))
+                }
+                .padding(.top, floating ? 10 : 14)
+                .padding(.trailing, 14)
+                .help("Sluiten")
+                .accessibilityLabel("Sluiten")
+            } else {
             Button(action: onClose) {
                 if ThemeStore.shared.look == .etiket {
                     EtiketKey(symbol: "xmark", size: 24)
@@ -95,6 +113,7 @@ struct EventDetailView: View {
             .buttonStyle(.plain)
             .help("Sluiten")
             .accessibilityLabel("Sluiten")
+            }
         }
         .task {
             if let carry {
@@ -203,6 +222,17 @@ struct EventDetailView: View {
         isEditing = true
     }
 
+    /// Niets ingetikt of gewijzigd. De titel van een nieuwe afspraak telt als leeg zolang er alleen "GH:" staat.
+    private func isUntouched(_ draft: EventEdit) -> Bool {
+        guard let original else { return true }
+        var compared = draft
+        let bare = draft.title.trimmingCharacters(in: .whitespaces)
+        if existing == nil, bare.isEmpty || bare == Self.titlePrefix.trimmingCharacters(in: .whitespaces) {
+            compared.title = original.title
+        }
+        return compared == original
+    }
+
     private func save() {
         if event.isRecurring { askSpan = .save } else { commit(.save, future: false) }
     }
@@ -234,14 +264,21 @@ struct EventDetailView: View {
     }
 
     /// Alleen in het venster van deze details en niet als er een vraag open staat:
-    /// ⌘↩ bewaart en sluit (bij bewerken), Esc sluit (bij lezen), ⌫ of ⌦ verwijdert (bij lezen, niet in een tekstveld).
+    /// ⌘↩ bewaart en sluit (bij bewerken), ⌫ of ⌦ verwijdert (bij lezen, niet in een tekstveld). Esc sluit klantsuggesties,
+    /// anders het venster: bij bewerken met iets ingevuld of gewijzigd bewaart hij eerst (zoals Bewaren).
     private func handleKey(_ event: NSEvent) -> Bool {
         guard askSpan == nil, !confirmDelete, let window, event.window === window, window.attachedSheet == nil
         else { return false }
         let flags = event.modifierFlags.intersection([.shift, .option, .control, .command])
         if isEditing {
-            if event.keyCode == 53, flags.isEmpty, let draft, !titleMatches(draft.title).isEmpty {
-                settledTitle = draft.title
+            if event.keyCode == 53, flags.isEmpty, let draft {
+                if !titleMatches(draft.title).isEmpty {
+                    settledTitle = draft.title
+                } else if isUntouched(draft) {
+                    onClose()
+                } else {
+                    save()
+                }
                 return true
             }
             guard event.keyCode == 36 || event.keyCode == 76, flags == .command else { return false }
@@ -363,7 +400,7 @@ struct EventDetailView: View {
     private enum EditorField: Hashable { case title, location, notes }
 
     /// In de stijl van het zoekvenster: labels boven de velden, keuzes als knopjes. Tab loopt langs alles (ook de
-    /// knopjes, Enter kiest), ⌘↩ bewaart, Esc annuleert.
+    /// knopjes, Enter kiest), ⌘↩ bewaart, Esc sluit (en bewaart als er iets is ingevuld).
     private func editor(_ edit: Binding<EventEdit>) -> some View {
         let value = edit.wrappedValue
         return VStack(spacing: 0) {
@@ -436,16 +473,28 @@ struct EventDetailView: View {
                         .help("Toevoegen aan Tijd schrijven")
                     }
                     Spacer(minLength: 0)
-                    Button("Annuleren", action: onClose)
-                        .buttonStyle(EditorButtonStyle())
-                        .keyboardShortcut(.cancelAction)
-                    Button(action: save) {
-                        HStack(spacing: 6) {
-                            Text("Bewaren")
-                            Text("⌘↩").textCase(nil)
+                    // Geen Esc op Annuleren: Esc gaat via handleKey (bewaart als er iets is ingevuld).
+                    if ThemeStore.shared.look == .glas {
+                        GlassButton(size: .sm, action: onClose) { Text("Annuleren").font(.werk(size: 13, weight: .semibold)) }
+                        GlassButton(material: .tinted(ThemeStore.shared.rgb(.accent)), size: .sm, foreground: ThingsColor.onAccent,
+                                    action: save) {
+                            HStack(spacing: 6) {
+                                Text("Bewaren")
+                                Text("⌘↩").opacity(0.75)
+                            }
+                            .font(.werk(size: 13, weight: .semibold))
                         }
+                    } else {
+                        Button("Annuleren", action: onClose)
+                            .buttonStyle(EditorButtonStyle())
+                        Button(action: save) {
+                            HStack(spacing: 6) {
+                                Text("Bewaren")
+                                Text("⌘↩").textCase(nil)
+                            }
+                        }
+                        .buttonStyle(EditorButtonStyle(primary: true))
                     }
-                    .buttonStyle(EditorButtonStyle(primary: true))
                 }
             }
             // Zelfde inspringing als de inhoud erboven, zodat de knoppen in de lijn van de tekst staan.
@@ -648,41 +697,89 @@ struct EventDetailView: View {
         })
         return HStack(alignment: .top, spacing: 14) {
             SheetField(label: "Datum") {
-                pickerBox(focused: pickerFocus.contains("datum")) {
-                    Text(value.start.formatted(.dateTime.weekday(.abbreviated).locale(Locale(identifier: "nl_NL"))))
-                        .font(.werk(size: 13))
-                        .foregroundStyle(ThingsColor.textSecondary)
-                    StepDatePicker(date: day, elements: .yearMonthDay, onFocus: noteFocus("datum"))
-                }
+                ReelBox(focused: pickerFocused("datum")) { dayReel(day, name: "datum") }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if value.isAllDay {
                 SheetField(label: "Einde") {
-                    pickerBox(focused: pickerFocus.contains("einde")) {
-                        StepDatePicker(date: edit.end, elements: .yearMonthDay, onFocus: noteFocus("einde"))
-                    }
+                    ReelBox(focused: pickerFocused("einde")) { dayReel(edit.end, name: "einde") }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 SheetField(label: "Begin") {
-                    pickerBox(focused: pickerFocus.contains("begin")) {
-                        StepDatePicker(date: start, focusOnAppear: existing != nil, onFocus: noteFocus("begin"))
+                    ReelBox(focused: pickerFocused("begin")) {
+                        timeReels(start, name: "begin", focusOnAppear: existing != nil)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                SheetField(label: "Einde") {
-                    pickerBox(focused: pickerFocus.contains("einde")) {
-                        StepDatePicker(date: end, onFocus: noteFocus("einde"))
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Einde")
+                            .font(.werk(size: 12, weight: .semibold))
+                            .foregroundStyle(Color.fieldLabel)
                         Spacer(minLength: 4)
                         Text(Self.durationText(value.end.timeIntervalSince(value.start)))
                             .font(.werk(size: 12))
                             .foregroundStyle(ThingsColor.textSecondary)
                             .lineLimit(1)
                     }
+                    ReelBox(focused: pickerFocused("einde")) { timeReels(end, name: "einde") }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+    }
+
+    private func pickerFocused(_ name: String) -> Bool { pickerFocus.contains { $0.hasPrefix(name) } }
+
+    /// Een rol met dagen ("wo 9 dec", met het jaar als dat niet dit jaar is), van ruim een jaar terug tot twee jaar
+    /// vooruit (en altijd de dagen rond de afspraak).
+    private func dayReel(_ date: Binding<Date>, name: String) -> some View {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let offset = { (d: Date) in calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: d)).day ?? 0 }
+        let around = [original?.start, original?.end, date.wrappedValue].compactMap { $0 }.map(offset)
+        let range = min(-370, (around.min() ?? 0) - 30)...max(730, (around.max() ?? 0) + 30)
+        let selection = Binding<Int>(get: { offset(date.wrappedValue) }, set: { new in
+            let old = date.wrappedValue
+            date.wrappedValue = calendar.date(byAdding: .day, value: new - offset(old), to: old) ?? old
+        })
+        return Reel(Array(range), selection: selection, onFocus: noteFocus(name)) { n in
+            Self.dayLabel(calendar.date(byAdding: .day, value: n, to: today) ?? today)
+        }
+    }
+
+    private static let dayFormat: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "nl_NL")
+        formatter.dateFormat = "EEEEEE d MMM"
+        return formatter
+    }()
+
+    private static func dayLabel(_ date: Date) -> String {
+        let text = dayFormat.string(from: date).replacingOccurrences(of: ".", with: "")
+        let year = Calendar.current.component(.year, from: date)
+        return year == Calendar.current.component(.year, from: Date()) ? text : "\(text) \(year)"
+    }
+
+    /// Uren en minuten als twee rollen; minuten per 5, plus de minuut van de afspraak als die daar niet in past.
+    @ViewBuilder private func timeReels(_ date: Binding<Date>, name: String, focusOnAppear: Bool = false) -> some View {
+        let calendar = Calendar.current
+        let minute = { (d: Date) in calendar.component(.minute, from: d) }
+        let odd = [original?.start, original?.end, date.wrappedValue].compactMap { $0 }.map(minute)
+        let minutes = Set(Array(stride(from: 0, to: 60, by: 5)) + odd).sorted()
+        let set = { (h: Int, m: Int) in
+            if let new = calendar.date(bySettingHour: h, minute: m, second: 0, of: date.wrappedValue) { date.wrappedValue = new }
+        }
+        let hour = Binding<Int>(get: { calendar.component(.hour, from: date.wrappedValue) },
+                                set: { set($0, minute(date.wrappedValue)) })
+        let minuteBinding = Binding<Int>(get: { minute(date.wrappedValue) },
+                                         set: { set(calendar.component(.hour, from: date.wrappedValue), $0) })
+        Reel(Array(0..<24), selection: hour, focusOnAppear: focusOnAppear, onFocus: noteFocus(name + ".u")) {
+            String(format: "%02d", $0)
+        }
+        ReelStyle.text(":")
+        Reel(minutes, selection: minuteBinding, onFocus: noteFocus(name + ".m")) { String(format: "%02d", $0) }
     }
 
     /// "45 min", "1 uur", "1 u 30 min".
@@ -690,16 +787,6 @@ struct EventDetailView: View {
         let minutes = max(0, Int((seconds / 60).rounded()))
         if minutes < 60 { return "\(minutes) min" }
         return minutes % 60 == 0 ? "\(minutes / 60) uur" : "\(minutes / 60) u \(minutes % 60) min"
-    }
-
-    private func pickerBox<Content: View>(focused: Bool, @ViewBuilder _ content: () -> Content) -> some View {
-        HStack(spacing: 6) { content() }
-            .padding(.horizontal, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: 36)
-            .background(RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous).fill(ThingsColor.cardBackground))
-            .overlay(RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous)
-                .strokeBorder(focused ? ThingsColor.textPrimary : ThingsColor.separator, lineWidth: focused ? 1.5 : 1))
     }
 
     private func noteFocus(_ name: String) -> (Bool) -> Void {

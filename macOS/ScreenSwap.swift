@@ -49,7 +49,7 @@ private struct SwapSlide: ViewModifier {
 }
 
 /// Verschuift alleen het getekende beeld; animeerbaar, zodat SwiftUI per beeld alleen dit getal bijwerkt.
-private struct SlideX: ViewModifier, Animatable {
+struct SlideX: ViewModifier, Animatable {
     var x: CGFloat
     var animatableData: CGFloat {
         get { x }
@@ -81,4 +81,59 @@ private struct SwapBackdrop: ViewModifier {
 extension View {
     /// Achtergrond en rand van de mailmodus: alleen als de mail helemaal in beeld is.
     func swapBackdrop() -> some View { modifier(SwapBackdrop()) }
+}
+
+// MARK: - Een week (of dag) verder of terug
+
+/// Dezelfde beweging als het wisselen tussen zwoegbank en mail: de dagen en afspraken schuiven er los uit (elk met een
+/// eigen vertraging en snelheid), daarna schuift de nieuwe week er van de andere kant in.
+struct WeekSlide: Equatable {
+    enum Phase { case rest, out, before }
+    var phase = Phase.rest
+    /// 1 = vooruit (alles naar links), -1 = terug.
+    var direction: CGFloat = 1
+    var distance: CGFloat = 1200
+
+    static let outDuration = 0.24
+    /// Tot het laatste onderdeel weg is.
+    static let outTotal = outDuration * 1.15 + ScreenSwap.stagger * 6
+}
+
+extension EnvironmentValues {
+    @Entry var weekSlide = WeekSlide()
+}
+
+private struct WeekSlideItem: ViewModifier {
+    /// Plaats van links naar rechts (de kolom) en een los getal per onderdeel, voor een eigen snelheid.
+    let column: Int
+    let seed: Int
+    @Environment(\.weekSlide) private var slide
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        let jitter = abs(seed) % 3
+        let speed = 0.85 + Double(abs(seed / 3) % 5) * 0.075
+        // Wie voorop loopt gaat eerst: vooruit de linkerkant, terug de rechterkant.
+        let step = Double((slide.direction > 0 ? column : 6 - column) + jitter)
+        let x: CGFloat = switch slide.phase {
+        case .rest: 0
+        case .out: -slide.direction * slide.distance
+        case .before: slide.direction * slide.distance
+        }
+        let animation: Animation? = switch slide.phase {
+        case .before: nil
+        case .out: .timingCurve(0.5, 0, 0.9, 0.6, duration: WeekSlide.outDuration * speed).delay(step * ScreenSwap.stagger * 0.6)
+        case .rest: .timingCurve(0.32, 0.72, 0, 1, duration: ScreenSwap.duration * speed).delay(step * ScreenSwap.stagger)
+        }
+        content
+            .modifier(SlideX(x: reduceMotion ? 0 : x))
+            .opacity(reduceMotion && slide.phase != .rest ? 0 : 1)
+            .animation(animation, value: slide.phase)
+    }
+}
+
+extension View {
+    func weekSlide(column: Int, seed: Int = 0) -> some View {
+        modifier(WeekSlideItem(column: column, seed: seed))
+    }
 }

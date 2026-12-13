@@ -164,6 +164,7 @@ private struct CalendarsPreferences: View {
     @AppStorage(SettingsKey.officeAddress) private var officeAddress = AppSettings.defaultOfficeAddress
     @AppStorage(SettingsKey.homeAddress) private var homeAddress = ""
     @AppStorage(SettingsKey.eventOpacity) private var eventOpacity = 0.18
+    @AppStorage(SettingsKey.glasEventOpacity) private var glasEventOpacity = 1.0
     @AppStorage(SettingsKey.agendaMode) private var agendaMode = "week"
     @AppStorage(SettingsKey.workDays) private var workDays = "1,2,3,4,5"
     @AppStorage(SettingsKey.startHour) private var startHour = 8
@@ -247,8 +248,9 @@ private struct CalendarsPreferences: View {
                 Section {
                     LabeledContent("Dekking") {
                         HStack {
-                            Slider(value: $eventOpacity, in: 0.1...1, step: 0.05)
-                            Text("\(Int((eventOpacity * 100).rounded())) %")
+                            let value = ThemeStore.shared.look == .glas ? $glasEventOpacity : $eventOpacity
+                            Slider(value: value, in: 0.1...1, step: 0.05)
+                            Text("\(Int((value.wrappedValue * 100).rounded())) %")
                                 .monospacedDigit()
                                 .frame(width: 44, alignment: .trailing)
                         }
@@ -303,6 +305,9 @@ private struct DisplayPreferences: View {
     @AppStorage(SettingsKey.windowGradient) private var gradient = WindowGradient.geen.rawValue
     @AppStorage(SettingsKey.wallpaperVersion) private var wallpaperVersion = 0.0
     @AppStorage(SettingsKey.wallpaperOpacity) private var wallpaperOpacity = 1.0
+    @AppStorage(SettingsKey.glasGridCell) private var gridCell = 40.0
+    @AppStorage(SettingsKey.glasGridWidth) private var gridWidth = 1.0
+    @AppStorage(SettingsKey.glasGridColor) private var gridColorHex = -1
     #if os(macOS)
     @AppStorage(DockIcon.key) private var dockIcon = DockIcon.papier.rawValue
     #endif
@@ -334,6 +339,29 @@ private struct DisplayPreferences: View {
                                 Text("\(Int(((1 - wallpaperOpacity) * 100).rounded())) %")
                                     .monospacedDigit()
                                     .frame(width: 44, alignment: .trailing)
+                            }
+                        }
+                    }
+                    LabeledContent("Raster") {
+                        HStack(spacing: 10) {
+                            Slider(value: $gridCell, in: 20...80, step: 4).frame(width: 180)
+                            Text("\(Int(gridCell)) pt").monospacedDigit().frame(width: 44, alignment: .trailing)
+                        }
+                    }
+                    LabeledContent("Lijndikte") {
+                        HStack(spacing: 10) {
+                            Slider(value: $gridWidth, in: 0.5...3, step: 0.5).frame(width: 180)
+                            Text(String(format: "%.1f pt", gridWidth)).monospacedDigit().frame(width: 44, alignment: .trailing)
+                        }
+                    }
+                    LabeledContent("Lijnkleur") {
+                        HStack(spacing: 10) {
+                            ColorPicker("Lijnkleur", selection: Binding(
+                                get: { gridColorHex < 0 ? Color.secondary : Color(hex: UInt32(gridColorHex)) },
+                                set: { gridColorHex = ThemeColor.hex(of: $0).map(Int.init) ?? -1 }), supportsOpacity: false)
+                                .labelsHidden()
+                            if gridColorHex >= 0 {
+                                Button("Standaard") { gridColorHex = -1 }
                             }
                         }
                     }

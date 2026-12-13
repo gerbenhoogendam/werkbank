@@ -167,6 +167,31 @@ struct MailHeaderTitle: View {
     }
 }
 
+/// Glas: een knop in de mail zoals de rest van Glas, op een vlak met kleur `surface` (`ThemeStore.rgb`). Met `width`
+/// een rond icoon, anders icoon en tekst; `tinted` is getint glas in het accent.
+struct MailGlassButton<Label: View>: View {
+    var surface: SIMD3<Double>
+    var tinted = false
+    var height: CGFloat = 28
+    var width: CGFloat? = nil
+    let action: () -> Void
+    @ViewBuilder var label: Label
+
+    var body: some View {
+        GlassHost(material: tinted ? .tinted(ThemeStore.shared.rgb(.accent)) : .clear(tint: 0.6), height: height, width: width,
+                  action: action) { _ in
+            label
+                .labelStyle(.titleAndIcon)
+                .font(.werk(size: 12, weight: .semibold))
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, width == nil ? (height * 0.45).rounded() : 0)
+                .foregroundStyle(tinted ? ThingsColor.onAccent : ThingsColor.textPrimary)
+        }
+        .glassSurface(surface)
+    }
+}
+
 /// Eén mailbox in de tabs bovenin.
 struct MailboxTab: View {
     let title: String
@@ -178,13 +203,20 @@ struct MailboxTab: View {
     let action: () -> Void
     @Environment(\.colorScheme) private var scheme
 
-    var body: some View {
-        Button(action: action) {
-            label
-                .lineLimit(1)
-                .contentShape(Rectangle())
+    @ViewBuilder var body: some View {
+        if ThemeStore.shared.look == .glas {
+            // Glas: aan getint in het accent, uit helder glas.
+            MailGlassButton(surface: ThemeStore.shared.rgb(.mailHeader), tinted: isOn, height: 26, action: action) {
+                Text(title)
+            }
+        } else {
+            Button(action: action) {
+                label
+                    .lineLimit(1)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
     }
 
     @ViewBuilder private var label: some View {
