@@ -204,8 +204,9 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     dan één keer en blijft op het laatste beeld staan. Ingesloten GIF's (data-URL's) worden in `MailWebView.document`
     aangepast; afbeeldingen van het web lopen via het schema `werkbank-img:` en `URLSession`. Niet aangepast: GIF's in
     `srcset` of als CSS-achtergrond.
-23. **Afzender naar Contacten** (`macOS/ContactCapture.swift`, `WerkbankCore/…/ContactCard.swift`). Naast de
-    Claude-cirkel onder de maillijst staat tijdens het slepen een tweede (`ContactDropTarget`). Loslaten opent het
+23. **Afzender naar Contacten** (`macOS/ContactCapture.swift`, `WerkbankCore/…/ContactCard.swift`; sinds punt 134
+    zonder paneel, zie daar). Naast de
+    Claude-cirkel onder de maillijst staat tijdens het slepen een tweede (`ContactDropTarget`). Loslaten opende het
     paneel `.contact`: naam en adres uit het van-veld, de rest haalt Claude (gekozen model, lage inspanning, vast
     JSON-formaat) uit de eigen tekst van de mail zonder citaat; velden met een vonkje komen uit de handtekening.
     Bewaren maakt een contact, of vult een bestaand contact met hetzelfde e-mailadres aan (alleen lege velden en nieuwe
@@ -1210,6 +1211,18 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      (`sidebar.left`, ⇧⌘L) staat nu links van de knop Mail in de werkbalk, in `ToolbarSwitchStyle`. De terugknop,
      de venstertitel en het menu-item ⌘1 heten Zwoegbank. De app zelf heet nog Werkbank (bundelnaam, Over Werkbank,
      standaard-mailprogramma). In de testmodus bekeken in Etiket. Nog niet door de eigenaar gezien.
+134. **Mac: afzender naar Contacten met één klik, slimmer zoeken** (13 dec). Bij een mail in de lijst staat tussen
+     Claude en archiveren een knopje (`person.crop.circle.badge.plus`); het doet hetzelfde als slepen naar het
+     contactdoel: `ContactCapture.run` (`macOS/ContactCapture.swift`). Het paneel om na te kijken is weg. Gegevens:
+     naam en adres uit het van-veld, dan Claude (als er een sleutel is), dan `ContactCard.from` in WerkbankCore
+     (`ContactSignature.swift`): de handtekening na "Met vriendelijke groet" en dergelijke (anders de laatste regels),
+     ook onderdelen met | of • op één regel: telefoon en mobiel (label, of 06/+316), website, adres (Nederlandse
+     postcode, straat op dezelfde of de regel erboven, land), bedrijf (B.V., GmbH enz. of zoals het maildomein),
+     functie (vaste woorden), naam; zonder naam in het van-veld de naam uit de handtekening of uit jan.de.vries@.
+     Bestaat het adres al in Contacten, dan vult `ContactCard.additions` alleen lege velden (een nummer dat er al
+     staat telt niet, adres alleen als er geen is); niets nieuws is overslaan. Melding via de pil: "In Contacten",
+     "Aangevuld in Contacten" of "Al compleet in Contacten". Tests in `ContactCardTests.swift`. Gebouwd; de testmodus
+     op de Mac heeft geen Gmail, dus het knopje en het opslaan zijn niet gezien. Niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

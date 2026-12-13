@@ -29,3 +29,93 @@ final class ContactCardTests: XCTestCase {
         XCTAssertFalse(text.contains("020 7654321"))
     }
 }
+
+final class ContactSignatureTests: XCTestCase {
+    func testSignatureWithLabels() {
+        let text = """
+        Hoi, de offerte is akkoord.
+
+        Met vriendelijke groet,
+
+        Jan van der Berg
+        Projectleider
+        Voorbeeld Media B.V.
+        Voorbeeldstraat 12a
+        1234 AB AMSTERDAM
+        Nederland
+        T: +31 (0)20 123 45 67
+        M: 06-12345678
+        www.voorbeeld.nl
+        KvK 12345678
+        """
+        let card = ContactCard.from(header: "jan@voorbeeld.nl", signature: text)
+        XCTAssertEqual(card.givenName, "Jan")
+        XCTAssertEqual(card.familyName, "van der Berg")
+        XCTAssertEqual(card.email, "jan@voorbeeld.nl")
+        XCTAssertEqual(card.jobTitle, "Projectleider")
+        XCTAssertEqual(card.organization, "Voorbeeld Media B.V.")
+        XCTAssertEqual(card.street, "Voorbeeldstraat 12a")
+        XCTAssertEqual(card.postalCode, "1234 AB")
+        XCTAssertEqual(card.city, "Amsterdam")
+        XCTAssertEqual(card.country, "Nederland")
+        XCTAssertEqual(card.workPhone, "+31 (0)20 123 45 67")
+        XCTAssertEqual(card.mobilePhone, "06-12345678")
+        XCTAssertEqual(card.website, "www.voorbeeld.nl")
+    }
+
+    func testOneLineSignatureAndHeaderNameWins() {
+        let text = """
+        Tot dinsdag!
+
+        Groet,
+        Marieke
+        Studio Voorbeeld | Dorpsweg 3, 9876 ZX Ergens | 0612345678 | 050 7654321 | https://studio-voorbeeld.nl
+        """
+        let card = ContactCard.from(header: "Marieke de Vries <marieke@studio-voorbeeld.nl>", signature: text)
+        XCTAssertEqual(card.givenName, "Marieke")
+        XCTAssertEqual(card.familyName, "de Vries")
+        XCTAssertEqual(card.organization, "Studio Voorbeeld")
+        XCTAssertEqual(card.street, "Dorpsweg 3")
+        XCTAssertEqual(card.postalCode, "9876 ZX")
+        XCTAssertEqual(card.city, "Ergens")
+        XCTAssertEqual(card.mobilePhone, "0612345678")
+        XCTAssertEqual(card.workPhone, "050 7654321")
+        XCTAssertEqual(card.website, "https://studio-voorbeeld.nl")
+    }
+
+    func testNoSignOffOnlyPatterns() {
+        let text = "Kun je even bellen? We spraken af om 14:00 uur.\nPiet Pietersen\n06 98765432"
+        let card = ContactCard.from(header: "Piet Pietersen <piet@gmail.com>", signature: text)
+        XCTAssertEqual(card.mobilePhone, "06 98765432")
+        XCTAssertEqual(card.organization, "")
+        XCTAssertEqual(card.website, "")
+    }
+
+    func testNameFromAddress() {
+        XCTAssertEqual(ContactCard.nameFromAddress("jan.van.der.berg@voorbeeld.nl").familyName, "van der Berg")
+        XCTAssertEqual(ContactCard.nameFromAddress("jan.van.der.berg@voorbeeld.nl").givenName, "Jan")
+        XCTAssertTrue(ContactCard.nameFromAddress("info@voorbeeld.nl").isEmpty)
+        XCTAssertTrue(ContactCard.nameFromAddress("no-reply@voorbeeld.nl").isEmpty)
+        XCTAssertTrue(ContactCard.nameFromAddress("jjansen@voorbeeld.nl").isEmpty)
+    }
+
+    func testAdditionsFillOnlyEmptyFields() {
+        let found = ContactCard(givenName: "Jan", familyName: "van der Berg", organization: "Voorbeeld BV",
+                                jobTitle: "Eigenaar", email: "jan@voorbeeld.nl", workPhone: "020 1234567",
+                                mobilePhone: "06 12345678", website: "voorbeeld.nl", street: "Voorbeeldstraat 1",
+                                postalCode: "1234 AB", city: "Amsterdam")
+        let existing = ContactCard(givenName: "Jan", familyName: "van der Berg", organization: "Ander Bedrijf",
+                                   email: "jan@voorbeeld.nl", workPhone: "+31 20 123 4567", city: "Utrecht")
+        let new = found.additions(to: existing)
+        XCTAssertEqual(new, ContactCard(jobTitle: "Eigenaar", mobilePhone: "06 12345678", website: "voorbeeld.nl"))
+    }
+
+    func testAdditionsKnownPhoneUnderOtherLabelAndComplete() {
+        let found = ContactCard(givenName: "Jan", email: "jan@voorbeeld.nl", mobilePhone: "06 12345678")
+        let existing = ContactCard(givenName: "Jan van der Berg", email: "jan@voorbeeld.nl")
+        XCTAssertTrue(found.additions(to: existing, knownPhones: ["+31 6 1234 5678"]).isEmpty)
+        // Volledige naam stond al in de voornaam: geen achternaam erbij.
+        let withFamily = ContactCard(givenName: "Jan", familyName: "van der Berg")
+        XCTAssertTrue(withFamily.additions(to: existing).isEmpty)
+    }
+}

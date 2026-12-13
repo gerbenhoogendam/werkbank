@@ -45,7 +45,7 @@ struct ClaudeDropTarget: View {
 struct ContactDropTarget: View {
     var body: some View {
         MailDropTarget(label: "Afzender in Contacten zetten", accent: ThingsColor.accent) { ref in
-            PanelStore.shared.open(.contact(ref))
+            ContactCapture.run(ref)
         } icon: {
             Image(systemName: "person.crop.circle.badge.plus")
                 .font(.werk(size: 26))

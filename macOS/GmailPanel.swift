@@ -903,6 +903,17 @@ struct GmailRow: View {
             .disabled(isBusy)
             .help("Laat Claude deze mail analyseren")
             .accessibilityLabel("Analyseer mail van \(message.senderDisplay) met Claude")
+            Button { ContactCapture.run(MailRef(message: message)) } label: {
+                Image(systemName: "person.crop.circle.badge.plus")
+                    .font(.werk(size: 12))
+                    .foregroundStyle(ThingsColor.textSecondary)
+                    .frame(width: 26, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(isBusy)
+            .help("Afzender in Contacten")
+            .accessibilityLabel("Zet \(message.senderDisplay) in Contacten")
 
             Button(action: onArchive) {
                 Image(systemName: "archivebox")

@@ -2,175 +2,17 @@ import Contacts
 import SwiftUI
 import WerkbankCore
 
-/// De velden van het contactpaneel, in de volgorde waarin ze staan.
-enum ContactField: CaseIterable, Hashable {
-    case givenName, familyName, organization, jobTitle, email, workPhone, mobilePhone, website, street, postalCode,
-         city, country
-
-    var label: String {
-        switch self {
-        case .givenName:    "Voornaam"
-        case .familyName:   "Achternaam"
-        case .organization: "Bedrijf"
-        case .jobTitle:     "Functie"
-        case .email:        "E-mail"
-        case .workPhone:    "Telefoon"
-        case .mobilePhone:  "Mobiel"
-        case .website:      "Website"
-        case .street:       "Straat"
-        case .postalCode:   "Postcode"
-        case .city:         "Plaats"
-        case .country:      "Land"
-        }
+/// Afzender van een mail in Contacten, met één klik (knopje bij de mail of slepen naar het contactdoel): naam en
+/// adres uit het van-veld, de rest uit de handtekening (Claude als er een sleutel is, en altijd `ContactCard.from`).
+/// Staat het adres al in Contacten, dan worden alleen lege velden aangevuld; is er niets nieuws, dan gebeurt er niets.
+@MainActor
+enum ContactCapture {
+    static func run(_ ref: MailRef) {
+        Task { await capture(ref) }
     }
 
-    var keyPath: WritableKeyPath<ContactCard, String> {
-        switch self {
-        case .givenName:    \.givenName
-        case .familyName:   \.familyName
-        case .organization: \.organization
-        case .jobTitle:     \.jobTitle
-        case .email:        \.email
-        case .workPhone:    \.workPhone
-        case .mobilePhone:  \.mobilePhone
-        case .website:      \.website
-        case .street:       \.street
-        case .postalCode:   \.postalCode
-        case .city:         \.city
-        case .country:      \.country
-        }
-    }
-}
-
-/// Afzender van een mail in Contacten: naam en adres uit het van-veld, de rest haalt Claude uit de handtekening.
-/// Alles is na te kijken en aan te passen; één klik bewaart. Staat het adres al in Contacten, dan wordt dat contact
-/// aangevuld (lege velden, nieuwe nummers, website en adres) in plaats van een tweede aangemaakt.
-struct ContactCaptureView: View {
-    let ref: MailRef
-    let onClose: () -> Void
-
-    private enum Phase: Equatable { case loading, reading, ready, saving }
-
-    @State private var card = ContactCard()
-    /// Wat Claude uit de handtekening haalde; een veld met precies die waarde krijgt een vonkje.
-    @State private var extracted = ContactCard()
-    @State private var phase: Phase = .loading
-    @State private var existing: CNContact?
-    @State private var error: String?
-    @State private var subject = ""
-
-    var body: some View {
-        VStack(spacing: 0) {
-            header
-            Rectangle().fill(ThingsColor.separator).frame(height: 1)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    if phase == .reading {
-                        HStack(spacing: 8) {
-                            ProgressView().controlSize(.small)
-                            Text("Claude leest de handtekening…")
-                                .thingsFont(.metadata)
-                                .foregroundStyle(ThingsColor.textSecondary)
-                        }
-                    }
-                    if let existing {
-                        Label("Staat al in Contacten: \(ContactBook.name(of: existing))", systemImage: "person.crop.circle")
-                            .thingsFont(.metadata)
-                            .foregroundStyle(ThingsColor.textSecondary)
-                    }
-                    if let error {
-                        Text(error)
-                            .thingsFont(.metadata)
-                            .foregroundStyle(ThingsColor.error)
-                            .textSelection(.enabled)
-                    }
-                    fields
-                }
-                .padding(18)
-            }
-            Rectangle().fill(ThingsColor.separator).frame(height: 1)
-            footer
-        }
-        .background(ThingsColor.backgroundContent)
-        .task { await load() }
-        .onAppear { PanelStore.shared.markEngaged(PanelKind.contact(ref).id) }
-    }
-
-    private var header: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "person.crop.circle.badge.plus")
-                .font(.werk(size: 20))
-                .foregroundStyle(ThingsColor.accent)
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Contact opslaan")
-                    .thingsFont(.heading)
-                    .foregroundStyle(ThingsColor.textPrimary)
-                Text(subject.isEmpty ? ref.subject : subject)
-                    .thingsFont(.metadata)
-                    .foregroundStyle(ThingsColor.textSecondary)
-                    .lineLimit(1)
-            }
-            Spacer()
-            Button("Sluit", action: onClose)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-    }
-
-    private var fields: some View {
-        Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 8) {
-            ForEach(ContactField.allCases, id: \.self) { field in
-                GridRow {
-                    Text(field.label)
-                        .font(.werk(size: 12, weight: .semibold))
-                        .foregroundStyle(Color.fieldLabel)
-                        .gridColumnAlignment(.trailing)
-                    TextField("", text: binding(field))
-                        .textFieldStyle(.roundedBorder)
-                        .disabled(phase == .loading || phase == .saving)
-                    Group {
-                        if isFromSignature(field) {
-                            ClaudeSpark().frame(width: 12, height: 12).help("Uit de handtekening")
-                        } else {
-                            Color.clear.frame(width: 12, height: 12)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private var footer: some View {
-        HStack {
-            if phase == .saving { ProgressView().controlSize(.small) }
-            Spacer()
-            Button("Annuleer", action: onClose)
-            Button(existing == nil ? "Bewaar in Contacten" : "Aanvullen in Contacten", action: save)
-                .buttonStyle(.borderedProminent)
-                .keyboardShortcut(.return, modifiers: .command)
-                .disabled(phase == .loading || phase == .saving || !hasSomething)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-    }
-
-    private var hasSomething: Bool {
-        ![card.givenName, card.familyName, card.organization, card.email]
-            .allSatisfy { $0.trimmingCharacters(in: .whitespaces).isEmpty }
-    }
-
-    private func binding(_ field: ContactField) -> Binding<String> {
-        Binding(get: { card[keyPath: field.keyPath] }, set: { card[keyPath: field.keyPath] = $0 })
-    }
-
-    private func isFromSignature(_ field: ContactField) -> Bool {
-        let value = extracted[keyPath: field.keyPath]
-        return !value.isEmpty && card[keyPath: field.keyPath] == value
-    }
-
-    // MARK: Ophalen
-
-    private func load() async {
+    private static func capture(_ ref: MailRef) async {
+        let app = AppState.shared
         let gmail = GmailSession.shared
         gmail.note(account: ref.account, forMessageID: ref.messageID)
         let content: MailContent
@@ -178,64 +20,46 @@ struct ContactCaptureView: View {
             let raw = try await gmail.rawMessageData(id: ref.messageID)
             content = await Task.detached(priority: .userInitiated) { MailContentParser.parse(raw) }.value
         } catch {
-            self.error = "Mail ophalen mislukt: \(error.localizedDescription)"
-            phase = .ready
+            app.announce("Mail ophalen mislukt: \(error.localizedDescription)", seconds: 4)
             return
         }
-        subject = content.subject
-        let fromHeader = ContactCard.fromHeader(content.from)
-        card = fromHeader
-        if await ContactBook.access() {
-            existing = ContactBook.existing(email: fromHeader.email)
-        } else {
-            error = "Geen toegang tot Contacten (Systeeminstellingen › Privacy en beveiliging › Contacten)"
-        }
-
-        guard ClaudeKeychain.read() != nil else {
-            phase = .ready
-            return
-        }
-        phase = .reading
         let text = ContactCard.signatureText(html: content.displayHTML, subject: content.subject)
-        if let found = await ContactExtractor.extract(from: content.from, text: text) {
-            var merged = card
-            for field in ContactField.allCases {
-                let value = found[keyPath: field.keyPath].trimmingCharacters(in: .whitespacesAndNewlines)
-                // Het adres uit het van-veld blijft; wat je intussen zelf hebt aangepast ook.
-                guard !value.isEmpty, field != .email || merged.email.isEmpty,
-                      card[keyPath: field.keyPath] == fromHeader[keyPath: field.keyPath] else { continue }
-                merged[keyPath: field.keyPath] = value
-                extracted[keyPath: field.keyPath] = value
+        var card = ContactCard.fromHeader(content.from)
+        if ClaudeKeychain.read() != nil {
+            app.announce("Afzender opzoeken…", seconds: 20)
+            if var found = await ContactExtractor.extract(from: content.from, text: text) {
+                found.email = ""  // het adres uit het van-veld blijft
+                card.fillEmpty(with: found)
             }
-            card = merged
-        } else if error == nil {
-            error = "Claude kon de handtekening niet lezen; vul aan wat ontbreekt."
         }
-        phase = .ready
-    }
-
-    // MARK: Bewaren
-
-    private func save() {
-        phase = .saving
-        error = nil
-        Task {
-            guard await ContactBook.access() else {
-                error = "Geen toegang tot Contacten (Systeeminstellingen › Privacy en beveiliging › Contacten)"
-                phase = .ready
-                return
+        card.fillEmpty(with: ContactCard.from(header: content.from, signature: text))
+        guard !card.email.isEmpty else {
+            app.announce("Geen afzender gevonden")
+            return
+        }
+        guard await ContactBook.access() else {
+            app.announce("Geen toegang tot Contacten (Systeeminstellingen › Privacy en beveiliging › Contacten)",
+                         seconds: 5)
+            return
+        }
+        let existing = ContactBook.existing(email: card.email)
+        let name = [card.displayName, card.organization, card.email].first { !$0.isEmpty } ?? ""
+        do {
+            if let existing {
+                let new = card.additions(to: ContactBook.card(of: existing),
+                                         knownPhones: existing.phoneNumbers.map { $0.value.stringValue })
+                guard !new.isEmpty else {
+                    app.announce("Al compleet in Contacten: \(ContactBook.name(of: existing))")
+                    return
+                }
+                try ContactBook.save(new, into: existing)
+                app.announce("Aangevuld in Contacten: \(ContactBook.name(of: existing))")
+            } else {
+                try ContactBook.save(card, into: nil)
+                app.announce("In Contacten: \(name)")
             }
-            do {
-                // Opnieuw zoeken: het adres kan zijn aangepast.
-                let target = ContactBook.existing(email: card.email.trimmingCharacters(in: .whitespaces))
-                try ContactBook.save(card, into: target)
-                let name = card.displayName.isEmpty ? card.organization : card.displayName
-                AppState.shared.announce(target == nil ? "In Contacten: \(name)" : "Aangevuld in Contacten: \(name)")
-                onClose()
-            } catch {
-                self.error = "Bewaren mislukt: \(error.localizedDescription)"
-                phase = .ready
-            }
+        } catch {
+            app.announce("Bewaren mislukt: \(error.localizedDescription)", seconds: 4)
         }
     }
 }
@@ -350,13 +174,28 @@ enum ContactBook {
         return try? store.unifiedContacts(matching: predicate, keysToFetch: keys).first
     }
 
+    /// Wat er al in een contact staat, als kaart (per veld de eerste waarde; mobiel = het nummer met dat label).
+    static func card(of contact: CNContact) -> ContactCard {
+        let mobileLabels: Set<String> = [CNLabelPhoneNumberMobile, CNLabelPhoneNumberiPhone]
+        let mobile = contact.phoneNumbers.first { mobileLabels.contains($0.label ?? "") }
+        let work = contact.phoneNumbers.first { !mobileLabels.contains($0.label ?? "") }
+        let address = contact.postalAddresses.first?.value
+        return ContactCard(givenName: contact.givenName, familyName: contact.familyName,
+                           organization: contact.organizationName, jobTitle: contact.jobTitle,
+                           email: (contact.emailAddresses.first?.value as String?) ?? "",
+                           workPhone: work?.value.stringValue ?? "", mobilePhone: mobile?.value.stringValue ?? "",
+                           website: (contact.urlAddresses.first?.value as String?) ?? "",
+                           street: address?.street ?? "", postalCode: address?.postalCode ?? "",
+                           city: address?.city ?? "", country: address?.country ?? "")
+    }
+
     static func name(of contact: CNContact) -> String {
         let name = [contact.givenName, contact.familyName].filter { !$0.isEmpty }.joined(separator: " ")
         return name.isEmpty ? contact.organizationName : name
     }
 
-    /// Nieuw contact, of `existing` aanvullen: lege velden invullen en nummers, adres, website en e-mail toevoegen die
-    /// er nog niet in staan. Niets wat er al staat wordt overschreven.
+    /// Nieuw contact, of `existing` aanvullen met wat `ContactCard.additions` gaf: lege velden invullen en nummers,
+    /// adres, website en e-mail toevoegen die er nog niet in staan. Niets wat er al staat wordt overschreven.
     static func save(_ card: ContactCard, into existing: CNContact?) throws {
         let contact = (existing?.mutableCopy() as? CNMutableContact) ?? CNMutableContact()
         let clean = { (text: String) in text.trimmingCharacters(in: .whitespacesAndNewlines) }
