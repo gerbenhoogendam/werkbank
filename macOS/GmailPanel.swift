@@ -27,7 +27,7 @@ struct GmailPanel: View {
                 if look == .standaard { Rectangle().fill(ThingsColor.separator).frame(height: 1) }
                 if gmail.accounts.count > 1 { tabs }
             }
-            .background(ThingsColor.mailHeaderBackground)
+            .background(WindowGradient.inner(ThingsColor.mailHeaderBackground))
             .darkScheme(ThemeStore.shared.theme.darkMailHeader)
             .background(GeometryReader { proxy in
                 Color.clear
@@ -41,7 +41,7 @@ struct GmailPanel: View {
         .frame(maxHeight: .infinity)
         // Sneeuwwitje: de glans van het glazen deksel over het paneel.
         .background { if look == .sneeuwwitje { LidSheen() } }
-        .background(ThingsColor.mailBackground)
+        .background(WindowGradient.inner(ThingsColor.mailBackground))
         .darkScheme(ThemeStore.shared.theme.darkMail)
         // Tischsuper: een teakrand langs de buitenkant, zoals de platenspeler (de andere zit rechts van Tijd schrijven).
         // Buiten het donkere mailpaneel, zodat het hout links en rechts dezelfde kleur heeft.
@@ -194,7 +194,7 @@ struct GmailPanel: View {
             .help("Dubbelklik voor de mailmodus")
             headerControls
         }
-        .padding(.horizontal, look == .standaard ? 12 : 14)
+        .padding(.horizontal, look == .standaard || look == .glas ? 12 : 14)
         .frame(height: headerHeight)
     }
 
@@ -316,6 +316,8 @@ struct GmailPanel: View {
             : (look == .standaard ? 4 : (look == .karmijn ? 9 : (look == .tischsuper ? 2 : 6))))
         // Thema's waar de mailboxen samen de breedte vullen.
         if [.puls, .wandklok, .sneeuwwitje, .rekenmachine].contains(look) { return AnyLayout(SegmentRow(spacing: spacing)) }
+        // Glas: de knoppen zijn breed; wat niet past gaat naar een tweede regel, links uitgelijnd met de titel.
+        if look == .glas { return AnyLayout(WrapStack(spacing: 6)) }
         return AnyLayout(HStackLayout(spacing: spacing))
     }
 

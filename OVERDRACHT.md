@@ -1777,3 +1777,4 @@ onbekend); plan mijn dag.
     - Testargument `-weekStepTest YES`: na vijf seconden zes keer een week verder.
     - Niet met een echte agenda gezien; of het haperen helemaal weg is, moet de eigenaar zien.
 159. **Mac: afvinkrondje op een kaart even groot als de startknop van de timer** (13 dec). Glas: vak van 20 pt (was 12), gezien in de testmodus. Niet op een toestel gezien.
+160. **Mac: Mail-paneel in Glas met lucht langs de rand** (13 dec). Het paneel krijgt dezelfde binnenrand als agenda en Tijd schrijven (de titel zat tegen de ronde hoek); kop en lijst laten het matglas door; titel in lijn met de mails; mailboxknoppen links uitgelijnd en bij te weinig breedte op een tweede regel (`WrapStack`). Testargument `-gmailVisible YES`. Gezien in de testmodus zonder mailboxen (dus zonder knoppen en mails); niet op een toestel gezien.

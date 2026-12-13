@@ -43,8 +43,9 @@ struct MainView: View {
     @ViewBuilder private var workbench: some View {
         HStack(spacing: 0) {
             if gmailVisible {
+                // Glas: dezelfde lucht langs de rand als de agenda en Tijd schrijven (de titel zat tegen de ronde hoek).
                 GmailPanel()
-                    .themePanel()
+                    .themePanel(inset: ThingsColor.mailBackground)
                     .frame(width: clamp(gmailWidth, Self.gmailRange))
                     .swapSlide(.bank, index: 0, of: 3)
                 SplitDivider(isHorizontalLine: false,
@@ -239,6 +240,8 @@ struct MainView: View {
         .providingSubtasks()
         .onAppear {
             SearchStore.shared.context = context
+            // Testmodus: `-gmailVisible YES` toont het Mail-paneel.
+            if TestMode.isOn, UserDefaults.standard.bool(forKey: "gmailVisible") { gmailVisible = true }
             // Testmodus: `-mailMode YES` opent na het starten de mailmodus (met verzonnen mail).
             if TestMode.isOn, UserDefaults.standard.bool(forKey: "mailMode") {
                 Task { try? await Task.sleep(for: .seconds(1)); MailModeStore.shared.open() }
