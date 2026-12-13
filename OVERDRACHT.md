@@ -1770,3 +1770,9 @@ onbekend); plan mijn dag.
     - Lege ronde vinkjes (subtaken, kaarten) een tik lichter.
     - Testmodus: de mailmodus toont de verzonnen mails van het zoeken (`-mailMode YES` opent hem). De mail zelf laadt daar niet (geen Gmail).
     - Gezien in de testmodus, licht en donker. Niet op een toestel gezien; met echte mail niet bekeken.
+158. **Mac: weekanimatie haperde** (13 dec). Oorzaken gevonden in de code (een opname van de testmodus liet de hoofdthread grotendeels vrij, maar daar is de agenda verzonnen en snel):
+    - 300 ms na een stap haalde de agenda de week ervoor en erna op, op de hoofdthread, midden in het inschuiven; met een echte agenda (EventKit) kost dat tijd. Nu in een achtergrondtaak (`fetchEventsInBackground`), de kleuren per agenda vooraf op de hoofdthread.
+    - De cache van opgehaalde perioden werd bij meer dan 12 helemaal leeggemaakt, waarna alles (ook de 60 dagen van de tijdlijn) synchroon opnieuw moest. Nu gaat alleen de oudste eruit (hooguit 16).
+    - De nieuwe week staat 40 ms (was 20) op zijn beginplek voordat hij inschuift.
+    - Testargument `-weekStepTest YES`: na vijf seconden zes keer een week verder.
+    - Niet met een echte agenda gezien; of het haperen helemaal weg is, moet de eigenaar zien.

@@ -82,6 +82,15 @@ struct AgendaView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .environment(\.weekSlide, weekSlide)
+        // Testmodus: `-weekStepTest YES` klikt na vijf seconden zes keer een week verder (om de animatie te meten).
+        .task {
+            guard TestMode.isOn, UserDefaults.standard.bool(forKey: "weekStepTest") else { return }
+            try? await Task.sleep(for: .seconds(5))
+            for _ in 0..<6 {
+                go(1)
+                try? await Task.sleep(for: .seconds(1.5))
+            }
+        }
         // Karmijn: tekst en lijnen altijd voor een donker vlak; de achtergrond eronder volgt wel licht of donker.
         .darkScheme(ThemeStore.shared.theme.darkAgenda)
         .background(WindowGradient.inner(ThingsColor.agendaBackground))
@@ -133,7 +142,8 @@ struct AgendaView: View {
             try? await Task.sleep(for: .seconds(WeekSlide.outTotal))
             offset += delta
             weekSlide.phase = .before
-            try? await Task.sleep(for: .milliseconds(20))
+            // Even laten staan zodat de nieuwe week eerst op zijn beginplek getekend is (anders sprong hij er soms in).
+            try? await Task.sleep(for: .milliseconds(40))
             weekSlide.phase = .rest
         }
     }

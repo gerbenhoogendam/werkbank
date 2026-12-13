@@ -53,13 +53,16 @@ final class CalendarService {
     private(set) var status: EKAuthorizationStatus
     private(set) var calendars: [AgendaCalendar] = []
     private(set) var revision = 0 {
-        didSet { eventCache.removeAll() }
+        didSet { eventCache.removeAll(); cacheOrder.removeAll() }
     }
 
     @ObservationIgnored private let store = EKEventStore()
     /// Opgehaalde afspraken per periode, tot er iets verandert (`revision`). De agenda vraagt ze bij elke
     /// herberekening van de weergave op; zo gaat dat niet telkens naar EventKit.
     @ObservationIgnored private var eventCache: [EventQuery: [AgendaEvent]] = [:]
+    /// Volgorde van gebruik: bij te veel gaat de oudste eruit (niet alles: dan moest bij doorklikken alles opnieuw,
+    /// ook de 60 dagen van de tijdlijn, midden in de animatie).
+    @ObservationIgnored private var cacheOrder: [EventQuery] = []
     @ObservationIgnored private var changeTask: Task<Void, Never>?
     @ObservationIgnored private var prefetchTask: Task<Void, Never>?
 
@@ -186,14 +189,22 @@ final class CalendarService {
         guard hasAccess else { return [] }
         let key = EventQuery(start: start, end: end, hidden: hiddenCalendarIDs)
         if let cached = eventCache[key] {
+            cacheOrder.removeAll { $0 == key }
+            cacheOrder.append(key)
             if prefetchNeighbors { self.prefetchNeighbors(of: key) }
             return cached
         }
-        if eventCache.count > 12 { eventCache.removeAll() }
         let result = fetchEvents(from: start, to: end, hiddenCalendarIDs: hiddenCalendarIDs)
-        eventCache[key] = result
+        remember(key, result)
         if prefetchNeighbors { self.prefetchNeighbors(of: key) }
         return result
+    }
+
+    private func remember(_ key: EventQuery, _ events: [AgendaEvent]) {
+        eventCache[key] = events
+        cacheOrder.removeAll { $0 == key }
+        cacheOrder.append(key)
+        while cacheOrder.count > 16 { eventCache[cacheOrder.removeFirst()] = nil }
     }
 
     /// De periode ervoor en erna alvast ophalen, even na het tekenen: vorige en volgende week komen dan uit het geheugen.
@@ -213,12 +224,15 @@ final class CalendarService {
             try? await Task.sleep(for: .milliseconds(300))
             defer { self?.prefetchTask = nil }
             for neighbor in neighbors {
-                guard let self, self.revision == revisionAtStart, self.eventCache.count < 12 else { return }
+                guard let self, self.revision == revisionAtStart else { return }
                 if self.eventCache[neighbor] == nil {
-                    self.eventCache[neighbor] = self.fetchEvents(from: neighbor.start, to: neighbor.end,
-                                                                 hiddenCalendarIDs: neighbor.hidden)
+                    // Buiten de hoofdthread: dit valt midden in het inschuiven van een nieuwe week, en EventKit kan
+                    // bij een volle agenda even duren (dan haperde de animatie).
+                    let found = await self.fetchEventsInBackground(from: neighbor.start, to: neighbor.end,
+                                                                   hiddenCalendarIDs: neighbor.hidden)
+                    guard self.revision == revisionAtStart else { return }
+                    self.remember(neighbor, found)
                 }
-                await Task.yield()
             }
         }
     }
@@ -232,7 +246,29 @@ final class CalendarService {
         let visible = store.calendars(for: .event).filter { !hiddenCalendarIDs.contains($0.calendarIdentifier) }
         guard !visible.isEmpty else { return [] }
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: visible)
-        return store.events(matching: predicate)
+        return Self.agendaEvents(store.events(matching: predicate), colors: Self.colors(of: visible))
+    }
+
+    private func fetchEventsInBackground(from start: Date, to end: Date, hiddenCalendarIDs: Set<String>) async -> [AgendaEvent] {
+        if TestMode.isOn { return fetchEvents(from: start, to: end, hiddenCalendarIDs: hiddenCalendarIDs) }
+        let visible = store.calendars(for: .event).filter { !hiddenCalendarIDs.contains($0.calendarIdentifier) }
+        guard !visible.isEmpty else { return [] }
+        let predicate = store.predicateForEvents(withStart: start, end: end, calendars: visible)
+        let colors = Self.colors(of: visible)
+        let store = self.store
+        return await Task.detached(priority: .userInitiated) {
+            Self.agendaEvents(store.events(matching: predicate), colors: colors)
+        }.value
+    }
+
+    /// De kleur per agenda (eigen kleur uit Voorkeuren, anders die van de agenda zelf).
+    private static func colors(of calendars: [EKCalendar]) -> [String: Color] {
+        Dictionary(calendars.map { ($0.calendarIdentifier, CalendarColors.color(for: $0.calendarIdentifier) ?? Color(cgColor: $0.cgColor)) },
+                   uniquingKeysWith: { a, _ in a })
+    }
+
+    nonisolated private static func agendaEvents(_ events: [EKEvent], colors: [String: Color]) -> [AgendaEvent] {
+        events
             .map { event in
                 AgendaEvent(
                     id: "\(event.eventIdentifier ?? UUID().uuidString)|\(event.startDate.timeIntervalSince1970)",
@@ -242,7 +278,7 @@ final class CalendarService {
                     isAllDay: event.isAllDay,
                     calendarID: event.calendar.calendarIdentifier,
                     calendarTitle: event.calendar.title,
-                    color: CalendarColors.color(for: event.calendar.calendarIdentifier) ?? Color(cgColor: event.calendar.cgColor),
+                    color: colors[event.calendar.calendarIdentifier] ?? Color(cgColor: event.calendar.cgColor),
                     eventIdentifier: event.eventIdentifier ?? "",
                     isRecurring: event.hasRecurrenceRules,
                     location: event.location?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty,
