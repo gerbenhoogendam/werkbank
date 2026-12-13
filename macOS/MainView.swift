@@ -346,8 +346,10 @@ struct MainView: View {
     /// Links in de werkbalk: wisselen tussen werkbank en mailmodus, en het Mail-paneel tonen of verbergen.
     @ToolbarContentBuilder private var navigationItems: some ToolbarContent {
             ToolbarItem(placement: .navigation) {
-                // Op de zwoegbank het Mail-paneel; in de mail (en de kolommen) de kolommen.
-                if !mailMode.isActive && !columns.isActive {
+                // Op de zwoegbank het Mail-paneel; in de mail (en de kolommen) de kolommen. Wat ruimte tot het knopje
+                // ernaast.
+                Group {
+                if !mailMode.isSlidIn && !columns.isActive {
                     Button {
                         withAnimation(.easeOut(duration: 0.2)) { gmailVisible.toggle() }
                     } label: {
@@ -374,10 +376,12 @@ struct MainView: View {
                     .accessibilityLabel("Kolommen")
                     .help(columns.isActive ? "Terug naar de mailmodus (⌘2)" : "Mail in kolommen (⌘3)")
                 }
+                }
+                .padding(.trailing, 6)
             }
             ToolbarItem(placement: .navigation) {
                 // Wisselen tussen zwoegbank en mailmodus (of de kolommen), rechts van het knopje van het Mail-paneel.
-                if mailMode.isActive || columns.isActive {
+                if mailMode.isSlidIn || columns.isActive {
                     Button { if columns.isActive { columns.close() } else { mailMode.close() } } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "chevron.left").font(.werk(size: 10, weight: .semibold))
