@@ -95,6 +95,17 @@ struct TimeListView: View {
                         }
                     }
                     .animation(ThingsMotion.reorder, value: toWrite.map(\.id))
+                    // Glas: de regels op een licht glazen vlak, zodat het raster niet door de tekst loopt.
+                    .padding(.vertical, look == .glas ? 4 : 0)
+                    .padding(.horizontal, look == .glas ? 4 : 0)
+                    .background {
+                        if look == .glas {
+                            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                .fill(ThemeStore.shared.isDark ? Color.white.opacity(0.06) : Color.white.opacity(0.78))
+                                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                    .strokeBorder(ThemeStore.shared.isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.05)))
+                        }
+                    }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                 }

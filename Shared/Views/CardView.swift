@@ -813,7 +813,8 @@ private struct RunningStrip: View {
             HStack {
                 Text("Loopt").font(.werk(size: 10.5)).foregroundStyle(ThingsColor.textSecondary)
                 Spacer()
-                Text(time).font(.werk(size: 11.5, weight: .medium)).monospacedDigit().foregroundStyle(ThingsColor.textPrimary)
+                // Met seconden, zoals de lopende regel in Tijd schrijven.
+                Text(Self.formatHMS(elapsed)).font(.werk(size: 11.5, weight: .medium)).monospacedDigit().foregroundStyle(ThingsColor.textPrimary)
             }
         }
     }
