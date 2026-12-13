@@ -14,6 +14,7 @@ struct MainView: View {
     @AppStorage("layout.boardFraction") private var boardFraction = Self.defaultBoardFraction
     /// Glas: een ander verloop bouwt de panelen opnieuw op, zodat ze hun doorzichtigheid aanpassen.
     @AppStorage(SettingsKey.windowGradient) private var windowGradient = WindowGradient.geen.rawValue
+    @AppStorage(SettingsKey.wallpaperVersion) private var wallpaperVersion = 0.0
     @AppStorage("layout.agendaFraction") private var agendaFraction = Self.defaultAgendaFraction
     // Gmail-paneel links (standaard verborgen); breedte schuifbaar en bewaard.
     /// Bij het starten dicht (op verzoek van de eigenaar); het knopje links van Mail in de werkbalk opent het.
@@ -133,7 +134,7 @@ struct MainView: View {
                 ZStack {
                     // Niet `disabled`: dat tekent alles gedimd, en dat zie je tijdens het schuiven.
                     workbench
-                        .id(windowGradient)
+                        .id("\(windowGradient)-\(wallpaperVersion)")
                         .allowsHitTesting(workbenchLive)
                         .accessibilityHidden(!workbenchLive)
                     if mailMode.isPresented {

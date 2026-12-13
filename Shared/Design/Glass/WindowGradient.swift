@@ -1,9 +1,16 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
 /// Achtergrond van het venster in Glas: geen, of een van vier verlopen in het oranje van de app (canvas "Achtergrond").
 /// De ruimte tussen de panelen toont het verloop; de panelen laten het een beetje door.
 enum WindowGradient: String, CaseIterable, Identifiable {
     case geen, ochtend, gloed, abrikoos, nevel
+    /// Een eigen afbeelding (Voorkeuren › Weergave), als kopie bewaard in Application Support.
+    case eigen
 
     var id: String { rawValue }
 
@@ -14,6 +21,7 @@ enum WindowGradient: String, CaseIterable, Identifiable {
         case .gloed: "Gloed"
         case .abrikoos: "Abrikoos"
         case .nevel: "Nevel"
+        case .eigen: "Eigen"
         }
     }
 
@@ -23,11 +31,46 @@ enum WindowGradient: String, CaseIterable, Identifiable {
         return WindowGradient(rawValue: UserDefaults.standard.string(forKey: SettingsKey.windowGradient) ?? "") ?? .geen
     }
 
+    /// Waar de eigen afbeelding staat (alleen op deze computer; voorkeuren gaan wel naar iCloud Drive).
+    static var wallpaperURL: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return base.appendingPathComponent("Werkbank", isDirectory: true).appendingPathComponent("achtergrond")
+    }
+
+    /// Kopieert de gekozen afbeelding naar `wallpaperURL`; false als het geen afbeelding is.
+    @MainActor @discardableResult
+    static func storeWallpaper(from source: URL) -> Bool {
+        let scoped = source.startAccessingSecurityScopedResource()
+        defer { if scoped { source.stopAccessingSecurityScopedResource() } }
+        guard let data = try? Data(contentsOf: source), PlatformImage(data: data) != nil else { return false }
+        do {
+            try FileManager.default.createDirectory(at: wallpaperURL.deletingLastPathComponent(),
+                                                    withIntermediateDirectories: true)
+            try data.write(to: wallpaperURL, options: .atomic)
+        } catch { return false }
+        WallpaperCache.image = nil
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: SettingsKey.wallpaperVersion)
+        return true
+    }
+
     /// Een paneel boven het verloop laat het een beetje door.
     static func pane(_ color: Color) -> Color { current == .geen ? color : color.opacity(0.6) }
 
     /// Wat binnen zo'n paneel nog een eigen vlak tekent, laat het paneel het werk doen.
     static func inner(_ color: Color) -> Color { current == .geen ? color : .clear }
+}
+
+/// De eigen afbeelding één keer inlezen, niet bij elke tekenronde.
+@MainActor
+enum WallpaperCache {
+    static var image: PlatformImage?
+
+    static func load() -> PlatformImage? {
+        if let image { return image }
+        guard let data = try? Data(contentsOf: WindowGradient.wallpaperURL) else { return nil }
+        image = PlatformImage(data: data)
+        return image
+    }
 }
 
 private func hex(_ v: UInt32, _ a: Double = 1) -> Color {
@@ -49,6 +92,17 @@ struct WindowGradientView: View {
             switch gradient {
             case .geen:
                 EmptyView()
+            case .eigen:
+                if let image = WallpaperCache.load() {
+                    Color.clear.overlay {
+                        #if os(macOS)
+                        Image(nsImage: image).resizable().scaledToFill()
+                        #else
+                        Image(uiImage: image).resizable().scaledToFill()
+                        #endif
+                    }
+                    .clipped()
+                }
             case .ochtend:
                 LinearGradient(stops: dark
                     ? [.init(color: hex(0x2A1406), location: 0), .init(color: hex(0x170C05), location: 0.4),

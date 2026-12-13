@@ -66,27 +66,13 @@ enum PreferencesPane: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .accounts: "at"
-        case .display: "paintbrush.fill"
+        case .display: "paintbrush"
         case .agenda: "calendar"
-        case .integrations: "puzzlepiece.extension.fill"
+        case .integrations: "puzzlepiece.extension"
         case .animations: "wand.and.stars"
-        case .notifications: "bell.badge.fill"
+        case .notifications: "bell"
         case .shortcuts: "command"
-        case .other: "gearshape.fill"
-        }
-    }
-
-    /// Kleur van het vierkantje, zoals in Systeeminstellingen.
-    var tint: Color {
-        switch self {
-        case .accounts: .blue
-        case .display: .indigo
-        case .agenda: .red
-        case .integrations: .purple
-        case .animations: .pink
-        case .notifications: .orange
-        case .shortcuts: .teal
-        case .other: .gray
+        case .other: "gearshape"
         }
     }
 
@@ -108,29 +94,12 @@ enum PreferencesPane: String, CaseIterable, Identifiable {
     }
 }
 
-/// Wit icoon op een gekleurd afgerond vierkantje, met de naam ernaast.
+/// Het SF Symbol met de naam ernaast.
 private struct PaneLabel: View {
     let pane: PreferencesPane
 
     var body: some View {
-        Label {
-            Text(pane.title)
-        } icon: {
-            PaneIcon(symbol: pane.symbol, tint: pane.tint)
-        }
-    }
-}
-
-private struct PaneIcon: View {
-    let symbol: String
-    let tint: Color
-
-    var body: some View {
-        Image(systemName: symbol)
-            .font(.werk(size: 11, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: 20, height: 20)
-            .background(tint.gradient, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+        Label(pane.title, systemImage: pane.symbol)
     }
 }
 
@@ -144,7 +113,7 @@ private struct IntegrationsPreferences: View {
                 NavigationLink {
                     ClaudePreferences().navigationTitle("Claude")
                 } label: {
-                    Label { Text("Claude") } icon: { PaneIcon(symbol: "sparkles", tint: .orange) }
+                    Label("Claude", systemImage: "sparkles")
                 }
             }
         }
@@ -332,6 +301,7 @@ private struct DisplayPreferences: View {
     @AppStorage(SettingsKey.miniTimerSize) private var miniTimerSize = MiniTimerSize.small.rawValue
     @AppStorage(SettingsKey.mailLogos) private var mailLogos = true
     @AppStorage(SettingsKey.windowGradient) private var gradient = WindowGradient.geen.rawValue
+    @AppStorage(SettingsKey.wallpaperVersion) private var wallpaperVersion = 0.0
     #if os(macOS)
     @AppStorage(DockIcon.key) private var dockIcon = DockIcon.papier.rawValue
     #endif
@@ -401,9 +371,18 @@ private struct DisplayPreferences: View {
 
     private func gradientSwatch(_ option: WindowGradient) -> some View {
         let selected = gradient == option.rawValue
-        return Button { gradient = option.rawValue } label: {
+        let empty = option == .eigen && WallpaperCache.load() == nil
+        return Button { pick(option) } label: {
             VStack(spacing: 4) {
                 WindowGradientView(gradient: option)
+                    .overlay {
+                        if empty {
+                            Image(systemName: "plus")
+                                .font(.werk(size: 11, weight: .semibold))
+                                .foregroundStyle(ThingsColor.textSecondary)
+                        }
+                    }
+                    .id(option == .eigen ? wallpaperVersion : 0)
                     .clipShape(Circle())
                     .overlay(Circle().strokeBorder(.separator))
                     .frame(width: 30, height: 30)
@@ -416,7 +395,36 @@ private struct DisplayPreferences: View {
         .buttonStyle(.plain)
         .accessibilityLabel(option.title)
         .accessibilityAddTraits(selected ? .isSelected : [])
+        #if os(macOS)
+        .contextMenu {
+            if option == .eigen, !empty { Button("Andere afbeelding…") { chooseWallpaper() } }
+        }
+        #endif
     }
+
+    /// Eigen: zonder afbeelding eerst een kiezen; daarna wisselt een klik gewoon naar de eigen achtergrond.
+    private func pick(_ option: WindowGradient) {
+        #if os(macOS)
+        if option == .eigen, WallpaperCache.load() == nil || gradient == option.rawValue {
+            chooseWallpaper()
+            return
+        }
+        #endif
+        gradient = option.rawValue
+    }
+
+    #if os(macOS)
+    private func chooseWallpaper() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        if WindowGradient.storeWallpaper(from: url) {
+            wallpaperVersion = UserDefaults.standard.double(forKey: SettingsKey.wallpaperVersion)
+            gradient = WindowGradient.eigen.rawValue
+        }
+    }
+    #endif
 }
 
 #if os(macOS)

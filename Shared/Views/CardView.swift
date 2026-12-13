@@ -131,8 +131,8 @@ struct CardView: View {
             #if os(macOS)
             if isEditable && addingSubtask { subtaskField }
             #endif
-            // Glas: de knoppen staan rechtsboven in de titelregel.
-            if ThemeStore.shared.look != .glas || editing { actionRow }
+            // De knoppen staan rechtsboven in de titelregel; "+ Subtaak" alleen nog tijdens bewerken.
+            if editing { actionRow }
             if isTimerRunning, let runningEntry, ThemeStore.shared.look != .standaard {
                 RunningStrip(entry: runningEntry)
                     .padding(.bottom, 6)
@@ -142,7 +142,7 @@ struct CardView: View {
         // Sneeuwwitje: een lopende kaart heeft links een houten rand.
         .padding(.leading, isTimerRunning && ThemeStore.shared.look == .sneeuwwitje ? 8 : 0)
         .padding(.top, ThemeStore.shared.look == .glas ? 12 : 10)
-        .padding(.bottom, ThemeStore.shared.look == .glas ? (editing ? 8 : 12) : 4)
+        .padding(.bottom, ThemeStore.shared.look == .glas ? (editing ? 8 : 12) : (editing ? 4 : 10))
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .bottomLeading) {
             if isTimerRunning, ThemeStore.shared.look == .wandklok { SecondHandLine() }
@@ -150,11 +150,6 @@ struct CardView: View {
         // Principes: een lopende kaart is een geel vlak met zwarte tekst.
         .lightScheme(isTimerRunning && ThemeStore.shared.look == .principes)
         // Klein en onopvallend rechtsboven: de mail bij deze taak.
-        .overlay(alignment: .topTrailing) {
-            if hasBody && ThemeStore.shared.look != .glas {
-                mailButton.padding(.top, 5).padding(.trailing, 5)
-            }
-        }
         .background(CardSurface(isRunning: isTimerRunning))
         .contentShape(RoundedRectangle(cornerRadius: ThingsMetrics.cardRadius, style: .continuous))
         .onTapGesture { open() }
@@ -219,22 +214,7 @@ struct CardView: View {
                         font: .werk(size: CardText.title.size, weight: .semibold), onlyIfLong: true)
                     .foregroundStyle(card.title.isEmpty ? ThingsColor.textTertiary : ThingsColor.textPrimary)
                     .accessibilityLabel(card.title)
-                #if os(macOS)
-                if isEditable && !addingSubtask {
-                    Button(action: startAddingSubtask) {
-                        Image(systemName: "plus")
-                            .font(.werk(size: 10, weight: .semibold))
-                            .foregroundStyle(ThingsColor.textTertiary)
-                            .frame(width: 16, height: 20)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .opacity(isHovering ? 1 : 0)
-                    .allowsHitTesting(isHovering)
-                    .help("Subtaak toevoegen")
-                    .accessibilityLabel("Subtaak toevoegen aan \(card.title)")
-                }
-                #endif
+                hoverSubtaskButton
                 if hasBody { mailButton }
                 TimerButton(isRunning: isTimerRunning, action: onStartTimer)
                 completeButton
@@ -245,9 +225,17 @@ struct CardView: View {
                     .lineLimit(3)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                // Mail, timer en afvinken rechtsboven, op de hoogte van de eerste regel.
+                HStack(spacing: 2) {
+                    hoverSubtaskButton
+                    if hasBody { mailButton }
+                    TimerButton(isRunning: isTimerRunning, action: onStartTimer)
+                    completeButton
+                }
+                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
             }
         }
-        .padding(.trailing, hasBody && !glass ? 14 : 0)   // ruimte voor het mailicoontje rechtsboven
         .onChange(of: focus) { _, new in
             // Focus weg uit alle velden = klaar met bewerken.
             if new == nil && editing { commitEditing() }
@@ -382,9 +370,27 @@ struct CardView: View {
             if isEditable && !addingSubtask { addSubtaskButton }
             #endif
             Spacer(minLength: 4)
-            TimerButton(isRunning: isTimerRunning, action: onStartTimer)
-            if !editing { completeButton }
         }
+    }
+
+    /// Een plusje in de titelregel dat bij hover verschijnt: subtaak toevoegen.
+    @ViewBuilder private var hoverSubtaskButton: some View {
+        #if os(macOS)
+        if isEditable && !addingSubtask {
+            Button(action: startAddingSubtask) {
+                Image(systemName: "plus")
+                    .font(.werk(size: 10, weight: .semibold))
+                    .foregroundStyle(ThingsColor.textTertiary)
+                    .frame(width: 16, height: 20)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .opacity(isHovering ? 1 : 0)
+            .allowsHitTesting(isHovering)
+            .help("Subtaak toevoegen")
+            .accessibilityLabel("Subtaak toevoegen aan \(card.title)")
+        }
+        #endif
     }
 
     private var mailButton: some View {

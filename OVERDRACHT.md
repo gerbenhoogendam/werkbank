@@ -1363,6 +1363,17 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      - Demo: het kaartje komt ook daar pas na 0,5 s.
      Stilstaand bekeken in de testmodus (Glas licht en donker, Etiket voor het kaartje, Voorkeuren). Hover, slepen aan
      de wieltjes, klikken op de tijdlijn en de zijbalk niet op een toestel gezien.
+151. **Mac: knoppen van een kaart rechtsboven in elk thema, eigen achtergrond, gewone symbolen in Voorkeuren** (13 dec).
+     - In alle thema's staan mail, timer en afvinken rechtsboven in de titelregel (op de hoogte van de eerste regel;
+       de titel loopt eronder door). "+ Subtaak" is een plusje dat bij hover in die regel verschijnt; de onderste
+       regel met knoppen is weg (alleen nog tijdens bewerken).
+     - Achtergrond › Eigen (Glas): kies een afbeelding (eerst klikken als er nog geen is, of nog eens klikken op de
+       gekozen staal, of rechtsklik › Andere afbeelding…). De kopie staat in Application Support/Werkbank/achtergrond
+       (in de sandbox-container) en gaat niet mee naar andere Macs; `SettingsKey.wallpaperVersion` bouwt het venster
+       opnieuw op na een nieuwe keuze.
+     - Zijbalk van Voorkeuren: alleen SF Symbols, zonder gekleurde vierkantjes.
+     Weergave van de knoppen (Etiket, Standaard) en een eigen afbeelding stilstaand bekeken in de testmodus; het
+     kiezen via het venster en hover niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele
