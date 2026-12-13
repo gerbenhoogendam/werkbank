@@ -1290,6 +1290,11 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      `AppearanceSetting.follow()` houdt bij of de app donker is. Etiket donker apart kiezen blijft: dan altijd donker.
      De zwarte versie van Etiket (met limoen) is daarmee niet meer te zien. In de testmodus beide kanten op gezien;
      niet op het toestel van de eigenaar gezien.
+145. **Mac: mailvenster, Analyse scrolt mee, knop Contact** (13 dec). Analyse onder een mail scrolt nu naar het
+     analyseblok (eerst scrolde hij voordat het blok er stond, dus bleef de analyse buiten beeld); na 0,6 s nog een keer,
+     als de mails erboven intussen hoger zijn geworden. In de knoppen bovenaan staat Contact (de afzender in Contacten,
+     vanuit zijn nieuwste mail in het gesprek); Verplaats naar is daar weg (in het Mail-paneel kan het nog). Gebouwd,
+     niet gezien: de testmodus op de Mac heeft geen Gmail. Niet op het toestel van de eigenaar gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

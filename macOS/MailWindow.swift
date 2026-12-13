@@ -298,24 +298,16 @@ struct MailWindowView: View {
                                 senders: model.mails.filter { !$0.isSent }.map(\.from)
                                     + [ref.fromAddress.map { MailAddress(name: ref.fromName, address: $0).displayString } ?? ""])
 
-                let source = ref.account ?? gmail.account(for: ref.messageID)
-                let targets = gmail.accounts.filter { $0 != source }
-                if !targets.isEmpty {
-                    Menu {
-                        ForEach(targets, id: \.self) { email in
-                            Button(gmail.displayName(email)) {
-                                Task {
-                                    dismiss()
-                                    await gmail.moveThread(threadID: ref.threadID, messageID: ref.messageID, from: source,
-                                                           to: email, appState: appState)
-                                }
-                            }
-                        }
-                    } label: {
-                        Label("Verplaats naar", systemImage: "tray.and.arrow.up")
-                    }
-                    .fixedSize()
+                Button {
+                    // De nieuwste mail van de afzender (niet een eigen antwoord): daar staat de handtekening in.
+                    var sender = ref
+                    if let mail = model.mails.last(where: { !$0.isSent }) { sender.messageID = mail.id }
+                    ContactCapture.run(sender)
+                } label: {
+                    Label("Contact", systemImage: "person.crop.circle.badge.plus")
                 }
+                .help("Afzender in Contacten zetten, met de gegevens uit de handtekening")
+
                 Spacer()
                 if model.isLoading { ProgressView().controlSize(.small) }
                 if !detached {
@@ -441,7 +433,7 @@ struct MailWindowView: View {
                                            },
                                            onAnalyze: {
                                                if let block = model.analyze(messageID: mail.id) {
-                                                   withAnimation { proxy.scrollTo("analyse-\(block.id)", anchor: .top) }
+                                                   scrollTarget = "analyse-\(block.id)"
                                                }
                                            })
                                 .id(entry.id)
@@ -514,6 +506,10 @@ struct MailWindowView: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                     withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo(target, anchor: .top) }
                     scrollTarget = nil
+                }
+                // Nog een keer als de mails erboven intussen hoger zijn geworden (webweergaven meten zich na).
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(target, anchor: .top) }
                 }
             }
             .onChange(of: model.mails.count) { _, count in
