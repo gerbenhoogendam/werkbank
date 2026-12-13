@@ -1436,6 +1436,7 @@ struct EventBlock: View {
 
     @AppStorage(SettingsKey.eventOpacity) private var opacity = EventStyle.defaultOpacity
     @AppStorage(SettingsKey.glasEventOpacity) private var glasOpacity = 1.0
+    @AppStorage(SettingsKey.glasEventStyle) private var glasStyle = "vol"
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -1448,8 +1449,12 @@ struct EventBlock: View {
         let now = Date()
         let pulsNow = look == .puls && event.start <= now && event.end > now
         let pulsPast = look == .puls && event.end <= now && !isLifted
-        let glas = look == .glas
-        let text: (primary: Color, secondary: Color) = glas
+        // Glaskaart: wit matglas met een afgeronde streep in de kleur, gewone letters.
+        let glasCard = look == .glas && glasStyle == "glaskaart"
+        let glas = look == .glas && !glasCard
+        let text: (primary: Color, secondary: Color) = glasCard
+            ? (ThingsColor.textPrimary, ThingsColor.textSecondary)
+            : glas
             ? (Color.white, Color.white.opacity(0.85))
             : pulsNow
             ? (Color.black, Color.black.opacity(0.62))
@@ -1496,6 +1501,7 @@ struct EventBlock: View {
             }
             // Glas: witte letters op volle kleur, met een korte slagschaduw zodat ze ook op geel leesbaar blijven.
             .shadow(color: glas ? .black.opacity(0.35) : .clear, radius: 1, y: 0.5)
+            .padding(.leading, glasCard ? 5 : 0)
             .padding(.horizontal, look == .standaard ? 5 : 7)
             .padding(.vertical, look == .standaard ? 2 : 4)
             Spacer(minLength: 0)
@@ -1505,6 +1511,15 @@ struct EventBlock: View {
             switch look {
             case .standaard:
                 event.color.opacity(opacity)
+            case .glas where glasCard:
+                shape.fill(dark ? Color.white.opacity(0.1) : Color.white.opacity(0.86))
+                    .overlay(shape.strokeBorder(dark ? Color.white.opacity(0.1) : Color.black.opacity(0.06), lineWidth: 1))
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(GlasEventPalette.color(for: event.color))
+                            .frame(width: 3)
+                            .padding(.vertical, 3)
+                            .padding(.leading, 3)
+                    }
             case .glas:
                 // De kleuren die achter de glaskaart van de site langs drijven, vol (dekking instelbaar).
                 shape.fill(GlasEventPalette.color(for: event.color).opacity(isLifted ? 1 : glasOpacity))
@@ -1555,6 +1570,7 @@ struct EventBlock: View {
         }
         .background(isLifted ? ThingsColor.backgroundContent : Color.clear)
         .clipShape(shape)
+        .shadow(color: glasCard ? .black.opacity(dark ? 0.3 : 0.07) : .clear, radius: 3, y: 1.5)
         .shadow(color: pulsNow ? event.color.opacity(dark ? 0.5 : 0.35) : .clear, radius: 13, y: 6)
         .opacity(pulsPast ? (dark ? 0.5 : 0.6) : 1)
         .contentShape(Rectangle())

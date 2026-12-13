@@ -29,6 +29,7 @@ enum SettingsKey {
     /// Dekking van de kleur van een afspraak in de agenda (0,1 … 1).
     static let eventOpacity     = "agendaEventOpacity"
     static let glasEventOpacity = "agendaEventOpacityGlas" // Glas: volle kleuren, standaard 100 %
+    static let glasEventStyle = "agendaEventStyleGlas"     // Glas: "vol" (standaard) of "glaskaart"
     /// Logo van de website van de afzender (of de initialen) vooraan in de maillijst.
     static let mailLogos        = "mailSenderLogos"
 }

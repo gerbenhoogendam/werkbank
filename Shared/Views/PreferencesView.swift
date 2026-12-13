@@ -165,6 +165,7 @@ private struct CalendarsPreferences: View {
     @AppStorage(SettingsKey.homeAddress) private var homeAddress = ""
     @AppStorage(SettingsKey.eventOpacity) private var eventOpacity = 0.18
     @AppStorage(SettingsKey.glasEventOpacity) private var glasEventOpacity = 1.0
+    @AppStorage(SettingsKey.glasEventStyle) private var glasEventStyle = "vol"
     @AppStorage(SettingsKey.agendaMode) private var agendaMode = "week"
     @AppStorage(SettingsKey.workDays) private var workDays = "1,2,3,4,5"
     @AppStorage(SettingsKey.startHour) private var startHour = 8
@@ -246,6 +247,14 @@ private struct CalendarsPreferences: View {
                     }
                 }
                 Section {
+                    if ThemeStore.shared.look == .glas {
+                        Picker("Stijl", selection: $glasEventStyle) {
+                            Text("Vol").tag("vol")
+                            Text("Glaskaart").tag("glaskaart")
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                    if ThemeStore.shared.look != .glas || glasEventStyle != "glaskaart" {
                     LabeledContent("Dekking") {
                         HStack {
                             let value = ThemeStore.shared.look == .glas ? $glasEventOpacity : $eventOpacity
@@ -254,6 +263,7 @@ private struct CalendarsPreferences: View {
                                 .monospacedDigit()
                                 .frame(width: 44, alignment: .trailing)
                         }
+                    }
                     }
                 } header: {
                     Text("Kleur van afspraken")
