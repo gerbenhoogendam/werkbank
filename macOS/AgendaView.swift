@@ -1077,7 +1077,17 @@ struct DayColumn: View {
                             .offset(x: laneWidth * CGFloat(slot.lane) + 1.5, y: top)
                             .gesture(eventGesture(event, mode: .move), including: draggable ? .all : .none)
                             // Klikken opent de details; "Tijd schrijven" zit in het contextmenu en in het detailpaneel.
-                            .onTapGesture { onTapEvent(event) }
+                            // (Het kaartje gaat dicht via `enabled`: een eigen tik in dat kaartje won van deze en blokkeerde het openen.)
+                            .onTapGesture {
+                                EventHoverState.shared.event = nil
+                                onTapEvent(event)
+                            }
+                            // Testmodus: `-eventEditorOpen "<titel>"` opent die afspraak (om te bekijken zonder muis).
+                            .task {
+                                guard TestMode.isOn, UserDefaults.standard.string(forKey: "eventEditorOpen") == event.title else { return }
+                                try? await Task.sleep(for: .seconds(2))
+                                if EventDetailStore.shared.presented == nil { onTapEvent(event) }
+                            }
                             .contextMenu {
                                 Button("Toevoegen aan Tijd schrijven") { addToTimeList(event) }
                                 moveMenu(for: event)
@@ -1751,11 +1761,12 @@ private struct EventHoverCard: ViewModifier {
             }
             .task(id: hovering) {
                 guard hovering, active else { return }
-                try? await Task.sleep(for: .milliseconds(500))
+                // Past er alleen de titel op (korter dan een uur): snel. Staat alles er al: pas na twee seconden.
+                let onlyTitle = event.end.timeIntervalSince(event.start) < 3600
+                try? await Task.sleep(for: .milliseconds(onlyTitle ? 500 : 2000))
                 if !Task.isCancelled, hovering, active { show() }
             }
             .onChange(of: enabled) { _, on in if !on { hide() } }
-            .simultaneousGesture(TapGesture().onEnded { hide() })
             .onDisappear { hide() }
             // Testmodus: `-agendaHover "<titel>"` toont het kaartje meteen (om te bekijken zonder muis).
             .task {

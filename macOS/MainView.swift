@@ -569,15 +569,19 @@ struct SplitDivider: View {
 
     var body: some View {
         // Een echt klikvlak van 7 pt (geen overlay buiten de eigen afmetingen), met de zichtbare lijn in het midden.
+        // Glas: bij de muis een dunne, zachte lijn in het oranje van het thema; elders de accentkleur.
+        let glas = ThemeStore.shared.look == .glas
+        let hoverColor = glas ? ThingsColor.running.opacity(0.55) : ThingsColor.accent
         ZStack {
             Rectangle().fill(fill)
             Rectangle()
-                .fill(isHovering ? ThingsColor.accent
+                .fill(isHovering ? hoverColor
                       : (ThemeStore.shared.look.panelGap > 0 ? Color.clear : ThingsColor.separator))
-                .frame(width: isHorizontalLine ? nil : (isHovering ? 2 : 1),
-                       height: isHorizontalLine ? (isHovering ? 2 : 1) : nil)
+                .frame(width: isHorizontalLine ? nil : (isHovering && !glas ? 2 : 1),
+                       height: isHorizontalLine ? (isHovering && !glas ? 2 : 1) : nil)
             Capsule()
-                .fill(isHovering ? ThingsColor.accent : ThingsColor.textTertiary.opacity(0.45))
+                .fill(isHovering ? (glas ? ThingsColor.running.opacity(0.8) : ThingsColor.accent)
+                      : ThingsColor.textTertiary.opacity(0.45))
                 .frame(width: isHorizontalLine ? 32 : 3, height: isHorizontalLine ? 3 : 32)
         }
         .frame(width: isHorizontalLine ? nil : Self.thickness, height: isHorizontalLine ? Self.thickness : nil)

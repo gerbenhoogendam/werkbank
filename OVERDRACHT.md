@@ -1759,3 +1759,8 @@ onbekend); plan mijn dag.
     - Testargumenten: `-searchText Esmee`, met `-searchMode YES` in de zoekmodus.
     - Gezien in de testmodus (Glas, schermafbeeldingen van de lijst en de zoekmodus). Niet geprobeerd: toetsen, klikken en openen, echte Gmail en Contacten, andere thema's. Niet op een toestel gezien.
 155. **Mac: agendakop met vaste breedte** (13 dec). De titel ("Week 3" en de data) neemt de breedte van de breedste week in, zodat Vorige, Vandaag en Volgende niet meer verspringen bij doorklikken. In Glas is "Week 3" 70% groter (25,5 pt). Geldt voor de thema's met de gewone kop. Niet op een toestel gezien.
+156. **Mac: afspraak openen met een klik, hover-kaartje later, dunnere scheidingslijn** (13 dec).
+    - Klikken op een afspraak opende niets: het hover-kaartje had een eigen tik-gebaar op de afspraak, en dat won van de tik die het afspraakvenster opent. Weg; de tik sluit nu zelf het kaartje.
+    - Het kaartje komt na een halve seconde alleen bij afspraken korter dan een uur (daar staat alleen de titel op); bij de rest pas na twee seconden stilhouden.
+    - Scheidingslijn tussen de panelen in Glas: bij de muis 1 pt in het oranje van het thema (zacht), het greepje ook oranje.
+    - Testargument `-eventEditorOpen "<titel>"` opent die afspraak (gezien: het venster opent). De klik zelf en de hover niet geprobeerd (geen muis gebruikt). Niet op een toestel gezien.
