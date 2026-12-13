@@ -1226,8 +1226,16 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      functie (vaste woorden), naam; zonder naam in het van-veld de naam uit de handtekening of uit jan.de.vries@.
      Bestaat het adres al in Contacten, dan vult `ContactCard.additions` alleen lege velden (een nummer dat er al
      staat telt niet, adres alleen als er geen is); niets nieuws is overslaan. Melding via de pil: "In Contacten",
-     "Aangevuld in Contacten" of "Al compleet in Contacten". Tests in `ContactCardTests.swift`. Gebouwd; de testmodus
+     "Aangevuld in Contacten" of "Al compleet in Contacten" (sinds punt 135 met een kaartje ertussen). Tests in `ContactCardTests.swift`. Gebouwd; de testmodus
      op de Mac heeft geen Gmail, dus het knopje en het opslaan zijn niet gezien. Niet op een toestel gezien.
+135. **Mac: contactkaartje met wegklap-animatie** (13 dec). Na het zoeken (punt 134) verschijnt midden in het venster
+     een kaartje (`ContactCardOverlay` in `macOS/ContactCapture.swift`, in `MainView`): nieuw contact met alles wat
+     gevonden is en de knop Toevoegen; bestaand contact met alleen wat nieuw is, in limoen met inkt (`Etiket.lime`), en
+     de knop Bijwerken (⌘↩). Niets nieuws: geen kaartje, alleen de melding "Al compleet". Na Toevoegen of Bijwerken
+     klapt het kaartje om de onderrand naar achteren en vliegt vanaf de helft van die klap schuin naar rechtsboven weg,
+     kleiner en vervagend: één animatie (`FlyAway`, 0,6 s, versnellend; bij verminderde beweging alleen vervagen).
+     Daarna de melding "In Contacten" of "Bijgewerkt in Contacten". Kaartje en animatie in de testmodus bekeken in
+     Etiket met een tijdelijk voorbeeldkaartje (niet gecommit); met echte mail niet gezien. Niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

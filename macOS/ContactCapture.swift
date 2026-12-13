@@ -2,16 +2,34 @@ import Contacts
 import SwiftUI
 import WerkbankCore
 
-/// Afzender van een mail in Contacten, met één klik (knopje bij de mail of slepen naar het contactdoel): naam en
-/// adres uit het van-veld, de rest uit de handtekening (Claude als er een sleutel is, en altijd `ContactCard.from`).
-/// Staat het adres al in Contacten, dan worden alleen lege velden aangevuld; is er niets nieuws, dan gebeurt er niets.
+/// Afzender van een mail in Contacten (knopje bij de mail of slepen naar het contactdoel): naam en adres uit het
+/// van-veld, de rest uit de handtekening (Claude als er een sleutel is, en altijd `ContactCard.from`). Daarna een
+/// kaartje (`ContactCardOverlay`): nieuw contact met alles wat gevonden is en Toevoegen; staat het adres al in
+/// Contacten, dan alleen wat nieuw is (lege velden, in limoen) en Bijwerken. Niets nieuws: alleen een melding.
 @MainActor
-enum ContactCapture {
-    static func run(_ ref: MailRef) {
-        Task { await capture(ref) }
+@Observable
+final class ContactCapture {
+    static let shared = ContactCapture()
+
+    struct Proposal: Identifiable {
+        let id = UUID()
+        /// Alles wat er gevonden is (nieuw contact) of alleen wat nieuw is (bestaand contact).
+        let card: ContactCard
+        let existing: CNContact?
+        let name: String
     }
 
-    private static func capture(_ ref: MailRef) async {
+    var proposal: Proposal?
+    var isSaving = false
+    var error: String?
+    /// Het kaartje klapt weg; als dat klaar is gaat `proposal` weg.
+    var isFlying = false
+
+    static func run(_ ref: MailRef) {
+        Task { await shared.capture(ref) }
+    }
+
+    private func capture(_ ref: MailRef) async {
         let app = AppState.shared
         let gmail = GmailSession.shared
         gmail.note(account: ref.account, forMessageID: ref.messageID)
@@ -42,24 +60,200 @@ enum ContactCapture {
                          seconds: 5)
             return
         }
-        let existing = ContactBook.existing(email: card.email)
-        let name = [card.displayName, card.organization, card.email].first { !$0.isEmpty } ?? ""
-        do {
-            if let existing {
-                let new = card.additions(to: ContactBook.card(of: existing),
-                                         knownPhones: existing.phoneNumbers.map { $0.value.stringValue })
-                guard !new.isEmpty else {
-                    app.announce("Al compleet in Contacten: \(ContactBook.name(of: existing))")
-                    return
-                }
-                try ContactBook.save(new, into: existing)
-                app.announce("Aangevuld in Contacten: \(ContactBook.name(of: existing))")
-            } else {
-                try ContactBook.save(card, into: nil)
-                app.announce("In Contacten: \(name)")
+        error = nil
+        isSaving = false
+        isFlying = false
+        if let existing = ContactBook.existing(email: card.email) {
+            let new = card.additions(to: ContactBook.card(of: existing),
+                                     knownPhones: existing.phoneNumbers.map { $0.value.stringValue })
+            guard !new.isEmpty else {
+                app.announce("Al compleet in Contacten: \(ContactBook.name(of: existing))")
+                return
             }
+            proposal = Proposal(card: new, existing: existing, name: ContactBook.name(of: existing))
+        } else {
+            let name = [card.displayName, card.organization, card.email].first { !$0.isEmpty } ?? ""
+            proposal = Proposal(card: card, existing: nil, name: name)
+        }
+        app.hudMessage = nil
+    }
+
+    func save() {
+        guard let proposal, !isSaving else { return }
+        isSaving = true
+        error = nil
+        do {
+            try ContactBook.save(proposal.card, into: proposal.existing)
+            isFlying = true
         } catch {
-            app.announce("Bewaren mislukt: \(error.localizedDescription)", seconds: 4)
+            self.error = "Bewaren mislukt: \(error.localizedDescription)"
+            isSaving = false
+        }
+    }
+
+    /// Na het wegvliegen.
+    func finish() {
+        guard let proposal else { return }
+        AppState.shared.announce(proposal.existing == nil ? "In Contacten: \(proposal.name)"
+                                                          : "Bijgewerkt in Contacten: \(proposal.name)")
+        self.proposal = nil
+        isFlying = false
+        isSaving = false
+    }
+
+    func cancel() {
+        proposal = nil
+        error = nil
+    }
+}
+
+// MARK: - Kaartje
+
+/// Het kaartje met de gevonden gegevens, midden in het venster. Na Toevoegen of Bijwerken klapt het naar achteren en
+/// vliegt het halverwege die klap schuin naar boven weg, in één beweging (`FlyAway`).
+struct ContactCardOverlay: View {
+    @State private var capture = ContactCapture.shared
+    @State private var progress: Double = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            // Altijd iets in beeld, zodat onChange en de animatie ook werken als er nog geen kaartje is.
+            Color.clear.allowsHitTesting(false)
+            if let proposal = capture.proposal {
+                ContactProposalCard(proposal: proposal, capture: capture)
+                    .modifier(FlyAway(progress: progress, reduceMotion: reduceMotion))
+                    .id(proposal.id)
+                    .transition(.scale(scale: 0.94).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: capture.proposal?.id)
+        .onChange(of: capture.isFlying) { _, flying in
+            guard flying else { progress = 0; return }
+            let curve: Animation = reduceMotion ? .easeOut(duration: 0.2) : .timingCurve(0.45, 0, 0.8, 0.5, duration: 0.6)
+            withAnimation(curve) { progress = 1 } completion: {
+                var plain = Transaction()
+                plain.disablesAnimations = true
+                withTransaction(plain) { capture.finish() }
+            }
+        }
+    }
+}
+
+/// Klap naar achteren (om de onderrand) die vanaf de helft overgaat in wegvliegen schuin naar boven.
+private struct FlyAway: ViewModifier, Animatable {
+    var progress: Double
+    let reduceMotion: Bool
+
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        if reduceMotion {
+            content.opacity(1 - progress)
+        } else {
+            let fly = max(0, (progress - 0.45) / 0.55)
+            let flyEased = fly * fly
+            content
+                .rotation3DEffect(.degrees(72 * progress), axis: (x: 1, y: 0, z: 0), anchor: .bottom,
+                                  perspective: 0.55)
+                .scaleEffect(1 - 0.45 * flyEased)
+                .offset(x: 260 * flyEased, y: -620 * flyEased)
+                .opacity(1 - max(0, (progress - 0.75) / 0.25))
+        }
+    }
+}
+
+private struct ContactProposalCard: View {
+    let proposal: ContactCapture.Proposal
+    let capture: ContactCapture
+
+    private static let rows: [(String, KeyPath<ContactCard, String>)] = [
+        ("Voornaam", \.givenName), ("Achternaam", \.familyName), ("Bedrijf", \.organization),
+        ("Functie", \.jobTitle), ("E-mail", \.email), ("Telefoon", \.workPhone), ("Mobiel", \.mobilePhone),
+        ("Website", \.website), ("Straat", \.street), ("Postcode", \.postalCode), ("Plaats", \.city),
+        ("Land", \.country),
+    ]
+
+    private var isUpdate: Bool { proposal.existing != nil }
+    private var etiket: Bool { ThemeStore.shared.look == .etiket }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                EtiketEyebrow(text: isUpdate ? "Contact bijwerken" : "Nieuw contact")
+                Spacer()
+                Button(action: capture.cancel) {
+                    Image(systemName: "xmark")
+                        .font(.werk(size: 11, weight: .semibold))
+                        .foregroundStyle(ThingsColor.textSecondary)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Sluiten")
+            }
+            Text(etiket ? proposal.name.uppercased() : proposal.name)
+                .font(etiket ? .werkPoster(size: 32) : .werk(size: 18, weight: .semibold))
+                .foregroundStyle(ThingsColor.textPrimary)
+                .lineLimit(2)
+            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 6) {
+                ForEach(Self.rows.filter { !proposal.card[keyPath: $0.1].isEmpty }, id: \.0) { label, path in
+                    GridRow {
+                        Text(label)
+                            .font(.werk(size: 11, weight: .semibold))
+                            .foregroundStyle(Color.fieldLabel)
+                            .gridColumnAlignment(.trailing)
+                        value(proposal.card[keyPath: path])
+                    }
+                }
+            }
+            if let error = capture.error {
+                Text(error)
+                    .font(.werk(size: 11))
+                    .foregroundStyle(ThingsColor.error)
+                    .textSelection(.enabled)
+            }
+            HStack {
+                Spacer()
+                Button(action: capture.save) {
+                    Text(isUpdate ? "Bijwerken" : "Toevoegen")
+                        .font(.werk(size: 12, weight: .semibold))
+                        .foregroundStyle(Etiket.ink)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
+                        .background(Etiket.lime, in: RoundedRectangle(cornerRadius: etiket ? 0 : 6))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .keyboardShortcut(.return, modifiers: .command)
+                .disabled(capture.isSaving)
+            }
+        }
+        .padding(18)
+        .frame(width: 340)
+        .background(ThingsColor.backgroundContent, in: RoundedRectangle(cornerRadius: ThingsMetrics.cardRadius))
+        .overlay(RoundedRectangle(cornerRadius: ThingsMetrics.cardRadius).strokeBorder(ThingsColor.separator))
+        .shadow(color: ThingsColor.cardShadow, radius: 18, y: 6)
+    }
+
+    /// Bij bijwerken staat wat nieuw is in limoen met inkt erop; bij een nieuw contact gewoon.
+    @ViewBuilder private func value(_ text: String) -> some View {
+        if isUpdate {
+            Text(text)
+                .font(.werk(size: 13, weight: .medium))
+                .foregroundStyle(Etiket.ink)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(Etiket.lime)
+                .textSelection(.enabled)
+        } else {
+            Text(text)
+                .font(.werk(size: 13))
+                .foregroundStyle(ThingsColor.textPrimary)
+                .textSelection(.enabled)
         }
     }
 }

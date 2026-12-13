@@ -191,6 +191,7 @@ struct MainView: View {
 
             DragOverlay()
             ToastOverlay(message: appState.toast)
+            ContactCardOverlay()
 
             // ⇧⌘A: open gesprek of geselecteerde mail archiveren.
             Button("") { MailCommands.archiveFocused(appState: appState) }
