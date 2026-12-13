@@ -1384,6 +1384,8 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
        kolommen is dan doorzichtig (was een wit vlak achter alle kolommen).
      - Testen terwijl de echte app zijn hoofdvenster dicht had: de testinstantie opent dan ook geen hoofdvenster; een
        reopen-Apple-event naar het pid opent het wel.
+     - Eigen afbeelding: schuif "Transparantie" (0–90 %) onder de stalen, alleen bij Eigen
+       (`SettingsKey.wallpaperOpacity`, de dekking van de afbeelding boven de vensterkleur).
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

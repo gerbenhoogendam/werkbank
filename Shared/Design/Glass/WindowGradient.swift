@@ -95,6 +95,7 @@ struct WindowGradientView: View {
     let gradient: WindowGradient
     var base: Color = ThingsColor.window
     @Environment(\.colorScheme) private var scheme
+    @AppStorage(SettingsKey.wallpaperOpacity) private var wallpaperOpacity = 1.0
 
     var body: some View {
         let dark = scheme == .dark
@@ -114,6 +115,7 @@ struct WindowGradientView: View {
                         #endif
                     }
                     .clipped()
+                    .opacity(wallpaperOpacity)
                 }
             case .ochtend:
                 LinearGradient(stops: dark

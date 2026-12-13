@@ -302,6 +302,7 @@ private struct DisplayPreferences: View {
     @AppStorage(SettingsKey.mailLogos) private var mailLogos = true
     @AppStorage(SettingsKey.windowGradient) private var gradient = WindowGradient.geen.rawValue
     @AppStorage(SettingsKey.wallpaperVersion) private var wallpaperVersion = 0.0
+    @AppStorage(SettingsKey.wallpaperOpacity) private var wallpaperOpacity = 1.0
     #if os(macOS)
     @AppStorage(DockIcon.key) private var dockIcon = DockIcon.papier.rawValue
     #endif
@@ -321,6 +322,18 @@ private struct DisplayPreferences: View {
                         HStack(spacing: 14) {
                             ForEach(WindowGradient.allCases) { option in
                                 gradientSwatch(option)
+                            }
+                        }
+                    }
+                    if gradient == WindowGradient.eigen.rawValue {
+                        LabeledContent("Transparantie") {
+                            HStack(spacing: 10) {
+                                Slider(value: Binding(get: { 1 - wallpaperOpacity }, set: { wallpaperOpacity = 1 - $0 }),
+                                       in: 0...0.9)
+                                    .frame(width: 180)
+                                Text("\(Int(((1 - wallpaperOpacity) * 100).rounded())) %")
+                                    .monospacedDigit()
+                                    .frame(width: 44, alignment: .trailing)
                             }
                         }
                     }
