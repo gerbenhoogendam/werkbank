@@ -91,6 +91,26 @@ final class ContactSignatureTests: XCTestCase {
         XCTAssertEqual(card.website, "")
     }
 
+    func testWebsiteFromAddress() {
+        XCTAssertEqual(ContactCard.website(fromAddress: "Jan@Voorbeeld.nl"), "www.voorbeeld.nl")
+        XCTAssertEqual(ContactCard.website(fromAddress: "jan@gmail.com"), "")
+        XCTAssertEqual(ContactCard.website(fromAddress: "it@helpdesk.voorbeeld.nl"), "www.voorbeeld.nl")
+        XCTAssertEqual(ContactCard.website(fromAddress: "geen-adres"), "")
+        let card = ContactCard.from(header: "Jan Vos <jan@voorbeeld.nl>", signature: "Groet,\nJan Vos\n026 3644444")
+        XCTAssertEqual(card.website, "www.voorbeeld.nl")
+        XCTAssertEqual(card.workPhone, "026 3644444")
+        // Zoals in een echte mail: lege regels tussen de groet en de naam, website en vast nummer eronder.
+        let html = "<p>Zou je dit kunnen aanpassen?</p><p>Dank je!</p><p>Met vriendelijke groet,</p><p><br></p><p><br></p>"
+            + "<p>Kees de Wit<br><a href=\"http://www.dewitbouw.nl\">www.dewitbouw.nl</a><br>026 1234567</p>"
+        let signed = ContactCard.from(header: "Kees de Wit <kees@dewitbouw.nl>",
+                                      signature: ContactCard.signatureText(html: html, subject: "WAN-adres"))
+        XCTAssertEqual(signed.workPhone + signed.mobilePhone, "026 1234567")
+        XCTAssertEqual(signed.website, "www.dewitbouw.nl")
+        // Een website in de handtekening gaat voor.
+        XCTAssertEqual(ContactCard.from(header: "jan@voorbeeld.nl", signature: "Groet,\nJan\nwww.ander.nl").website,
+                       "www.ander.nl")
+    }
+
     func testNameFromAddress() {
         XCTAssertEqual(ContactCard.nameFromAddress("jan.van.der.berg@voorbeeld.nl").familyName, "van der Berg")
         XCTAssertEqual(ContactCard.nameFromAddress("jan.van.der.berg@voorbeeld.nl").givenName, "Jan")

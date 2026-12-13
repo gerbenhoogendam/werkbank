@@ -9,8 +9,9 @@ import WerkbankCore
 struct PhoneMailAction: Identifiable {
     enum Kind {
         case task, time, plan, move, claude
-        case contact(String)
-        case sender(String)
+        /// Het van-veld en de inhoud van die mail (voor de handtekening), als die al geladen is.
+        case contact(String, html: String?)
+        case sender(String, html: String?)
     }
 
     let id = UUID()
@@ -28,7 +29,8 @@ struct PhoneMailActionSheet: View {
         case .plan: PhonePlanSheet(mail: action.mail)
         case .move: PhoneMoveSheet(mail: action.mail)
         case .claude: PhoneClaudeSheet(mail: action.mail)
-        case .contact(let from), .sender(let from): PhoneSenderSheet(mail: action.mail, from: from)
+        case .contact(let from, let html), .sender(let from, let html):
+            PhoneSenderSheet(mail: action.mail, from: from, html: html)
         }
     }
 }
@@ -323,6 +325,7 @@ private struct PhoneMoveSheet: View {
 private struct PhoneSenderSheet: View {
     let mail: PhoneMail
     let from: String
+    let html: String?
     @Environment(\.dismiss) private var dismiss
     @State private var addingContact = false
     @State private var compose: PhoneComposeRequest?
@@ -334,6 +337,11 @@ private struct PhoneSenderSheet: View {
     }
 
     private var card: ContactCard { ContactCard.fromHeader(from) }
+    /// Voor het nieuwe contact ook de handtekening (telefoon, functie, adres) en de website bij het mailadres.
+    private var fullCard: ContactCard {
+        ContactCard.from(header: from,
+                         signature: html.map { ContactCard.signatureText(html: $0, subject: mail.item.subject) } ?? "")
+    }
 
     var body: some View {
         let address = MailAddress.parse(from).valid.first
@@ -382,7 +390,7 @@ private struct PhoneSenderSheet: View {
             }
         }
         .sheet(isPresented: $addingContact) {
-            PhoneNewContact(card: card)
+            PhoneNewContact(card: fullCard)
         }
         .phFlipCover(item: $compose) { request in
             PhoneComposeView(request: request)
@@ -422,6 +430,14 @@ struct PhoneNewContact: UIViewControllerRepresentable {
         contact.phoneNumbers = phones
         if !card.website.isEmpty {
             contact.urlAddresses = [CNLabeledValue(label: CNLabelWork, value: card.website as NSString)]
+        }
+        if !(card.street + card.postalCode + card.city).isEmpty {
+            let address = CNMutablePostalAddress()
+            address.street = card.street
+            address.postalCode = card.postalCode
+            address.city = card.city
+            address.country = card.country
+            contact.postalAddresses = [CNLabeledValue(label: CNLabelWork, value: address)]
         }
         let controller = CNContactViewController(forNewContact: contact)
         controller.contactStore = CNContactStore()

@@ -22,7 +22,17 @@ extension ContactCard {
         var card = fromHeader(header)
         card.fillEmpty(with: parseSignature(signature, sender: card))
         if card.displayName.isEmpty { card.fillEmpty(with: nameFromAddress(card.email)) }
+        if card.website.isEmpty { card.website = website(fromAddress: card.email) }
         return card
+    }
+
+    /// De website bij een zakelijk mailadres (jan@it.voorbeeld.nl → www.voorbeeld.nl); leeg bij gratis mail.
+    static func website(fromAddress email: String) -> String {
+        guard let host = ClientNaming.domain(ofAddress: email.lowercased()) else { return "" }
+        let domain = ClientNaming.registrableDomain(of: host)
+        guard domain.contains("."), let first = domain.split(separator: ".").first,
+              !freeMail.contains(String(first)) else { return "" }
+        return "www." + domain
     }
 
     /// Wat deze kaart toevoegt aan een contact dat er al is: alleen velden die daar leeg zijn. Een telefoonnummer dat

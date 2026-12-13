@@ -1258,6 +1258,12 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      en adres in limoen) was terecht: Bijwerken verschijnt alleen als Contacten een contact met precies dat mailadres
      geeft, en de naamvelden waren niet nieuw, dus dat contact bestond al met alleen naam en adres. In de testmodus
      bekeken in Etiket met een tijdelijk voorbeeldkaartje; typen en bewaren niet getest. Niet op een toestel gezien.
+140. **iPhone: Contact leest de handtekening, website uit het mailadres** (13 dec). Het knopje Contact (en de
+     afzender) gaf Nieuw contact alleen naam en mailadres. Nu `ContactCard.from(header:signature:)` met de inhoud
+     van de mail: telefoon, functie, bedrijf en adres uit de handtekening. Staat er geen website, dan
+     www.<domein> van een zakelijk mailadres (`ContactCard.website(fromAddress:)`, hoofddomein, niet bij gratis
+     mail); dat geldt ook op de Mac. Getest in de simulator (naam, bedrijf, website); telefoon uit de handtekening
+     alleen in de WerkbankCore-tests. Niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

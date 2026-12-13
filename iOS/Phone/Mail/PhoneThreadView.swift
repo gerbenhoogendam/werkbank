@@ -185,7 +185,7 @@ struct PhoneThreadView: View {
         let isNewest = message.id == newest?.id
         return VStack(alignment: .leading, spacing: 0) {
             Button {
-                action = PhoneMailAction(kind: .sender(message.from), mail: mail)
+                action = PhoneMailAction(kind: .sender(message.from, html: content?.displayHTML), mail: mail)
             } label: {
                 HStack(alignment: .top, spacing: 10) {
                     PhAvatar(name: senderName(message.from), size: 36, isMe: message.labels.contains("SENT"),
@@ -248,7 +248,8 @@ struct PhoneThreadView: View {
             tool("Plan", symbol: "calendar") { action = PhoneMailAction(kind: .plan, mail: mail) }
             tool("Tijd", symbol: "clock") { action = PhoneMailAction(kind: .time, mail: mail) }
             tool("Contact", symbol: "person.crop.circle.badge.plus") {
-                action = PhoneMailAction(kind: .contact(newest?.from ?? ""), mail: mail)
+                action = PhoneMailAction(kind: .contact(newest?.from ?? "", html: newest.flatMap { contents[$0.id]?.displayHTML }),
+                                         mail: mail)
             }
         }
         .padding(.horizontal, 12)
