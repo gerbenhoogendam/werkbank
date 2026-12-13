@@ -204,7 +204,7 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     dan één keer en blijft op het laatste beeld staan. Ingesloten GIF's (data-URL's) worden in `MailWebView.document`
     aangepast; afbeeldingen van het web lopen via het schema `werkbank-img:` en `URLSession`. Niet aangepast: GIF's in
     `srcset` of als CSS-achtergrond.
-23. **Afzender naar Contacten** (`macOS/ContactCapture.swift`, `WerkbankCore/…/ContactCard.swift`; sinds punt 134
+23. **Afzender naar Contacten** (`macOS/ContactCapture.swift`, `WerkbankCore/…/ContactCard.swift`; sinds punt 136
     zonder paneel, zie daar). Naast de
     Claude-cirkel onder de maillijst staat tijdens het slepen een tweede (`ContactDropTarget`). Loslaten opende het
     paneel `.contact`: naam en adres uit het van-veld, de rest haalt Claude (gekozen model, lage inspanning, vast
@@ -1232,7 +1232,7 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      functie (vaste woorden), naam; zonder naam in het van-veld de naam uit de handtekening of uit jan.de.vries@.
      Bestaat het adres al in Contacten, dan vult `ContactCard.additions` alleen lege velden (een nummer dat er al
      staat telt niet, adres alleen als er geen is); niets nieuws is overslaan. Melding via de pil: "In Contacten",
-     "Aangevuld in Contacten" of "Al compleet in Contacten" (sinds punt 135 met een kaartje ertussen). Tests in `ContactCardTests.swift`. Gebouwd; de testmodus
+     "Aangevuld in Contacten" of "Al compleet in Contacten" (sinds punt 137 met een kaartje ertussen). Tests in `ContactCardTests.swift`. Gebouwd; de testmodus
      op de Mac heeft geen Gmail, dus het knopje en het opslaan zijn niet gezien. Niet op een toestel gezien.
 137. **Mac: contactkaartje met wegklap-animatie** (13 dec). Na het zoeken (punt 136) verschijnt midden in het venster
      een kaartje (`ContactCardOverlay` in `macOS/ContactCapture.swift`, in `MainView`): nieuw contact met alles wat
