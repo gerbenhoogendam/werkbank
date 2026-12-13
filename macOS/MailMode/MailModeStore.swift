@@ -548,6 +548,7 @@ final class MailModeStore {
             keepMarks(in: items)
         }
         if result.error == nil { MailListCache.shared.store(result.items, for: key, isSearch: listIsSearch) }
+        gmail.prefetchToDisk(listed.prefix(15).map { ($0.id, gmail.account(for: $0.id)) })
         loadError = items.isEmpty ? result.error : nil
         refreshTaskThreads()
         isLoading = false

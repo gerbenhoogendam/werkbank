@@ -1278,6 +1278,12 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      bewaard is en haalt daarna het actuele. Na elk ophalen haalt de app van de nieuwste 15 gesprekken per mailbox alvast
      het gesprek en de mails die bij openen opengaan, behalve mails met bijlagen (kunnen groot zijn). Na een maand
      zonder bijwerken gaat het weg. In de simulator gezien (testmodus); niet op het toestel van de eigenaar gezien.
+143. **Mac: mail alvast op schijf** (13 dec, als 142 voor de iPhone). De Mac bewaarde al de inbox, de lijsten van de
+     mailmodus en geopende gesprekken en mails (`MailDiskCache`). Nieuw: `GmailSession.prefetchToDisk` zet ook mails die
+     je nog niet opende alvast op schijf: de nieuwste 15 van de lijst in de mailmodus, van de inbox (Mail-paneel) en de
+     ongelezen van de meldingen (`MailNotifier`, loopt ook als de mailmodus dicht is). Eén voor één, elke mail hooguit
+     één keer per keer dat Werkbank draait; eerst de grootte, groter dan `maxRaw` (4 MB) niet. Op de Mac van de eigenaar
+     gezien dat er na het starten mails bij kwamen op schijf; het openen zelf niet bekeken.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

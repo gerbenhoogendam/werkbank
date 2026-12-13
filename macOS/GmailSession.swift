@@ -131,6 +131,9 @@ final class GmailSession {
     /// Bij welke mailbox een bericht of gesprek hoort, zodat acties de juiste token gebruiken (ook in de gecombineerde lijst).
     @ObservationIgnored private var messageAccount: [String: String] = [:]
     @ObservationIgnored private var inboxSaveTask: Task<Void, Never>?
+    @ObservationIgnored private var prefetchQueue: [(id: String, account: String?)] = []
+    @ObservationIgnored private var prefetchWorker: Task<Void, Never>?
+    @ObservationIgnored private var prefetchTried: Set<String> = []
     @ObservationIgnored private var authSession: ASWebAuthenticationSession?
     @ObservationIgnored private let presenter = WebAuthPresenter()
 
@@ -650,6 +653,7 @@ final class GmailSession {
             refreshVisible()
             if changed { saveInboxLater() }
             lastError = nil
+            prefetchToDisk(summaries.prefix(15).map { ($0.id, account) })
         } catch {
             if state == .signedIn, isCombined || key == (activeAccount ?? "") { lastError = error.localizedDescription }
         }
@@ -1165,6 +1169,36 @@ final class GmailSession {
         prefetchedThreads = prefetchedThreads.filter { now.timeIntervalSince($0.value.date) < 60 }
         prefetchedThreads[threadID] = (now, messages)
         return messages
+    }
+
+    /// Mails alvast op schijf zetten (`MailDiskCache`), zodat ze bij openen meteen te lezen zijn: de nieuwste uit de
+    /// mailmodus, de inbox en nieuwe mail van de meldingen. Eén voor één op de achtergrond, elke mail hooguit één keer
+    /// per keer dat Werkbank draait. Eerst de grootte (een lichte aanvraag): wat groter is dan `MailDiskCache.maxRaw`
+    /// blijft toch niet bewaard en wordt pas bij openen opgehaald. Niet in het geheugen: dat is voor wat je opent.
+    func prefetchToDisk(_ refs: [(id: String, account: String?)]) {
+        for ref in refs where prefetchTried.insert(ref.id).inserted { prefetchQueue.append(ref) }
+        guard prefetchWorker == nil, !prefetchQueue.isEmpty else { return }
+        prefetchWorker = Task { [weak self] in
+            while let self, !self.prefetchQueue.isEmpty {
+                let ref = self.prefetchQueue.removeFirst()
+                await self.prefetchOne(ref.id, account: ref.account)
+            }
+            self?.prefetchWorker = nil
+        }
+    }
+
+    private func prefetchOne(_ id: String, account: String?) async {
+        let folder = account ?? messageAccount[id] ?? activeAccount ?? ""
+        let stored = await Task.detached(priority: .utility) { MailDiskCache.hasRaw(id: id, account: folder) }.value
+        guard !stored, rawCache[id] == nil, state == .signedIn,
+              let meta = try? await api("messages/\(id)", query: [URLQueryItem(name: "format", value: "minimal")],
+                                        account: account),
+              let size = ((try? JSONSerialization.jsonObject(with: meta)) as? [String: Any])?["sizeEstimate"] as? Int,
+              size <= MailDiskCache.maxRaw,
+              let data = try? await api("messages/\(id)", query: [URLQueryItem(name: "format", value: "raw")],
+                                        account: account),
+              let raw = GmailAPI.rawMessage(fromJSON: data) else { return }
+        await Task.detached(priority: .utility) { MailDiskCache.store(raw: raw, id: id, account: folder) }.value
     }
 
     /// De ruwe mail (RFC 822), bijvoorbeeld voor de analyse met Claude.

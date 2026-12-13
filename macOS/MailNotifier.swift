@@ -138,6 +138,7 @@ final class MailNotifier {
     private func apply(_ items: [GmailMailItem], account: String, notifies: Bool, startedAt: Date,
                        mailboxes: Int) -> Bool {
         known[account] = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        GmailSession.shared.prefetchToDisk(items.prefix(15).map { ($0.id, account) })
         let recently = Date().addingTimeInterval(-20)
         handled = handled.filter { $0.value > recently }
         let wanted = items.filter {

@@ -57,6 +57,12 @@ enum MailDiskCache {
         read(file(id, kind: "eml", account: account))
     }
 
+    /// Zonder te lezen (en zonder de datum bij te werken): voor het alvast ophalen.
+    static func hasRaw(id: String, account: String) -> Bool {
+        guard let url = file(id, kind: "eml", account: account) else { return false }
+        return FileManager.default.fileExists(atPath: url.path)
+    }
+
     static func store(raw: Data, id: String, account: String) {
         guard raw.count <= maxRaw else { return }
         write(raw, to: file(id, kind: "eml", account: account))
