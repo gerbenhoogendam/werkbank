@@ -13,13 +13,16 @@ final class ContactCapture {
 
     struct Proposal: Identifiable {
         let id = UUID()
-        /// Alles wat er gevonden is (nieuw contact) of alleen wat nieuw is (bestaand contact).
-        let card: ContactCard
         let existing: CNContact?
         let name: String
+        /// De velden op het kaartje: bij een nieuw contact alle, bij een bestaand alleen wat daar nog leeg is (het
+        /// adres alleen als er nog geen adres is). Wat er al staat wordt nooit overschreven.
+        let fields: [ContactRow]
     }
 
     var proposal: Proposal?
+    /// Wat er op het kaartje staat, aan te passen voor Toevoegen of Bijwerken.
+    var draft = ContactCard()
     var isSaving = false
     var error: String?
     /// Het kaartje klapt weg; als dat klaar is gaat `proposal` weg.
@@ -70,20 +73,39 @@ final class ContactCapture {
                 app.announce("Al compleet in Contacten: \(ContactBook.name(of: existing))")
                 return
             }
-            proposal = Proposal(card: new, existing: existing, name: ContactBook.name(of: existing))
+            let known = ContactBook.card(of: existing)
+            let hasAddress = !(known.street + known.postalCode + known.city).isEmpty
+            let empty = ContactRow.all.filter { row in
+                row.path != \.email && known[keyPath: row.path].isEmpty && !(row.isAddress && hasAddress)
+            }
+            draft = new
+            proposal = Proposal(existing: existing, name: ContactBook.name(of: existing), fields: empty)
         } else {
-            let name = [card.displayName, card.organization, card.email].first { !$0.isEmpty } ?? ""
-            proposal = Proposal(card: card, existing: nil, name: name)
+            draft = card
+            proposal = Proposal(existing: nil, name: Self.name(of: card), fields: ContactRow.all)
         }
         app.hudMessage = nil
     }
 
+    static func name(of card: ContactCard) -> String {
+        [card.displayName, card.organization, card.email].first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? ""
+    }
+
+    var canSave: Bool {
+        guard let proposal, !isSaving else { return false }
+        return proposal.existing == nil ? !Self.name(of: draft).isEmpty
+            : proposal.fields.contains { !draft[keyPath: $0.path].trimmingCharacters(in: .whitespaces).isEmpty }
+    }
+
     func save() {
-        guard let proposal, !isSaving else { return }
+        guard let proposal, canSave else { return }
         isSaving = true
         error = nil
+        // Alleen de velden van het kaartje: bij bijwerken kan zo niets anders mee.
+        var card = ContactCard()
+        for row in proposal.fields { card[keyPath: row.path] = draft[keyPath: row.path] }
         do {
-            try ContactBook.save(proposal.card, into: proposal.existing)
+            try ContactBook.save(card, into: proposal.existing)
             isFlying = true
         } catch {
             self.error = "Bewaren mislukt: \(error.localizedDescription)"
@@ -94,7 +116,7 @@ final class ContactCapture {
     /// Na het wegvliegen.
     func finish() {
         guard let proposal else { return }
-        AppState.shared.announce(proposal.existing == nil ? "In Contacten: \(proposal.name)"
+        AppState.shared.announce(proposal.existing == nil ? "In Contacten: \(Self.name(of: draft))"
                                                           : "Bijgewerkt in Contacten: \(proposal.name)")
         self.proposal = nil
         isFlying = false
@@ -166,19 +188,30 @@ private struct FlyAway: ViewModifier, Animatable {
     }
 }
 
+/// Een veld van het kaartje.
+struct ContactRow: Identifiable {
+    let label: String
+    let path: WritableKeyPath<ContactCard, String>
+    var id: String { label }
+    var isAddress: Bool { [\ContactCard.street, \.postalCode, \.city, \.country].contains(path) }
+
+    static let all: [ContactRow] = [
+        ContactRow(label: "Voornaam", path: \.givenName), ContactRow(label: "Achternaam", path: \.familyName),
+        ContactRow(label: "Bedrijf", path: \.organization), ContactRow(label: "Functie", path: \.jobTitle),
+        ContactRow(label: "E-mail", path: \.email), ContactRow(label: "Telefoon", path: \.workPhone),
+        ContactRow(label: "Mobiel", path: \.mobilePhone), ContactRow(label: "Website", path: \.website),
+        ContactRow(label: "Straat", path: \.street), ContactRow(label: "Postcode", path: \.postalCode),
+        ContactRow(label: "Plaats", path: \.city), ContactRow(label: "Land", path: \.country),
+    ]
+}
+
 private struct ContactProposalCard: View {
     let proposal: ContactCapture.Proposal
-    let capture: ContactCapture
-
-    private static let rows: [(String, KeyPath<ContactCard, String>)] = [
-        ("Voornaam", \.givenName), ("Achternaam", \.familyName), ("Bedrijf", \.organization),
-        ("Functie", \.jobTitle), ("E-mail", \.email), ("Telefoon", \.workPhone), ("Mobiel", \.mobilePhone),
-        ("Website", \.website), ("Straat", \.street), ("Postcode", \.postalCode), ("Plaats", \.city),
-        ("Land", \.country),
-    ]
+    @Bindable var capture: ContactCapture
 
     private var isUpdate: Bool { proposal.existing != nil }
     private var etiket: Bool { ThemeStore.shared.look == .etiket }
+    private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: ThingsMetrics.cardRadius) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -195,18 +228,19 @@ private struct ContactProposalCard: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Sluiten")
             }
-            Text(etiket ? proposal.name.uppercased() : proposal.name)
+            let name = isUpdate ? proposal.name : ContactCapture.name(of: capture.draft)
+            Text(etiket ? name.uppercased() : name)
                 .font(etiket ? .werkPoster(size: 32) : .werk(size: 18, weight: .semibold))
                 .foregroundStyle(ThingsColor.textPrimary)
                 .lineLimit(2)
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 6) {
-                ForEach(Self.rows.filter { !proposal.card[keyPath: $0.1].isEmpty }, id: \.0) { label, path in
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 6) {
+                ForEach(proposal.fields) { row in
                     GridRow {
-                        Text(label)
+                        Text(row.label)
                             .font(.werk(size: 11, weight: .semibold))
                             .foregroundStyle(Color.fieldLabel)
                             .gridColumnAlignment(.trailing)
-                        value(proposal.card[keyPath: path])
+                        field(row)
                     }
                 }
             }
@@ -225,36 +259,38 @@ private struct ContactProposalCard: View {
                         .padding(.horizontal, 14)
                         .padding(.vertical, 7)
                         .background(Etiket.lime, in: RoundedRectangle(cornerRadius: etiket ? 0 : 6))
+                        .overlay(RoundedRectangle(cornerRadius: etiket ? 0 : 6).strokeBorder(Etiket.ink, lineWidth: 1))
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .keyboardShortcut(.return, modifiers: .command)
-                .disabled(capture.isSaving)
+                .disabled(!capture.canSave)
+                .opacity(capture.canSave ? 1 : 0.5)
             }
         }
-        .padding(18)
-        .frame(width: 340)
-        .background(ThingsColor.backgroundContent, in: RoundedRectangle(cornerRadius: ThingsMetrics.cardRadius))
-        .overlay(RoundedRectangle(cornerRadius: ThingsMetrics.cardRadius).strokeBorder(ThingsColor.separator))
-        .shadow(color: ThingsColor.cardShadow, radius: 18, y: 6)
+        .padding(20)
+        .frame(width: 360)
+        .background(ThingsColor.backgroundContent, in: shape)
+        // Body: een inktrand en een harde schaduw eronder (Etiket), anders een stevige zachte schaduw.
+        .overlay(shape.strokeBorder(etiket ? ThingsColor.textPrimary : ThingsColor.separator, lineWidth: etiket ? 1.5 : 1))
+        .background(shape.fill(Etiket.ink).offset(x: 6, y: 6).opacity(etiket ? 1 : 0))
+        .shadow(color: .black.opacity(0.22), radius: 26, y: 12)
     }
 
-    /// Bij bijwerken staat wat nieuw is in limoen met inkt erop; bij een nieuw contact gewoon.
-    @ViewBuilder private func value(_ text: String) -> some View {
-        if isUpdate {
-            Text(text)
-                .font(.werk(size: 13, weight: .medium))
-                .foregroundStyle(Etiket.ink)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(Etiket.lime)
-                .textSelection(.enabled)
-        } else {
-            Text(text)
-                .font(.werk(size: 13))
-                .foregroundStyle(ThingsColor.textPrimary)
-                .textSelection(.enabled)
-        }
+    /// Een tekstveld. Bij bijwerken staat wat je toevoegt in limoen met inkt erop; bij een nieuw contact gewoon.
+    private func field(_ row: ContactRow) -> some View {
+        let text = capture.draft[keyPath: row.path]
+        let lime = isUpdate && !text.trimmingCharacters(in: .whitespaces).isEmpty
+        return TextField("", text: $capture.draft[dynamicMember: row.path])
+            .textFieldStyle(.plain)
+            .font(.werk(size: 13, weight: lime ? .medium : .regular))
+            .foregroundStyle(lime ? Etiket.ink : ThingsColor.textPrimary)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .background(lime ? Etiket.lime : ThingsColor.backgroundContent)
+            .overlay(Rectangle().strokeBorder(lime ? Etiket.ink.opacity(0.35) : Etiket.edge, lineWidth: 1))
+            .disabled(capture.isSaving)
+            .accessibilityLabel(row.label)
     }
 }
 

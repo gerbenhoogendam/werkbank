@@ -1249,6 +1249,15 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      `MailModeStore.isSlidIn` zet de mail in beeld, `close()` laat `isActive` pas na de beweging los
      (`close(animated: false)` naar de kolommen). Met "Verminder beweging" alleen vervagen. In de testmodus beide
      kanten op gezien; met het wegzwiepen bij slepen van een mail niet getest. Niet op het toestel van de eigenaar gezien.
+139. **Mac: contactkaartje bewerkbaar, limoen alleen bij aanvullen, meer body** (13 dec, op verzoek van de eigenaar).
+     Alle velden op het kaartje zijn tekstvelden (`ContactCapture.draft`); bewaard wordt wat er dan staat. Nieuw contact:
+     alle velden, gewoon wit. Bestaand contact: alleen de velden die daar nog leeg zijn (adres alleen als er nog geen
+     adres is); wat je invult of wat gevonden is staat in limoen met inkt. Toevoegen kan met een naam, bedrijf of
+     mailadres; Bijwerken als er iets is ingevuld. In Etiket een inktrand van 1,5 pt en een harde inktschaduw (6 pt naar
+     rechtsonder) plus een zachte schaduw. Het voorbeeld van de eigenaar ("Contact bijwerken", alleen Functie, Telefoon
+     en adres in limoen) was terecht: Bijwerken verschijnt alleen als Contacten een contact met precies dat mailadres
+     geeft, en de naamvelden waren niet nieuw, dus dat contact bestond al met alleen naam en adres. In de testmodus
+     bekeken in Etiket met een tijdelijk voorbeeldkaartje; typen en bewaren niet getest. Niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele
