@@ -684,13 +684,19 @@ struct EventDetailView: View {
             let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: old),
                                                to: calendar.startOfDay(for: new)).day ?? 0
             guard days != 0 else { return }
-            edit.wrappedValue.start = calendar.date(byAdding: .day, value: days, to: old) ?? new
-            edit.wrappedValue.end = calendar.date(byAdding: .day, value: days, to: edit.wrappedValue.end) ?? edit.wrappedValue.end
+            var next = edit.wrappedValue
+            next.start = calendar.date(byAdding: .day, value: days, to: old) ?? new
+            next.end = calendar.date(byAdding: .day, value: days, to: next.end) ?? next.end
+            edit.wrappedValue = next
         })
         let start = Binding<Date>(get: { edit.wrappedValue.start }, set: { new in
             let shift = new.timeIntervalSince(edit.wrappedValue.start)
-            edit.wrappedValue.start = new
-            edit.wrappedValue.end = edit.wrappedValue.end.addingTimeInterval(shift)
+            // In één keer schrijven: na een losse schrijfactie leest de binding nog de oude waarde, en dan zette het
+            // einde het oude begin terug.
+            var next = edit.wrappedValue
+            next.start = new
+            next.end = next.end.addingTimeInterval(shift)
+            edit.wrappedValue = next
         })
         let end = Binding<Date>(get: { edit.wrappedValue.end }, set: { new in
             edit.wrappedValue.end = max(new, edit.wrappedValue.start.addingTimeInterval(15 * 60))
@@ -720,8 +726,10 @@ struct EventDetailView: View {
                         Spacer(minLength: 4)
                         Text(Self.durationText(value.end.timeIntervalSince(value.start)))
                             .font(.werk(size: 12))
+                            .monospacedDigit()
                             .foregroundStyle(ThingsColor.textSecondary)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     }
                     ReelBox(focused: pickerFocused("einde")) { timeReels(end, name: "einde") }
                 }
@@ -782,11 +790,11 @@ struct EventDetailView: View {
         Reel(minutes, selection: minuteBinding, onFocus: noteFocus(name + ".m")) { String(format: "%02d", $0) }
     }
 
-    /// "45 min", "1 uur", "1 u 30 min".
+    /// "45 min", "1 uur", "1u30" (kort: het staat naast "Einde" boven een smalle kolom).
     private static func durationText(_ seconds: TimeInterval) -> String {
         let minutes = max(0, Int((seconds / 60).rounded()))
         if minutes < 60 { return "\(minutes) min" }
-        return minutes % 60 == 0 ? "\(minutes / 60) uur" : "\(minutes / 60) u \(minutes % 60) min"
+        return minutes % 60 == 0 ? "\(minutes / 60) uur" : String(format: "%du%02d", minutes / 60, minutes % 60)
     }
 
     private func noteFocus(_ name: String) -> (Bool) -> Void {
