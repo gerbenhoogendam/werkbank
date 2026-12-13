@@ -62,7 +62,9 @@ targets:
         product: WhisperKit
     settings:
       base:
-        PRODUCT_NAME: Werkbank
+        # De app heet Zwoegbank; de module blijft Werkbank (opgeslagen gegevens en code verwijzen daarnaar).
+        PRODUCT_NAME: Zwoegbank
+        PRODUCT_MODULE_NAME: Werkbank
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) ICLOUD"
         PRODUCT_BUNDLE_IDENTIFIER: $(APP_BUNDLE_ID)
@@ -71,7 +73,7 @@ targets:
         CODE_SIGN_ENTITLEMENTS: macOS/Werkbank.entitlements
         # De bouwstap hieronder leest .git en schrijft in de Info.plist van de build.
         ENABLE_USER_SCRIPT_SANDBOXING: "NO"
-    # Het commit waaruit gebouwd is, in de Info.plist van de build (Over Werkbank, `BuildStamp`).
+    # Het commit waaruit gebouwd is, in de Info.plist van de build (Over Zwoegbank, `BuildStamp`).
     postBuildScripts:
       - name: Bouwversie
         basedOnDependencyAnalysis: false
@@ -87,15 +89,15 @@ targets:
     info:
       path: macOS/Info.plist
       properties:
-        CFBundleDisplayName: Werkbank
+        CFBundleDisplayName: Zwoegbank
         LSApplicationCategoryType: public.app-category.productivity
         # Alleen standaardversleuteling (HTTPS): vrijgesteld; voorkomt de exportvraag bij elke TestFlight-upload.
         ITSAppUsesNonEncryptionExempt: true
-        NSCalendarsFullAccessUsageDescription: Werkbank toont je agenda naast het board en plant to-do's in als afspraak.
-        NSCalendarsUsageDescription: Werkbank toont je agenda naast het board en plant to-do's in als afspraak.
+        NSCalendarsFullAccessUsageDescription: Zwoegbank toont je agenda naast het board en plant to-do's in als afspraak.
+        NSCalendarsUsageDescription: Zwoegbank toont je agenda naast het board en plant to-do's in als afspraak.
         GoogleClientID: $(GOOGLE_CLIENT_ID)
-        NSMicrophoneUsageDescription: Werkbank zet wat je inspreekt (F17) om naar een tijdregel, op deze Mac.
-        NSContactsUsageDescription: Werkbank zet de afzender van een mail, met de gegevens uit de handtekening, in Contacten, en vult bij het opstellen adressen aan uit Contacten.
+        NSMicrophoneUsageDescription: Zwoegbank zet wat je inspreekt (F17) om naar een tijdregel, op deze Mac.
+        NSContactsUsageDescription: Zwoegbank zet de afzender van een mail, met de gegevens uit de handtekening, in Contacten, en vult bij het opstellen adressen aan uit Contacten.
         # De map Werkbank in iCloud Drive (voorkeuren voor andere Macs, Claude-geheugen, klantenlijst).
         NSUbiquitousContainers:
           iCloud.$(PRODUCT_BUNDLE_IDENTIFIER):

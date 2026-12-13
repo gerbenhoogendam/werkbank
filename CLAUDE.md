@@ -80,7 +80,7 @@ xcrun devicectl device install app --device <toestel-id> build-device/Build/Prod
 
 **Mac-app.** `./Scripts/update-and-run.sh` haalt op (`git pull`), genereert, bouwt (Debug) en start Werkbank. Zonder
 ophalen: `xcodebuild -project Werkbank.xcodeproj -scheme Werkbank-macOS -configuration Debug -derivedDataPath
-DerivedData build`, daarna `open DerivedData/Build/Products/Debug/Werkbank.app --args -memoryStore` om te testen.
+DerivedData build`, daarna `open DerivedData/Build/Products/Debug/Zwoegbank.app --args -memoryStore` om te testen.
 
 **Tests.** `swift test` in `WerkbankCore/` (de logica: mail, ICS, facturering, enzovoort). De app-schemes hebben
 geen testtarget.

@@ -62,15 +62,15 @@ struct DefaultMailAppSection: View {
 
     var body: some View {
         Section("Standaard mailprogramma") {
-            LabeledContent("Nu", value: isWerkbank ? "Werkbank" : (currentName ?? "Geen"))
+            LabeledContent("Nu", value: isWerkbank ? "Zwoegbank" : (currentName ?? "Geen"))
             if !isWerkbank {
-                Button("Werkbank als standaard instellen") {
+                Button("Zwoegbank als standaard instellen") {
                     Task {
                         do {
                             try await DefaultMailApp.makeWerkbank()
                             error = nil
                         } catch {
-                            self.error = "Instellen lukte niet: \(error.localizedDescription). Kies Werkbank in Mail › Instellingen › Algemeen › Standaard e-mailprogramma."
+                            self.error = "Instellen lukte niet: \(error.localizedDescription). Kies Zwoegbank in Mail › Instellingen › Algemeen › Standaard e-mailprogramma."
                         }
                         refresh()
                     }

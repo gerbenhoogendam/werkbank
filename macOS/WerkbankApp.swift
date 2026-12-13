@@ -108,9 +108,9 @@ struct WerkbankApp: App {
         }
         .defaultSize(width: 1440, height: 900)
         .commands {
-            // Over Werkbank: de versie is het commit en de bouwtijd.
+            // Over Zwoegbank: de versie is het commit en de bouwtijd.
             CommandGroup(replacing: .appInfo) {
-                Button("Over Werkbank") {
+                Button("Over Zwoegbank") {
                     NSApp.orderFrontStandardAboutPanel(options: [.applicationVersion: BuildStamp.text, .version: ""])
                 }
             }

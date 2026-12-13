@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Haalt de nieuwste versie op, genereert het project, bouwt Werkbank (macOS, Debug) en start de nieuwe build.
+# Haalt de nieuwste versie op, genereert het project, bouwt Zwoegbank (macOS, Debug) en start de nieuwe build.
 # Gebruik vanuit de map werkbank:  ./Scripts/update-and-run.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -16,13 +16,15 @@ else
     echo "XcodeGen ontbreekt: brew install xcodegen" >&2; exit 1
 fi
 
-# Draait Werkbank nog, dan eerst netjes afsluiten (en zo nodig hard).
-if pgrep -x Werkbank >/dev/null; then
-    echo "› Werkbank afsluiten…"
-    osascript -e 'tell application "Werkbank" to quit' >/dev/null 2>&1 || true
-    for _ in {1..20}; do pgrep -x Werkbank >/dev/null || break; sleep 0.25; done
-    pkill -x Werkbank 2>/dev/null || true
-fi
+# Draait Zwoegbank (of nog de oude Werkbank), dan eerst netjes afsluiten (en zo nodig hard).
+for name in Zwoegbank Werkbank; do
+    if pgrep -x "$name" >/dev/null; then
+        echo "› $name afsluiten…"
+        osascript -e "tell application \"$name\" to quit" >/dev/null 2>&1 || true
+        for _ in {1..20}; do pgrep -x "$name" >/dev/null || break; sleep 0.25; done
+        pkill -x "$name" 2>/dev/null || true
+    fi
+done
 
 echo "› Bouwen (dat duurt even)…"
 # -allowProvisioningUpdates: Xcode werkt het ondertekeningsprofiel bij als de app nieuwe rechten krijgt (bijv. iCloud Drive).
@@ -30,5 +32,5 @@ xcodebuild -project Werkbank.xcodeproj -scheme Werkbank-macOS -configuration Deb
     -derivedDataPath DerivedData -allowProvisioningUpdates -quiet build
 
 echo "› Starten…"
-open DerivedData/Build/Products/Debug/Werkbank.app
+open DerivedData/Build/Products/Debug/Zwoegbank.app
 echo "Klaar: $(git log --oneline -1)"

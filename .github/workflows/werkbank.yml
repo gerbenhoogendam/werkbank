@@ -55,17 +55,17 @@ jobs:
       - name: App inpakken
         run: |
           mkdir -p dist
-          APP=$(find build/DerivedData/Build/Products -maxdepth 2 -name Werkbank.app | head -1)
+          APP=$(find build/DerivedData/Build/Products -maxdepth 2 \( -name Werkbank.app -o -name Zwoegbank.app \) | head -1)
           ditto -c -k --keepParent "$APP" "dist/${{ matrix.scheme }}.app.zip"
       - name: Screenshot van de gestarte macOS-app (best effort)
         if: matrix.scheme == 'Werkbank-macOS'
         continue-on-error: true
         run: |
-          APP=$(find build/DerivedData/Build/Products -maxdepth 2 -name Werkbank.app | head -1)
+          APP=$(find build/DerivedData/Build/Products -maxdepth 2 \( -name Werkbank.app -o -name Zwoegbank.app \) | head -1)
           open "$APP"
           sleep 12
           screencapture -x dist/macos-screenshot.png
-          pkill Werkbank || true
+          pkill Zwoegbank || true
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.scheme }}

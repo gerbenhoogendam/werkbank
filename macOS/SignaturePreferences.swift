@@ -136,7 +136,7 @@ struct SignaturePreferences: View {
             }
             Button("Annuleer", role: .cancel) {}
         } message: { _ in
-            Text("Werkbank verliest de toegang tot deze mailbox. Opnieuw toevoegen kan altijd.")
+            Text("Zwoegbank verliest de toegang tot deze mailbox. Opnieuw toevoegen kan altijd.")
         }
         .onAppear(perform: load)
         .onChange(of: key) { _, _ in load() }

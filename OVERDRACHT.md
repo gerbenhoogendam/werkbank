@@ -1211,6 +1211,11 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      (`sidebar.left`, ⇧⌘L) staat nu links van de knop Mail in de werkbalk, in `ToolbarSwitchStyle`. De terugknop,
      de venstertitel en het menu-item ⌘1 heten Zwoegbank. De app zelf heet nog Werkbank (bundelnaam, Over Werkbank,
      standaard-mailprogramma). In de testmodus bekeken in Etiket. Nog niet door de eigenaar gezien.
+134. **Mac: de app heet Zwoegbank** (13 dec). `PRODUCT_NAME: Zwoegbank` (Zwoegbank.app, menubalk, Dock), de module
+     blijft `Werkbank` (`PRODUCT_MODULE_NAME`), net als bundel-id, schemes, het Xcode-project en de mappen in
+     Application Support en iCloud Drive. Over Zwoegbank, het standaard-mailprogramma en de toestemmingsteksten
+     heten zo. `Scripts/update-and-run.sh` sluit Zwoegbank en de oude Werkbank af en start Zwoegbank.app; CI zoekt
+     beide namen. Een Werkbank in het Dock wijst naar de oude app: opnieuw vastzetten. Nog niet door de eigenaar gezien.
 134. **Mac: afzender naar Contacten met één klik, slimmer zoeken** (13 dec). Bij een mail in de lijst staat tussen
      Claude en archiveren een knopje (`person.crop.circle.badge.plus`); het doet hetzelfde als slepen naar het
      contactdoel: `ContactCapture.run` (`macOS/ContactCapture.swift`). Het paneel om na te kijken is weg. Gegevens:
