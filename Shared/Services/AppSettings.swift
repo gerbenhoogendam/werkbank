@@ -3,6 +3,7 @@ import Foundation
 /// Sleutels voor @AppStorage en leestoegang voor services.
 enum SettingsKey {
     static let roundingMinutes  = "roundingMinutes"
+    static let windowGradient   = "windowGradient"      // `WindowGradient` (Glas)
     static let agendaMode       = "agendaMode"          // "week" | "day"
     static let workDays         = "workDays"            // "1,2,3,4,5" (ISO: 1 = maandag)
     static let startHour        = "agendaStartHour"

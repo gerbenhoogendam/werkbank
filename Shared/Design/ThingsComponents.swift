@@ -101,8 +101,23 @@ struct TodoCheckbox: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var size: CGFloat = ThingsMetrics.checkboxSize
     @State private var pop = false
+    @Environment(\.isEnabled) private var enabled
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if ThemeStore.shared.look == .glas && status != .canceled {
+            GlassCheckbox(isOn: Binding(get: { status == .completed }, set: { status = $0 ? .completed : .open }),
+                          box: 12, circle: true, subtle: true)
+                .frame(width: ThingsMetrics.minTapTarget * 0.6, height: ThingsMetrics.minTapTarget * 0.6)
+                .glassSurface(ThemeStore.shared.rgb(.surface))
+                .opacity(enabled ? 1 : 0.4)
+                .sensoryFeedback(.success, trigger: status) { _, new in new == .completed }
+                .accessibilityLabel(accessibilityText)
+        } else {
+            plain
+        }
+    }
+
+    private var plain: some View {
         Button(action: toggle) {
             ZStack {
                 RoundedRectangle(cornerRadius: ThingsMetrics.checkboxRadius, style: .continuous)

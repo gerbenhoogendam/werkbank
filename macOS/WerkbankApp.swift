@@ -118,6 +118,7 @@ struct WerkbankApp: App {
             CommandGroup(after: .windowSize) {
                 Button("Volledig scherm") { FullScreenSupport.shared.toggle() }
                     .keyboardShortcut("f", modifiers: [.control, .command])
+                GlassConceptMenuItem()
             }
             // Weergave: wisselen tussen de werkbank en de mailmodus.
             CommandGroup(after: .toolbar) {
@@ -192,6 +193,13 @@ struct WerkbankApp: App {
                 .environment(appState)
         }
         .defaultSize(width: 1120, height: 640)
+
+        // Concept: de componenten van Liquid Glass UI in SwiftUI (verzonnen gegevens).
+        Window("Glasconcept", id: "glas") {
+            GlassConceptView()
+                .frame(minWidth: 1100, minHeight: 760)
+        }
+        .defaultSize(width: 1440, height: 900)
 
         Settings {
             PreferencesView()

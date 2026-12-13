@@ -93,8 +93,6 @@ struct SignaturePreferences: View {
 
             MailClientsSection()
 
-            MailModeKeysSection()
-
             if !MailModeStore.shared.bulkRules.isEmpty {
                 Section("Nooit in één keer archiveren") {
                     ForEach(MailModeStore.shared.bulkRules) { rule in
@@ -178,8 +176,8 @@ struct SignaturePreferences: View {
     }
 }
 
-/// Voorkeuren › Mail: de toetsen van de mailmodus. Klik op een toets en druk de nieuwe in; Esc laat hem staan.
-private struct MailModeKeysSection: View {
+/// Voorkeuren › Sneltoetsen: de toetsen van de mailmodus. Klik op een toets en druk de nieuwe in; Esc laat hem staan.
+struct MailModeKeysSection: View {
     @State private var recording: MailModeAction?
     @State private var monitor: Any?
     @State private var error: String?

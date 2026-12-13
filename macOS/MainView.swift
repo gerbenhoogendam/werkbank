@@ -12,6 +12,8 @@ struct MainView: View {
 
     // Verdeling van het venster; bewaard tussen sessies. Dubbelklik op een scheidingslijn zet hem terug.
     @AppStorage("layout.boardFraction") private var boardFraction = Self.defaultBoardFraction
+    /// Glas: een ander verloop bouwt de panelen opnieuw op, zodat ze hun doorzichtigheid aanpassen.
+    @AppStorage(SettingsKey.windowGradient) private var windowGradient = WindowGradient.geen.rawValue
     @AppStorage("layout.agendaFraction") private var agendaFraction = Self.defaultAgendaFraction
     // Gmail-paneel links (standaard verborgen); breedte schuifbaar en bewaard.
     /// Bij het starten dicht (op verzoek van de eigenaar); het knopje links van Mail in de werkbalk opent het.
@@ -92,7 +94,7 @@ struct MainView: View {
                             .swapSlide(.bank, index: 1, of: 3)
                             .zIndex(1)
                         TimeListView()
-                            .themePanel()
+                            .themePanel(inset: ThingsColor.timeListBackground)
                             .swapSlide(.bank, index: 2, of: 3)
                     }
                 }
@@ -101,7 +103,7 @@ struct MainView: View {
                 .overlay(alignment: .bottomLeading) {
                     let expanded = EventDetailStore.shared.isExpanded
                     AgendaView()
-                        .themePanel()
+                        .themePanel(inset: ThingsColor.agendaBackground)
                         .frame(width: expanded ? geo.size.width : agendaWidth,
                                height: expanded ? geo.size.height : max(0, geo.size.height - boardHeight - SplitDivider.thickness))
                         .shadow(color: .black.opacity(expanded ? 0.18 : 0), radius: 16, y: 4)
@@ -131,6 +133,7 @@ struct MainView: View {
                 ZStack {
                     // Niet `disabled`: dat tekent alles gedimd, en dat zie je tijdens het schuiven.
                     workbench
+                        .id(windowGradient)
                         .allowsHitTesting(workbenchLive)
                         .accessibilityHidden(!workbenchLive)
                     if mailMode.isPresented {
@@ -235,7 +238,7 @@ struct MainView: View {
         .scrollIndicators(.never)
         // Letter en grootte van het thema voor tekst zonder eigen stijl.
         .font(.werk(size: 13))
-        .background(ThingsColor.window)
+        .background { WindowGradientView(gradient: WindowGradient.current) }
         // Etiket donker: lichte korrel over het hele venster.
         .overlay { if ThemeStore.shared.theme.forcesDark { EtiketGrain().ignoresSafeArea() } }
         .onDrop(of: [.emailMessage, .fileURL, .gmailMessage], isTargeted: $state.isDropTargeted) { providers in
@@ -472,6 +475,7 @@ extension MainView {
     fileprivate func dividerFill(_ neighbour: Color) -> Color {
         switch ThemeStore.shared.look {
         case .standaard: ThingsColor.backgroundContent
+        case .glas: WindowGradient.current == .geen ? ThingsColor.window : .clear
         case .drukproef, .karmijn, .telemetrie, .puls, .diskette, .etiket: ThingsColor.window
         default: neighbour
         }
@@ -503,9 +507,13 @@ extension View {
         }
     }
 
-    @ViewBuilder func themePanel() -> some View {
+    /// `inset`: Glas geeft het paneel extra lucht langs de rand, in de kleur van het paneel (agenda, Tijd schrijven).
+    @ViewBuilder func themePanel(inset: Color? = nil) -> some View {
         let radius = ThemeStore.shared.look.panelRadius
-        if ThemeStore.shared.look == .telemetrie {
+        if ThemeStore.shared.look == .glas, let inset {
+            padding(10).background(WindowGradient.pane(inset))
+                .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        } else if ThemeStore.shared.look == .telemetrie {
             clipShape(ChamferedRect(cut: 16))
                 .overlay(ChamferedRect(cut: 16).strokeBorder(ThingsColor.separator, lineWidth: 1).allowsHitTesting(false))
         } else if ThemeStore.shared.look == .etiket {
@@ -535,7 +543,8 @@ struct SplitDivider: View {
 
     @State private var isHovering = false
 
-    static let thickness: CGFloat = 7
+    /// Glas: zo breed als de ruimte rond de panelen.
+    static var thickness: CGFloat { ThemeStore.shared.look == .glas ? 20 : 7 }
 
     var body: some View {
         // Een echt klikvlak van 7 pt (geen overlay buiten de eigen afmetingen), met de zichtbare lijn in het midden.

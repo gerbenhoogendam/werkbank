@@ -105,13 +105,14 @@ enum ThemeRole: String, CaseIterable, Identifiable {
 /// De vormgeving naast de kleuren (kolomkoppen, kaarten, agenda, mail, tijdlijst, timerpil), zoals in de schetsen.
 enum ThemeLook: String {
     case standaard, wandklok, tischsuper, principes, sneeuwwitje, rekenmachine, drukproef, spark, karmijn
-    case telemetrie, viertakt, puls, diskette, etiket
+    case telemetrie, viertakt, puls, diskette, etiket, glas
 
     /// Losse vlakken met tussenruimte op de vensterkleur (Drukproef, Telemetrie, Puls, Diskette, Etiket).
     var panelGap: CGFloat {
         switch self {
         case .drukproef, .telemetrie, .diskette, .etiket: 8
         case .puls: 10
+        case .glas: 20
         default: 0
         }
     }
@@ -121,6 +122,7 @@ enum ThemeLook: String {
         case .drukproef: 14
         case .puls: 18
         case .diskette: 12
+        case .glas: 28
         default: 0
         }
     }
@@ -153,7 +155,7 @@ struct WerkbankTheme: Identifiable, Equatable {
     }
 
     static let all: [WerkbankTheme] = [standaard, wandklok, tischsuper, principes, sneeuwwitje, rekenmachine, drukproef, spark,
-                                       karmijn, telemetrie, viertakt, puls, diskette, etiket, etiketBlauw, etiketDonker]
+                                       karmijn, telemetrie, viertakt, puls, diskette, etiket, etiketBlauw, etiketDonker, glas]
 
     static func named(_ id: String) -> WerkbankTheme { all.first { $0.id == id } ?? standaard }
 }
@@ -433,6 +435,32 @@ extension WerkbankTheme {
     }
 }
 
+extension WerkbankTheme {
+    /// Liquid Glass UI (zie `Shared/Design/Glass/`): lichtgrijze panelen (#ECECEE) met ronde hoeken op bijna wit,
+    /// Geist, blauw (#0A6CFF) als accent en knaloranje (#FF6900) alleen voor wat nu loopt en vandaag. Knoppen,
+    /// vinkjes en tabs zijn glas.
+    static let glas = WerkbankTheme(id: "glas", name: "Glas", colors: [
+        // Letterlijk de tokens van de site (lg/src/styles.css): background, stage, surface, muted, foreground,
+        // muted-foreground, faint, border, border-strong; blauw van de knoppen, brand voor selectie, oranje-500.
+        .window: ThemeColor(0xFBFBFC, 0x08090A), .board: ThemeColor(0xFBFBFC, 0x08090A),
+        .mail: ThemeColor(0xECECEE, 0x121315), .mailHeader: ThemeColor(0xECECEE, 0x121315),
+        .column: ThemeColor(0xECECEE, 0x121315), .card: ThemeColor(0xFFFFFF, 0x0D0E10),
+        .agenda: ThemeColor(0xECECEE, 0x121315), .timeList: ThemeColor(0xECECEE, 0x121315),
+        .surface: ThemeColor(0xECECEE, 0x121315), .surfaceAlt: ThemeColor(0xF3F3F5, 0x131416),
+        .text: ThemeColor(0x0B0B0C, 0xF4F4F5), .textSecondary: ThemeColor(0x66666E, 0x8E8F98),
+        .textTertiary: ThemeColor(0x6E6E75, 0x7C7D85), .fieldLabel: ThemeColor(0x0A6CFF, 0x3291FF),
+        .separator: ThemeColor(0x000000, 0xFFFFFF, lightOpacity: 0.08, darkOpacity: 0.075),
+        .checkbox: ThemeColor(0x000000, 0xFFFFFF, lightOpacity: 0.14, darkOpacity: 0.14),
+        .accent: ThemeColor(0x0A6CFF, 0x3291FF),
+        .selection: ThemeColor(0x3291FF, 0x3291FF, lightOpacity: 0.16, darkOpacity: 0.24),
+        .running: ThemeColor(0xFF6900, 0xFF6900), .today: ThemeColor(0xFF6900, 0xFF6900),
+        .deadline: ThemeColor(0xB4234A, 0xF58AA6),
+        .tag: ThemeColor(0x000000, 0xFFFFFF, lightOpacity: 0.05, darkOpacity: 0.08),
+        .tagText: ThemeColor(0x66666E, 0x8E8F98),
+        .shadow: ThemeColor(0x000000, 0x000000, lightOpacity: 0.06, darkOpacity: 0.4),
+    ], fontFamily: "Geist", cardRadius: 16)
+}
+
 // MARK: - Opslag en de kleuren die de app gebruikt
 
 /// Het gekozen thema met je eigen aanpassingen. Views lezen de kleuren en letters via `ThingsColor` en
@@ -482,7 +510,8 @@ final class ThemeStore: @unchecked Sendable {
     private static func registerBundledFonts() {
         for name in ["Michroma-Regular", "Anton-Regular", "PlayfairDisplay-Regular", "PlayfairDisplay-Italic",
                      "PlayfairDisplay-BoldItalic", "DSEG7Classic-Italic", "InstrumentSerif-Regular", "InstrumentSerif-Italic",
-                     "BebasNeue-Regular",
+                     "BebasNeue-Regular", "Geist-Regular", "Geist-Medium", "Geist-SemiBold", "GeistMono-Regular",
+                     "GeistMono-Medium", "CalSans-Regular",
                      "BarlowCondensed-Regular", "BarlowCondensed-Medium", "BarlowCondensed-SemiBold", "BarlowCondensed-Bold",
                      "BarlowSemiCondensed-Regular", "BarlowSemiCondensed-Medium", "BarlowSemiCondensed-SemiBold"] {
             guard let url = Bundle.main.url(forResource: name, withExtension: "ttf") else { continue }
@@ -500,6 +529,13 @@ final class ThemeStore: @unchecked Sendable {
     }
 
     var look: ThemeLook { theme.look }
+
+    /// Een kleur van het thema als sRGB (0...1), in de weergave die nu geldt: voor glas, dat weet waar het op ligt.
+    func rgb(_ role: ThemeRole) -> SIMD3<Double> {
+        let c = themeColor(role)
+        let hex = isDark ? c.dark : c.light
+        return SIMD3(Double((hex >> 16) & 255), Double((hex >> 8) & 255), Double(hex & 255)) / 255
+    }
 
     func isOverridden(_ role: ThemeRole) -> Bool { overrides[theme.id]?[role] != nil }
     var hasOverrides: Bool { !(overrides[theme.id] ?? [:]).isEmpty }

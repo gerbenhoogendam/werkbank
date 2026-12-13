@@ -8,7 +8,19 @@ struct AgendaNavButton: View {
     let label: String
     let action: () -> Void
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if ThemeStore.shared.look == .glas {
+            GlassHost(material: .clear(tint: 0.6), height: 30, width: 30, action: action) { _ in
+                icon(size: 11, weight: .semibold, color: ThingsColor.textPrimary)
+            }
+            .glassSurface(ThemeStore.shared.rgb(.agenda))
+            .accessibilityLabel(label)
+        } else {
+            plain
+        }
+    }
+
+    private var plain: some View {
         Button(action: action) {
             switch ThemeStore.shared.look {
             case .tischsuper:
@@ -65,7 +77,7 @@ struct AgendaNavButton: View {
                 DisketteKey(symbol: symbol, size: 22)
             case .etiket:
                 EtiketKey(symbol: symbol, size: 24)
-            case .standaard:
+            case .glas, .standaard:
                 icon(size: 11, weight: .semibold, color: ThingsColor.textSecondary)
                     .frame(width: 22, height: 22)
             }
@@ -86,7 +98,16 @@ struct AgendaNavButton: View {
 struct AgendaTodayButton: View {
     let action: () -> Void
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if ThemeStore.shared.look == .glas {
+            GlassButton("Vandaag", size: .sm, action: action)
+                .glassSurface(ThemeStore.shared.rgb(.agenda))
+        } else {
+            plain
+        }
+    }
+
+    private var plain: some View {
         Button(action: action) {
             switch ThemeStore.shared.look {
             case .drukproef:
@@ -167,7 +188,7 @@ struct AgendaTodayButton: View {
                     .frame(height: 22)
                     .background(shape.fill(ThingsColor.cardBackground))
                     .overlay(shape.strokeBorder(Diskette.line, lineWidth: 1))
-            case .standaard:
+            case .glas, .standaard:
                 Text("Vandaag")
                     .thingsFont(.metadata)
                     .foregroundStyle(ThingsColor.accent)
@@ -187,7 +208,7 @@ struct AgendaCalendarChip: View {
 
     var body: some View {
         switch ThemeStore.shared.look {
-        case .standaard:
+        case .glas, .standaard:
             HStack(spacing: 4) {
                 Image(systemName: hidden ? "circle" : "checkmark.circle.fill")
                     .foregroundStyle(color)
@@ -463,7 +484,7 @@ struct AgendaDayHeader: View {
                     .foregroundStyle(isToday ? ThingsColor.today : ThingsColor.textPrimary)
             }
             .frame(maxWidth: .infinity)
-        case .standaard:
+        case .glas, .standaard:
             HStack(spacing: 6) {
                 Text(weekday).font(.werk(size: 11)).foregroundStyle(ThingsColor.textSecondary)
                 numberView(size: 15, weight: isToday ? .regular : .light,
@@ -568,6 +589,7 @@ enum AgendaLook {
         case .puls: (Puls.rood.solid, 2)
         case .diskette: (ThingsColor.running, 1.5)
         case .etiket: (ThingsColor.running, 1)
+        case .glas: (ThingsColor.running, 1.5)
         case .standaard: (ThingsColor.deadline, 1.5)
         }
     }
@@ -579,6 +601,7 @@ enum AgendaLook {
         case .rekenmachine, .sneeuwwitje: 10
         case .wandklok, .puls: 8
         case .tischsuper, .drukproef, .spark: 6
+        case .glas: 12
         case .standaard, .diskette: 4
         case .viertakt: 3
         case .karmijn, .telemetrie, .etiket: 0

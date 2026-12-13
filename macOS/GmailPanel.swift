@@ -654,7 +654,7 @@ struct GmailRow: View {
         let radius: CGFloat = look == .principes || look == .sneeuwwitje || look == .rekenmachine ? 14 : (look == .drukproef ? 10 : 12)
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         switch look {
-        case .standaard, .spark:
+        case .glas, .standaard, .spark:
             isSelected ? ThingsColor.selection : (isHovering ? ThingsColor.selection.opacity(0.5) : Color.clear)
         case .wandklok, .sneeuwwitje, .rekenmachine:
             if isSelected {

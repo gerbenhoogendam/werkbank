@@ -73,7 +73,7 @@ final class DragCoordinator {
     @ObservationIgnored var onBoardDrop: ((TodoCard, BoardColumn, Int) -> Void)?
     @ObservationIgnored var onAgendaDrop: ((TodoCard, AgendaSlot) -> Void)?
 
-    static let cardSpacing: CGFloat = 8
+    static var cardSpacing: CGFloat { ThemeStore.shared.look == .glas ? 12 : 8 }
 
     @ObservationIgnored private var order: [BoardColumn: [UUID]] = [:]
     @ObservationIgnored private var origin: BoardTarget?

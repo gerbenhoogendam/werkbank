@@ -80,7 +80,7 @@ struct BoardView: View {
         // De kaarten één keer over de kolommen verdelen (niet per kolom opnieuw filteren en sorteren).
         let columns = self.columns
         let grouped = BoardService.grouped(cards, into: columns)
-        return HStack(alignment: .top, spacing: look == .drukproef || look == .karmijn ? 0 : (look == .principes ? 16 : 10)) {
+        return HStack(alignment: .top, spacing: look == .drukproef || look == .karmijn ? 0 : (look == .principes ? 16 : (look == .glas ? 20 : 10))) {
             ForEach(Array(columns.enumerated()), id: \.element.id) { index, column in
                 columnView(column, cards: grouped[column.id] ?? [], index: index, columns: columns)
                     .offset(x: movingColumn == column.id ? moveTranslation : 0)
@@ -99,7 +99,8 @@ struct BoardView: View {
             }
         }
         // Puls: de kolommen zijn zelf tegels, direct op het zwart.
-        .padding(look == .drukproef || look == .karmijn ? 6 : (look == .puls ? 0 : 12))
+        // Glas: de kolommen zijn zelf de panelen, op de achtergrond van het venster.
+        .padding(look == .drukproef || look == .karmijn ? 6 : (look == .puls || look == .glas ? 0 : 12))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         // Slepen van een mail afgebroken (Esc): geen kolom meer opgelicht.
         .onChange(of: MailDragState.shared.isDragging) { _, dragging in if !dragging { dropTargetColumn = nil } }
@@ -283,9 +284,9 @@ struct BoardView: View {
                 .help("Kolom hernoemen of verwijderen")
                 .accessibilityLabel("Kolomopties voor \(column.title)")
             }
-            .padding(.horizontal, look == .principes || look == .drukproef || look == .karmijn ? 4 : 12)
-            .padding(.top, look == .tischsuper ? 4 : (look == .puls ? 14 : 10))
-            .padding(.bottom, look == .tischsuper ? 14 : 6)
+            .padding(.horizontal, look == .principes || look == .drukproef || look == .karmijn ? 4 : (look == .glas ? 24 : 12))
+            .padding(.top, look == .tischsuper ? 4 : (look == .puls ? 14 : (look == .glas ? 22 : 10)))
+            .padding(.bottom, look == .tischsuper ? 14 : (look == .glas ? 10 : 6))
             .onHover { inside in
                 if inside { hoveredColumn = column.id } else if hoveredColumn == column.id { hoveredColumn = nil }
             }
@@ -321,8 +322,8 @@ struct BoardView: View {
                 )
                 .animation(ThingsMotion.reorder, value: drag.target)
                 .animation(ThingsMotion.reorder, value: columnItems.map(\.id))
-                .padding(.horizontal, look == .principes || look == .drukproef || look == .karmijn ? 0 : (look == .tischsuper ? 8 : 10))
-                .padding(.top, 8)
+                .padding(.horizontal, look == .principes || look == .drukproef || look == .karmijn ? 0 : (look == .tischsuper ? 8 : (look == .glas ? 16 : 10)))
+                .padding(.top, look == .glas ? 10 : 8)
                 .padding(.bottom, 4)
             }
             .scrollIndicators(.never)
@@ -536,6 +537,17 @@ private struct ColumnSurface: View {
         switch ThemeStore.shared.look {
         case .standaard:
             RoundedRectangle(cornerRadius: ThingsMetrics.cardRadius, style: .continuous).fill(fill)
+        case .glas:
+            // Een paneel van de site: het vlak met het raster van 40 pt, dat vanuit het midden naar de randen vervaagt.
+            let shape = RoundedRectangle(cornerRadius: ThemeLook.glas.panelRadius, style: .continuous)
+            shape.fill(WindowGradient.pane(fill))
+                .overlay {
+                    GeometryReader { g in
+                        GlassGrid(cols: max(3, Int(g.size.width / 40)), rows: max(3, Int(g.size.height / 40)),
+                                  color: GlassPalette(dark: scheme == .dark).gridLine)
+                    }
+                }
+                .clipShape(shape)
         case .wandklok:
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(fill)

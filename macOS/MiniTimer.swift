@@ -569,7 +569,7 @@ private struct PillTheme {
 
     static var current: PillTheme {
         switch ThemeStore.shared.look {
-        case .standaard:
+        case .glas, .standaard:
             PillTheme(background: .black.opacity(0.82), border: .white.opacity(0.14), text: .white, text2: .white.opacity(0.6),
                       dot: Color(hex: 0x3CCB5F), buttonFill: .white.opacity(0.18), buttonIcon: .white,
                       stopFill: .white.opacity(0.18), stopIcon: .white)

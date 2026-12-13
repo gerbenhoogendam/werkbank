@@ -131,17 +131,18 @@ struct CardView: View {
             #if os(macOS)
             if isEditable && addingSubtask { subtaskField }
             #endif
-            actionRow
+            // Glas: de knoppen staan rechtsboven in de titelregel.
+            if ThemeStore.shared.look != .glas || editing { actionRow }
             if isTimerRunning, let runningEntry, ThemeStore.shared.look != .standaard {
                 RunningStrip(entry: runningEntry)
                     .padding(.bottom, 6)
             }
         }
-        .padding(.horizontal, ThemeStore.shared.look == .drukproef ? 2 : 10)
+        .padding(.horizontal, ThemeStore.shared.look == .drukproef ? 2 : (ThemeStore.shared.look == .glas ? 16 : 10))
         // Sneeuwwitje: een lopende kaart heeft links een houten rand.
         .padding(.leading, isTimerRunning && ThemeStore.shared.look == .sneeuwwitje ? 8 : 0)
-        .padding(.top, 10)
-        .padding(.bottom, 4)
+        .padding(.top, ThemeStore.shared.look == .glas ? 12 : 10)
+        .padding(.bottom, ThemeStore.shared.look == .glas ? (editing ? 8 : 12) : 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .bottomLeading) {
             if isTimerRunning, ThemeStore.shared.look == .wandklok { SecondHandLine() }
@@ -150,7 +151,7 @@ struct CardView: View {
         .lightScheme(isTimerRunning && ThemeStore.shared.look == .principes)
         // Klein en onopvallend rechtsboven: de mail bij deze taak.
         .overlay(alignment: .topTrailing) {
-            if hasBody {
+            if hasBody && ThemeStore.shared.look != .glas {
                 mailButton.padding(.top, 5).padding(.trailing, 5)
             }
         }
@@ -190,7 +191,8 @@ struct CardView: View {
     // MARK: Onderdelen
 
     private var titleRow: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
+        let glass = ThemeStore.shared.look == .glas
+        return HStack(alignment: glass ? .center : .firstTextBaseline, spacing: 6) {
             if card.isNew {
                 Circle()
                     .fill(ThingsColor.accent)
@@ -211,6 +213,31 @@ struct CardView: View {
                     #if os(macOS)
                     .onExitCommand(perform: cancelEditing)
                     #endif
+            } else if glass {
+                // Eén regel; een te lange titel rolt door zolang de muis op de kaart staat.
+                Marquee(text: card.title.isEmpty ? "Nieuwe taak" : card.title, running: isHovering,
+                        font: .werk(size: CardText.title.size, weight: .semibold), onlyIfLong: true)
+                    .foregroundStyle(card.title.isEmpty ? ThingsColor.textTertiary : ThingsColor.textPrimary)
+                    .accessibilityLabel(card.title)
+                #if os(macOS)
+                if isEditable && !addingSubtask {
+                    Button(action: startAddingSubtask) {
+                        Image(systemName: "plus")
+                            .font(.werk(size: 10, weight: .semibold))
+                            .foregroundStyle(ThingsColor.textTertiary)
+                            .frame(width: 16, height: 20)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .opacity(isHovering ? 1 : 0)
+                    .allowsHitTesting(isHovering)
+                    .help("Subtaak toevoegen")
+                    .accessibilityLabel("Subtaak toevoegen aan \(card.title)")
+                }
+                #endif
+                if hasBody { mailButton }
+                TimerButton(isRunning: isTimerRunning, action: onStartTimer)
+                completeButton
             } else {
                 Text(card.title.isEmpty ? "Nieuwe taak" : card.title)
                     .cardFont(.title)
@@ -220,7 +247,7 @@ struct CardView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.trailing, hasBody ? 14 : 0)   // ruimte voor het mailicoontje rechtsboven
+        .padding(.trailing, hasBody && !glass ? 14 : 0)   // ruimte voor het mailicoontje rechtsboven
         .onChange(of: focus) { _, new in
             // Focus weg uit alle velden = klaar met bewerken.
             if new == nil && editing { commitEditing() }
@@ -229,7 +256,20 @@ struct CardView: View {
     }
 
     /// Rond vakje links van de titel: aanklikken rondt de taak af en zet hem in het archief.
-    private var completeButton: some View {
+    @ViewBuilder private var completeButton: some View {
+        if ThemeStore.shared.look == .glas {
+            // Rond, klein en zacht, zoals op het canvas.
+            GlassCheckbox(isOn: Binding(get: { completing }, set: { if $0 && !completing { complete() } }),
+                          box: 12, circle: true, subtle: true)
+                .frame(width: 20, height: 20)
+                .glassSurface(ThemeStore.shared.rgb(.card))
+                .help("Taak afronden")
+        } else {
+            plainCompleteButton
+        }
+    }
+
+    private var plainCompleteButton: some View {
         Button(action: complete) {
             ZStack {
                 RoundedRectangle(cornerRadius: ThingsMetrics.checkboxRadius, style: .continuous)
@@ -509,7 +549,7 @@ private struct CardFont: ViewModifier {
             // De titel volgt het thema: Drukproef groot en strak, Spark vet, de Braun-thema's medium.
             switch ThemeStore.shared.look {
             case .drukproef: content.font(.werk(size: kind.size + 2, weight: .medium)).tracking(-0.35)
-            case .spark: content.font(.werk(size: kind.size, weight: .semibold))
+            case .spark, .glas: content.font(.werk(size: kind.size, weight: .semibold))
             case .wandklok, .principes, .sneeuwwitje, .karmijn, .viertakt, .puls, .etiket: content.font(.werk(size: kind.size, weight: .medium))
             case .telemetrie: content.font(.werk(size: kind.size + 0.5, weight: .medium))
             default: content.font(.werk(size: kind.size))
@@ -609,6 +649,11 @@ private struct CardSurface: View {
         case .standaard:
             shape.fill(ThingsColor.cardBackground)
                 .shadow(color: ThingsColor.cardShadow, radius: 3, x: 0, y: 1)
+        case .glas:
+            // Het surface van de site: wit met de rand van 8 % en een zachte schaduw.
+            shape.fill(ThingsColor.cardBackground)
+                .overlay(shape.strokeBorder(ThingsColor.separator, lineWidth: 1))
+                .shadow(color: ThingsColor.cardShadow, radius: 8, x: 0, y: 2)
         }
     }
 }
@@ -757,7 +802,7 @@ private struct RunningStrip: View {
             }
             .padding(.top, 6)
             .overlay(alignment: .top) { Rectangle().fill(ThingsColor.separator).frame(height: 1) }
-        case .standaard:
+        case .glas, .standaard:
             HStack {
                 Text("Loopt").font(.werk(size: 10.5)).foregroundStyle(ThingsColor.textSecondary)
                 Spacer()
@@ -812,6 +857,25 @@ struct TimerButton: View {
     var action: () -> Void
 
     var body: some View {
+        if ThemeStore.shared.look == .glas { glass } else { plain }
+    }
+
+    /// Glas: helder met een blauw icoon; loopt de timer, dan oranje getint glas.
+    private var glass: some View {
+        GlassHost(material: isRunning ? .tinted(ThemeStore.shared.rgb(.running)) : .clear(tint: 0.6), height: 24, width: 24,
+                  action: action) { _ in
+            Image(systemName: isRunning ? "waveform" : "play.fill")
+                .font(.werk(size: 9, weight: .bold))
+                .foregroundStyle(isRunning ? Color.white : ThingsColor.accent)
+        }
+        .allowsHitTesting(!isRunning)
+        .glassSurface(ThemeStore.shared.rgb(.card))
+        .frame(width: ThingsMetrics.minTapTarget * 0.6, height: ThingsMetrics.minTapTarget * 0.6)
+        .help(isRunning ? "Timer loopt" : "Start timer")
+        .accessibilityLabel(isRunning ? "Timer loopt" : "Start timer")
+    }
+
+    private var plain: some View {
         Button(action: action) {
             Image(systemName: isRunning ? "waveform" : "play.fill")
                 .font(.werk(size: 10, weight: .bold))

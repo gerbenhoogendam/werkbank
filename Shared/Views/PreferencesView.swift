@@ -6,39 +6,186 @@ import AppKit
 import KeyboardShortcuts
 #endif
 
-/// Voorkeuren met tabs: (Agenda's), Weergave, Thema, Kolommen, (Mail, Meldingen, Claude), Verbeteringen en Overig.
-/// macOS: eigen venster (⌘,). iOS: als blad vanuit het tandwiel, zonder agenda.
+/// Voorkeuren zoals Systeeminstellingen: links de onderdelen, rechts het gekozen paneel.
+/// macOS: eigen venster (⌘,). iOS: een lijst met dezelfde rijen, zonder wat alleen op de Mac bestaat.
 struct PreferencesView: View {
+    @AppStorage("preferencesPane") private var paneRaw = PreferencesPane.accounts.rawValue
+
+    private var pane: PreferencesPane { PreferencesPane(rawValue: paneRaw) ?? .accounts }
+
     var body: some View {
-        TabView {
-            #if os(macOS)
-            CalendarsPreferences()
-                .tabItem { Label("Agenda's", systemImage: "calendar") }
-            #endif
-            DisplayPreferences()
-                .tabItem { Label("Weergave", systemImage: "paintbrush") }
-            ThemePreferences()
-                .tabItem { Label("Thema", systemImage: "paintpalette") }
-            ColumnsPreferences()
-                .tabItem { Label("Kolommen", systemImage: "rectangle.3.group") }
-            #if os(macOS)
-            SignaturePreferences()
-                .tabItem { Label("Mail", systemImage: "envelope") }
-            NotificationPreferences()
-                .tabItem { Label("Meldingen", systemImage: "bell") }
-            ClaudePreferences()
-                .tabItem { Label("Claude", systemImage: "sparkles") }
-            #endif
-            FeatureRequestsPreferences()
-                .tabItem { Label("Verbeteringen", systemImage: "lightbulb") }
-            OtherPreferences()
-                .tabItem { Label("Overig", systemImage: "gearshape") }
-        }
         #if os(macOS)
-        .frame(width: 680, height: 500)
+        NavigationSplitView {
+            List(PreferencesPane.available, selection: Binding(get: { pane }, set: { paneRaw = ($0 ?? pane).rawValue })) {
+                PaneLabel(pane: $0).tag($0)
+            }
+            .navigationSplitViewColumnWidth(200)
+            .toolbar(removing: .sidebarToggle)
+        } detail: {
+            NavigationStack { pane.content.navigationTitle(pane.title) }
+                .id(pane)
+        }
+        .frame(width: 820, height: 600)
+        #else
+        NavigationStack {
+            List(PreferencesPane.available) { pane in
+                NavigationLink { pane.content.navigationTitle(pane.title) } label: { PaneLabel(pane: pane) }
+            }
+            .navigationTitle("Voorkeuren")
+        }
         #endif
     }
 }
+
+enum PreferencesPane: String, CaseIterable, Identifiable {
+    case accounts, display, agenda, integrations, animations, notifications, shortcuts, other
+
+    var id: String { rawValue }
+
+    static var available: [PreferencesPane] {
+        #if os(macOS)
+        allCases
+        #else
+        [.display, .other]
+        #endif
+    }
+
+    var title: String {
+        switch self {
+        case .accounts: "Accounts"
+        case .display: "Weergave"
+        case .agenda: "Agenda"
+        case .integrations: "Integraties"
+        case .animations: "Animaties"
+        case .notifications: "Meldingen"
+        case .shortcuts: "Sneltoetsen"
+        case .other: "Overig"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .accounts: "at"
+        case .display: "paintbrush.fill"
+        case .agenda: "calendar"
+        case .integrations: "puzzlepiece.extension.fill"
+        case .animations: "wand.and.stars"
+        case .notifications: "bell.badge.fill"
+        case .shortcuts: "command"
+        case .other: "gearshape.fill"
+        }
+    }
+
+    /// Kleur van het vierkantje, zoals in Systeeminstellingen.
+    var tint: Color {
+        switch self {
+        case .accounts: .blue
+        case .display: .indigo
+        case .agenda: .red
+        case .integrations: .purple
+        case .animations: .pink
+        case .notifications: .orange
+        case .shortcuts: .teal
+        case .other: .gray
+        }
+    }
+
+    @MainActor @ViewBuilder var content: some View {
+        switch self {
+        case .display: DisplayPreferences()
+        case .other: OtherPreferences()
+        #if os(macOS)
+        case .accounts: SignaturePreferences()
+        case .agenda: CalendarsPreferences()
+        case .integrations: IntegrationsPreferences()
+        case .animations: AnimationPreferences()
+        case .notifications: NotificationPreferences()
+        case .shortcuts: ShortcutPreferences()
+        #else
+        default: EmptyView()
+        #endif
+        }
+    }
+}
+
+/// Wit icoon op een gekleurd afgerond vierkantje, met de naam ernaast.
+private struct PaneLabel: View {
+    let pane: PreferencesPane
+
+    var body: some View {
+        Label {
+            Text(pane.title)
+        } icon: {
+            PaneIcon(symbol: pane.symbol, tint: pane.tint)
+        }
+    }
+}
+
+private struct PaneIcon: View {
+    let symbol: String
+    let tint: Color
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.werk(size: 11, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: 20, height: 20)
+            .background(tint.gradient, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+    }
+}
+
+#if os(macOS)
+// MARK: - Integraties
+
+private struct IntegrationsPreferences: View {
+    var body: some View {
+        Form {
+            Section {
+                NavigationLink {
+                    ClaudePreferences().navigationTitle("Claude")
+                } label: {
+                    Label { Text("Claude") } icon: { PaneIcon(symbol: "sparkles", tint: .orange) }
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: - Animaties
+
+private struct AnimationPreferences: View {
+    var body: some View {
+        Form {
+            Section("Vouwen") {
+                ForEach(FoldSpeed.allCases) { part in
+                    FoldSpeedRow(part: part)
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: - Sneltoetsen
+
+private struct ShortcutPreferences: View {
+    var body: some View {
+        Form {
+            Section("Snelle invoer") {
+                KeyboardShortcuts.Recorder("Sneltoets", name: .quickEntry)
+                KeyboardShortcuts.Recorder("Tweede sneltoets", name: .quickEntryAlt)
+            }
+            Section("Inspreken") {
+                KeyboardShortcuts.Recorder("Sneltoets", name: .dictate)
+                KeyboardShortcuts.Recorder("Sneltoets verbetering", name: .dictateFeedback)
+            }
+            MailModeKeysSection()
+        }
+        .formStyle(.grouped)
+    }
+}
+#endif
 
 // MARK: - Agenda's
 
@@ -48,11 +195,35 @@ private struct CalendarsPreferences: View {
     @AppStorage(SettingsKey.officeAddress) private var officeAddress = AppSettings.defaultOfficeAddress
     @AppStorage(SettingsKey.homeAddress) private var homeAddress = ""
     @AppStorage(SettingsKey.eventOpacity) private var eventOpacity = 0.18
+    @AppStorage(SettingsKey.agendaMode) private var agendaMode = "week"
+    @AppStorage(SettingsKey.workDays) private var workDays = "1,2,3,4,5"
+    @AppStorage(SettingsKey.startHour) private var startHour = 8
+    @AppStorage(SettingsKey.endHour) private var endHour = 18
 
     private let service = CalendarService.shared
+    private static let dayNames = ["ma", "di", "wo", "do", "vr", "za", "zo"]
 
     var body: some View {
         Form {
+            Section("Indeling") {
+                Picker("Weergave", selection: $agendaMode) {
+                    Text("Werkweek").tag("week")
+                    Text("Dag").tag("day")
+                }
+                .pickerStyle(.segmented)
+
+                LabeledContent("Werkdagen") {
+                    HStack(spacing: 4) {
+                        ForEach(1...7, id: \.self) { day in
+                            Toggle(Self.dayNames[day - 1], isOn: dayBinding(day))
+                                .toggleStyle(.button)
+                        }
+                    }
+                }
+                Stepper("Begin: \(startHour):00", value: $startHour, in: 0...(endHour - 1))
+                Stepper("Einde: \(endHour):00", value: $endHour, in: (startHour + 1)...24)
+            }
+
             if service.hasAccess {
                 Section {
                     ForEach(service.calendars) { calendar in
@@ -141,6 +312,17 @@ private struct CalendarsPreferences: View {
             }
         )
     }
+
+    private func dayBinding(_ day: Int) -> Binding<Bool> {
+        Binding(
+            get: { AppSettings.parseWorkDays(workDays).contains(day) },
+            set: { on in
+                var days = Set(AppSettings.parseWorkDays(workDays))
+                if on { days.insert(day) } else if days.count > 1 { days.remove(day) }
+                workDays = days.sorted().map(String.init).joined(separator: ",")
+            }
+        )
+    }
 }
 
 // MARK: - Weergave
@@ -148,16 +330,11 @@ private struct CalendarsPreferences: View {
 private struct DisplayPreferences: View {
     @AppStorage(SettingsKey.appearance) private var appearance = AppearanceSetting.system.rawValue
     @AppStorage(SettingsKey.miniTimerSize) private var miniTimerSize = MiniTimerSize.small.rawValue
-    @AppStorage(SettingsKey.agendaMode) private var agendaMode = "week"
-    @AppStorage(SettingsKey.workDays) private var workDays = "1,2,3,4,5"
-    @AppStorage(SettingsKey.startHour) private var startHour = 8
-    @AppStorage(SettingsKey.endHour) private var endHour = 18
     @AppStorage(SettingsKey.mailLogos) private var mailLogos = true
+    @AppStorage(SettingsKey.windowGradient) private var gradient = WindowGradient.geen.rawValue
     #if os(macOS)
     @AppStorage(DockIcon.key) private var dockIcon = DockIcon.papier.rawValue
     #endif
-
-    private static let dayNames = ["ma", "di", "wo", "do", "vr", "za", "zo"]
 
     var body: some View {
         Form {
@@ -168,6 +345,21 @@ private struct DisplayPreferences: View {
                     }
                 }
                 .pickerStyle(.segmented)
+
+                if ThemeStore.shared.look == .glas {
+                    LabeledContent("Achtergrond") {
+                        HStack(spacing: 14) {
+                            ForEach(WindowGradient.allCases) { option in
+                                gradientSwatch(option)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Section {
+                NavigationLink("Thema") { ThemePreferences().navigationTitle("Thema") }
+                NavigationLink("Kolommen") { ColumnsPreferences().navigationTitle("Kolommen") }
             }
 
             #if os(macOS)
@@ -194,33 +386,8 @@ private struct DisplayPreferences: View {
                 Text("Minitimer")
             }
 
-            Section("Animaties") {
-                ForEach(FoldSpeed.allCases) { part in
-                    FoldSpeedRow(part: part)
-                }
-            }
-
             Section("Mail") {
                 Toggle("Logo's bij afzenders", isOn: $mailLogos)
-            }
-
-            Section("Agenda") {
-                Picker("Weergave", selection: $agendaMode) {
-                    Text("Werkweek").tag("week")
-                    Text("Dag").tag("day")
-                }
-                .pickerStyle(.segmented)
-
-                LabeledContent("Werkdagen") {
-                    HStack(spacing: 4) {
-                        ForEach(1...7, id: \.self) { day in
-                            Toggle(Self.dayNames[day - 1], isOn: dayBinding(day))
-                                .toggleStyle(.button)
-                        }
-                    }
-                }
-                Stepper("Begin: \(startHour):00", value: $startHour, in: 0...(endHour - 1))
-                Stepper("Einde: \(endHour):00", value: $endHour, in: (startHour + 1)...24)
             }
             #endif
         }
@@ -232,15 +399,23 @@ private struct DisplayPreferences: View {
         }
     }
 
-    private func dayBinding(_ day: Int) -> Binding<Bool> {
-        Binding(
-            get: { AppSettings.parseWorkDays(workDays).contains(day) },
-            set: { on in
-                var days = Set(AppSettings.parseWorkDays(workDays))
-                if on { days.insert(day) } else if days.count > 1 { days.remove(day) }
-                workDays = days.sorted().map(String.init).joined(separator: ",")
+    private func gradientSwatch(_ option: WindowGradient) -> some View {
+        let selected = gradient == option.rawValue
+        return Button { gradient = option.rawValue } label: {
+            VStack(spacing: 4) {
+                WindowGradientView(gradient: option)
+                    .clipShape(Circle())
+                    .overlay(Circle().strokeBorder(.separator))
+                    .frame(width: 30, height: 30)
+                    .padding(3)
+                    .overlay(Circle().strokeBorder(ThingsColor.accent, lineWidth: 2).opacity(selected ? 1 : 0))
+                Text(option.title).font(.werk(size: 10))
             }
-        )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(option.title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -337,11 +512,11 @@ private struct OtherPreferences: View {
 
     var body: some View {
         Form {
-            #if os(macOS)
-            Section("Snelle invoer") {
-                KeyboardShortcuts.Recorder("Sneltoets", name: .quickEntry)
-                KeyboardShortcuts.Recorder("Tweede sneltoets", name: .quickEntryAlt)
+            Section {
+                NavigationLink("Verbeteringen") { FeatureRequestsPreferences().navigationTitle("Verbeteringen") }
             }
+
+            #if os(macOS)
             Section("Inspreken") {
                 DictationPreferences()
             }

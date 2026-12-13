@@ -100,7 +100,16 @@ struct TimeListView: View {
         }
         // Tischsuper: een teakrand langs de buitenkant, zoals de platenspeler (de andere zit links van de mail).
         .padding(.trailing, look == .tischsuper ? 9 : 0)
-        .background(ThingsColor.timeListBackground)
+        // Glas: het vervagende raster van de site onder de regels.
+        .background {
+            WindowGradient.inner(ThingsColor.timeListBackground)
+            if look == .glas {
+                GeometryReader { g in
+                    GlassGrid(cols: max(3, Int(g.size.width / 40)), rows: max(3, Int(g.size.height / 40)),
+                              color: GlassPalette(dark: ThemeStore.shared.isDark).gridLine)
+                }
+            }
+        }
         .overlay(alignment: .trailing) {
             if look == .tischsuper { ThemeParts.teak.frame(width: 9) }
         }
@@ -1298,7 +1307,7 @@ private struct TimeTotalFooter: View {
                     .foregroundStyle(ThingsColor.textSecondary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-        case .spark, .standaard:
+        case .glas, .spark, .standaard:
             VStack(spacing: 10) {
                 Rectangle().fill(ThingsColor.separator).frame(height: 1)
                 HStack(alignment: .firstTextBaseline) {

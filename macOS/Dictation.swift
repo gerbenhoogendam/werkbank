@@ -451,7 +451,7 @@ struct DictationLevel: View {
 
 // MARK: - Voorkeuren
 
-/// Voorkeuren › Overig › Inspreken.
+/// Voorkeuren › Overig › Inspreken (de sneltoetsen staan in Voorkeuren › Sneltoetsen).
 struct DictationPreferences: View {
     @AppStorage(Dictation.enabledKey) private var enabled = false
     private var dictation: Dictation { Dictation.shared }
@@ -460,8 +460,6 @@ struct DictationPreferences: View {
         Toggle("Inspreken", isOn: $enabled)
             .onChange(of: enabled) { _, on in dictation.apply(enabled: on) }
         if enabled {
-            KeyboardShortcuts.Recorder("Sneltoets", name: .dictate)
-            KeyboardShortcuts.Recorder("Sneltoets verbetering", name: .dictateFeedback)
             LabeledContent("Spraakmodel") { status }
         }
     }

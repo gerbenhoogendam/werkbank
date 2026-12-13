@@ -1304,6 +1304,65 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      een vierkant sluitknopje, koppen in smalle kapitalen en een inktrand om het venster. Bekend: een klik op een
      andere afspraak opent die ook als er niet-bewaarde wijzigingen zijn (was al zo). Gebouwd, niet gezien (niet in de
      testmodus en niet op het toestel van de eigenaar).
+147. **Mac: Glasconcept** (13 dec, Venster › Glasconcept). Een los conceptvenster met de componenten van Liquid Glass UI
+     (github.com/bilalgursen/liquid-glass, MIT, © 2026 Bilal Abdullah Gürşen; vermelding in de koppen van
+     `Shared/Design/Glass/`). Het glas is de WebGL-shader van die bibliotheek, overgezet naar een Metal-`layerEffect`
+     (`LiquidGlass.metal`); knoppen, tabs, schakelaar, vinkje en badge (`GlassButton`, `GlassTabs`, `GlassControls`)
+     volgen de veren, maten en optiek van de bron. Pagina's Werkbank (tijd, taken, agenda), Afspraak, Taak en
+     Componenten met verzonnen gegevens; eigen palet van de site, los van de thema's. Letters Geist en Cal Sans (OFL),
+     iconen Hugeicons (MIT). Niet overgezet: samensmelten van glazen, spiegeling rond de rand, bewegende vlekken,
+     vasthouden-en-slepen bij tabs, de Select met opzwellen en de datumrol; schuif-om-af-te-ronden is een eenvoudige
+     eigen versie. Licht en donker in de testmodus bekeken (stilstaand, plus de lens van de tabs onderweg); hover,
+     indrukken en trekken niet op een toestel gezien. Testen: `-glasconcept` opent het venster bij het starten,
+     `-glasPage Taak` begint op die pagina. Bekend: een vulling onder glas verdwijnt soms in de laag zolang er een
+     lijn overheen getekend wordt; daarom `drawingGroup()` op de laag onder vinkje en schakelaar.
+148. **Mac: thema Glas** (13 dec, Voorkeuren › Weergave). De indeling blijft; het glas uit punt 147 als thema: kleuren
+     letterlijk uit de tokens van de site (`styles.css`: background #FBFBFC, stage #ECECEE voor panelen en kolommen,
+     surface #FFFFFF voor kaarten met rand 8 %, foreground #0B0B0C, muted-foreground #66666E, faint #6E6E75; donker
+     #08090A, #121315, #0D0E10, #F4F4F5, #8E8F98, #7C7D85), Geist, blauw (#0A6CFF) als accent, oranje (#FF6900) voor
+     wat loopt, vandaag en de lijn van nu. Ruimer: 20 pt tussen en rond de panelen (ook de sleeplijnen), de kolommen
+     zijn zelf panelen (hoeken 28), kaarten met meer binnenruimte en 12 pt ertussen; agenda en Tijd schrijven krijgen
+     10 pt extra rand (`themePanel(inset:)`). Het vervagende raster van 40 pt (`GlassGrid`) staat achter de kolommen en
+     onder Tijd schrijven, niet achter de agenda (die heeft eigen lijnen). Glas op het vinkje en de
+     playknop van een kaart, de vinkjes van `TodoCheckbox` (Tijd schrijven) en ‹ Vandaag › in de agenda; afspraken een
+     zachte tint met donkere letters. Glas op een gewoon vlak via `glassSurface(_:)` (de kleur eronder, zonder raster);
+     `ThemeStore.rgb(_:)` geeft die kleur. De werkbalk is de systeemwerkbalk en blijft zo. Nog niet in glas: mail,
+     mailmodus, het afspraakvenster, de minitimer en Voorkeuren (die volgen de kleuren en letters wel). Licht en donker
+     stilstaand bekeken in de testmodus; bewegen en indrukken niet op een toestel gezien.
+149. **Mac: demo Werkbank en Opstellen in het Glasconcept** (13 dec, `macOS/GlassDemo.swift`, tabbladen Demo en
+     Opstellen; `-glasPage Demo` of `-glasPage Opstellen`). Alleen weergave, naar het canvas "Glas en diepte: knoppen":
+     vier kolommen met kaarten (glazen play van 18 pt, vinkje), de weekagenda met wieltjes onder Week 50, afspraken
+     die bij hover doorlopen, de tijdlijn van 60 dagen met de datum bij hover, Tijd schrijven zonder raster, en het
+     opstelvenster (Controleer als rond knopje, Loshalen weg; de mail wit, ook in donker). Hover en klik doen alleen
+     iets zichtbaars (kaart of afspraak kiezen, vinkjes, opmaakknoppen); geen functies, verzonnen gegevens, SF Pro.
+     De Werkbank past altijd in het venster en schaalt mee (kolommen 38 %, de uurhoogte uit de ruimte die er is);
+     play en vinkje rechtsboven op een kaart, een te lange titel rolt bij hover; wieltjes met zeven streepjes, oranje bij
+     hover; de tijdlijn vergroot onder de muis als het Dock. Hover op een afspraak toont een popover (zoals de Popover van
+     de site: titel, agenda, datum, tijd, plaats, herinnering; de titel rolt daar niet meer); klikken opent het
+     bewerkvenster (alleen weergave). Kaartvinkje rond en kleiner (`GlassCheckbox(subtle:)`, zachter glas in rust).
+     Testen: `-glasHover "<titel>"` en `-glasEdit "<titel>"`.
+     Licht en donker stilstaand bekeken; hover en klikken niet op een toestel gezien.
+150. **Mac: Glas naar het canvas, verlopen, kaartje bij afspraken, Voorkeuren als Systeeminstellingen** (13 dec).
+     - Kaarten in Glas: titel op één regel die bij hover doorrolt als hij te lang is (`Marquee`, nu in `GlassKit.swift`),
+       subtaak (+, bij hover), mail, play en vinkje rechtsboven in de titelregel; vinkje rond, 12 pt en zacht
+       (`GlassCheckbox(circle:subtle:)`), ook in Tijd schrijven (`TodoCheckbox`).
+     - Achtergrond (Voorkeuren › Weergave, alleen in Glas): Geen, Ochtend, Gloed, Abrikoos, Nevel
+       (`WindowGradient`, `SettingsKey.windowGradient`). Het verloop staat achter het venster; de panelen laten het voor
+       40 % door (`WindowGradient.pane/inner`). Een ander verloop bouwt de werkbank opnieuw op (`.id`).
+     - Afspraak: een halve seconde stil op een afspraak toont een kaartje met titel, agenda, datum, tijd, plaats en
+       deelnemers, rechts of links van de afspraak, binnen de agenda (`EventHoverOverlay`; een SwiftUI-popover kwam
+       niet op). In Glas en in alle Etiket-thema's (ook Limoen, ze delen de vorm); in Etiket recht. Testmodus:
+       `-agendaHover "<titel>"` toont het meteen.
+     - Agenda in Glas: twee wieltjes onder de kop (zeven ribbels, oranje bij hover): slepen gaat door de weken
+       (dagmodus: dagen) of zoomt in de tijd (uurhoogte tot 3×, de agenda scrolt dan). Onderaan een tijdlijn van 60
+       dagen vanaf vandaag (drukte als hoogte, weekend grijs, vandaag een ring, de getoonde dagen oranje) die onder de
+       muis groeit als het Dock, met de datum erboven; klikken springt naar die week.
+     - Voorkeuren (Mac): zijbalk zoals Systeeminstellingen met Accounts, Weergave, Agenda, Integraties (Claude),
+       Animaties, Meldingen, Sneltoetsen, Overig. Thema, Kolommen, Claude en Verbeteringen openen als subpagina.
+       Sneltoetsen verzamelt Snelle invoer, Inspreken en de mailmodus-toetsen (weg uit Mail en Inspreken).
+     - Demo: het kaartje komt ook daar pas na 0,5 s.
+     Stilstaand bekeken in de testmodus (Glas licht en donker, Etiket voor het kaartje, Voorkeuren). Hover, slepen aan
+     de wieltjes, klikken op de tijdlijn en de zijbalk niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

@@ -53,6 +53,8 @@ struct AgendaView: View {
 
     @State private var offset = 0
     @State private var scrollHour = 8
+    /// Glas: ingezoomd in de tijd (met het wieltje), 1 = de hele werkdag past.
+    @State private var zoom: CGFloat = 1
     @State private var agendaSize: CGSize = .zero
     @State private var eventDrag = EventDrag()
     /// Een afspraak van de hele dag die na een vraag weg moet (rechtermuisknop › Verwijderen).
@@ -80,13 +82,15 @@ struct AgendaView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Karmijn: tekst en lijnen altijd voor een donker vlak; de achtergrond eronder volgt wel licht of donker.
         .darkScheme(ThemeStore.shared.theme.darkAgenda)
-        .background(ThingsColor.agendaBackground)
+        .background(WindowGradient.inner(ThingsColor.agendaBackground))
         .background(
             GeometryReader { geo in
                 Color.clear.preference(key: AgendaFrameKey.self, value: geo.frame(in: .main))
             }
         )
         .onPreferenceChange(AgendaFrameKey.self) { drag.agenda.frame = $0 }
+        .coordinateSpace(.named(EventHoverState.space))
+        .overlay(alignment: .topLeading) { EventHoverOverlay() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             service.refreshStatus()
         }
@@ -102,6 +106,17 @@ struct AgendaView: View {
         let anchor = calendar.date(byAdding: .weekOfYear, value: offset, to: today) ?? today
         let monday = calendar.date(from: calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: anchor)) ?? anchor
         return AppSettings.parseWorkDays(workDaysRaw).compactMap { calendar.date(byAdding: .day, value: $0 - 1, to: monday) }
+    }
+
+    /// Naar de week (of dag) van `date`, vanuit de tijdlijn.
+    private func jump(to date: Date) {
+        let today = calendar.startOfDay(for: .now)
+        if isDayMode {
+            offset = calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: date)).day ?? 0
+        } else {
+            let week = { (d: Date) in calendar.dateInterval(of: .weekOfYear, for: d)?.start ?? d }
+            offset = calendar.dateComponents([.weekOfYear], from: week(today), to: week(date)).weekOfYear ?? 0
+        }
     }
 
     private func dayEnd(_ day: Date) -> Date {
@@ -174,13 +189,19 @@ struct AgendaView: View {
                     .padding(.trailing, 14)
                     .padding(.bottom, 37)
             }
+            if ThemeStore.shared.look == .glas {
+                AgendaWheels(onDays: { offset += $0 }, zoom: $zoom)
+                    .padding(.leading, 14)
+                    .padding(.bottom, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             dayHeaderRow(days)
             if !allDay.isEmpty { allDayRow(days, allDay) }
             Rectangle().fill(ThingsColor.separator).frame(height: 1)
 
             GeometryReader { geo in
                 // 8 pt boven, 48 pt onder (ruimte voor het "Eind … Volgende"-label bij een afspraak tot einde dag).
-                let hourHeight = max(46, (geo.size.height - 56) / CGFloat(hours))
+                let hourHeight = max(46, (geo.size.height - 56) / CGFloat(hours)) * zoom
                 let config = AgendaConfig(hourHeight: hourHeight, startHour: startHour, endHour: endHour)
 
                 ScrollViewReader { proxy in
@@ -236,6 +257,12 @@ struct AgendaView: View {
                 .onChange(of: geo.size, initial: true) { _, _ in
                     drag.agenda.scrollViewport = geo.frame(in: .main)
                 }
+            }
+            if ThemeStore.shared.look == .glas {
+                AgendaTimeline(hiddenIDs: hiddenIDs, shown: days, onPick: jump(to:))
+                    .padding(.horizontal, 14)
+                    .padding(.top, 4)
+                    .padding(.bottom, 10)
             }
         }
         .coordinateSpace(.named("agenda"))
@@ -1009,6 +1036,7 @@ struct DayColumn: View {
                         let height = max(18, bottom - top - 1)
                         EventBlock(event: event)
                             .frame(width: max(0, laneWidth * CGFloat(slot.span) - 3), height: height)
+                            .eventHoverCard(event, enabled: eventDrag?.preview == nil && !isOpened(event))
                             .overlay { if isOpened(event) { openedRing } }
                             .overlay { if draggable { resizeEdges(event, height: height) } }
                             .opacity(eventDrag?.isLifted(event) == true ? 0.3 : 1)
@@ -1416,6 +1444,9 @@ struct EventBlock: View {
             switch look {
             case .standaard:
                 event.color.opacity(opacity)
+            case .glas:
+                // Zoals de afspraken op de site: een zachte tint, donkere letters.
+                shape.fill(event.color.opacity(dark ? 0.22 : 0.14))
             case .wandklok:
                 shape.fill(event.color.opacity(dark ? 0.2 : 0.11))
                     .overlay(shape.strokeBorder(event.color.opacity(0.35), lineWidth: 1))
@@ -1638,5 +1669,301 @@ private struct MoreToTheRight: ViewModifier {
         } else {
             content
         }
+    }
+}
+
+// MARK: - Kaartje bij hover
+
+extension View {
+    /// Glas en Etiket: een halve seconde stil op een afspraak toont een kaartje met de details ernaast.
+    func eventHoverCard(_ event: AgendaEvent, enabled: Bool) -> some View {
+        modifier(EventHoverCard(event: event, enabled: enabled))
+    }
+}
+
+/// Welke afspraak het kaartje toont en waar die staat (in de agenda).
+@MainActor @Observable
+final class EventHoverState {
+    static let shared = EventHoverState()
+    static let space = "agendaHover"
+    var event: AgendaEvent?
+    var frame: CGRect = .zero
+}
+
+private struct EventHoverCard: ViewModifier {
+    let event: AgendaEvent
+    let enabled: Bool
+    @State private var hovering = false
+    @State private var frame: CGRect = .zero
+
+    private var active: Bool {
+        let look = ThemeStore.shared.look
+        return enabled && (look == .glas || look == .etiket)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(EventHoverState.space)) }) { frame = $0 }
+            .onHover { inside in
+                hovering = inside
+                if !inside { hide() }
+            }
+            .task(id: hovering) {
+                guard hovering, active else { return }
+                try? await Task.sleep(for: .milliseconds(500))
+                if !Task.isCancelled, hovering, active { show() }
+            }
+            .onChange(of: enabled) { _, on in if !on { hide() } }
+            .simultaneousGesture(TapGesture().onEnded { hide() })
+            .onDisappear { hide() }
+            // Testmodus: `-agendaHover "<titel>"` toont het kaartje meteen (om te bekijken zonder muis).
+            .task {
+                guard TestMode.isOn, UserDefaults.standard.string(forKey: "agendaHover") == event.title else { return }
+                try? await Task.sleep(for: .seconds(2))
+                if active { show() }
+            }
+    }
+
+    private func show() {
+        EventHoverState.shared.frame = frame
+        EventHoverState.shared.event = event
+    }
+
+    private func hide() {
+        if EventHoverState.shared.event?.id == event.id { EventHoverState.shared.event = nil }
+    }
+}
+
+/// Het kaartje naast de afspraak: rechts ervan, of links als het daar niet past; nooit buiten de agenda.
+private struct EventHoverOverlay: View {
+    private let state = EventHoverState.shared
+    @State private var cardSize: CGSize = CGSize(width: 270, height: 180)
+
+    var body: some View {
+        GeometryReader { geo in
+            if let event = state.event {
+                let f = state.frame
+                let gap: CGFloat = 10
+                let right = f.maxX + gap + cardSize.width <= geo.size.width - 8
+                let x = right ? f.maxX + gap : max(8, f.minX - gap - cardSize.width)
+                let y = min(max(8, f.minY), max(8, geo.size.height - cardSize.height - 8))
+                EventHoverCardContent(event: event)
+                    .onGeometryChange(for: CGSize.self, of: { $0.size }) { cardSize = $0 }
+                    .offset(x: x, y: y)
+                    .transition(.scale(scale: 0.96, anchor: right ? .leading : .trailing).combined(with: .opacity))
+                    .id(event.id)
+            }
+        }
+        .animation(.easeOut(duration: 0.12), value: state.event?.id)
+        .allowsHitTesting(false)
+    }
+}
+
+private struct EventHoverCardContent: View {
+    let event: AgendaEvent
+
+    var body: some View {
+        let etiket = ThemeStore.shared.look == .etiket
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(event.title)
+                    .font(.werk(size: 15, weight: .semibold))
+                    .foregroundStyle(ThingsColor.textPrimary)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 6) {
+                    Circle().fill(event.color).frame(width: 7, height: 7)
+                    Text(event.calendarTitle)
+                        .font(.werk(size: 12))
+                        .foregroundStyle(ThingsColor.textSecondary)
+                }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                pill("calendar", event.start.formatted(.dateTime.weekday(.wide).day().month(.wide)
+                    .locale(Locale(identifier: "nl_NL"))), etiket: etiket)
+                if !event.isAllDay { pill("clock", DutchDate.range(event.start, event.end), etiket: etiket) }
+                if let place = event.location?.trimmingCharacters(in: .whitespacesAndNewlines), !place.isEmpty {
+                    pill("mappin", place, etiket: etiket)
+                }
+                if !event.attendees.isEmpty {
+                    pill("person.2", event.attendees.count == 1 ? event.attendees[0] : "\(event.attendees.count) personen",
+                         etiket: etiket)
+                }
+            }
+        }
+        .padding(16)
+        .frame(width: 270, alignment: .leading)
+        .background {
+            let shape = etiket ? AnyShape(Rectangle()) : AnyShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            shape.fill(ThingsColor.cardBackground)
+                .overlay(shape.stroke(etiket ? ThingsColor.textTertiary : ThingsColor.separator, lineWidth: 1))
+                .shadow(color: .black.opacity(etiket ? 0 : 0.14), radius: 18, y: 8)
+        }
+    }
+
+    private func pill(_ icon: String, _ text: String, etiket: Bool) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon)
+                .font(.werk(size: 11, weight: .medium))
+                .foregroundStyle(ThingsColor.textSecondary)
+                .frame(width: 14)
+            Text(text)
+                .font(.werk(size: 12))
+                .foregroundStyle(ThingsColor.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
+        .padding(.horizontal, 12)
+        .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+        .background {
+            if etiket {
+                Rectangle().fill(ThingsColor.textPrimary.opacity(0.06))
+            } else {
+                Capsule().fill(ThingsColor.textPrimary.opacity(0.06))
+            }
+        }
+    }
+}
+
+// MARK: - Glas: wieltjes en tijdlijn
+
+/// Twee wieltjes onder de kop: slepen (of scrollen) gaat door de dagen of zoomt in de tijd.
+private struct AgendaWheels: View {
+    let onDays: (Int) -> Void
+    @Binding var zoom: CGFloat
+
+    var body: some View {
+        HStack(spacing: 14) {
+            AgendaWheel(label: "Door de dagen") { onDays($0) }
+            AgendaWheel(label: "Inzoomen in tijd") { step in
+                withAnimation(.easeOut(duration: 0.15)) { zoom = min(3, max(1, zoom + CGFloat(step) * 0.25)) }
+            }
+        }
+    }
+}
+
+/// Zeven ribbels als een duimwieltje; de ribbels lopen mee met het slepen, in het accent zolang de muis erop staat.
+private struct AgendaWheel: View {
+    let label: String
+    let onStep: (Int) -> Void
+    @State private var hover = false
+    @State private var dragged: CGFloat = 0
+    @State private var phase: CGFloat = 0
+    private static let stepWidth: CGFloat = 24
+    private static let opacities: [Double] = [0.08, 0.2, 0.42, 0.75, 0.42, 0.2, 0.08]
+
+    var body: some View {
+        HStack(spacing: 3.5) {
+            ForEach(0..<7, id: \.self) { i in
+                Capsule()
+                    .frame(width: 1.5, height: 12)
+                    .opacity(Self.opacities[i])
+            }
+        }
+        .offset(x: phase)
+        .frame(width: 44, height: 18)
+        .clipped()
+        .foregroundStyle(hover ? ThingsColor.running : ThingsColor.textTertiary)
+        .contentShape(Rectangle())
+        .onHover { hover = $0 }
+        .gesture(DragGesture(minimumDistance: 2)
+            .onChanged { value in
+                let delta = value.translation.width - dragged
+                phase = (phase + delta).truncatingRemainder(dividingBy: 5)
+                if abs(value.translation.width - dragged) >= Self.stepWidth {
+                    let steps = Int((value.translation.width - dragged) / Self.stepWidth)
+                    dragged += CGFloat(steps) * Self.stepWidth
+                    onStep(steps)
+                }
+            }
+            .onEnded { _ in dragged = 0; withAnimation(.easeOut(duration: 0.2)) { phase = 0 } })
+        .animation(.easeOut(duration: 0.12), value: hover)
+        .help(label)
+        .accessibilityLabel(label)
+        .accessibilityAdjustableAction { direction in
+            onStep(direction == .increment ? 1 : -1)
+        }
+    }
+}
+
+/// 60 dagen vanaf vandaag: hoe drukker, hoe hoger het streepje; weekend een grijze stip, vandaag een oranje ring.
+/// Onder de muis groeit de rij als het Dock en staat de datum erboven; klikken gaat naar die week.
+private struct AgendaTimeline: View {
+    let hiddenIDs: Set<String>
+    let shown: [Date]
+    let onPick: (Date) -> Void
+    @State private var hover: Int?
+    private let service = CalendarService.shared
+    private let calendar = Calendar.current
+
+    var body: some View {
+        let today = calendar.startOfDay(for: .now)
+        let days = (0..<60).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
+        let counts = Self.counts(days, service: service, hidden: hiddenIDs)
+        let visible = Set(shown.map { calendar.startOfDay(for: $0) })
+        return HStack(alignment: .bottom, spacing: 0) {
+            ForEach(Array(days.enumerated()), id: \.offset) { i, day in
+                mark(day: day, count: counts[i], index: i, inView: visible.contains(day))
+                    .scaleEffect(magnify(i), anchor: .bottom)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                    .contentShape(Rectangle())
+                    .onHover { hover = $0 ? i : (hover == i ? nil : hover) }
+                    .onTapGesture { onPick(day) }
+                    .overlay(alignment: .top) {
+                        if hover == i {
+                            Text(day.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)
+                                .locale(Locale(identifier: "nl_NL"))))
+                                .font(.werk(size: 11, weight: .semibold))
+                                .foregroundStyle(ThingsColor.textPrimary)
+                                .fixedSize()
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(Capsule().fill(ThingsColor.cardBackground)
+                                    .shadow(color: .black.opacity(0.12), radius: 6, y: 4))
+                                .overlay(Capsule().strokeBorder(ThingsColor.separator, lineWidth: 0.5))
+                                .offset(y: -36)
+                                .transition(.opacity.combined(with: .offset(y: 4)))
+                                .zIndex(1)
+                        }
+                    }
+                    .zIndex(hover == i ? 1 : 0)
+                    .accessibilityElement()
+                    .accessibilityLabel(day.formatted(.dateTime.weekday(.wide).day().month(.wide)
+                        .locale(Locale(identifier: "nl_NL"))) + ", \(counts[i]) afspraken")
+                    .accessibilityAddTraits(.isButton)
+            }
+        }
+        .frame(height: 30)
+        .animation(.spring(response: 0.25, dampingFraction: 0.8), value: hover)
+    }
+
+    @ViewBuilder private func mark(day: Date, count: Int, index: Int, inView: Bool) -> some View {
+        let lit = hover == index || inView
+        let color = lit ? ThingsColor.running : ThingsColor.textTertiary.opacity(0.6)
+        if index == 0 {
+            Circle().strokeBorder(ThingsColor.running, lineWidth: 1.5).frame(width: 7, height: 7)
+        } else if calendar.isDateInWeekend(day) {
+            Circle().fill(ThingsColor.textTertiary.opacity(0.3)).frame(width: 3, height: 3)
+        } else if count <= 1 {
+            Circle().fill(color).frame(width: 4, height: 4).opacity(count == 0 ? 0.45 : 1)
+        } else {
+            Capsule().fill(color).frame(width: 3, height: min(26, 6 + CGFloat(count - 2) * 3.6))
+        }
+    }
+
+    /// Aantal afspraken met tijd per dag (volgt `revision`, dus live mee met de agenda).
+    private static func counts(_ days: [Date], service: CalendarService, hidden: Set<String>) -> [Int] {
+        _ = service.revision
+        guard let first = days.first, let last = days.last,
+              let end = Calendar.current.date(byAdding: .day, value: 1, to: last) else { return [] }
+        let events = service.events(from: first, to: end, hiddenCalendarIDs: hidden).filter { !$0.isAllDay }
+        return days.map { day in events.filter { Calendar.current.isDate($0.start, inSameDayAs: day) }.count }
+    }
+
+    /// Als het Dock: groot onder de muis, aflopend over drie buren.
+    private func magnify(_ i: Int) -> CGFloat {
+        guard let hover else { return 1 }
+        let d = abs(i - hover)
+        return d < 4 ? [1.8, 1.5, 1.25, 1.1][d] : 1
     }
 }
