@@ -427,17 +427,27 @@ private struct MailPlanSheet: View {
                                     .onChange(of: start) { _, new in
                                         if !options.indices.contains(chosen) || options[chosen].start != new { chosen = -1 }
                                     }
-                                Picker("", selection: $minutes) {
-                                    if ![30, 60, 90, 120].contains(minutes) {
-                                        Text("\(minutes) min").tag(minutes)
+                                if ThemeStore.shared.look == .glas {
+                                    // Glas: de duur ook als draaiwiel, met Tab na de tijd te bereiken.
+                                    ReelBox {
+                                        Reel(Set([15, 30, 45, 60, 90, 120, 180, 240, minutes]).sorted(), selection: $minutes) {
+                                            $0 < 60 ? "\($0) min" : ($0 % 60 == 0 ? "\($0 / 60) uur" : String(format: "%du%02d", $0 / 60, $0 % 60))
+                                        }
                                     }
-                                    Text("30 min").tag(30)
-                                    Text("1 uur").tag(60)
-                                    Text("1,5 uur").tag(90)
-                                    Text("2 uur").tag(120)
+                                    .frame(width: 92)
+                                } else {
+                                    Picker("", selection: $minutes) {
+                                        if ![30, 60, 90, 120].contains(minutes) {
+                                            Text("\(minutes) min").tag(minutes)
+                                        }
+                                        Text("30 min").tag(30)
+                                        Text("1 uur").tag(60)
+                                        Text("1,5 uur").tag(90)
+                                        Text("2 uur").tag(120)
+                                    }
+                                    .labelsHidden()
+                                    .fixedSize()
                                 }
-                                .labelsHidden()
-                                .fixedSize()
                             }
                             if let conflict {
                                 Text("Overlapt met \(conflict.title) (\(DutchDate.time(conflict.start))–\(DutchDate.time(conflict.end)))")
