@@ -24,10 +24,6 @@ struct CalendarAccessView: View {
                 Text("Toon je agenda en plan to-do's in")
                     .thingsFont(.todoTitleOpen)
                     .foregroundStyle(ThingsColor.textPrimary)
-                Text("Werkbank toont je afspraken naast het board en maakt afspraken aan als je een kaart op de agenda sleept.")
-                    .thingsFont(.metadata)
-                    .foregroundStyle(ThingsColor.textSecondary)
-                    .multilineTextAlignment(.center)
                 Button("Toegang tot agenda's geven…") {
                     Task { await service.requestAccess() }
                 }

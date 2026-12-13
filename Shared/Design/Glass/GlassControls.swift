@@ -182,6 +182,10 @@ struct GlassCheckbox: View {
                 guard m.pressed else { return }
                 m.pressed = false; isOn.toggle(); m.wake()
             })
+        .accessibilityElement()
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityValue(isOn ? "aan" : "uit")
+        .accessibilityAction { if enabled { isOn.toggle() } }
         .onChange(of: isOn) { m.wake() }
     }
 

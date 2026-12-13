@@ -252,6 +252,7 @@ struct CardView: View {
                 .frame(width: ThingsMetrics.minTapTarget * 0.6, height: ThingsMetrics.minTapTarget * 0.6)
                 .glassSurface(ThemeStore.shared.rgb(.card))
                 .help("Taak afronden")
+                .accessibilityLabel("Taak afronden")
         } else {
             plainCompleteButton
         }

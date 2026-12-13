@@ -127,16 +127,35 @@ struct StopSheet: View {
                 .foregroundStyle(ThingsColor.textPrimary)
                 .monospacedDigit()
 
-            HStack {
-                Button("Tijdregel verwijderen", role: .destructive) { confirmDelete = true }
-                    .help("Verwijdert deze tijdregel zonder iets te bewaren")
-                Spacer()
-                Button("Annuleer") { appState.stopContext = nil }
-                    .keyboardShortcut(.cancelAction)
-                Button("Bewaar") { save() }
-                    .keyboardShortcut(.return, modifiers: .command)
-                    .buttonStyle(.borderedProminent)
+            #if os(macOS)
+            if ThemeStore.shared.look == .glas {
+                // Glas: helder glas, Bewaar in oranje glas; Esc en ⌘↩ via onzichtbare knoppen.
+                HStack {
+                    GlassButton(material: .clear(tint: 0.6), size: .sm, action: { confirmDelete = true }) {
+                        Text("Tijdregel verwijderen")
+                    }
+                    Spacer()
+                    GlassButton(material: .clear(tint: 0.6), size: .sm, action: { appState.stopContext = nil }) {
+                        Text("Annuleer")
+                    }
+                    GlassButton(material: .tinted(ThemeStore.shared.rgb(.accent)), size: .sm,
+                                foreground: ThingsColor.onAccent, action: save) {
+                        Text("Bewaar")
+                    }
+                }
+                .glassSurface(ThemeStore.shared.rgb(.surface))
+                .background {
+                    Button("") { appState.stopContext = nil }.keyboardShortcut(.cancelAction).opacity(0)
+                        .accessibilityHidden(true)
+                    Button("") { save() }.keyboardShortcut(.return, modifiers: .command).opacity(0)
+                        .accessibilityHidden(true)
+                }
+            } else {
+                plainButtons
             }
+            #else
+            plainButtons
+            #endif
         }
         .padding(20)
         #if os(macOS)
@@ -145,6 +164,20 @@ struct StopSheet: View {
         .frame(width: 480)
         #endif
         .background(ThingsColor.backgroundContent)
+    }
+
+    private var plainButtons: some View {
+        HStack {
+            Button("Tijdregel verwijderen", role: .destructive) { confirmDelete = true }
+                .help("Verwijdert deze tijdregel zonder iets te bewaren")
+            Spacer()
+            Button("Annuleer") { appState.stopContext = nil }
+                .keyboardShortcut(.cancelAction)
+            Button("Bewaar") { save() }
+                .keyboardShortcut(.return, modifiers: .command)
+                .buttonStyle(.borderedProminent)
+                .tint(ThingsColor.accent)
+        }
     }
 
     // MARK: Eindtijd

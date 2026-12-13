@@ -76,10 +76,11 @@ struct TimeListView: View {
                 ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(running) { entry in
+                        // Eigen id: hetzelfde id als de rij eronder hield na stoppen de lopende rij vast.
+                        ForEach(running, id: \.id) { entry in
                             RunningTimerRow(entry: entry)
                                 .padding(.bottom, 6)
-                                .id(entry.id)
+                                .id("lopend-\(entry.id)")
                         }
                         ForEach(Array(toWrite.enumerated()), id: \.element.id) { offset, entry in
                             TimeEntryRow(entry: entry, index: offset + 1)
@@ -412,7 +413,7 @@ struct RunningTimerRow: View {
                 }
             }
             .accessibilityHidden(true)
-            ClientLogo(name: entry.client, size: 18)
+            ClientLogo(name: entry.client, size: 18, keepsSpace: true)
 
             VStack(alignment: .leading, spacing: 1) {
                 // Zelfde volgorde als de tijdregels eronder: klant boven, case eronder.
@@ -558,7 +559,7 @@ struct TimeEntryRow: View {
             TodoCheckbox(status: writtenBinding, title: entry.title)
                 .disabled(entry.status != .finished)
                 .help(entry.status == .finished ? "Geschreven in het facturatiesysteem" : "Stop eerst de timer")
-            ClientLogo(name: entry.client, size: 16)
+            ClientLogo(name: entry.client, size: 16, keepsSpace: true)
 
             // Bovenaan de klant, met wanneer de regel is ingevoerd; daaronder de case.
             VStack(alignment: .leading, spacing: 1) {
@@ -661,7 +662,7 @@ struct TimeEntryRow: View {
     private var karmijnSummary: some View {
         HStack(alignment: .top, spacing: 12) {
             writtenIndex
-            ClientLogo(name: entry.client, size: 16)
+            ClientLogo(name: entry.client, size: 16, keepsSpace: true)
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {

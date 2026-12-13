@@ -162,9 +162,6 @@ struct ColumnIconPicker: View {
                         .thingsFont(.metadata)
                         .foregroundStyle(ThingsColor.deadline)
                 }
-                Text("Namen vind je in de gratis app SF Symbols van Apple.")
-                    .thingsFont(.metadata)
-                    .foregroundStyle(ThingsColor.textTertiary)
             }
         }
     }

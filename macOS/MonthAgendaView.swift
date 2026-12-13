@@ -77,37 +77,49 @@ struct MonthAgendaView: View {
         HStack(spacing: 10) {
             Image(systemName: "calendar")
                 .foregroundStyle(ThingsColor.accent)
-            Text("Maandagenda")
-                .thingsFont(.heading)
-                .foregroundStyle(ThingsColor.textPrimary)
+            Group {
+                if ThemeStore.shared.look == .glas {
+                    // Glas: zo groot als "Week 50" in de weekagenda.
+                    Text("Maandagenda").font(.geist(25.5, .semibold)).tracking(-0.8)
+                } else {
+                    Text("Maandagenda").thingsFont(.heading)
+                }
+            }
+            .foregroundStyle(ThingsColor.textPrimary)
             Text(rangeTitle)
                 .thingsFont(.metadata)
                 .foregroundStyle(ThingsColor.textSecondary)
                 .monospacedDigit()
 
-            HStack(spacing: 2) {
-                navButton("chevron.left", label: "Vorige week") { shift(-1) }
-                Button("Vandaag") { shift(-weekOffset) }
-                    .buttonStyle(.plain)
-                    .thingsFont(.metadata)
-                    .foregroundStyle(ThingsColor.accent)
-                    .padding(.horizontal, 4)
-                navButton("chevron.right", label: "Volgende week") { shift(1) }
+            // Dezelfde knoppen als de weekagenda, in elk thema.
+            HStack(spacing: 6) {
+                AgendaNavButton(symbol: "chevron.left", label: "Vorige week") { shift(-1) }
+                AgendaTodayButton { shift(-weekOffset) }
+                AgendaNavButton(symbol: "chevron.right", label: "Volgende week") { shift(1) }
             }
 
             Spacer(minLength: 8)
 
             if service.hasAccess { counters.padding(.trailing, 10) }
 
-            Button(action: onClose) {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.werk(size: 16))
-                    .foregroundStyle(ThingsColor.textTertiary)
-                    .contentShape(Rectangle())
+            if ThemeStore.shared.look == .glas {
+                GlassHost(material: .clear(tint: 0.6), height: 30, width: 30, action: onClose) { _ in
+                    Image(systemName: "xmark").font(.werk(size: 11, weight: .semibold))
+                        .foregroundStyle(ThingsColor.textPrimary)
+                }
+                .glassSurface(ThemeStore.shared.rgb(.agenda))
+                .accessibilityLabel("Maandagenda sluiten")
+            } else {
+                Button(action: onClose) {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.werk(size: 16))
+                        .foregroundStyle(ThingsColor.textTertiary)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Maandagenda sluiten")
+                .accessibilityLabel("Maandagenda sluiten")
             }
-            .buttonStyle(.plain)
-            .help("Maandagenda sluiten")
-            .accessibilityLabel("Maandagenda sluiten")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
@@ -153,18 +165,6 @@ struct MonthAgendaView: View {
                     .foregroundStyle(ThingsColor.textSecondary)
             }
         }
-    }
-
-    private func navButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.werk(size: 11, weight: .semibold))
-                .foregroundStyle(ThingsColor.textSecondary)
-                .frame(width: 22, height: 22)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
     }
 
     // MARK: Pagina's

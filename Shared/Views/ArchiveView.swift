@@ -33,7 +33,7 @@ struct ArchiveView: View {
             Rectangle().fill(ThingsColor.separator).frame(height: 1)
 
             if completed.isEmpty {
-                Text("Nog geen afgeronde taken. Vink een taak op het board af om hem hier terug te vinden.")
+                Text("Geen afgeronde taken")
                     .thingsFont(.metadata)
                     .foregroundStyle(ThingsColor.textSecondary)
                     .multilineTextAlignment(.center)

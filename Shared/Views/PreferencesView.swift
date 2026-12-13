@@ -724,9 +724,6 @@ extension OtherPreferences {
             .font(.caption)
             .foregroundStyle(.secondary)
             .textSelection(.enabled)
-        Text("Een eerste synchronisatie kan enkele minuten duren. Staan de aantallen na een paar minuten op beide apparaten niet gelijk, noteer dan wat er verschilt.")
-            .font(.caption)
-            .foregroundStyle(.secondary)
     }
 
     private func syncRow(_ title: String, _ entry: SyncMonitor.Entry?) -> some View {

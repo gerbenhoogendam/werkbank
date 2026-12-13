@@ -35,15 +35,17 @@ final class SearchKeys {
         switch event.keyCode {
         case 125: store.moveSelection(1); return true            // ↓
         case 126: store.moveSelection(-1); return true           // ↑
-        case 48: store.toggleMail(); return true                 // Tab
+        case 48:                                                 // Tab: alleen Mail aan of uit, je blijft in het veld
+            store.toggleMail()
+            store.focusField()
+            return true
         case 53: store.cancel(); return true                     // Esc
         case 36, 76:                                             // ↩
             if command {
                 store.mailOnly ? store.openInMailMode() : store.openMode()
             } else if let hit = store.selectedHit {
+                // Nog geen treffer (de mail laadt nog): niets, je blijft in het zoeken.
                 store.open(hit)
-            } else if store.mailOnly, !store.query.isEmpty {
-                store.openInMailMode()
             }
             return true
         case 51:                                                 // Backspace: in een leeg veld laat Mail of de chip los

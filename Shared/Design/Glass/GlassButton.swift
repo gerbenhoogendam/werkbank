@@ -280,6 +280,10 @@ struct GlassHost<Content: View>: View {
                     if inside { action() }
                 }
         )
+        // Voor VoiceOver en toegankelijkheid een gewone knop (de sleepbeweging alleen is geen knop).
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { if enabled { action() } }
         .opacity(enabled ? 1 : 0.4)
     }
 

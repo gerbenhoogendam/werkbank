@@ -143,11 +143,15 @@ struct ClientField: View {
 struct ClientLogo: View {
     let name: String
     var size: CGFloat = 16
+    /// In een lijst: zonder logo dezelfde ruimte leeg, zodat de namen onder elkaar blijven staan.
+    var keepsSpace = false
     private let directory = ClientDirectory.shared
 
     var body: some View {
         if let domain = directory.logoDomain(for: name) {
             LogoView(domain: domain, fallbackName: name, size: size)
+        } else if keepsSpace {
+            Color.clear.frame(width: size, height: size)
         }
     }
 }

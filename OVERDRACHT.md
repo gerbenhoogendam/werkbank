@@ -1784,3 +1784,19 @@ onbekend); plan mijn dag.
     - Glas: afspraken met hoeken van 6 pt (was 12).
     - Gezien in de testmodus. Niet op een toestel gezien.
 162. **Mac: snelle invoer (⌥⌘T, Tijd schrijven en Taak) in Glas** (13 dec). Glazen tabs in plaats van de keuze van macOS, witte velden met een rand van 8 % (`entryField`, ook in het +-venster van Tijd schrijven), duurkeuzes als capsules (gekozen oranje), Start timer helder glas en Log oranje glas (⌘↩ blijft). Testargument `-quickEntryPreview YES` toont het venster in het testvenster (het echte paneel pakt de focus). Gezien in de testmodus; niet op een toestel gezien.
+163. **Mac: eerste ronde door de app (13 dec), met een losse testkopie** (eigen bundle-id, `-memoryStore`, bediend op de achtergrond).
+    - **Fout gevonden en hersteld:** na Bewaar in Werkzaamheden omschrijven bleef de lopende rij in Tijd schrijven staan. De lopende rij en de gewone rij hadden in dezelfde lijst hetzelfde id; dat kwam uit mijn zoekwijziging (154). De lopende rij heeft nu een eigen id.
+    - **Zoeken:** Tab zet alleen Mail aan of uit en houdt de focus in het veld. ↩ zonder treffer (de mail laadt nog) doet niets meer: eerder ging je dan naar de mailmodus. ⌘↩ gaat er nog wel heen. Tab zelf kon ik op de achtergrond niet indrukken.
+    - **Glasknoppen en glazen vinkjes** zijn voor toegankelijkheid nu een knop of schakelaar (VoiceOver kon er niet op drukken). Het afvinkrondje op een kaart heet "Taak afronden".
+    - **Werkzaamheden omschrijven** in Glas: glazen knoppen, Bewaar oranje (Esc en ⌘↩ blijven). In de andere thema's krijgt Bewaar de accentkleur in plaats van blauw.
+    - **Maandagenda:** in elk thema dezelfde knoppen als de weekagenda; in Glas "Maandagenda" in Geist 25,5 en een glazen sluitknop.
+    - **Tijd schrijven:** een klant zonder logo houdt de ruimte van het logo vrij (`ClientLogo keepsSpace`), zodat "Intern" in lijn staat.
+    - **Uitlegzinnen weg:** leeg archief, agendatoegang, symboolkiezer en de synchronisatietelling.
+    - **Nog open:**
+      - in Donker zijn de afvinkrondjes in Tijd schrijven bijna onzichtbaar;
+      - het raster van de achtergrond loopt door de rijen van Tijd schrijven;
+      - op de kaart staat de timer als 0:00 en in de lijst als 0:00:03;
+      - Werkzaamheden omschrijven heeft nog velden in verschillende stijlen;
+      - het lampje start ook in de testmodus de microfoon en de download van het spraakmodel (626 MB). Dat gebeurde in de test; de halve download staat in de prullenmand.
+    - **Niet getest:** menu's (thema, kolomopties), popovers en sneltoetsen. Die kunnen op de achtergrond niet.
+    - Niet op een toestel gezien.
