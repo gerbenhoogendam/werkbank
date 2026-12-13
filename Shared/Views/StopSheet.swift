@@ -249,8 +249,36 @@ struct StopSheet: View {
         }
     }
 
-    private func timeField(_ title: String, text: Binding<String>, invalid: Bool,
-                           onSubmit: @escaping () -> Void) -> some View {
+    @ViewBuilder private func timeField(_ title: String, text: Binding<String>, invalid: Bool,
+                                        onSubmit: @escaping () -> Void) -> some View {
+        #if os(macOS)
+        if ThemeStore.shared.look == .glas {
+            // Glas: uren en minuten als rollen (Tab, scrollen, pijltjes of typen); de tekst blijft de bron.
+            let base = firstStart
+            let date = Binding<Date>(get: {
+                guard let (h, m) = Self.parse(text.wrappedValue) else { return base }
+                return Calendar.current.date(bySettingHour: h, minute: m, second: 0, of: base) ?? base
+            }, set: { new in
+                text.wrappedValue = DutchDate.time(new)
+                onSubmit()
+            })
+            VStack(alignment: .leading, spacing: 6) {
+                Text(title)
+                    .font(.werk(size: 12, weight: .semibold))
+                    .foregroundStyle(invalid ? ThingsColor.error : Color.fieldLabel)
+                DateReel(date: date, parts: .time, minuteStep: 1)
+                    .accessibilityLabel(title == "Van" ? "Begintijd" : "Eindtijd")
+            }
+        } else {
+            plainTimeField(title, text: text, invalid: invalid, onSubmit: onSubmit)
+        }
+        #else
+        plainTimeField(title, text: text, invalid: invalid, onSubmit: onSubmit)
+        #endif
+    }
+
+    private func plainTimeField(_ title: String, text: Binding<String>, invalid: Bool,
+                                onSubmit: @escaping () -> Void) -> some View {
         HStack(spacing: 6) {
             Text(title)
                 .thingsFont(.metadata)

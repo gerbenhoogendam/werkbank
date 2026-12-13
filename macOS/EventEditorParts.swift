@@ -103,7 +103,9 @@ struct KeyChip: View {
 
 /// Een draaiende rol, zelf gebouwd naar het idee van "Date Reel" (Liquid Glass UI): de gekozen waarde staat in het
 /// midden op de lens, de waarden erboven en eronder draaien weg en vervagen. Scrollen (muis of trackpad) en klikken
-/// op een waarde kiest; met de focus gaan pijltjes een stap (omhoog is later). Teken hem in een `ReelBox`.
+/// op een waarde kiest; met de focus (Tab) gaan pijltjes een stap (omhoog is later), PageUp/PageDown vijf, Home/End
+/// naar het begin of eind, en typen springt naar de dichtstbijzijnde waarde die erop past ("14", "dec", "vr").
+/// Teken hem in een `ReelBox`.
 struct Reel<Value: Hashable>: View {
     let values: [Value]
     @Binding var selection: Value
@@ -116,6 +118,9 @@ struct Reel<Value: Hashable>: View {
     /// Na de laatste scrolltik (ook de nadraai van het trackpad) landt de rol op de dichtstbijzijnde waarde.
     @State private var settle: Task<Void, Never>?
     @FocusState private var focused: Bool
+    /// Wat je net typte; na een tel pauze begint het opnieuw.
+    @State private var typed = ""
+    @State private var typedAt = Date.distantPast
 
     init(_ values: [Value], selection: Binding<Value>, focusOnAppear: Bool = false,
          onFocus: @escaping (Bool) -> Void = { _ in }, label: @escaping (Value) -> String) {
@@ -143,6 +148,11 @@ struct Reel<Value: Hashable>: View {
         .focusEffectDisabled()
         .onKeyPress(.upArrow) { step(1) }
         .onKeyPress(.downArrow) { step(-1) }
+        .onKeyPress(.pageUp) { step(5) }
+        .onKeyPress(.pageDown) { step(-5) }
+        .onKeyPress(.home) { land(on: 0); return .handled }
+        .onKeyPress(.end) { land(on: values.count - 1); return .handled }
+        .onKeyPress(characters: .alphanumerics) { press in type(press.characters) }
         .onChange(of: focused) { _, now in onFocus(now) }
         .onChange(of: selection) { _, _ in
             // Van buitenaf gezet (een ander begin schuift het einde mee): de rol draait mee.
@@ -189,6 +199,29 @@ struct Reel<Value: Hashable>: View {
         let target = clamp(i)
         withAnimation(.snappy(duration: 0.3)) { offset = Double(target) }
         if values[target] != selection { selection = values[target] }
+    }
+
+    /// Typen: de waarde die het dichtst bij de huidige ligt en past. Alleen cijfers en alleen getallen in de rol: het
+    /// getal dat er het dichtst bij ligt (14 in minuten per 5 wordt 15).
+    private func type(_ characters: String) -> KeyPress.Result {
+        guard !values.isEmpty else { return .ignored }
+        let now = Date()
+        typed = now.timeIntervalSince(typedAt) < 1 ? typed + characters.lowercased() : characters.lowercased()
+        typedAt = now
+        let labels = values.map { label($0).lowercased() }
+        let here = Int(offset.rounded())
+        let numbers = labels.compactMap { Int($0) }
+        if let target = ReelMatch.index(typed: typed, labels: labels, near: here)
+            ?? (numbers.count == labels.count ? ReelMatch.nearestNumber(typed: typed, numbers: numbers) : nil) {
+            land(on: target)
+            return .handled
+        }
+        // Past niets meer met wat ervoor stond: opnieuw met alleen de laatste toets.
+        if typed.count > characters.count, let target = ReelMatch.index(typed: characters.lowercased(), labels: labels, near: here) {
+            typed = characters.lowercased()
+            land(on: target)
+        }
+        return .handled
     }
 
     private func step(_ by: Int) -> KeyPress.Result {
@@ -320,6 +353,93 @@ struct ReelBox<Content: View>: View {
         }
     }
 
+}
+
+/// Datum en/of tijd als rollen in één vak: in Glas de plaats van de systeemkiezer (Inplannen, Opvolgen, Dag afsluiten,
+/// Later versturen, Van/Tot). Tab gaat van rol naar rol; scrollen, pijltjes en typen draaien.
+struct DateReel: View {
+    enum Parts { case date, time, dateAndTime }
+
+    @Binding var date: Date
+    var parts: Parts = .dateAndTime
+    /// Niet eerder dan / niet later dan (dagen erbuiten staan niet op de rol; een tijd ervoor wordt de grens).
+    var from: Date? = nil
+    var through: Date? = nil
+    var minuteStep = 5
+    @State private var focus: Set<String> = []
+
+    var body: some View {
+        ReelBox(focused: !focus.isEmpty) {
+            if parts != .time {
+                dayReel.frame(minWidth: 104)
+            }
+            if parts == .dateAndTime { Spacer(minLength: 6).frame(maxWidth: 10) }
+            if parts != .date {
+                Reel(Array(0..<24), selection: hour, onFocus: note("u")) { String(format: "%02d", $0) }
+                ReelStyle.text(":")
+                Reel(minutes, selection: minute, onFocus: note("m")) { String(format: "%02d", $0) }
+            }
+        }
+        .frame(width: parts == .date ? 150 : (parts == .time ? 112 : 250))
+    }
+
+    private var calendar: Calendar { Calendar.current }
+
+    private func set(_ new: Date) {
+        var value = new
+        if let from, value < from { value = from }
+        if let through, value > through { value = through }
+        if value != date { date = value }
+    }
+
+    private var dayReel: some View {
+        let today = calendar.startOfDay(for: Date())
+        let offset = { (d: Date) in calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: d)).day ?? 0 }
+        let current = offset(date)
+        let low = from.map(offset) ?? min(-370, current - 30)
+        let high = through.map(offset) ?? max(730, current + 30)
+        let range = min(low, current)...max(high, current)
+        let selection = Binding<Int>(get: { offset(date) }, set: { new in
+            set(calendar.date(byAdding: .day, value: new - offset(date), to: date) ?? date)
+        })
+        return Reel(Array(range), selection: selection, onFocus: note("d")) { n in
+            Self.dayLabel(calendar.date(byAdding: .day, value: n, to: today) ?? today)
+        }
+    }
+
+    private var hour: Binding<Int> {
+        Binding(get: { calendar.component(.hour, from: date) }, set: { h in
+            if let new = calendar.date(bySettingHour: h, minute: calendar.component(.minute, from: date), second: 0, of: date) { set(new) }
+        })
+    }
+
+    private var minute: Binding<Int> {
+        Binding(get: { calendar.component(.minute, from: date) }, set: { m in
+            if let new = calendar.date(bySettingHour: calendar.component(.hour, from: date), minute: m, second: 0, of: date) { set(new) }
+        })
+    }
+
+    /// Minuten per stap, plus de minuut die er nu staat als die er niet in past.
+    private var minutes: [Int] {
+        Set(Array(stride(from: 0, to: 60, by: max(1, minuteStep))) + [calendar.component(.minute, from: date)]).sorted()
+    }
+
+    private func note(_ name: String) -> (Bool) -> Void {
+        { focused in if focused { focus.insert(name) } else { focus.remove(name) } }
+    }
+
+    private static let dayFormat: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "nl_NL")
+        formatter.dateFormat = "EEEEEE d MMM"
+        return formatter
+    }()
+
+    static func dayLabel(_ date: Date) -> String {
+        let text = dayFormat.string(from: date).replacingOccurrences(of: ".", with: "")
+        let year = Calendar.current.component(.year, from: date)
+        return year == Calendar.current.component(.year, from: Date()) ? text : "\(text) \(year)"
+    }
 }
 
 enum ReelStyle {

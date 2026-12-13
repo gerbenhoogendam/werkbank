@@ -867,11 +867,15 @@ struct ComposeView: View {
         .help("Later versturen")
         .popover(isPresented: $pickingTime, arrowEdge: .top) {
             VStack(alignment: .leading, spacing: 12) {
-                DatePicker("Tijdstip", selection: $customTime, in: Date()...,
-                           displayedComponents: [.date, .hourAndMinute])
-                    .datePickerStyle(.graphical)
-                    .labelsHidden()
-                    .environment(\.locale, Locale(identifier: "nl_NL"))
+                if ThemeStore.shared.look == .glas {
+                    DateReel(date: $customTime, from: Date())
+                } else {
+                    DatePicker("Tijdstip", selection: $customTime, in: Date()...,
+                               displayedComponents: [.date, .hourAndMinute])
+                        .datePickerStyle(.graphical)
+                        .labelsHidden()
+                        .environment(\.locale, Locale(identifier: "nl_NL"))
+                }
                 HStack {
                     Text(SendLater.label(customTime, now: Date()))
                         .font(.werk(size: 12, weight: .semibold))

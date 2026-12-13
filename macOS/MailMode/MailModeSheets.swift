@@ -416,8 +416,14 @@ private struct MailPlanSheet: View {
                                 .buttonStyle(MailFilterChipStyle(isOn: chosen == index))
                             }
                             HStack(spacing: 8) {
-                                DatePicker("", selection: $start, displayedComponents: [.date, .hourAndMinute])
-                                    .labelsHidden()
+                                Group {
+                                    if ThemeStore.shared.look == .glas {
+                                        DateReel(date: $start)
+                                    } else {
+                                        DatePicker("", selection: $start, displayedComponents: [.date, .hourAndMinute])
+                                            .labelsHidden()
+                                    }
+                                }
                                     .onChange(of: start) { _, new in
                                         if !options.indices.contains(chosen) || options[chosen].start != new { chosen = -1 }
                                     }
@@ -738,10 +744,15 @@ private struct MailFollowSheet: View {
                         snooze = nil
                     }
                     .buttonStyle(MailFilterChipStyle(isOn: snooze == nil && useCustom))
-                    if useCustom && snooze == nil {
+                    if useCustom && snooze == nil && ThemeStore.shared.look != .glas {
                         DatePicker("", selection: $customDate, in: Date()..., displayedComponents: [.date])
                             .labelsHidden()
                     }
+                }
+                // Glas: de rol onder de keuzes (hij is hoger dan een regel).
+                if useCustom && snooze == nil && ThemeStore.shared.look == .glas {
+                    DateReel(date: $customDate, parts: .date, from: Date())
+                        .padding(.top, 4)
                 }
             }
             Toggle("Kaart in Wacht op klant", isOn: $card)

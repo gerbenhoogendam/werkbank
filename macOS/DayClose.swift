@@ -354,10 +354,14 @@ struct DayCloseView: View {
             Text("Dag afsluiten")
                 .thingsFont(.heading)
                 .foregroundStyle(ThingsColor.textPrimary)
-            DatePicker("", selection: $day, in: ...Date(), displayedComponents: .date)
-                .labelsHidden()
-                .datePickerStyle(.field)
-                .fixedSize()
+            if ThemeStore.shared.look == .glas {
+                DateReel(date: $day, parts: .date, through: Date())
+            } else {
+                DatePicker("", selection: $day, in: ...Date(), displayedComponents: .date)
+                    .labelsHidden()
+                    .datePickerStyle(.field)
+                    .fixedSize()
+            }
             Spacer()
             if model.phase == .loading {
                 ProgressView().controlSize(.small)
