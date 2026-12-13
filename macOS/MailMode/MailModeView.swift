@@ -187,14 +187,7 @@ private struct MailModeToolbar: View {
             .help("Mappen tonen of verbergen")
             // Op de grondlijn van MAIL staat de onderrand van het knopje (anders telt de onderkant van het icoon).
             .alignmentGuide(.lastTextBaseline) { $0[.bottom] }
-            // De mailboxen in kolommen naast elkaar (over het hele venster).
-            Button { MailColumnsStore.shared.open() } label: {
-                Image(systemName: "rectangle.split.3x1")
-            }
-            .buttonStyle(MailModeButtonStyle(prominent: false))
-            .accessibilityLabel("Kolommen")
-            .help("Mailboxen in kolommen")
-            .alignmentGuide(.lastTextBaseline) { $0[.bottom] }
+            // Mail in kolommen: het knopje staat in de werkbalk van het venster, links van Zwoegbank (MainView).
 
             // Etiket: de hoofdletters van MAIL (0,7 × 43) zo hoog als de knopjes ernaast (30 pt).
             MailHeaderTitle(title: "Mail", unread: store.items.filter(\.isUnread).count, total: store.items.count,

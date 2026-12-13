@@ -1216,6 +1216,12 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      Application Support en iCloud Drive. Over Zwoegbank, het standaard-mailprogramma en de toestemmingsteksten
      heten zo. `Scripts/update-and-run.sh` sluit Zwoegbank en de oude Werkbank af en start Zwoegbank.app; CI zoekt
      beide namen. Een Werkbank in het Dock wijst naar de oude app: opnieuw vastzetten. Nog niet door de eigenaar gezien.
+135. **Mac: knopje Kolommen in de werkbalk van de mail** (13 dec). In de mailmodus staat links van ‹ Zwoegbank
+     een knopje (`rectangle.split.3x1`) dat naar Mail in kolommen gaat, en in de kolommen terug naar de mailmodus
+     (zelfde plek als het knopje van het Mail-paneel op de zwoegbank). Het knopje Kolommen naast MAIL in de kop van
+     de mailmodus is daarom weg. In de testmodus geprobeerd. Het Dock-icoon wijst nu naar Zwoegbank.app. De
+     schuifanimatie (zwoegbank ⇄ mail per onderdeel met een kleine vertraging) staat als ontwerp op het Design-canvas
+     "Wisselen tussen Zwoegbank en Mail"; nog niet gebouwd, wacht op akkoord.
 134. **Mac: afzender naar Contacten met één klik, slimmer zoeken** (13 dec). Bij een mail in de lijst staat tussen
      Claude en archiveren een knopje (`person.crop.circle.badge.plus`); het doet hetzelfde als slepen naar het
      contactdoel: `ContactCapture.run` (`macOS/ContactCapture.swift`). Het paneel om na te kijken is weg. Gegevens:
