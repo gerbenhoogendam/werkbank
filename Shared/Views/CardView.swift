@@ -246,10 +246,10 @@ struct CardView: View {
     /// Rond vakje links van de titel: aanklikken rondt de taak af en zet hem in het archief.
     @ViewBuilder private var completeButton: some View {
         if ThemeStore.shared.look == .glas {
-            // Rond, klein en zacht, zoals op het canvas.
+            // Rond en zacht, even groot als de startknop van de timer ernaast (24 pt glas).
             GlassCheckbox(isOn: Binding(get: { completing }, set: { if $0 && !completing { complete() } }),
-                          box: 12, circle: true, subtle: true)
-                .frame(width: 20, height: 20)
+                          box: 20, circle: true, subtle: true)
+                .frame(width: ThingsMetrics.minTapTarget * 0.6, height: ThingsMetrics.minTapTarget * 0.6)
                 .glassSurface(ThemeStore.shared.rgb(.card))
                 .help("Taak afronden")
         } else {

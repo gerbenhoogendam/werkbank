@@ -1776,3 +1776,4 @@ onbekend); plan mijn dag.
     - De nieuwe week staat 40 ms (was 20) op zijn beginplek voordat hij inschuift.
     - Testargument `-weekStepTest YES`: na vijf seconden zes keer een week verder.
     - Niet met een echte agenda gezien; of het haperen helemaal weg is, moet de eigenaar zien.
+159. **Mac: afvinkrondje op een kaart even groot als de startknop van de timer** (13 dec). Glas: vak van 20 pt (was 12), gezien in de testmodus. Niet op een toestel gezien.
