@@ -43,6 +43,7 @@ struct MainView: View {
                 GmailPanel()
                     .themePanel()
                     .frame(width: clamp(gmailWidth, Self.gmailRange))
+                    .swapSlide(.bank, index: 0, of: 3)
                 SplitDivider(isHorizontalLine: false,
                              label: "Schuif de breedte van het Gmail-paneel",
                              fill: dividerFill(ThingsColor.mailBackground),
@@ -53,6 +54,7 @@ struct MainView: View {
                              },
                              onEnded: { gmailDragStart = nil },
                              onReset: { gmailWidth = Self.defaultGmailWidth })
+                    .swapSlide(.bank, index: 0, of: 3)
                     .zIndex(1)
             }
             GeometryReader { geo in
@@ -62,6 +64,7 @@ struct MainView: View {
                     BoardView()
                         .themePanel()
                         .frame(height: boardHeight)
+                        .swapSlide(.bank, index: 1, of: 3)
                     SplitDivider(isHorizontalLine: true,
                                  fill: dividerFill(ThingsColor.agendaBackground),
                                  onChanged: { translation in
@@ -71,6 +74,7 @@ struct MainView: View {
                                  },
                                  onEnded: { boardDragStart = nil },
                                  onReset: { boardFraction = Self.defaultBoardFraction })
+                        .swapSlide(.bank, index: 1, of: 3)
                         .zIndex(1)
                     HStack(spacing: 0) {
                         // Plek van de agenda; de agenda zelf ligt erboven (hieronder), zodat hij kan opengroeien.
@@ -85,9 +89,11 @@ struct MainView: View {
                                      },
                                      onEnded: { agendaDragStart = nil },
                                      onReset: { agendaFraction = Self.defaultAgendaFraction })
+                            .swapSlide(.bank, index: 1, of: 3)
                             .zIndex(1)
                         TimeListView()
                             .themePanel()
+                            .swapSlide(.bank, index: 2, of: 3)
                     }
                 }
                 // Met een afspraak open groeit de agenda over het board en Tijd schrijven heen: linksonder blijft staan,
@@ -100,6 +106,7 @@ struct MainView: View {
                                height: expanded ? geo.size.height : max(0, geo.size.height - boardHeight - SplitDivider.thickness))
                         .shadow(color: .black.opacity(expanded ? 0.18 : 0), radius: 16, y: 4)
                         .animation(.spring(response: 0.24, dampingFraction: 0.8), value: expanded)
+                        .swapSlide(.bank, index: 1, of: 3)
                 }
             }
         }
@@ -132,10 +139,11 @@ struct MainView: View {
                         .accessibilityHidden(!workbenchLive)
                     if mailMode.isActive {
                         MailModeView()
-                            .mailModePanel()
+                            .mailModePanel(edge: mailMode.isSlidIn)
                             // In de ronde hoeken de vensterkleur, niet de rechte hoeken van de werkbank erachter
-                            // (weggezwiept juist niet: dan schuift hij als vlak over de werkbank).
-                            .background(mailMode.isReceded ? Color.clear : ThingsColor.window)
+                            // (weggezwiept juist niet: dan schuift hij als vlak over de werkbank). Tijdens het wisselen
+                            // geen vlak: de onderdelen schuiven los (`ScreenSwap`).
+                            .background(ThingsColor.window.opacity(mailMode.isReceded ? 0 : 1).swapBackdrop())
                             .background(alignment: .top) { swoopShadow }
                             .offset(y: mailMode.isReceded ? proxy.size.height + 48 : 0)
                             .animation(Self.swoop(receded: mailMode.isReceded), value: mailMode.isReceded)
@@ -150,6 +158,7 @@ struct MainView: View {
                     }
                 }
                 .clipped()
+                .environment(\.swapDistance, proxy.size.width + 40)
             }
             .overlay(alignment: .top) {
                 ZStack {
@@ -355,7 +364,7 @@ struct MainView: View {
                             columns.close()
                             mailMode.open()
                         } else {
-                            mailMode.close()
+                            mailMode.close(animated: false)
                             WindowRouter.showColumns()
                         }
                     } label: {
@@ -393,7 +402,7 @@ struct MainView: View {
 
     /// De werkbank is te gebruiken: geen mailmodus of kolommen, of de mail is weg (of komt nog terug).
     private var workbenchLive: Bool {
-        (!mailMode.isActive || mailMode.isReceded || mailMode.isReturning) && !columns.isActive
+        (!mailMode.isSlidIn || mailMode.isReceded || mailMode.isReturning) && !columns.isActive
     }
 
     /// Wegzwiepen: na een klein optillen versnellend naar beneden. Terug: veerkrachtig omhoog, licht doorschietend.
@@ -494,13 +503,14 @@ extension View {
     /// afgesneden hoek en een haarlijn erom.
     /// Mailmodus en mailkolommen (één vlak binnen de vensterrand): afgeronde hoeken, ook in Etiket (op verzoek van de
     /// eigenaar), zodat ze bij de ronde vensterhoeken passen. Telemetrie houdt zijn schuine hoeken.
-    @ViewBuilder func mailModePanel() -> some View {
+    /// `edge`: de rand tonen (tijdens het wisselen van de mailmodus niet, zie `ScreenSwap`).
+    @ViewBuilder func mailModePanel(edge: Bool = true) -> some View {
         if ThemeStore.shared.look == .telemetrie {
             themePanel()
         } else {
             let shape = RoundedRectangle(cornerRadius: max(ThemeStore.shared.look.panelRadius, 12), style: .continuous)
             clipShape(shape)
-                .overlay(shape.strokeBorder(ThingsColor.separator, lineWidth: 1).allowsHitTesting(false))
+                .overlay(shape.strokeBorder(ThingsColor.separator, lineWidth: 1).swapBackdrop().allowsHitTesting(false))
         }
     }
 

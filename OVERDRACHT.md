@@ -1242,6 +1242,13 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      kleiner en vervagend: één animatie (`FlyAway`, 0,6 s, versnellend; bij verminderde beweging alleen vervagen).
      Daarna de melding "In Contacten" of "Bijgewerkt in Contacten". Kaartje en animatie in de testmodus bekeken in
      Etiket met een tijdelijk voorbeeldkaartje (niet gecommit); met echte mail niet gezien. Niet op een toestel gezien.
+138. **Mac: schuifanimatie tussen zwoegbank en mail** (13 dec, ontwerp "Wisselen tussen Zwoegbank en Mail" op het
+     Design-canvas). Elk onderdeel schuift apart met 45 ms vertraging na het vorige (0,42 s per onderdeel): naar de
+     mail schuiven Mail-paneel, board, agenda en Tijd schrijven naar links weg (links eerst) en komen kop, mappen,
+     lijst, mail en klanten van rechts; terug andersom. `macOS/ScreenSwap.swift` (`swapSlide`, `swapBackdrop`);
+     `MailModeStore.isSlidIn` zet de mail in beeld, `close()` laat `isActive` pas na de beweging los
+     (`close(animated: false)` naar de kolommen). Met "Verminder beweging" alleen vervagen. In de testmodus beide
+     kanten op gezien; met het wegzwiepen bij slepen van een mail niet getest. Niet op het toestel van de eigenaar gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

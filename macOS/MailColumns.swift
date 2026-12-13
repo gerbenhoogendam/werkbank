@@ -76,7 +76,7 @@ final class MailColumnsStore {
     func toggle() { isActive ? close() : open() }
 
     func open() {
-        if MailModeStore.shared.isActive { MailModeStore.shared.close() }
+        if MailModeStore.shared.isActive { MailModeStore.shared.close(animated: false) }
         withAnimation(.easeOut(duration: 0.2)) { isActive = true }
         Task { await reloadAll() }
     }

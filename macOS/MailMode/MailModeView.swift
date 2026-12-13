@@ -30,39 +30,48 @@ struct MailModeView: View {
     var body: some View {
         VStack(spacing: 0) {
             MailModeToolbar()
+                .swapSlide(.mail, index: 0, of: 4)
             if ThemeStore.shared.look != .puls {
                 Rectangle().fill(ThingsColor.separator).frame(height: 1)
+                    .swapSlide(.mail, index: 0, of: 4)
             }
             HStack(spacing: 0) {
                 if ThemeStore.shared.look == .tischsuper { Veneer(vertical: true).frame(width: 7) }
                 if showsFolders {
                     MailModeFolders()
                         .frame(width: clamp(foldersWidth, Self.foldersRange))
+                        .swapSlide(.mail, index: 0, of: 4)
                     ColumnResizer(onChanged: { foldersWidth = resized(foldersWidth, by: $0, Self.foldersRange) },
                                   onEnded: { dragStart = nil },
                                   onReset: { foldersWidth = Self.defaultFolders })
+                        .swapSlide(.mail, index: 0, of: 4)
                 }
                 MailModeList()
                     .pulsTile()
                     .frame(width: clamp(listWidth, Self.listRange))
+                    .swapSlide(.mail, index: 1, of: 4)
                 ColumnResizer(onChanged: { listWidth = resized(listWidth, by: $0, Self.listRange) },
                               onEnded: { dragStart = nil },
                               onReset: { listWidth = Self.defaultList })
+                    .swapSlide(.mail, index: 1, of: 4)
                 MailModeReader()
                     .pulsTile()
                     .frame(minWidth: 320, maxWidth: .infinity)
+                    .swapSlide(.mail, index: 2, of: 4)
                 if showsClients {
                     ColumnResizer(onChanged: { clientsWidth = resized(clientsWidth, by: -$0, Self.clientsRange) },
                                   onEnded: { dragStart = nil },
                                   onReset: { clientsWidth = Self.defaultClients })
+                        .swapSlide(.mail, index: 2, of: 4)
                     MailModeClients()
                         .pulsTile()
                         .frame(width: clamp(clientsWidth, Self.clientsRange))
+                        .swapSlide(.mail, index: 3, of: 4)
                 }
                 if ThemeStore.shared.look == .tischsuper { Veneer(vertical: true).frame(width: 7) }
             }
         }
-        .background(ThemeStore.shared.look == .puls ? ThingsColor.window : ThingsColor.backgroundSidebar)
+        .background((ThemeStore.shared.look == .puls ? ThingsColor.window : ThingsColor.backgroundSidebar).swapBackdrop())
         .overlay {
             if let sheet = store.sheet, !sheet.needsMail || store.selected != nil {
                 MailModeSheetHost(sheet: sheet, item: store.selected)
