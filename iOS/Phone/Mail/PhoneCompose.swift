@@ -24,6 +24,18 @@ struct PhoneComposeRequest: Identifiable {
     var draftReferences: String = ""
     /// Terug na ongedaan maken: alle velden zoals ze waren, niets opnieuw invullen.
     var restored = false
+    /// Afbeeldingen uit ingevoegde snippets (ook terug na ongedaan maken).
+    var snippetImages: [PhoneSnippetImage] = []
+}
+
+/// Een afbeelding uit een snippet: in de tekst staat op haar plek een merkteken (`[afbeelding 1]`); bij versturen komt
+/// de afbeelding daar. Haal je het merkteken weg, dan gaat ze niet mee.
+struct PhoneSnippetImage {
+    let marker: String
+    let attachment: MailAttachment
+    /// In punten: de grootte waarop ze in de snippet stond.
+    let width: Double?
+    let preview: UIImage?
 }
 
 /// Opstellen: van welke mailbox, aan, cc, onderwerp (icoon), tekst; bij beantwoorden het origineel ingeklapt eronder.
@@ -50,6 +62,7 @@ struct PhoneComposeView: View {
     @State private var selection: TextSelection?
     /// De snippets van de Mac (via iCloud).
     @Query(sort: \MailSnippet.title) private var snippets: [MailSnippet]
+    @State private var snippetImages: [PhoneSnippetImage] = []
     @State private var showQuote = false
     @State private var error: String?
     @FocusState private var focus: Field?
@@ -170,6 +183,7 @@ struct PhoneComposeView: View {
                 .scrollContentBackground(.hidden)
                 .frame(minHeight: 220)
                 .focused($focus, equals: .body)
+            snippetThumbnails
             if let signature = signatureText, !signature.isEmpty {
                 Text(signature)
                     .font(Ph.text(13))
@@ -257,9 +271,75 @@ struct PhoneComposeView: View {
     }
 
     private func insert(_ snippet: MailSnippet, replacing range: Range<String.Index>) {
-        let offset = bodyText.distance(from: bodyText.startIndex, to: range.lowerBound) + snippet.plainText.count
-        bodyText.replaceSubrange(range, with: snippet.plainText)
+        let text = snippetText(snippet)
+        let offset = bodyText.distance(from: bodyText.startIndex, to: range.lowerBound) + text.count
+        bodyText.replaceSubrange(range, with: text)
         selection = TextSelection(insertionPoint: bodyText.index(bodyText.startIndex, offsetBy: min(offset, bodyText.count)))
+    }
+
+    /// De tekst van een snippet, met op de plek van elke afbeelding een merkteken (de afbeelding in `snippetImages`).
+    private func snippetText(_ snippet: MailSnippet) -> String {
+        let options: [[NSAttributedString.DocumentReadingOptionKey: Any]] = [[.documentType: NSAttributedString.DocumentType.rtfd],
+                                                                             [.documentType: NSAttributedString.DocumentType.rtf]]
+        guard let rich = options.lazy.compactMap({ try? NSAttributedString(data: snippet.content, options: $0, documentAttributes: nil) }).first
+        else { return snippet.plainText }
+        var widths = RTFImageSizes.sizes(in: snippet.content).map(\.width)[...]
+        let text = NSMutableAttributedString(attributedString: rich)
+        var found: [(NSRange, PhoneSnippetImage?)] = []
+        text.enumerateAttribute(.attachment, in: NSRange(location: 0, length: text.length)) { value, range, _ in
+            guard let attachment = value as? NSTextAttachment else { return }
+            let width = widths.popFirst()
+            guard let data = attachment.fileWrapper?.regularFileContents ?? attachment.contents,
+                  let image = Self.mailImage(data, name: attachment.fileWrapper?.preferredFilename) else {
+                return found.append((range, nil))
+            }
+            let number = snippetImages.count + found.filter { $0.1 != nil }.count + 1
+            found.append((range, PhoneSnippetImage(marker: "[afbeelding \(number)]", attachment: image, width: width,
+                                                   preview: UIImage(data: image.data))))
+        }
+        for (range, image) in found.reversed() {
+            text.replaceCharacters(in: range, with: image?.marker ?? "")
+        }
+        snippetImages += found.compactMap(\.1)
+        return text.string.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// PNG, JPEG en GIF zoals ze zijn; iets anders (TIFF van de Mac) als PNG.
+    private static func mailImage(_ data: Data, name: String?) -> MailAttachment? {
+        let base = name.map { ($0 as NSString).deletingPathExtension }.flatMap { $0.isEmpty ? nil : $0 } ?? "afbeelding"
+        let id = "snippet-\(UUID().uuidString)@werkbank"
+        if data.starts(with: [0xFF, 0xD8]) {
+            return MailAttachment(name: base + ".jpg", mediaType: "image/jpeg", data: data, contentID: id, isInline: true)
+        }
+        if data.starts(with: [0x47, 0x49, 0x46]) {
+            return MailAttachment(name: base + ".gif", mediaType: "image/gif", data: data, contentID: id, isInline: true)
+        }
+        let png = data.starts(with: [0x89, 0x50, 0x4E, 0x47]) ? data : UIImage(data: data)?.pngData()
+        return png.map { MailAttachment(name: base + ".png", mediaType: "image/png", data: $0, contentID: id, isInline: true) }
+    }
+
+    /// De afbeeldingen waarvan het merkteken nog in de tekst staat.
+    private var usedSnippetImages: [PhoneSnippetImage] {
+        snippetImages.filter { bodyText.contains($0.marker) }
+    }
+
+    @ViewBuilder private var snippetThumbnails: some View {
+        let images = usedSnippetImages
+        if !images.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(images, id: \.marker) { image in
+                        VStack(alignment: .leading, spacing: 4) {
+                            if let preview = image.preview {
+                                Image(uiImage: preview).resizable().aspectRatio(contentMode: .fit).frame(height: 64)
+                                    .overlay(Rectangle().strokeBorder(Ph.line))
+                            }
+                            PhCaps(text: String(image.marker.dropFirst().dropLast()), size: 10)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     /// De zoektekst als vlak in de accentkleur met inkt erop.
@@ -302,6 +382,7 @@ struct PhoneComposeView: View {
         showCc = !cc.isEmpty
         subject = request.subject
         bodyText = request.body
+        snippetImages = request.snippetImages
         if request.restored {
             focus = .body
             return
@@ -367,6 +448,13 @@ struct PhoneComposeView: View {
             mail.inReplyTo = references.split(separator: " ").last.map(String.init)
             threadID = request.threadID
         }
+        let images = usedSnippetImages
+        if !images.isEmpty {
+            mail.bodyHTML = MailComposer.paragraphs(bodyText, images: images.map {
+                ($0.marker, $0.attachment.contentID ?? "", $0.width)
+            })
+            mail.bodyText = images.reduce(bodyText) { $0.replacingOccurrences(of: $1.marker, with: "") }
+        }
         if let content = request.content, request.mode != .new {
             let forward = request.mode == .forward
             mail.quote = content.quotableText
@@ -382,6 +470,7 @@ struct PhoneComposeView: View {
                 threadID = request.threadID
             }
         }
+        mail.inlineImages += images.map(\.attachment)
         let raw = MailComposer.build(mail)
         var snapshot = request
         snapshot.id = UUID()
@@ -390,6 +479,7 @@ struct PhoneComposeView: View {
         snapshot.cc = cc
         snapshot.subject = subject
         snapshot.body = bodyText
+        snapshot.snippetImages = snippetImages
         snapshot.restored = true
         let label = recipients.valid.first.map { (address: MailAddress) -> String in
             if let name = address.name, !name.isEmpty { return name }

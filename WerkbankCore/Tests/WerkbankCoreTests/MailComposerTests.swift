@@ -189,4 +189,31 @@ final class MailComposerTests: XCTestCase {
                                                replyingAs: "support@itg.nl", myAddresses: accounts, replyAll: false)
         XCTAssertEqual(selfMail.to.map(\.address), ["support@itg.nl"])
     }
+
+    func testParagraphsWithSnippetImages() {
+        let html = MailComposer.paragraphs("Stap 1 <let op>\n[afbeelding 1]\nKlaar [afbeelding 2] [afbeelding 3]",
+                                           images: [("[afbeelding 1]", "a@werkbank", 320.4), ("[afbeelding 2]", "b@werkbank", nil)])
+        XCTAssertEqual(html, "Stap 1 &lt;let op&gt;<br>\n<img src=\"cid:a@werkbank\" width=\"320\" style=\"max-width: 100%;\"><br>\n"
+                       + "Klaar <img src=\"cid:b@werkbank\" style=\"max-width: 100%;\"> [afbeelding 3]")
+    }
+
+    func testSnippetImageIsSentInline() {
+        var mail = ComposedMail(from: MailAddress(name: nil, address: "gh@voorbeeld.nl"), subject: "Wifi", bodyText: "Tik op Wifi:\n")
+        mail.to = [MailAddress(name: nil, address: "jan@voorbeeld.nl")]
+        mail.bodyHTML = MailComposer.paragraphs("Tik op Wifi:\n[afbeelding 1]", images: [("[afbeelding 1]", "a@werkbank", 240)])
+        mail.inlineImages = [MailAttachment(name: "afbeelding.png", mediaType: "image/png", data: Data([0x89, 0x50, 0x4E, 0x47]),
+                                            contentID: "a@werkbank", isInline: true)]
+        let raw = String(decoding: MailComposer.build(mail), as: UTF8.self)
+        XCTAssertTrue(raw.contains("multipart/related"))
+        XCTAssertTrue(raw.contains("Content-ID: <a@werkbank>"))
+        XCTAssertFalse(raw.contains("[afbeelding 1]"))
+    }
+
+    func testRTFImageSizes() {
+        let rtf = Data("{\\NeXTGraphic plaatje.png \\width6400 \\height3200 \\noorient}\n".utf8)
+        let sizes = RTFImageSizes.sizes(in: rtf)
+        XCTAssertEqual(sizes.count, 1)
+        XCTAssertEqual(sizes.first?.width, 320)
+        XCTAssertEqual(sizes.first?.height, 160)
+    }
 }

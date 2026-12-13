@@ -322,6 +322,16 @@ public enum MailComposer {
         escape(text.replacingOccurrences(of: "\r\n", with: "\n")).replacingOccurrences(of: "\n", with: "<br>\n")
     }
 
+    /// Platte tekst als HTML met afbeeldingen op de plek van hun merkteken (`[afbeelding 1]`, snippets op de iPhone).
+    /// `width` in punten: de grootte waarop de afbeelding in de snippet stond.
+    public static func paragraphs(_ text: String, images: [(marker: String, contentID: String, width: Double?)]) -> String {
+        images.reduce(paragraphs(text)) { html, image in
+            let width = image.width.map { " width=\"\(Int($0.rounded()))\"" } ?? ""
+            return html.replacingOccurrences(of: escape(image.marker),
+                                             with: "<img src=\"cid:\(image.contentID)\"\(width) style=\"max-width: 100%;\">")
+        }
+    }
+
     /// De aanhef boven het citaat ("Op … schreef …:", of de kop van een doorgestuurde mail) als HTML, regel voor regel.
     public static func introHTML(_ intro: String) -> String {
         paragraphs(intro.trimmingCharacters(in: .newlines))

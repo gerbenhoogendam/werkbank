@@ -83,6 +83,22 @@ enum TestData {
                                            documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf])
             context.insert(MailSnippet(title: title, content: rtf ?? Data(), plainText: text))
         }
+        #if os(iOS)
+        // Een snippet met een afbeelding (een gekleurd vlak), om invoegen en versturen met afbeelding te proberen.
+        let png = UIGraphicsImageRenderer(size: CGSize(width: 240, height: 120)).pngData { context in
+            UIColor.systemTeal.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 240, height: 120))
+        }
+        let picture = NSTextAttachment(data: png, ofType: "public.png")
+        let steps = NSMutableAttributedString(string: "Open Instellingen en tik op Wifi:\n")
+        steps.append(NSAttributedString(attachment: picture))
+        steps.append(NSAttributedString(string: "\nKies daarna het netwerk Kantoor."))
+        if let rtfd = try? steps.data(from: NSRange(location: 0, length: steps.length),
+                                      documentAttributes: [.documentType: NSAttributedString.DocumentType.rtfd]) {
+            context.insert(MailSnippet(title: "Wifi instellen", content: rtfd,
+                                       plainText: "Open Instellingen en tik op Wifi: Kies daarna het netwerk Kantoor."))
+        }
+        #endif
         try? context.save()
     }
 

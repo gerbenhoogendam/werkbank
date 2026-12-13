@@ -1198,6 +1198,13 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      met `.plain` telde alleen het tekentje zelf als tikvlak; nu het hele vakje (44×38, `contentShape`). Het zwarte
      lijntje van 2 pt boven `phFlipCover` (Nieuwe mail en de andere opklapschermen) is weg. In de simulator bekeken.
      Niet op een toestel gezien.
+132. **iPhone: afbeeldingen uit snippets gaan mee** (13 dec). Bij invoegen komt op de plek van elke afbeelding een
+     merkteken in de tekst (`[afbeelding 1]`, doorgeteld per mail) en staat de afbeelding klein onder de tekst. Bij
+     versturen komt ze op die plek in de HTML (`MailComposer.paragraphs(_:images:)`, als `cid:`-bijlage, zo breed als
+     in de snippet via `RTFImageSizes`, dat de Mac ook gebruikt); haal je het merkteken weg, dan gaat ze niet mee. Ook
+     na ongedaan maken van het versturen blijven ze erbij. Opmaak (vet, links) gaat nog steeds niet mee. De testmodus
+     heeft de snippet "Wifi instellen" met een afbeelding. Invoegen in de simulator bekeken; versturen alleen in de
+     tests (TestGmail bewaart geen MIME). Niet op een toestel gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

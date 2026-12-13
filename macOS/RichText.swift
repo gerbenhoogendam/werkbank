@@ -724,11 +724,7 @@ final class RichTextController {
 
     /// De afmetingen van de afbeeldingen in de RTF-tekst, in volgorde, in punten.
     nonisolated static func savedImageSizes(in data: Data) -> [NSSize] {
-        let text = String(decoding: data, as: UTF8.self)
-        return text.matches(of: #/NeXTGraphic [^\n]*? \\width(\d+) \\height(\d+)/#).compactMap { match in
-            guard let width = Double(match.1), let height = Double(match.2), width > 0, height > 0 else { return nil }
-            return NSSize(width: width / 20, height: height / 20)
-        }
+        RTFImageSizes.sizes(in: data).map { NSSize(width: $0.width, height: $0.height) }
     }
 
     func refreshState() {
