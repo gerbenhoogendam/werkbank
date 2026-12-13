@@ -1374,6 +1374,9 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      - Zijbalk van Voorkeuren: alleen SF Symbols, zonder gekleurde vierkantjes.
      Weergave van de knoppen (Etiket, Standaard) en een eigen afbeelding stilstaand bekeken in de testmodus; het
      kiezen via het venster en hover niet op een toestel gezien.
+     - Fix: een lange kaarttitel in Glas maakte de kolom zo breed als de titel (`Marquee` had de volle tekstbreedte als
+       minimum), waardoor de hele werkbank buiten het venster liep. Nu `minWidth: 0`; de testgegevens hebben daarvoor
+       een lange titel.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

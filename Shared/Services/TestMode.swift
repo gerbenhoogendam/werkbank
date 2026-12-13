@@ -41,7 +41,7 @@ enum TestData {
             ("Backup NAS-02 nakijken", nil, "todo"),
             ("Laptop Jan Vos ophalen", "Jan Vos", "doing"),
             ("Licentie Studio Licht verlengen", "Studio Licht", "waiting"),
-            ("Wachtwoordbeleid Helpdesk Noord", "Helpdesk Noord", BoardColumn.inboxID),
+            ("Wachtwoordbeleid en tweestapsverificatie Helpdesk Noord uitrollen", "Helpdesk Noord", BoardColumn.inboxID),
             ("Printer tweede verdieping", "Lotte Smit", BoardColumn.inboxID),
         ]
         for (index, card) in cards.enumerated() {

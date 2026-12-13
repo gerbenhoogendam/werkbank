@@ -452,7 +452,7 @@ struct Marquee: View {
                 }
             }
             .offset(x: unit > 0 ? -CGFloat(t.truncatingRemainder(dividingBy: Double(unit))) : 0)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         }
         .onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { boxW = $0 }
         .clipped()
