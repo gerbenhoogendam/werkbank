@@ -99,7 +99,7 @@ struct WerkbankApp: App {
     @AppStorage(SettingsKey.appearance) private var appearanceRaw = AppearanceSetting.system.rawValue
 
     var body: some Scene {
-        Window("Werkbank", id: "main") {
+        Window("Zwoegbank", id: "main") {
             MainView()
                 .environment(appState)
                 .environment(drag)
@@ -132,7 +132,7 @@ struct WerkbankApp: App {
                 Divider()
             }
             CommandGroup(before: .toolbar) {
-                Button("Werkbank") { WindowRouter.show(mail: false) }
+                Button("Zwoegbank") { WindowRouter.show(mail: false) }
                     .keyboardShortcut("1", modifiers: .command)
                 Button("Mail") { WindowRouter.show(mail: true) }
                     .keyboardShortcut("2", modifiers: .command)

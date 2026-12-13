@@ -14,7 +14,8 @@ struct MainView: View {
     @AppStorage("layout.boardFraction") private var boardFraction = Self.defaultBoardFraction
     @AppStorage("layout.agendaFraction") private var agendaFraction = Self.defaultAgendaFraction
     // Gmail-paneel links (standaard verborgen); breedte schuifbaar en bewaard.
-    @AppStorage("gmail.panelVisible") private var gmailVisible = false
+    /// Bij het starten dicht (op verzoek van de eigenaar); het knopje links van Mail in de werkbalk opent het.
+    @State private var gmailVisible = false
     @AppStorage("gmail.panelWidth") private var gmailWidth = Self.defaultGmailWidth
     @State private var boardDragStart: Double?
     @State private var agendaDragStart: Double?
@@ -335,16 +336,30 @@ struct MainView: View {
     /// Links in de werkbalk: wisselen tussen werkbank en mailmodus, en het Mail-paneel tonen of verbergen.
     @ToolbarContentBuilder private var navigationItems: some ToolbarContent {
             ToolbarItem(placement: .navigation) {
-                // Wisselen tussen werkbank en mailmodus (of de kolommen), direct naast de vensterknopjes.
+                // Het Mail-paneel hoort bij de werkbank; in de mailmodus en de kolommen doet dit knopje niets zichtbaars.
+                if !mailMode.isActive && !columns.isActive {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.2)) { gmailVisible.toggle() }
+                    } label: {
+                        Image(systemName: "sidebar.left")
+                    }
+                    .buttonStyle(ToolbarSwitchStyle())
+                    .accessibilityLabel("Mailpaneel")
+                    .keyboardShortcut("l", modifiers: [.command, .shift])
+                    .help("Mailpaneel tonen of verbergen (⇧⌘L)")
+                }
+            }
+            ToolbarItem(placement: .navigation) {
+                // Wisselen tussen zwoegbank en mailmodus (of de kolommen), rechts van het knopje van het Mail-paneel.
                 if mailMode.isActive || columns.isActive {
                     Button { if columns.isActive { columns.close() } else { mailMode.close() } } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "chevron.left").font(.werk(size: 10, weight: .semibold))
-                            Text("Werkbank")
+                            Text("Zwoegbank")
                         }
                     }
                     .buttonStyle(ToolbarSwitchStyle())
-                    .help("Terug naar de werkbank (⌘1 of Esc)")
+                    .help("Terug naar de zwoegbank (⌘1 of Esc)")
                 } else {
                     Button { mailMode.open() } label: {
                         HStack(spacing: 6) {
@@ -355,18 +370,6 @@ struct MainView: View {
                     }
                     .buttonStyle(ToolbarSwitchStyle())
                     .help("Mailmodus (⌘2)")
-                }
-            }
-            ToolbarItem(placement: .navigation) {
-                // Het Mail-paneel hoort bij de werkbank; in de mailmodus en de kolommen doet dit knopje niets zichtbaars.
-                if !mailMode.isActive && !columns.isActive {
-                    Button {
-                        withAnimation(.easeOut(duration: 0.2)) { gmailVisible.toggle() }
-                    } label: {
-                        Label("Gmail", systemImage: "sidebar.left")
-                    }
-                    .keyboardShortcut("l", modifiers: [.command, .shift])
-                    .help("Mailpaneel tonen of verbergen (⇧⌘L)")
                 }
             }
     }

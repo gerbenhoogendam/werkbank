@@ -1205,6 +1205,11 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      na ongedaan maken van het versturen blijven ze erbij. Opmaak (vet, links) gaat nog steeds niet mee. De testmodus
      heeft de snippet "Wifi instellen" met een afbeelding. Invoegen in de simulator bekeken; versturen alleen in de
      tests (TestGmail bewaart geen MIME). Niet op een toestel gezien.
+133. **Mac: Mail-paneel bij het starten dicht, knopje links van Mail, werkbank heet Zwoegbank** (13 dec). Het
+     Mail-paneel op de werkbank wordt niet meer onthouden (`gmailVisible` is `@State`, begint dicht); het knopje
+     (`sidebar.left`, ⇧⌘L) staat nu links van de knop Mail in de werkbalk, in `ToolbarSwitchStyle`. De terugknop,
+     de venstertitel en het menu-item ⌘1 heten Zwoegbank. De app zelf heet nog Werkbank (bundelnaam, Over Werkbank,
+     standaard-mailprogramma). In de testmodus bekeken in Etiket. Nog niet door de eigenaar gezien.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele
