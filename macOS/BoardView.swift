@@ -178,6 +178,12 @@ struct BoardView: View {
         // Ook na wijzigingen van buiten (iCloud): dubbele kolommen opruimen, zwevende kaarten onderbrengen.
         .onChange(of: columnRecords.count) { BoardService.ensureColumns(in: context) }
         .sheet(item: $editing) { TaskDetailView(card: $0) }
+        // Testmodus: `-openCardSheet YES` opent na het starten het venster van de eerste kaart (om te bekijken).
+        .task {
+            guard TestMode.isOn, UserDefaults.standard.bool(forKey: "openCardSheet") else { return }
+            try? await Task.sleep(for: .seconds(1.5))
+            editing = cards.first
+        }
         .columnManagement($columnRequest)
     }
 
@@ -229,7 +235,24 @@ struct BoardView: View {
                 }
 
                 Group {
-                    if themed {
+                    if look == .glas {
+                        // Glas: de koppen van de site (Geist 45, semibold, regelhoogte 72, spatiëring -1,8,
+                        // oklch(0.205 0 0) = #171717), het aantal klein erachter.
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(column.title)
+                                .font(.geist(45, .semibold))
+                                .tracking(-1.8)
+                                .foregroundStyle(Color.dynamic(light: 0x171717, dark: 0xF5F5F5))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.5)
+                            Text("\(columnCards.count)")
+                                .font(.geist(15, .medium))
+                                .foregroundStyle(ThingsColor.textTertiary)
+                                .monospacedDigit()
+                            Spacer(minLength: 0)
+                        }
+                        .frame(height: 72)
+                    } else if themed {
                         HStack(spacing: 6) {
                             ThemedHeading(title: column.title, count: columnCards.count,
                                           highlight: columnCards.contains { runningTodoIDs.contains($0.id) },
@@ -291,8 +314,8 @@ struct BoardView: View {
                 .accessibilityLabel("Kolomopties voor \(column.title)")
             }
             .padding(.horizontal, look == .principes || look == .drukproef || look == .karmijn ? 4 : (look == .glas ? 24 : 12))
-            .padding(.top, look == .tischsuper ? 4 : (look == .puls ? 14 : (look == .glas ? 22 : 10)))
-            .padding(.bottom, look == .tischsuper ? 14 : (look == .glas ? 10 : 6))
+            .padding(.top, look == .tischsuper ? 4 : (look == .puls ? 14 : (look == .glas ? 6 : 10)))
+            .padding(.bottom, look == .tischsuper ? 14 : (look == .glas ? 0 : 6))
             .onHover { inside in
                 if inside { hoveredColumn = column.id } else if hoveredColumn == column.id { hoveredColumn = nil }
             }

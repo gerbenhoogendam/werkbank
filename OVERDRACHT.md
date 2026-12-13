@@ -1417,6 +1417,13 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
        onzichtbare knop). Hoverknoppen in de maillijst zo'n 20 % groter (alle thema's), in Glas ronde glasknopjes.
        "In eigen venster" en loshalen van het opstelvenster: `arrow.up.forward.square`. Niets hiervan gezien: de
        Mac-testmodus heeft geen Gmail. Let op: de knoppenrij boven een mail is in Glas breder en krimpt niet.
+153. **Mac: kaartvenster en kolomkoppen in Glas** (13 dec).
+     - Kaartvenster (`TaskDetailView`): labels in `Color.fieldLabel`, in Glas witte velden met een rand van 8 %, ronde
+       glasvinkjes voor subtaken en "Klaar" als getinte glasknop (↩ via een onzichtbare knop). De voorbeeldteksten in
+       de velden zijn weg (ook buiten Glas). Testmodus: `-openCardSheet YES` opent het venster van de eerste kaart.
+     - Kolomkoppen in Glas zoals de koppen van de site: Geist 45, semibold, regelhoogte 72, spatiëring -1,8, #171717
+       (donker #F5F5F5), het aantal klein erachter; lange namen krimpen tot de helft.
+     Stilstaand bekeken in de testmodus (licht); typen en afvinken niet.
 ## Mailmodus (gebouwd 31 okt, nog niet in de app gezien)
 
 Dubbelklik op de titel van het Mail-paneel (of rechtermuisknop op een mail › Openen in mailmodus) maakt van het hele

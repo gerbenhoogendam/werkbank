@@ -7,6 +7,18 @@ struct SubtaskCheckbox: View {
     let action: () -> Void
 
     var body: some View {
+        if ThemeStore.shared.look == .glas {
+            // Glas: het ronde glasvinkje van de kaarten.
+            GlassCheckbox(isOn: Binding(get: { isDone }, set: { _ in withAnimation(.easeOut(duration: 0.15)) { action() } }),
+                          box: 12, circle: true, subtle: true)
+                .frame(width: 22, height: 22)
+                .accessibilityLabel(isDone ? "Subtaak afgerond, tik om te heropenen" : "Subtaak afronden")
+        } else {
+            plain
+        }
+    }
+
+    private var plain: some View {
         Button {
             withAnimation(.easeOut(duration: 0.15)) { action() }
         } label: {
@@ -50,7 +62,18 @@ struct TaskDetailView: View {
         _subtasks = Query(filter: #Predicate<Subtask> { $0.cardID == id }, sort: \Subtask.sortOrder)
     }
 
+    private var glas: Bool { ThemeStore.shared.look == .glas }
+
     var body: some View {
+        // Glas: de knoppen en vinkjes zijn glas, en glas moet weten op welk vlak het ligt.
+        if glas {
+            content.glassSurface(ThemeStore.shared.rgb(.surface))
+        } else {
+            content
+        }
+    }
+
+    private var content: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
@@ -64,12 +87,18 @@ struct TaskDetailView: View {
             Rectangle().fill(ThingsColor.separator).frame(height: 1)
             HStack {
                 Spacer()
-                Button("Klaar") {
-                    commitHeader()
-                    dismiss()
+                if glas {
+                    GlassButton(material: .tinted(ThemeStore.shared.rgb(.accent)), size: .sm, foreground: ThingsColor.onAccent,
+                                action: close) {
+                        Text("Klaar").font(.werk(size: 13, weight: .semibold))
+                    }
+                    // Een glasknop kent geen sneltoets: ↩ via een onzichtbare knop.
+                    .background { Button("", action: close).keyboardShortcut(.defaultAction).opacity(0).accessibilityHidden(true) }
+                } else {
+                    Button("Klaar", action: close)
+                        .keyboardShortcut(.defaultAction)
+                        .buttonStyle(.borderedProminent)
                 }
-                .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
             }
             // Zelfde inspringing als de inhoud erboven.
             .padding(.horizontal, 20)
@@ -89,6 +118,11 @@ struct TaskDetailView: View {
         .onDisappear { commitHeader() }
     }
 
+    private func close() {
+        commitHeader()
+        dismiss()
+    }
+
     // MARK: Kop
 
     private var header: some View {
@@ -98,8 +132,8 @@ struct TaskDetailView: View {
                 .font(.werk(size: 20, weight: .semibold))
                 .foregroundStyle(ThingsColor.textPrimary)
             HStack(spacing: 10) {
-                labeledField("Klant", text: $label, prompt: "Klantnaam")
-                labeledField("Logo van domein", text: $logoDomain, prompt: "bijv. studio-noord.nl")
+                labeledField("Klant", text: $label)
+                labeledField("Logo van domein", text: $logoDomain)
             }
             if let sender = card.senderLine {
                 Text(sender)
@@ -110,36 +144,47 @@ struct TaskDetailView: View {
         }
     }
 
-    private func labeledField(_ name: String, text: Binding<String>, prompt: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(name).thingsFont(.metadata).foregroundStyle(ThingsColor.textSecondary)
-            TextField("", text: text, prompt: Text(prompt))
-                .textFieldStyle(.roundedBorder)
+    private func labeledField(_ name: String, text: Binding<String>) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(name).font(.werk(size: 12, weight: .semibold)).foregroundStyle(Color.fieldLabel)
+            if glas {
+                TextField("", text: text)
+                    .accessibilityLabel(name)
+                    .textFieldStyle(.plain)
+                    .font(.werk(size: 13))
+                    .padding(.horizontal, 10)
+                    .frame(height: 32)
+                    .background(glasField)
+            } else {
+                TextField(name, text: text)
+                    .labelsHidden()
+                    .textFieldStyle(.roundedBorder)
+            }
         }
+    }
+
+    /// Glas: een wit vlak met een rand van 8 %, zoals de velden van het afspraakvenster.
+    private var glasField: some View {
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        return shape.fill(ThingsColor.cardBackground).overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
     }
 
     // MARK: Notities
 
     private var notesSection: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Notities").thingsFont(.heading).foregroundStyle(ThingsColor.textPrimary)
+            Text("Notities").font(.werk(size: 12, weight: .semibold)).foregroundStyle(Color.fieldLabel)
             TextEditor(text: $card.notes)
                 .font(.werk(size: 13))
                 .scrollContentBackground(.hidden)
                 .padding(6)
                 .frame(minHeight: 110)
-                .background(
-                    RoundedRectangle(cornerRadius: ThingsMetrics.selectionRadius, style: .continuous)
-                        .fill(ThingsColor.backgroundSidebar)
-                )
-                .overlay(alignment: .topLeading) {
-                    if card.notes.isEmpty {
-                        Text("Notities bij deze taak")
-                            .font(.werk(size: 13))
-                            .foregroundStyle(ThingsColor.textTertiary)
-                            .padding(.horizontal, 11)
-                            .padding(.vertical, 14)
-                            .allowsHitTesting(false)
+                .background {
+                    if glas {
+                        glasField
+                    } else {
+                        RoundedRectangle(cornerRadius: ThingsMetrics.selectionRadius, style: .continuous)
+                            .fill(ThingsColor.backgroundSidebar)
                     }
                 }
         }
@@ -150,7 +195,7 @@ struct TaskDetailView: View {
     private var subtasksSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Subtaken").thingsFont(.heading).foregroundStyle(ThingsColor.textPrimary)
+                Text("Subtaken").font(.werk(size: 12, weight: .semibold)).foregroundStyle(Color.fieldLabel)
                 if !subtasks.isEmpty {
                     Text("\(subtasks.filter(\.isDone).count)/\(subtasks.count)")
                         .thingsFont(.metadata)
