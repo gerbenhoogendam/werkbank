@@ -97,7 +97,7 @@ struct TimeListView: View {
                     .animation(ThingsMotion.reorder, value: toWrite.map(\.id))
                     // Glas: de regels op een licht glazen vlak, zodat het raster niet door de tekst loopt.
                     .padding(.vertical, look == .glas ? 4 : 0)
-                    .padding(.horizontal, look == .glas ? 4 : 0)
+                    .padding(.horizontal, look == .glas ? 12 : 0)
                     .background {
                         if look == .glas {
                             RoundedRectangle(cornerRadius: 14, style: .continuous)
