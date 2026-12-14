@@ -761,7 +761,7 @@ final class PhThemeStore {
 
     /// De widgets lezen het thema uit de gedeelde map.
     func shareWithWidgets() {
-        // shortcut: widgets houden de eigen keuze en volgen donker niet; daarvoor moeten ze zelf het systeem lezen.
+        // Donker lezen de widgets zelf uit het systeem (dynamische kleuren in `W`); hier alleen de eigen keuze voor licht.
         guard WidgetShare.defaults?.string(forKey: Self.key) != chosen.rawValue else { return }
         WidgetShare.defaults?.set(chosen.rawValue, forKey: Self.key)
         WidgetCenter.shared.reloadAllTimelines()
