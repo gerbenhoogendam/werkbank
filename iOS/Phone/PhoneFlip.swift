@@ -100,6 +100,9 @@ struct PhWindowReader: UIViewRepresentable {
             if let window {
                 PhFold.window = window
                 PhThemeStore.shared.followSystem()
+                if !(window.gestureRecognizers ?? []).contains(where: { $0 is PhTouchProbe }) {
+                    window.addGestureRecognizer(PhTouchProbe())
+                }
             }
         }
     }
@@ -111,6 +114,24 @@ struct PhWindowReader: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: Probe, context: Context) {}
+}
+
+/// Onthoudt waar het laatst getikt is (in vensterpunten), zodat in Glas een opstelscherm uit de knop kan groeien.
+/// Herkent zelf niets: het faalt meteen en stoort geen andere aanraking.
+final class PhTouchProbe: UIGestureRecognizer {
+    static var lastTouch: CGPoint?
+
+    init() {
+        super.init(target: nil, action: nil)
+        cancelsTouchesInView = false
+        delaysTouchesBegan = false
+        delaysTouchesEnded = false
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        if let touch = touches.first { Self.lastTouch = touch.location(in: nil) }
+        state = .failed
+    }
 }
 
 /// Sluiten van een opstelscherm met de klap terug (`phFlipCover`). Opstelschermen roepen dit aan in plaats van
@@ -141,37 +162,73 @@ struct PhFlipIn<Content: View>: View {
     @ViewBuilder var content: () -> Content
     @State private var up = false
 
+    /// Glas: de kaart groeit uit de knop waarop getikt is (als de popover van liquidglass.onemorethink.dev, maar
+    /// vlotter): 0 → 1, met een veer die iets voorbij schiet; de hoeken komen als laatste.
+    @State private var grow = 0.0
+    @State private var corners = 0.0
+    @State private var origin: CGPoint?
+    @State private var card: CGRect = .zero
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let glas = Ph.isGlas
+
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .top) {
-                Ph.shade.opacity(up ? 0.35 : 0).ignoresSafeArea()
-                content()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(PhPaper())
-                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14))
-                    .overlay(alignment: .top) { grabber }
-                    .padding(.top, 8)
-                    // Alleen de rand onderaan: het toetsenbord duwt de inhoud nog wel omhoog.
-                    .ignoresSafeArea(.container, edges: .bottom)
-                    // Perspectief als in het filmpje (1100 punten): SwiftUI rekent relatief tot de grootste maat.
-                    // 89, niet 90: plat op de kant krijgt glas in de kaart (de knop Sluit) een ongeldige maat en
-                    // crasht de app (CALayer setBounds, NaN).
-                    .rotation3DEffect(.degrees(up ? 0 : 89), axis: (x: 1, y: 0, z: 0), anchor: .bottom,
-                                      perspective: max(proxy.size.height, proxy.size.width, 1) / 1100)
+                Ph.shade.opacity(glas ? 0.35 * min(grow, 1) : (up ? 0.35 : 0)).ignoresSafeArea()
+                sheet
+                    .modifier(PhFlipStyle(glas: glas, up: up, size: proxy.size))
+                    .modifier(PhGrowStyle(glas: glas, grow: grow, corners: corners, origin: localOrigin))
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { card = $0 }
             }
         }
         .onAppear {
-            // Van achter naar voren met een klein naveren ("back", 0,34 s).
-            withAnimation(.timingCurve(0.34, 1.4, 0.64, 1, duration: 0.34)) { up = true }
+            if glas {
+                origin = PhTouchProbe.lastTouch
+                if reduceMotion { grow = 1; corners = 1; return }
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.72)) { grow = 1 }
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.9).delay(0.06)) { corners = 1 }
+            } else {
+                // Van achter naar voren met een klein naveren ("back", 0,34 s).
+                withAnimation(.timingCurve(0.34, 1.4, 0.64, 1, duration: 0.34)) { up = true }
+            }
         }
         .onChange(of: closing) { _, isClosing in
             guard isClosing else { return }
-            withAnimation(.timingCurve(0.32, 0, 0.67, 0, duration: PhFold.duration)) {
-                up = false
-            } completion: {
-                closed()
+            if glas {
+                if reduceMotion { closed(); return }
+                // Rustiger dicht: de inhoud gaat eerst, de kaart glijdt terug in de knop en remt af.
+                withAnimation(.timingCurve(0.4, 0, 0.2, 1, duration: 0.22)) {
+                    grow = 0
+                    corners = 0
+                } completion: {
+                    closed()
+                }
+            } else {
+                withAnimation(.timingCurve(0.32, 0, 0.67, 0, duration: PhFold.duration)) {
+                    up = false
+                } completion: {
+                    closed()
+                }
             }
         }
+    }
+
+    private var sheet: some View {
+        content()
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(PhPaper())
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14))
+            .overlay(alignment: .top) { grabber }
+            .padding(.top, 8)
+            // Alleen de rand onderaan: het toetsenbord duwt de inhoud nog wel omhoog.
+            .ignoresSafeArea(.container, edges: .bottom)
+    }
+
+    /// De plek van de tik binnen de kaart; zonder tik midden onderaan.
+    private var localOrigin: CGPoint {
+        guard card.width > 0 else { return .zero }
+        let point = origin ?? CGPoint(x: card.midX, y: card.maxY - 80)
+        return CGPoint(x: point.x - card.minX, y: point.y - card.minY)
     }
 
     private var grabber: some View {
@@ -185,6 +242,72 @@ struct PhFlipIn<Content: View>: View {
                 if value.translation.height > 70 { close() }
             })
             .accessibilityHidden(true)
+    }
+}
+
+/// De klap van achter naar voren (alle thema's behalve Glas).
+private struct PhFlipStyle: ViewModifier {
+    let glas: Bool
+    let up: Bool
+    let size: CGSize
+
+    func body(content: Content) -> some View {
+        if glas {
+            content
+        } else {
+            // Perspectief als in het filmpje (1100 punten): SwiftUI rekent relatief tot de grootste maat.
+            // 89, niet 90: plat op de kant krijgt glas in de kaart (de knop Sluit) een ongeldige maat en
+            // crasht de app (CALayer setBounds, NaN).
+            content.rotation3DEffect(.degrees(up ? 0 : 89), axis: (x: 1, y: 0, z: 0), anchor: .bottom,
+                                     perspective: max(size.height, size.width, 1) / 1100)
+        }
+    }
+}
+
+/// Glas: de kaart als vlak dat uit de knop groeit. Het vlak begint als rondje van 56 punten om de tik; de inhoud ligt
+/// er vanaf het begin in, groeit mee en komt pas op als het vlak er bijna is.
+private struct PhGrowStyle: ViewModifier {
+    let glas: Bool
+    let grow: Double
+    let corners: Double
+    let origin: CGPoint
+
+    func body(content: Content) -> some View {
+        if glas {
+            content
+                .opacity(min(max((grow - 0.35) / 0.5, 0), 1))
+                .scaleEffect(0.9 + 0.1 * grow, anchor: UnitPoint(x: 0.5, y: 1))
+                // De vormen negeren de veilige rand, net als de kaart zelf: anders houdt het vlak boven de thuisbalk op.
+                .background { PhGrowShape(origin: origin, grow: grow, corners: corners).fill(Ph.paper).ignoresSafeArea(edges: .bottom) }
+                .mask { PhGrowShape(origin: origin, grow: grow, corners: corners).ignoresSafeArea(edges: .bottom) }
+                .shadow(color: Ph.shade.opacity(0.18 * min(grow, 1)), radius: 24, y: 8)
+        } else {
+            content
+        }
+    }
+}
+
+/// Een afgeronde rechthoek die van een rondje om `origin` naar de hele kaart groeit (en iets voorbij bij `grow` > 1).
+private struct PhGrowShape: Shape {
+    let origin: CGPoint
+    var grow: Double
+    var corners: Double
+
+    var animatableData: AnimatablePair<Double, Double> {
+        get { AnimatablePair(grow, corners) }
+        set { grow = newValue.first; corners = newValue.second }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let start = CGRect(x: origin.x - 28, y: origin.y - 28, width: 56, height: 56)
+        let t = CGFloat(grow)
+        let frame = CGRect(x: start.minX + (rect.minX - start.minX) * t,
+                           y: start.minY + (rect.minY - start.minY) * t,
+                           width: max(start.width + (rect.width - start.width) * t, 0),
+                           height: max(start.height + (rect.height - start.height) * t, 0))
+        let radius = 28 + (14 - 28) * CGFloat(min(max(corners, 0), 1))
+        return Path(roundedRect: frame, cornerRadius: min(radius, frame.height / 2, frame.width / 2),
+                    style: .continuous)
     }
 }
 
