@@ -499,11 +499,14 @@ struct StopSheet: View {
 extension StopSheet {
     var phoneForm: some View {
         VStack(spacing: 0) {
+            if Ph.isGlas { PhSheetTitle(title: "Afronden") }
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("WERKZAAMHEDEN OMSCHRIJVEN")
-                        .font(Ph.poster(32))
-                        .foregroundStyle(Ph.ink)
+                    if !Ph.isGlas {
+                        Text("WERKZAAMHEDEN OMSCHRIJVEN")
+                            .font(Ph.poster(32))
+                            .foregroundStyle(Ph.ink)
+                    }
                     phoneClient
                     phoneLabeled("Case") {
                         TextField("", text: $caseTitle)
@@ -517,18 +520,32 @@ extension StopSheet {
                     phoneBilling
                     phoneDescription
                     phoneSummary
-                    Button { confirmDelete = true } label: {
-                        PhCaps(text: "Tijdregel verwijderen", size: 11, color: Ph.danger)
+                    if !Ph.isGlas {
+                        Button { confirmDelete = true } label: {
+                            PhCaps(text: "Tijdregel verwijderen", size: 11, color: Ph.danger)
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.top, 4)
                     }
-                    .buttonStyle(.plain)
-                    .padding(.top, 4)
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 22)
+                .padding(.top, Ph.isGlas ? 8 : 22)
                 .padding(.bottom, 16)
             }
             // Het blad past met het toetsenbord erbij niet: scrollen, en vegen haalt het toetsenbord weg.
             .scrollDismissesKeyboard(.interactively)
+            if Ph.isGlas {
+                // Glas: kruisje, prullenbak en de ene blauwe handeling, rond en bij de duim.
+                PhSheetBar(actionIcon: "checkmark", actionLabel: "Bewaar \(Billing.formatHours(billed)) uur",
+                           close: { appState.stopContext = nil }, action: save) {
+                    Button { confirmDelete = true } label: {
+                        Image(systemName: "trash").font(.system(size: 16, weight: .medium)).foregroundStyle(Ph.danger)
+                    }
+                    .buttonStyle(PhIconButtonStyle(size: 48))
+                    .accessibilityLabel("Tijdregel verwijderen")
+                    .padding(.trailing, 4)
+                }
+            } else {
             HStack(spacing: 8) {
                 Button("ANNULEER") { appState.stopContext = nil }
                     .buttonStyle(PhSecondaryStyle(height: 52))
@@ -540,8 +557,9 @@ extension StopSheet {
             .padding(.top, 10)
             .padding(.bottom, 12)
             .background(Ph.paper)
+            }
         }
-        .background(Ph.paper.ignoresSafeArea())
+        .background((Ph.isGlas ? Ph.sheet : Ph.paper).ignoresSafeArea())
         .tint(Ph.ink)
     }
 

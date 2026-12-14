@@ -658,7 +658,7 @@ struct MailHome: View {
             Spacer(minLength: 4)
             Text("\(count)")
                 .font(Ph.text(11, .semibold))
-                .foregroundStyle(Ph.olive)
+                .foregroundStyle(Ph.tag)
                 .padding(.horizontal, 6)
                 .frame(minWidth: 22, minHeight: 20)
                 .background(Ph.card)
@@ -685,7 +685,7 @@ struct MailHome: View {
             }
             .font(Ph.text(12, .semibold))
             .phTracking(2.4)
-            .foregroundStyle(Ph.olive)
+            .foregroundStyle(Ph.tag)
             if shownAccounts.count == 1, let account = shownAccounts.first {
                 Text(account).font(Ph.text(12)).foregroundStyle(Ph.ink2)
             }

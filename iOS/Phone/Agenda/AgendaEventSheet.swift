@@ -188,7 +188,7 @@ struct AgendaEventSheet: View {
                     } label: {
                         Text(url.host ?? url.absoluteString)
                             .font(Ph.text(14, .medium))
-                            .foregroundStyle(Ph.olive)
+                            .foregroundStyle(Ph.tag)
                             .underline()
                             .lineLimit(1)
                             .frame(maxWidth: .infinity, alignment: .leading)

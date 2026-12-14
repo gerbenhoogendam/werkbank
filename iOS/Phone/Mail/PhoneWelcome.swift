@@ -129,7 +129,7 @@ struct PhoneWelcomeView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(cloudTitle).font(Ph.text(14.5, .semibold)).foregroundStyle(Ph.ink).lineLimit(2)
                 if let date = sync.lastSync {
-                    PhCaps(text: "iCloud · " + DutchDate.time(date), size: 10.5, color: Ph.olive)
+                    PhCaps(text: "iCloud · " + DutchDate.time(date), size: 10.5, color: Ph.tag)
                 }
             }
             Spacer(minLength: 0)

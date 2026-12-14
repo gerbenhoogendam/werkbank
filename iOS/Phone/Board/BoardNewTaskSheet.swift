@@ -222,7 +222,7 @@ struct BoardNewTaskSheet: View {
 
     private func fieldBox<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            PhCaps(text: label, size: 9.5, color: Ph.olive)
+            PhCaps(text: label, size: 9.5, color: Ph.tag)
             content()
         }
         .padding(.horizontal, 12)

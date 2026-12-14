@@ -64,7 +64,38 @@ struct TijdFocusView: View {
     // MARK: Spoor en cijfers
 
     /// Een vierkant putje met een limoen spoor dat elk uur rondloopt; in het midden de witte kaart met de tijd.
-    private func dial(elapsed: TimeInterval, running: Bool) -> some View {
+    @ViewBuilder private func dial(elapsed: TimeInterval, running: Bool) -> some View {
+        if Ph.isGlas { glasDial(elapsed: elapsed, running: running) } else { etiketDial(elapsed: elapsed, running: running) }
+    }
+
+    /// Glas: een ronde wijzerplaat. Een oranje boog loopt elk uur rond in een putje; de tijd staat er los in.
+    private func glasDial(elapsed: TimeInterval, running: Bool) -> some View {
+        let seconds = Int(max(0, elapsed))
+        let inHour = seconds % 3600
+        let fraction = CGFloat(inHour) / 3600
+        let side: CGFloat = 318
+        return ZStack {
+            Circle().fill(Ph.card).shadow(color: Ph.shade.opacity(0.08), radius: 10, y: 6)
+            Circle().inset(by: 16).stroke(Ph.ink.opacity(0.06), lineWidth: 14)
+            Circle().inset(by: 16)
+                .trim(from: 0, to: max(0.002, fraction))
+                .stroke(running ? Ph.lime : Ph.ink3, style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.linear(duration: 1), value: fraction)
+            Text(Billing.formatHMS(elapsed))
+                .font(.geist(54, .semibold))
+                .tracking(-2)
+                .monospacedDigit()
+                .foregroundStyle(running ? Ph.ink : Ph.ink2)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .padding(.horizontal, 44)
+                .accessibilityLabel(Billing.formatHMS(elapsed))
+        }
+        .frame(width: side, height: side)
+    }
+
+    private func etiketDial(elapsed: TimeInterval, running: Bool) -> some View {
         let seconds = Int(max(0, elapsed))
         let inHour = seconds % 3600
         let fraction = CGFloat(inHour) / 3600
@@ -108,14 +139,19 @@ struct TijdFocusView: View {
 
     private var details: some View {
         VStack(spacing: 8) {
+            if Ph.isGlas {
+                // De klant in het accent, zonder vlak (blauw is alleen voor de ene handeling van een scherm).
+                Text(entry.client).font(.geist(PhSize.label, .semibold)).foregroundStyle(Ph.lime).lineLimit(1)
+            } else {
             Text(entry.client.phCaps)
                 .font(Ph.text(11.5, .semibold))
                 .phTracking(1.6)
-                .foregroundStyle(Ph.isGlas ? .white : Ph.lime)
+                .foregroundStyle(Ph.lime)
                 .lineLimit(1)
                 .padding(.horizontal, 12)
                 .frame(height: 30)
-                .background(PhRect(radius: 99).fill(Ph.isGlas ? Ph.action : Ph.bar))
+                .background(PhRect(radius: 99).fill(Ph.bar))
+            }
             if !entry.title.isEmpty {
                 Text(entry.title)
                     .font(Ph.text(16, .medium))
@@ -136,7 +172,25 @@ struct TijdFocusView: View {
 
     // MARK: Knoppen
 
-    private func buttons(running: Bool) -> some View {
+    @ViewBuilder private func buttons(running: Bool) -> some View {
+        if Ph.isGlas {
+            // Zoals op de kaart in Tijd: pauze rond, stoppen met schuiven.
+            HStack(spacing: PhSize.gap) {
+                Button {
+                    if running { TimerService.pause(entry, in: context) } else { TimerService.start(entry, in: context) }
+                } label: { Image(systemName: running ? "pause.fill" : "play.fill") }
+                .buttonStyle(PhIconButtonStyle(size: 56))
+                .accessibilityLabel(running ? "Pauze" : "Hervat")
+                PhSlideToConfirm(label: "Schuif om te stoppen", icon: "stop.fill", fill: Ph.ink, height: 56) { onStop() }
+            }
+            .padding(.horizontal, PhSize.pad)
+            .padding(.vertical, 12)
+        } else {
+            etiketButtons(running: running)
+        }
+    }
+
+    private func etiketButtons(running: Bool) -> some View {
         HStack(spacing: 8) {
             Button(Ph.caps(running ? "PAUZE" : "HERVAT")) {
                 if running {

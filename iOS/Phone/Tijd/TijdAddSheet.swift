@@ -440,7 +440,7 @@ struct TijdManualEntry: View {
             }
             Spacer(minLength: 4)
             if unit > 1 {
-                PhCaps(text: "Op \(unit) min", size: 10, color: Ph.olive)
+                PhCaps(text: "Op \(unit) min", size: 10, color: Ph.tag)
             }
             Text(Billing.formatHM(billed))
                 .font(Ph.poster(34))

@@ -300,7 +300,7 @@ struct TijdTimerCard: View {
                 .monospacedDigit()
             }
             VStack(alignment: .leading, spacing: 3) {
-                PhCaps(text: entry.client, size: 10.5, color: Ph.olive)
+                PhCaps(text: entry.client, size: 10.5, color: Ph.tag)
                 if !entry.title.isEmpty {
                     Text(entry.title)
                         .font(Ph.text(15, .semibold))
@@ -369,7 +369,7 @@ struct TijdEntryRow: View {
                         .font(Ph.text(11))
                         .monospacedDigit()
                         .foregroundStyle(Ph.ink2)
-                    PhCaps(text: entry.client, size: 10, color: Ph.olive)
+                    PhCaps(text: entry.client, size: 10, color: Ph.tag)
                 }
                 Text(entry.title.isEmpty ? entry.workDescription : entry.title)
                     .font(Ph.text(14, .semibold))
@@ -391,7 +391,7 @@ struct TijdEntryRow: View {
                 if entry.isWritten {
                     Image(systemName: "checkmark")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(Ph.olive)
+                        .foregroundStyle(Ph.tag)
                         .accessibilityLabel("Geschreven")
                 }
             }
@@ -447,7 +447,7 @@ struct TijdWeekView: View {
         let maxValue = max(days.map(\.seconds).max() ?? 0, 3_600)
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .lastTextBaseline) {
-                PhCaps(text: "Week \(DutchDate.isoWeek(.now))", size: 11, color: Ph.olive)
+                PhCaps(text: "Week \(DutchDate.isoWeek(.now))", size: 11, color: Ph.tag)
                 Spacer()
                 Text(Billing.formatHM(total))
                     .font(Ph.poster(34))
@@ -486,7 +486,7 @@ struct TijdWeekView: View {
     private func clientTotals(_ clients: [(key: String, value: TimeInterval)]) -> some View {
         let maxValue = max(clients.first?.value ?? 0, 1)
         return VStack(alignment: .leading, spacing: 8) {
-            PhCaps(text: "Per klant", size: 11, color: Ph.olive)
+            PhCaps(text: "Per klant", size: 11, color: Ph.tag)
             VStack(spacing: 0) {
                 if clients.isEmpty {
                     PhCaps(text: "Nog niets deze week", size: 11, color: Ph.ink3)

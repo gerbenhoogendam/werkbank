@@ -107,7 +107,7 @@ struct PhoneTaskDetailView: View {
 
     private func field<Content: View>(_ name: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            PhCaps(text: name, size: 9.5, color: Ph.olive)
+            PhCaps(text: name, size: 9.5, color: Ph.tag)
             content()
                 .font(Ph.text(15, .semibold))
                 .foregroundStyle(Ph.ink)
@@ -148,7 +148,7 @@ struct PhoneTaskDetailView: View {
             HStack(spacing: 8) {
                 PhCaps(text: "Subtaken", size: 11)
                 if !subtasks.isEmpty {
-                    PhCaps(text: "\(subtasks.filter(\.isDone).count)/\(subtasks.count)", size: 11, color: Ph.olive)
+                    PhCaps(text: "\(subtasks.filter(\.isDone).count)/\(subtasks.count)", size: 11, color: Ph.tag)
                 }
             }
             VStack(spacing: 0) {

@@ -259,7 +259,7 @@ struct PhoneClientView: View {
             Text(Self.monthFormatter("MMMM yyyy").string(from: month).phCaps)
                 .font(Ph.text(10, .semibold))
                 .phTracking(1.6)
-                .foregroundStyle(Ph.olive)
+                .foregroundStyle(Ph.tag)
             Spacer()
             Text("\(count)").font(Ph.text(10, .semibold)).foregroundStyle(Ph.ink3)
         }

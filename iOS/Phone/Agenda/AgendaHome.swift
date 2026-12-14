@@ -154,7 +154,7 @@ struct AgendaHome: View {
                         Text("WK \(AgendaDates.week(selected))")
                             .font(Ph.text(10, .semibold))
                             .phTracking(1.6)
-                            .foregroundStyle(Ph.olive)
+                            .foregroundStyle(Ph.tag)
                     }
                 }
     }
