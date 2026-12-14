@@ -74,12 +74,26 @@ struct TijdHome: View {
         .padding(.top, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button(Ph.caps("+ TIJD")) { adding = true }
-                .buttonStyle(PhPrimaryStyle())
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 12)
-                .background(Ph.paper)
+            if !Ph.isGlas {
+                Button(Ph.caps("+ TIJD")) { adding = true }
+                    .buttonStyle(PhPrimaryStyle())
+                    .padding(.horizontal, 16)
+                    .padding(.top, 8)
+                    .padding(.bottom, 12)
+                    .background(Ph.paper)
+            }
+        }
+        // Glas: tijd toevoegen is de ronde blauwe plus rechtsonder, op dezelfde plek als in Mail en Agenda.
+        .overlay(alignment: .bottomTrailing) {
+            if Ph.isGlas {
+                Button { adding = true } label: {
+                    Image(systemName: "plus").font(.system(size: 22, weight: .medium))
+                }
+                .buttonStyle(PhFabStyle())
+                .accessibilityLabel("Tijd toevoegen")
+                .padding(.trailing, PhSize.pad + 14)
+                .padding(.bottom, 14)
+            }
         }
         .phScreen()
         .phPanel(item: $editing) { entry in

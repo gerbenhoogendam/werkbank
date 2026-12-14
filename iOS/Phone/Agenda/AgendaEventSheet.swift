@@ -86,7 +86,7 @@ struct AgendaEventSheet: View {
             if savedInEditor { dismiss() }
         }) { start in
             AgendaEventEditor(mode: start.mode) { savedInEditor = true }
-                .presentationDetents([.large])
+                .phDetents([.large])
                 .presentationBackground { PhPaper() }
         }
         .confirmationDialog("Afspraak verwijderen?", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -118,16 +118,18 @@ struct AgendaEventSheet: View {
 
     private var timeText: String {
         let day = AgendaDates.dayAndMonth(event.start)
-        if event.isAllDay { return "\(day) · HELE DAG" }
+        if event.isAllDay { return Ph.isGlas ? "\(day) · hele dag" : "\(day) · HELE DAG" }
         if !AgendaDates.sameDay(event.start, event.end.addingTimeInterval(-1)) {
             return "\(day) \(DutchDate.time(event.start)) – \(AgendaDates.dayAndMonth(event.end)) \(DutchDate.time(event.end))"
         }
+        // Glas: de tijden staan al groot onder de titel; hier alleen de dag.
+        if Ph.isGlas { return day }
         return "\(day) · \(DutchDate.time(event.start)) – \(DutchDate.time(event.end))"
     }
 
     private var details: some View {
         VStack(spacing: 0) {
-            PhFieldRow(label: "Tijd") {
+            PhFieldRow(label: Ph.isGlas ? "Dag" : "Tijd") {
                 Text(timeText)
                     .font(Ph.text(14))
                     .monospacedDigit()

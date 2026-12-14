@@ -25,33 +25,17 @@ struct TijdAddSheet: View {
         if Ph.isGlas { glasChooser } else { etiketChooser }
     }
 
-    /// Glas: kruisje en naam in de kop, daaronder de twee manieren als lage vlakken.
+    /// Glas: één rij bij de duim: kruisje links, rechts typen (glas) en inspreken (de blauwe handeling).
     private var glasChooser: some View {
-        VStack(spacing: 0) {
-            PhSheetTitle(title: "Tijd schrijven")
-            HStack(spacing: 10) {
-                Button(action: onVoice) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "mic.fill").font(.system(size: 17, weight: .semibold))
-                        Text("Inspreken")
-                    }
-                }
-                .buttonStyle(PhPrimaryStyle(height: 56))
-                Button {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { manual = true }
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "keyboard").font(.system(size: 17, weight: .medium))
-                        Text("Typen").font(Ph.text(15, .semibold))
-                    }
-                }
-                .buttonStyle(PhSecondaryStyle(height: 56))
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 8)
-            PhSheetBar(close: { if let phClose { phClose() } else { systemDismiss() } })
+        PhSheetBar(actionIcon: "mic.fill", actionLabel: "Inspreken",
+                   close: { if let phClose { phClose() } else { systemDismiss() } }, action: onVoice) {
+            Button {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { manual = true }
+            } label: { Image(systemName: "keyboard") }
+            .buttonStyle(PhIconButtonStyle(size: 48))
+            .accessibilityLabel("Typen")
         }
+        .padding(.top, 14)
         .frame(maxWidth: .infinity)
         .phSheetFrame()
         .background(Ph.sheet.ignoresSafeArea())
