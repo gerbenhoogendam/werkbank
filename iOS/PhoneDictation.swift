@@ -1,6 +1,7 @@
 import AVFoundation
 import Observation
 import SwiftUI
+import WerkbankCore
 import WhisperKit
 
 /// Inspreken op de iPhone (Tijd schrijven): klant, case en uitgevoerd elk apart opnemen en op het toestel zelf omzetten
@@ -178,6 +179,19 @@ final class PhoneDictation {
         }
         queue = Task { _ = await task.value }
         return await task.value
+    }
+
+    /// Als `transcribe`, met de tijd van elk woord (voor een feedbackronde: waar in de tekst je tikte).
+    func transcribeWords(_ samples: [Float]) async -> [FeedbackTranscript.Word] {
+        guard samples.count > WhisperKit.sampleRate / 3, SpeechRecorder.hasSpeech(samples) else { return [] }
+        prepare()
+        await queue?.value
+        await loadTask?.value
+        guard let whisper, let result = try? await WhisperModel.transcribeWords(samples, with: whisper, hint: nil)
+        else { return [] }
+        // Zonder woordtijden: de tekst als één woord, zodat de ronde niet verloren gaat.
+        return result.words.isEmpty && !result.text.isEmpty
+            ? [FeedbackTranscript.Word(text: result.text, start: 0, end: 0)] : result.words
     }
 
     private func run(_ samples: [Float], hint: String?) async -> String? {

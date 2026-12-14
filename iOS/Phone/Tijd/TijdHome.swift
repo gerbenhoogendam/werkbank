@@ -142,7 +142,7 @@ struct TijdHome: View {
                 }
             }
             .phFieldCard()
-            PhSlideToConfirm(label: "Start", enabled: ready) {
+            PhSlideToConfirm(label: "Schuif om te starten", enabled: ready) {
                 startFocus = nil
                 TimerService.startSupport(client: startClient, caseTitle: startCase, in: context)
                 startClient = ""
@@ -300,6 +300,23 @@ struct TijdTimerCard: View {
                         .lineLimit(2)
                 }
             }
+            if Ph.isGlas {
+                // Glas: pauze als rond knopje, stoppen met schuiven (daarna vul je de details in).
+                HStack(spacing: PhSize.gap) {
+                    Button {
+                        if running {
+                            TimerService.pause(entry, in: context)
+                        } else {
+                            TimerService.start(entry, in: context)
+                        }
+                    } label: {
+                        Image(systemName: running ? "pause.fill" : "play.fill")
+                    }
+                    .buttonStyle(PhIconButtonStyle(size: 56))
+                    .accessibilityLabel(running ? "Pauze" : "Hervat")
+                    PhSlideToConfirm(label: "Schuif om te stoppen", icon: "stop.fill", fill: Ph.ink, height: 56) { appState.requestStop(entry, in: context) }
+                }
+            } else {
             HStack(spacing: 8) {
                 Button(Ph.caps(running ? "PAUZE" : "HERVAT")) {
                     if running {
@@ -311,6 +328,7 @@ struct TijdTimerCard: View {
                 .buttonStyle(PhSecondaryStyle())
                 Button(Ph.caps("STOP")) { appState.requestStop(entry, in: context) }
                     .buttonStyle(PhInkStyle())
+            }
             }
         }
         .padding(16)

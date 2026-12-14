@@ -593,17 +593,23 @@ struct PhSwellStyle: ButtonStyle {
     }
 }
 
-/// Glas: schuiven om iets bewust te starten (Slide to Confirm van liquidglass.onemorethink.dev, compact: 48 hoog). De
-/// glazen duim trekt het accent achter zich aan; laat je eerder los, dan veert hij terug.
+/// Glas: schuiven om iets bewust te starten of te stoppen (Slide to Confirm van liquidglass.onemorethink.dev). De baan
+/// is inkt op 6%, de duim wit matglas; de opdracht staat gedimd rechts van de duim en er trekt een band licht overheen.
+/// De duim trekt de vulling achter zich aan; aan het eind gaat hij af zonder los te laten, eerder loslaten veert terug.
 struct PhSlideToConfirm: View {
     let label: String
+    var icon = "chevron.right"
+    /// De vulling achter de duim (oranje voor starten, inkt voor stoppen).
+    var fill: Color = Ph.lime
+    var height: CGFloat = PhSize.row
     var enabled = true
     let confirm: () -> Void
 
     @State private var offset: CGFloat = 0
     @State private var held = false
     @State private var done = false
-    private let height: CGFloat = PhSize.row
+    @State private var shine = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let inset: CGFloat = 4
 
     var body: some View {
@@ -612,41 +618,54 @@ struct PhSlideToConfirm: View {
             let travel = max(proxy.size.width - thumb - inset * 2, 1)
             let progress = min(max(offset / travel, 0), 1)
             ZStack(alignment: .leading) {
-                Capsule().fill(Ph.well.shadow(.inner(color: Ph.shade.opacity(0.1), radius: 1.5, y: 1)))
-                Capsule().fill(Ph.lime)
+                Capsule().fill(Ph.ink.opacity(0.06))
+                Capsule().fill(fill)
                     .frame(width: offset + thumb + inset * 2)
                     .opacity(progress > 0.01 || done ? 1 : 0)
                 Text(label)
-                    .font(.geist(PhSize.body, .semibold))
-                    .foregroundStyle(enabled ? Ph.ink2 : Ph.ink3)
-                    .opacity(1 - Double(progress) * 1.6)
+                    .font(.geist(height >= 56 ? 16 : PhSize.body, .medium))
+                    .foregroundStyle(Ph.ink3)
+                    .overlay {
+                        // De band licht die over de opdracht trekt.
+                        if enabled, !reduceMotion {
+                            Text(label)
+                                .font(.geist(height >= 56 ? 16 : PhSize.body, .medium))
+                                .foregroundStyle(Ph.ink)
+                                .mask {
+                                    GeometryReader { text in
+                                        LinearGradient(colors: [.clear, .black, .clear], startPoint: .leading,
+                                                       endPoint: .trailing)
+                                            .frame(width: text.size.width * 0.5)
+                                            .offset(x: shine ? text.size.width : -text.size.width * 0.5)
+                                    }
+                                }
+                        }
+                    }
+                    .lineLimit(1)
+                    .opacity(1 - Double(progress) * 2)
                     .frame(maxWidth: .infinity)
-                Image(systemName: done ? "checkmark" : "arrow.right")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(held || done ? Ph.lime : Ph.ink)
+                    .padding(.leading, thumb + inset * 2)
+                    .padding(.trailing, inset * 2)
+                Image(systemName: done ? "checkmark" : icon)
+                    .font(.system(size: thumb * 0.38, weight: .semibold))
+                    .foregroundStyle(held || done ? fill : Ph.ink)
                     .contentTransition(.symbolEffect(.replace))
-                    .frame(width: held ? thumb + 10 : thumb, height: thumb)
-                    .background(Capsule().fill(.white.opacity(held ? 0.86 : 1))
-                        .shadow(color: Ph.shade.opacity(0.22), radius: held ? 6 : 2, y: held ? 3 : 1))
-                    .offset(x: inset + offset - (held ? 5 : 0))
+                    .frame(width: thumb, height: thumb)
+                    .background(Circle().fill(.white.opacity(held ? 0.82 : 1))
+                        .shadow(color: Ph.shade.opacity(0.24), radius: held ? 7 : 3, y: held ? 3 : 1.5))
+                    .scaleEffect(held ? 1.06 : 1)
+                    .offset(x: inset + offset)
                     .gesture(DragGesture(minimumDistance: 0)
                         .onChanged { value in
                             guard enabled, !done else { return }
                             if !held { withAnimation(PhMotion.press) { held = true } }
-                            // Voorbij het eind rekt hij nog een klein stukje mee.
-                            let raw = value.translation.width
-                            offset = raw < 0 ? 0 : (raw > travel ? travel + min((raw - travel) * 0.15, 8) : raw)
+                            offset = min(max(value.translation.width, 0), travel)
+                            // Het eind zelf bevestigt, zonder los te laten.
+                            if offset >= travel { finish(travel) }
                         }
                         .onEnded { _ in
                             guard enabled, !done else { return }
-                            if offset >= travel * 0.85 {
-                                UINotificationFeedbackGenerator().notificationOccurred(.success)
-                                withAnimation(PhMotion.press) { offset = travel; held = false; done = true }
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                                    confirm()
-                                    withAnimation(PhMotion.close) { offset = 0; done = false }
-                                }
-                            } else {
+                            if offset >= travel * 0.9 { finish(travel) } else {
                                 withAnimation(PhMotion.press) { offset = 0; held = false }
                             }
                         })
@@ -654,10 +673,23 @@ struct PhSlideToConfirm: View {
         }
         .frame(height: height)
         .opacity(enabled ? 1 : 0.6)
+        .onAppear {
+            withAnimation(.linear(duration: 2.2).repeatForever(autoreverses: false)) { shine = true }
+        }
         .accessibilityElement()
         .accessibilityLabel(label)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { if enabled { confirm() } }
+    }
+
+    private func finish(_ travel: CGFloat) {
+        guard !done else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        withAnimation(PhMotion.press) { offset = travel; held = false; done = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            confirm()
+            withAnimation(PhMotion.close) { offset = 0; done = false }
+        }
     }
 }
 

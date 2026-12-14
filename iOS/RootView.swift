@@ -126,6 +126,7 @@ struct RootView: View {
             open(url)
         }
         .task {
+            FeedbackRound.shared.install(appState: appState)
             if lock.isLocked { Task { await lock.unlock() } }
             // Na het eerste beeld (niet ervoor): het webproces opwarmen, zodat de eerste mail niet op WebKit wacht.
             Task { @MainActor in
