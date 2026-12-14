@@ -532,6 +532,7 @@ struct ComposeView: View {
                                     .foregroundStyle(ThingsColor.textTertiary)
                                 Button { attachments.remove(at: index) } label: { Image(systemName: "xmark") }
                                     .buttonStyle(.plain)
+                                    .iconHover()
                             }
                             .thingsFont(.metadata)
                             .padding(.horizontal, 8)

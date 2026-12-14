@@ -944,6 +944,7 @@ private struct ThreadAnalysisView: View {
                     Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                 }
                 .buttonStyle(.plain)
+                .iconHover()
                 .foregroundStyle(ThingsColor.textSecondary)
                 Menu {
                     if block.phase.isBusy { Button("Stoppen") { block.cancel() } }

@@ -227,6 +227,7 @@ private struct ContactProposalCard: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .iconHover()
                 .accessibilityLabel("Sluiten")
             }
             let name = isUpdate ? proposal.name : ContactCapture.name(of: capture.draft)

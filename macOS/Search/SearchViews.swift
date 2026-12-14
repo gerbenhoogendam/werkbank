@@ -215,6 +215,7 @@ private struct SearchFieldRow: View {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(ThingsColor.textTertiary)
                 }
                 .buttonStyle(.plain)
+                .iconHover()
                 .accessibilityLabel("Zoektekst wissen")
             }
         }

@@ -147,6 +147,7 @@ struct MailNoteField: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .iconHover()
             .accessibilityLabel("Aantekening bewaren")
         }
         .padding(.leading, 8)
