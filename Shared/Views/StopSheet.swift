@@ -12,6 +12,8 @@ struct StopSheet: View {
 
     @State private var startText = ""
     @State private var endText = ""
+    /// Glas op de iPhone: welk wiel (Van of Tot) open staat.
+    @State private var openReel: String?
     /// Zelf gekozen te factureren tijd ("0,75"); zolang `billedChosen` uit staat volgt hij de gewerkte tijd.
     @State private var billedText = ""
     @State private var billedChosen = false
@@ -568,6 +570,16 @@ extension StopSheet {
     private var phoneTimes: some View {
         phoneLabeled("Tijd controleren") {
             VStack(alignment: .leading, spacing: 8) {
+                if Ph.isGlas {
+                    // Glas: begin en einde met de wielen.
+                    VStack(spacing: 0) {
+                        PhReelRow(label: "Van", selection: reelTime($startText, fallback: firstStart), mode: .time,
+                                  open: $openReel)
+                        PhReelRow(label: "Tot", selection: reelTime($endText, fallback: defaultEnd), mode: .time,
+                                  open: $openReel)
+                    }
+                    .phFieldCard()
+                } else {
                 HStack(spacing: 6) {
                     phoneTimeWell("Van", text: $startText, invalid: showsStartRange, onSubmit: {})
                     Image(systemName: "arrow.right")
@@ -576,6 +588,7 @@ extension StopSheet {
                         .frame(width: 22)
                         .accessibilityHidden(true)
                     phoneTimeWell("Tot", text: $endText, invalid: showsRange, onSubmit: clampText)
+                }
                 }
                 if startIsCustomised || endIsCustomised {
                     Button {
@@ -616,6 +629,15 @@ extension StopSheet {
         }
     }
 
+    /// De tijd uit het tekstveld ("09:15") als moment op de dag van de timer, voor de wielen; kiezen schrijft de tekst.
+    private func reelTime(_ text: Binding<String>, fallback: Date) -> Binding<Date> {
+        Binding(get: {
+            let parts = text.wrappedValue.split(separator: ":").compactMap { Int($0) }
+            guard parts.count == 2 else { return fallback }
+            return Calendar.current.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: fallback) ?? fallback
+        }, set: { text.wrappedValue = DutchDate.time($0) })
+    }
+
     private func phoneTimeWell(_ label: String, text: Binding<String>, invalid: Bool,
                                onSubmit: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -639,6 +661,30 @@ extension StopSheet {
 
     private var phoneBilling: some View {
         phoneLabeled("Te factureren") {
+            if Ph.isGlas {
+                // Glas: een wiel in stappen van de eenheid (0,25 uur).
+                let current = Int((billed / unitHours).rounded())
+                let last = max(Int((16 / unitHours).rounded()), current)
+                VStack(spacing: 6) {
+                    PhReelWheel(labels: (0...last).map { Billing.formatHours(Double($0) * unitHours) + " u" },
+                                index: Binding(get: { current }, set: { value in
+                                    guard value != current else { return }
+                                    billedText = Billing.formatHours(Double(value) * unitHours)
+                                    billedChosen = true
+                                }), cyclic: false, width: 140, name: "Te factureren uren")
+                        .phReelBand()
+                    if billedChosen && billed != autoBilled {
+                        Button { billedChosen = false } label: {
+                            Label(Billing.formatHours(autoBilled), systemImage: "arrow.uturn.backward")
+                                .font(Ph.text(12, .semibold))
+                                .foregroundStyle(Ph.ink)
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.bottom, 8)
+                    }
+                }
+                .phFieldCard()
+            } else {
             HStack(spacing: 6) {
                 Button { step(-1) } label: { Image(systemName: "minus") }
                     .buttonStyle(PhIconButtonStyle(size: 46))
@@ -672,6 +718,7 @@ extension StopSheet {
                     }
                     .buttonStyle(.plain)
                 }
+            }
             }
         }
         .onChange(of: billedFocused) { _, focused in if !focused { snapBilled() } }

@@ -208,15 +208,19 @@ struct MailHome: View {
     private var compactHeader: some View {
         HStack(spacing: PhSize.gap) {
             Menu {
+                // Vinkjes: meer mailboxen tegelijk aanvinken voegt ze samen; niets aangevinkt is alle mailboxen.
+                let set = chosenBoxes.intersection(gmail.accounts)
                 ForEach(boxItems, id: \.value) { item in
-                    Button(item.count.map { $0 > 0 ? "\(item.title) (\($0))" : item.title } ?? item.title) {
-                        box = item.value
-                    }
+                    Toggle(item.count.map { $0 > 0 ? "\(item.title) (\($0))" : item.title } ?? item.title,
+                           isOn: Binding(get: { item.value.isEmpty ? set.isEmpty : set.contains(item.value) },
+                                         set: { _ in toggleBox(item.value) }))
                 }
             } label: {
-                let current = boxItems.first { $0.value == box }
+                let picked = boxItems.filter { chosenBoxes.contains($0.value) }
+                let current = picked.count == 1 ? picked.first : nil
                 HStack(spacing: 6) {
-                    Text(current?.title ?? "Alle").font(.geist(PhSize.label, .semibold))
+                    Text(picked.isEmpty ? "Alle" : picked.map(\.title).joined(separator: " + "))
+                        .font(.geist(PhSize.label, .semibold)).lineLimit(1)
                     if let count = current?.count, count > 0 {
                         Text("\(count)").font(.geist(PhSize.caption, .semibold)).opacity(0.85)
                     }
@@ -229,6 +233,7 @@ struct MailHome: View {
                     .shadow(color: Ph.lime.opacity(0.35), radius: 6, y: 3))
                 .contentShape(Capsule())
             }
+            .menuActionDismissBehavior(.disabled)
             .accessibilityLabel("Mailbox")
             Spacer(minLength: 4)
             Button { showSearch = true } label: { Image(systemName: "magnifyingglass") }

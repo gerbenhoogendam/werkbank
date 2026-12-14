@@ -189,19 +189,7 @@ struct PhDateReel: View {
                             index: minuteIndex, width: 60, order: 1, name: "Minuut")
             }
         }
-        .frame(maxWidth: .infinity)
-        .frame(height: PhReel.shown)
-        // De band over de wielen is een egaal vlak, geen glas.
-        .background {
-            Capsule().fill(Ph.ink.opacity(Ph.isDark ? 0.12 : 0.06))
-                .frame(height: PhReel.row)
-                .padding(.horizontal, 14)
-        }
-        // Boven en onder loopt de trommel zacht weg in plaats van afgesneden te worden.
-        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.16),
-                                     .init(color: .black, location: 0.84), .init(color: .clear, location: 1)],
-                             startPoint: .top, endPoint: .bottom))
-        .clipped()
+        .phReelBand()
     }
 
     // MARK: Waarden
@@ -297,5 +285,23 @@ struct PhReelRow: View {
         }
         .phRowLine()
         .animation(.easeOut(duration: 0.2), value: text)
+    }
+}
+
+extension View {
+    /// De omlijsting van een of meer wielen: de band in het midden en de trommel die boven en onder zacht wegloopt.
+    func phReelBand() -> some View {
+        frame(maxWidth: .infinity)
+            .frame(height: PhReel.shown)
+            // De band over de wielen is een egaal vlak, geen glas.
+            .background {
+                Capsule().fill(Ph.ink.opacity(Ph.isDark ? 0.12 : 0.06))
+                    .frame(height: PhReel.row)
+                    .padding(.horizontal, 14)
+            }
+            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.16),
+                                         .init(color: .black, location: 0.84), .init(color: .clear, location: 1)],
+                                 startPoint: .top, endPoint: .bottom))
+            .clipped()
     }
 }
