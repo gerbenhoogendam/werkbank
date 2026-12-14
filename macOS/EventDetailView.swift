@@ -980,7 +980,7 @@ struct EventDetailView: View {
             return "\(day), \(DutchDate.range(event.start, event.end))"
         }
         let endDay = event.end.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Locale(identifier: "nl_NL")))
-        return "\(day) \(event.start.formatted(date: .omitted, time: .shortened)) – \(endDay) \(event.end.formatted(date: .omitted, time: .shortened))"
+        return "\(day) \(DutchDate.time(event.start)) – \(endDay) \(DutchDate.time(event.end))"
     }
 
     @ViewBuilder private func row(_ symbol: String, _ text: String, action: (() -> Void)? = nil) -> some View {

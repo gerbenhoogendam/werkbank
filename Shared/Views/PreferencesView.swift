@@ -640,7 +640,7 @@ private struct OtherPreferences: View {
                 }
                 if let date = sync.lastSync {
                     LabeledContent("Voorkeuren") {
-                        Text("\(date.formatted(date: .abbreviated, time: .shortened)) · \(sync.lastSource ?? "")")
+                        Text("\(DutchDate.dayAndTime(date)) · \(sync.lastSource ?? "")")
                             .foregroundStyle(.secondary)
                     }
                 }

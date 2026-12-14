@@ -452,7 +452,7 @@ struct MiniTimerView: View {
                     .font(.werk(size: size.titleFont + 1, weight: .semibold))
                     .foregroundStyle(.white)
                 if size != .small {
-                    Text("\(prompt.start.formatted(date: .omitted, time: .shortened))–\(prompt.end.formatted(date: .omitted, time: .shortened))")
+                    Text(DutchDate.range(prompt.start, prompt.end))
                         .font(.werk(size: size.titleFont - 2))
                         .foregroundStyle(.white.opacity(0.6))
                 }

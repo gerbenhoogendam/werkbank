@@ -955,7 +955,7 @@ struct GmailRow: View {
 
     private static func dateText(_ date: Date) -> String {
         if Calendar.current.isDateInToday(date) {
-            return date.formatted(date: .omitted, time: .shortened)
+            return DutchDate.time(date)
         }
         return date.formatted(.dateTime.day().month(.abbreviated))
     }
