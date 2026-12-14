@@ -141,7 +141,7 @@ struct PhoneOutboxBar: View {
                 PhCountdownLine(deadline: pending.deadline, total: PhoneOutbox.delay).id(pending.id)
             }
             // Schaduw op het vlak, niet op de inhoud: anders staat alle tekst er 2 pt lager nog eens.
-            .background(Rectangle().fill(Ph.bar)
+            .background(PhRect().fill(Ph.bar)
                 .shadow(color: .black.opacity(0.5), radius: 0, y: 2)
                 .shadow(color: Ph.shade.opacity(0.32), radius: 12, y: 10))
         }
@@ -157,7 +157,7 @@ struct PhBarButtonLabel: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(text.uppercased()).tracking(1.1)
+            Text(text.phCaps).phTracking(1.1)
             if let count { Text("\(count)").monospacedDigit() }
         }
         .font(Ph.text(10.5, .semibold))
@@ -168,12 +168,12 @@ struct PhBarButtonLabel: View {
         .frame(maxWidth: .infinity, minHeight: 40)
         .background {
             if filled {
-                Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
+                PhRect().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
                     .shadow(color: .black.opacity(0.6), radius: 0, y: 2)
             } else {
-                Rectangle().strokeBorder(Ph.onBar.opacity(0.5), lineWidth: 1)
+                PhRect().strokeBorder(Ph.onBar.opacity(0.5), lineWidth: 1)
             }
         }
-        .contentShape(Rectangle())
+        .contentShape(PhRect())
     }
 }

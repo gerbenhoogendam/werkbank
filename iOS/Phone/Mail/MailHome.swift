@@ -195,7 +195,7 @@ struct MailHome: View {
                      title: selecting ? "Kiezen" : "Mail") {
                 HStack(spacing: 6) {
                     if selecting {
-                        Button("KLAAR") {
+                        Button(Ph.caps("KLAAR")) {
                             selecting = false
                             chosen = []
                         }
@@ -260,13 +260,13 @@ struct MailHome: View {
                 .frame(width: 38, height: 38)
                 .background {
                     if filtersOn {
-                        Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
+                        PhRect().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
                             .shadow(color: Ph.shade.opacity(0.18), radius: 0, y: 1)
                     }
                 }
                 .padding(3)
                 .phWell()
-                .contentShape(Rectangle())
+                .contentShape(PhRect())
         }
         .accessibilityLabel(filtersOn ? "Filter, aan" : "Filter")
     }
@@ -276,17 +276,17 @@ struct MailHome: View {
             withAnimation(.easeOut(duration: 0.15)) { off() }
         } label: {
             HStack(spacing: 7) {
-                Text(title.uppercased())
+                Text(title.phCaps)
                     .font(Ph.text(10.5, .semibold))
-                    .tracking(1.3)
+                    .phTracking(1.3)
                 Image(systemName: "xmark")
                     .font(.system(size: 9, weight: .bold))
             }
             .foregroundStyle(Ph.onAccent)
             .padding(.horizontal, 10)
             .frame(height: 26)
-            .background(Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1))))
-            .contentShape(Rectangle())
+            .background(PhRect().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1))))
+            .contentShape(PhRect())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("\(title) uitzetten")
@@ -332,7 +332,7 @@ struct MailHome: View {
                     ForEach(starred) { mail in
                         starRow(mail)
                             .frame(minHeight: rowHeight)
-                        Rectangle().fill(Ph.line.opacity(0.6)).frame(height: 1)
+                        PhRect().fill(Ph.line.opacity(0.6)).frame(height: 1)
                     }
                 }
             }
@@ -348,7 +348,7 @@ struct MailHome: View {
                         Spacer()
                     }
                     .font(Ph.text(10.5, .semibold))
-                    .tracking(1.4)
+                    .phTracking(1.4)
                     .foregroundStyle(Ph.onBar)
                     .padding(.horizontal, 10)
                     .frame(height: 22)
@@ -357,7 +357,7 @@ struct MailHome: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Nog \(hidden) met ster, waarvan \(urgent) urgent")
             } else {
-                Rectangle().fill(Ph.bar).frame(height: 2)
+                PhRect().fill(Ph.rule).frame(height: 2)
             }
         }
         .phWell(Ph.band)
@@ -394,7 +394,7 @@ struct MailHome: View {
         .foregroundStyle(Ph.ink)
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .contentShape(Rectangle())
+        .contentShape(PhRect())
         .onTapGesture { open(mail) }
     }
 
@@ -422,8 +422,8 @@ struct MailHome: View {
         .scrollContentBackground(.hidden)
         // De schaduw hoort bij het vlak erachter, niet bij de lijst zelf: een schaduw op een lijst laat iOS de hele
         // lijst bij elk beeld apart (buiten beeld) tekenen.
-        .background(Rectangle().fill(Ph.card).shadow(color: Ph.shade.opacity(0.06), radius: 6, y: 4))
-        .overlay(Rectangle().strokeBorder(Ph.line, lineWidth: 1).allowsHitTesting(false))
+        .background(PhRect().fill(Ph.card).shadow(color: Ph.shade.opacity(0.06), radius: 6, y: 4))
+        .overlay(PhRect().strokeBorder(Ph.line, lineWidth: 1).allowsHitTesting(false))
         .padding(.horizontal, 16)
         .padding(.top, 10)
         .refreshable { await gmail.reloadAll() }
@@ -494,8 +494,8 @@ struct MailHome: View {
     /// De kop van een mailbox in de lijst met ongelezen (Alle): blijft staan tijdens het scrollen.
     private func groupHeader(_ account: String, count: Int) -> some View {
         HStack(spacing: 10) {
-            Rectangle().fill(Ph.ink).frame(width: 6, height: 16)
-            Text(gmail.displayName(account)).font(Ph.text(11.5, .semibold)).tracking(1.6).foregroundStyle(Ph.ink)
+            PhRect().fill(Ph.ink).frame(width: 6, height: 16)
+            Text(gmail.displayName(account)).font(Ph.text(11.5, .semibold)).phTracking(1.6).foregroundStyle(Ph.ink)
             Text(account).font(Ph.text(11.5)).foregroundStyle(Ph.ink3).lineLimit(1)
             Spacer(minLength: 4)
             Text("\(count)")
@@ -508,7 +508,7 @@ struct MailHome: View {
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, minHeight: 32)
         .background(Ph.band)
-        .overlay(alignment: .bottom) { Rectangle().fill(Ph.line).frame(height: 1) }
+        .overlay(alignment: .bottom) { PhRect().fill(Ph.line).frame(height: 1) }
         .listRowInsets(EdgeInsets())
     }
 
@@ -521,12 +521,12 @@ struct MailHome: View {
                 .shadow(color: Ph.isDark ? .clear : .white.opacity(0.9), radius: 0, y: 1)
                 .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.5 : 0.10), radius: 4, y: 4)
             HStack(spacing: 10) {
-                Rectangle().fill(Ph.olive).frame(width: 24, height: 1)
+                PhRect().fill(Ph.olive).frame(width: 24, height: 1)
                 Text(filtersOn ? "GEEN MAILS" : "INBOX LEEG")
-                Rectangle().fill(Ph.olive).frame(width: 24, height: 1)
+                PhRect().fill(Ph.olive).frame(width: 24, height: 1)
             }
             .font(Ph.text(12, .semibold))
-            .tracking(2.4)
+            .phTracking(2.4)
             .foregroundStyle(Ph.olive)
             if shownAccounts.count == 1, let account = shownAccounts.first {
                 Text(account).font(Ph.text(12)).foregroundStyle(Ph.ink2)
@@ -537,10 +537,10 @@ struct MailHome: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "arrow.clockwise").font(.system(size: 11, weight: .semibold))
-                        Text("BIJGEWERKT " + DutchDate.time(date))
+                        Text(Ph.caps("BIJGEWERKT ") + DutchDate.time(date))
                     }
                     .font(Ph.text(10.5, .semibold))
-                    .tracking(1.4)
+                    .phTracking(1.4)
                     .foregroundStyle(Ph.ink2)
                     .padding(.horizontal, 12)
                     .frame(height: 36)
@@ -555,7 +555,7 @@ struct MailHome: View {
         let picked = all.filter { chosen.contains($0.id) }
         let anyUnread = picked.contains(where: \.item.isUnread)
         return HStack(spacing: 6) {
-            Button("ARCHIVEER") { archive(picked) }
+            Button(Ph.caps("ARCHIVEER")) { archive(picked) }
                 .buttonStyle(PhPrimaryStyle(height: 50))
             Button(anyUnread ? "GELEZEN" : "ONGELEZEN") {
                 let threads = picked.map { (threadID: $0.item.threadID, account: $0.account) }
@@ -563,12 +563,12 @@ struct MailHome: View {
                 endSelection()
             }
             .buttonStyle(PhSecondaryStyle(height: 50))
-            Button("STER") {
+            Button(Ph.caps("STER")) {
                 stars.toggle(picked.map(\.item.threadID))
                 endSelection()
             }
             .buttonStyle(PhSecondaryStyle(height: 50))
-            Button("WEG") {
+            Button(Ph.caps("WEG")) {
                 let threads = picked.map { (threadID: $0.item.threadID, account: $0.account) }
                 endSelection()
                 Task {
@@ -582,7 +582,7 @@ struct MailHome: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background(Ph.paper)
-        .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
+        .overlay(alignment: .top) { PhRect().fill(Ph.rule).frame(height: 2) }
     }
 
     // MARK: Handelingen
@@ -694,23 +694,36 @@ struct PhoneMailRow: View {
         .padding(.horizontal, 12)
         .padding(.top, 11)
         .padding(.bottom, 11)
-        .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1).padding(.leading, 56) }
+        .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1).padding(.leading, 56) }
     }
 }
 
 /// De knop rechtsonder: limoen met inktrand en een harde schaduw.
 struct PhFabStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
+        if Ph.isGlas {
+            configuration.label
+                .foregroundStyle(.white)
+                .frame(width: 58, height: 58)
+                .background(PhDeepBlue())
+                .scaleEffect(configuration.isPressed ? 0.94 : 1)
+                .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+        } else {
+            etiket(configuration)
+        }
+    }
+
+    private func etiket(_ configuration: Configuration) -> some View {
         let pressed = configuration.isPressed
         return configuration.label
             .foregroundStyle(Ph.onAccent)
             .frame(width: 58, height: 58)
             .background(
-                Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
-                    .background(Rectangle().fill(Ph.bar).offset(y: pressed ? 0 : 3))
+                PhRect().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
+                    .background(PhRect().fill(Ph.rule).offset(y: pressed ? 0 : 3))
                     .shadow(color: Ph.shade.opacity(0.18), radius: 8, y: 6)
             )
-            .overlay(Rectangle().strokeBorder(Ph.bar, lineWidth: 2))
+            .overlay(PhRect().strokeBorder(Ph.rule, lineWidth: 2))
             .offset(y: pressed ? 2 : 0)
     }
 }
@@ -750,7 +763,7 @@ struct PhoneMailCompactRow: View {
         .padding(.leading, 9)
         .padding(.trailing, 10)
         .frame(height: 36)
-        .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1) }
+        .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
     }
 }
 

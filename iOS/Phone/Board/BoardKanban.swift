@@ -59,9 +59,9 @@ struct BoardKanban<MenuContent: View>: View {
     private func header(_ column: BoardColumn, cards: [TodoCard]) -> some View {
         let total = cards.reduce(0) { $0 + (minutes[$1.id] ?? 0) }
         return HStack(spacing: 8) {
-            Text(column.title.uppercased())
+            Text(column.title.phCaps)
                 .font(Ph.text(11.5, .semibold))
-                .tracking(1.6)
+                .phTracking(1.6)
                 .foregroundStyle(Ph.ink)
                 .lineLimit(1)
             Text("\(cards.count)")
@@ -84,14 +84,14 @@ struct BoardKanban<MenuContent: View>: View {
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(Ph.ink)
                     .frame(width: 28, height: 28)
-                    .background(Rectangle().fill(Ph.card).shadow(color: Ph.shade.opacity(0.1), radius: 1, y: 1))
-                    .contentShape(Rectangle())
+                    .background(PhRect().fill(Ph.card).shadow(color: Ph.shade.opacity(0.1), radius: 1, y: 1))
+                    .contentShape(PhRect())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Taak toevoegen aan \(column.title)")
         }
         .frame(height: 40)
-        .overlay(alignment: .bottom) { Rectangle().fill(Ph.bar).frame(height: 2) }
+        .overlay(alignment: .bottom) { PhRect().fill(Ph.rule).frame(height: 2) }
     }
 }
 
@@ -115,7 +115,7 @@ struct BoardKanbanCard: View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(alignment: .top, spacing: 6) {
                 if isRunning {
-                    Rectangle()
+                    PhRect()
                         .fill(Ph.late)
                         .frame(width: 7, height: 7)
                         .padding(.top, 5)
@@ -151,7 +151,7 @@ struct BoardKanbanCard: View {
         .padding(EdgeInsets(top: 9, leading: 10, bottom: 9, trailing: 10))
         .frame(maxWidth: .infinity, alignment: .leading)
         .phCard()
-        .overlay(alignment: .leading) { Rectangle().fill(edge).frame(width: 3) }
-        .contentShape(Rectangle())
+        .overlay(alignment: .leading) { PhRect().fill(edge).frame(width: 3) }
+        .contentShape(PhRect())
     }
 }

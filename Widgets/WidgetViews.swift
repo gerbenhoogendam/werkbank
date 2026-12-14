@@ -13,6 +13,8 @@ enum W {
     /// Donker: bruin met korrel, crème tekst, oranje accent. Net als in de app ook vanzelf als het systeem donker
     /// staat: de kleuren hieronder kiezen per weergave (licht of donker) die iOS tekent.
     static var isDark: Bool { theme == "donker" }
+    /// Glas: wit glas met Geist, oranje als accent (canvas "Werkbank iOS", pagina Glas).
+    static var isGlas: Bool { theme == "glas" }
     static func isDark(_ traits: UITraitCollection) -> Bool { isDark || traits.userInterfaceStyle == .dark }
 
     private static func rgb(_ hex: UInt32) -> Color {
@@ -22,33 +24,50 @@ enum W {
         UIColor(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255,
                 alpha: alpha)
     }
-    private static func pick(_ light: UInt32, _ dark: UInt32) -> Color {
-        Color(UIColor { isDark($0) ? ui(dark) : ui(light) })
+    private static func pick(_ light: UInt32, _ dark: UInt32, glas: UInt32? = nil, glasDark: UInt32? = nil) -> Color {
+        if isGlas { return Color(UIColor { isDark($0) ? ui(glasDark ?? dark) : ui(glas ?? light) }) }
+        return Color(UIColor { isDark($0) ? ui(dark) : ui(light) })
     }
 
-    static var paper: Color { pick(0xF6F6F1, 0x1B1914) }
-    static var card: Color { pick(0xFFFFFF, 0x2E2A23) }
-    static var ink: Color { pick(0x0B0B0B, 0xEDE8DC) }
-    static var ink2: Color { pick(0x55554F, 0xA9A296) }
-    static var ink3: Color { pick(0x7A7A72, 0x7A7468) }
-    static var faint: Color { pick(0xA8A89E, 0x7A7468) }
-    static var line: Color { pick(0xDADAD2, 0x3D372E) }
-    static var well: Color { pick(0xECECE5, 0x131110) }
-    /// Zwart dat zwart blijft (het balkje onder knoppen en etiketten).
-    static var bar: Color { pick(0x0B0B0B, 0x0B0A08) }
-    /// Tekst op het accent.
-    static let onAccent = Color(red: 0x0B / 255, green: 0x0B / 255, blue: 0x0B / 255)
-    static var lime: Color { pick(isBlue ? 0x2EC5FF : 0xD4FF1E, 0xFF6A01) }
-    static var olive: Color { pick(isBlue ? 0x004E73 : 0x4F5E00, 0xFF6A01) }
+    static var paper: Color { pick(0xF6F6F1, 0x1B1914, glas: 0xF4F4F6, glasDark: 0x1C1D21) }
+    static var card: Color { pick(0xFFFFFF, 0x2E2A23, glas: 0xFFFFFF, glasDark: 0x2A2B30) }
+    static var ink: Color { pick(0x0B0B0B, 0xEDE8DC, glas: 0x141416, glasDark: 0xF5F5F7) }
+    static var ink2: Color { pick(0x55554F, 0xA9A296, glas: 0x5D6068, glasDark: 0xA1A3AA) }
+    static var ink3: Color { pick(0x7A7A72, 0x7A7468, glas: 0x8A8D94, glasDark: 0x74777E) }
+    static var faint: Color { pick(0xA8A89E, 0x7A7468, glas: 0xA4A6AC, glasDark: 0x63666D) }
+    static var line: Color { pick(0xDADAD2, 0x3D372E, glas: 0xD9D9DE, glasDark: 0x34353B) }
+    static var well: Color { pick(0xECECE5, 0x131110, glas: 0xE6E7EB, glasDark: 0x141518) }
+    /// Zwart dat zwart blijft (het balkje onder knoppen en etiketten); in Glas is dat er niet.
+    static var bar: Color { isGlas ? .clear : pick(0x0B0B0B, 0x0B0A08) }
+    /// Tekst op het accent (in Glas wit op oranje).
+    static var onAccent: Color { isGlas ? .white : Color(red: 0x0B / 255, green: 0x0B / 255, blue: 0x0B / 255) }
+    static var lime: Color { pick(isBlue ? 0x2EC5FF : 0xD4FF1E, 0xFF6A01, glas: 0xFF6900, glasDark: 0xFF7A1F) }
+    static var olive: Color { pick(isBlue ? 0x004E73 : 0x4F5E00, 0xFF6A01, glas: 0x5D6068, glasDark: 0xA1A3AA) }
     /// Loopt (stop, stip): oranje; in Donker is oranje het accent, dan crème.
-    static var late: Color { pick(0xFF6A00, 0xEDE8DC) }
+    static var late: Color { pick(0xFF6A00, 0xEDE8DC, glas: 0xFF6900, glasDark: 0xFF7A1F) }
     /// Het stipje van een lopende timer: oranje, in licht en donker.
     static let runningDot = rgb(0xFF6A00)
     /// De binnenschaduw van een putje, in donker dieper.
     static var shade: Color { Color(UIColor { ui(0x000000, isDark($0) ? 0.55 : 0.16) }) }
 
-    static func poster(_ size: CGFloat) -> Font { .custom("BebasNeue-Regular", size: size) }
-    static func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight) }
+    static func poster(_ size: CGFloat) -> Font {
+        isGlas ? .custom("Geist-SemiBold", fixedSize: (size * 0.8).rounded()) : .custom("BebasNeue-Regular", size: size)
+    }
+    static func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        guard isGlas else { return .system(size: size, weight: weight) }
+        let name = switch weight {
+        case .semibold, .bold, .heavy, .black: "Geist-SemiBold"
+        case .medium: "Geist-Medium"
+        default: "Geist-Regular"
+        }
+        return .custom(name, fixedSize: size < 11 ? size + 1 : size)
+    }
+    /// Kapitalen in Etiket; in Glas gewone tekst met een hoofdletter.
+    static func caps(_ text: String) -> String {
+        guard isGlas else { return text.uppercased() }
+        let base = text == text.uppercased() ? text.lowercased() : text
+        return base.prefix(1).uppercased() + base.dropFirst()
+    }
 
     static let agendaURL = URL(string: "zwoegbank://agenda")!
     static let timeURL = URL(string: "zwoegbank://tijd")!
@@ -76,6 +95,28 @@ enum W {
 }
 
 /// De achtergrond van een widget: het papier, in Donker met lichte korrel (zoals `PhGrain` in de app).
+/// Rechthoekig in Etiket, rond in Glas (zoals `PhRect` in de app).
+extension String {
+    var wCaps: String { W.caps(self) }
+}
+
+struct WRect: InsettableShape {
+    var radius: CGFloat = 10
+    var inset: CGFloat = 0
+
+    func path(in rect: CGRect) -> Path {
+        let box = rect.insetBy(dx: inset, dy: inset)
+        guard W.isGlas else { return Rectangle().path(in: box) }
+        return RoundedRectangle(cornerRadius: max(0, min(radius, min(box.width, box.height) / 2)), style: .continuous).path(in: box)
+    }
+
+    func inset(by amount: CGFloat) -> WRect { WRect(radius: radius, inset: inset + amount) }
+}
+
+extension Text {
+    func wTracking(_ amount: CGFloat) -> Text { tracking(W.isGlas ? 0 : amount) }
+}
+
 struct WPaper: View {
     @Environment(\.colorScheme) private var scheme
     private static let tile: Image? = {
@@ -92,9 +133,15 @@ struct WPaper: View {
 
     var body: some View {
         ZStack {
-            W.paper
-            if W.isDark || scheme == .dark, let tile = Self.tile {
-                Rectangle().fill(ImagePaint(image: tile.interpolation(.none), scale: 1)).opacity(0.19)
+            if W.isGlas {
+                // Glas: licht glas, boven iets lichter.
+                LinearGradient(colors: scheme == .dark ? [Color(white: 0.17), Color(white: 0.1)] : [.white, Color(white: 0.93)],
+                               startPoint: .top, endPoint: .bottom)
+            } else {
+                W.paper
+            }
+            if !W.isGlas, W.isDark || scheme == .dark, let tile = Self.tile {
+                WRect().fill(ImagePaint(image: tile.interpolation(.none), scale: 1)).opacity(0.19)
             }
         }
     }
@@ -106,8 +153,8 @@ struct WEyebrow: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Rectangle().fill(W.olive).frame(width: 12, height: 1)
-            Text(text.uppercased()).font(W.text(9, .semibold)).tracking(1.4).foregroundStyle(W.olive).lineLimit(1)
+            if !W.isGlas { WRect().fill(W.olive).frame(width: 12, height: 1) }
+            Text(W.caps(text)).font(W.text(9, .semibold)).wTracking(1.4).foregroundStyle(W.olive).lineLimit(1)
         }
     }
 }
@@ -120,8 +167,8 @@ struct WGoalBar: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Rectangle().fill(W.well.shadow(.inner(color: W.shade, radius: 1.5, y: 1.5)))
-                Rectangle().fill(W.ink)
+                WRect().fill(W.well.shadow(.inner(color: W.shade, radius: 1.5, y: 1.5)))
+                WRect().fill(W.isGlas ? W.lime : W.ink)
                     .frame(width: proxy.size.width * min(1, seconds / WidgetSnapshot.dayGoal))
             }
         }
@@ -163,13 +210,13 @@ struct WTimeButtons: View {
     private func face(icon: String, title: String?, border: Color) -> some View {
         HStack(spacing: 5) {
             Image(systemName: icon).font(.system(size: title == nil ? 16 : 13, weight: .medium))
-            if let title { Text(title).font(W.text(9.5, .semibold)).tracking(1.1).lineLimit(1) }
+            if let title { Text(W.caps(title)).font(W.text(9.5, .semibold)).wTracking(1.1).lineLimit(1) }
         }
         .foregroundStyle(W.ink)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(W.card)
-        .overlay(Rectangle().strokeBorder(border, lineWidth: 3))
-        .background(Rectangle().fill(W.bar).offset(y: 3))
+        .background(WRect().fill(W.isGlas ? W.well : W.card))
+        .overlay(WRect().strokeBorder(W.isGlas ? (border == W.late ? W.late : .clear) : border, lineWidth: W.isGlas ? 1.5 : 3))
+        .background(WRect().fill(W.bar).offset(y: 3))
     }
 }
 
@@ -182,9 +229,9 @@ struct WHours: View {
         VStack(alignment: .leading, spacing: 0) {
             if let running = entry.running {
                 HStack(spacing: 4) {
-                    Rectangle().fill(W.runningDot).frame(width: 6, height: 6)
-                    Text(running.client.isEmpty ? "LOOPT" : running.client.uppercased())
-                        .font(W.text(9, .semibold)).tracking(1.2).foregroundStyle(W.ink).lineLimit(1)
+                    WRect().fill(W.runningDot).frame(width: 6, height: 6)
+                    Text(running.client.isEmpty ? W.caps("LOOPT") : running.client.wCaps)
+                        .font(W.text(9, .semibold)).wTracking(1.2).foregroundStyle(W.ink).lineLimit(1)
                 }
             } else {
                 WEyebrow(text: "Vandaag")
@@ -227,7 +274,7 @@ struct TodayView: View {
             VStack(alignment: .leading, spacing: 0) {
                 WEyebrow(text: eyebrow)
                 Text(day.formatted(.dateTime.day().locale(W.nl))).font(W.poster(66)).foregroundStyle(W.ink).padding(.top, 4)
-                Text(day.formatted(.dateTime.month(.abbreviated).locale(W.nl)).replacingOccurrences(of: ".", with: "").uppercased())
+                Text(day.formatted(.dateTime.month(.abbreviated).locale(W.nl)).replacingOccurrences(of: ".", with: "").wCaps)
                     .font(W.poster(21)).foregroundStyle(W.ink2)
                 Spacer(minLength: 0)
                 Text(isToday ? (list.count == 1 ? "1 afspraak" : "\(list.count) afspraken")
@@ -260,9 +307,9 @@ struct TodayView: View {
             .foregroundStyle(W.onAccent)
             .padding(.horizontal, 6)
             .frame(height: 25)
-            .background(W.lime)
-            .background(Rectangle().fill(W.bar).offset(y: 2))
-            .overlay(Rectangle().strokeBorder(W.bar, lineWidth: 1.5))
+            .background(WRect(radius: 6).fill(W.lime))
+            .background(WRect().fill(W.bar).offset(y: 2))
+            .overlay(WRect().strokeBorder(W.bar, lineWidth: 1.5))
             .padding(.horizontal, -6)
         } else {
             HStack(spacing: 8) {
@@ -297,8 +344,8 @@ struct TimeView: View {
             HStack(spacing: 6) {
                 Text(W.time(event.start)).font(W.poster(18)).foregroundStyle(W.onAccent)
                     .padding(.horizontal, 4).padding(.top, 1)
-                    .background(W.lime)
-                    .background(Rectangle().fill(W.bar).offset(y: 2))
+                    .background(WRect(radius: 6).fill(W.lime))
+                    .background(WRect().fill(W.bar).offset(y: 2))
                 let day = W.day(event.start, from: entry.date)
                 Text(day.isEmpty ? event.title : "\(day.lowercased()) · \(event.title)")
                     .font(W.text(11, .semibold)).foregroundStyle(W.ink).lineLimit(1)
@@ -329,14 +376,14 @@ struct TimeNextView: View {
     private var next: some View {
         VStack(alignment: .leading, spacing: 0) {
             let day = entry.next.map { W.day($0.start, from: entry.date) } ?? ""
-            Text(day.isEmpty ? "VOLGENDE" : "VOLGENDE · \(day)")
-                .font(W.text(8.5, .semibold)).tracking(1.4).foregroundStyle(W.ink2).lineLimit(1)
+            Text(W.caps(day.isEmpty ? "VOLGENDE" : "VOLGENDE · \(day)"))
+                .font(W.text(8.5, .semibold)).wTracking(1.4).foregroundStyle(W.ink2).lineLimit(1)
             if let event = entry.next {
                 // Ontwerp D3: de tijd op een limoen etiket met een balkje eronder.
                 Text(W.time(event.start)).font(W.poster(32)).foregroundStyle(W.onAccent)
                     .padding(.horizontal, 5).padding(.top, 2)
-                    .background(W.lime)
-                    .background(Rectangle().fill(W.bar).offset(y: 2))
+                    .background(WRect(radius: 6).fill(W.lime))
+                    .background(WRect().fill(W.bar).offset(y: 2))
                     .padding(.top, 6)
                 Text(event.title).font(W.text(12, .semibold)).foregroundStyle(W.ink).lineLimit(1).padding(.top, 6)
                 Spacer(minLength: 4)
@@ -361,7 +408,7 @@ struct TimeNextView: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Rectangle().fill(W.well.shadow(.inner(color: W.shade, radius: 2, y: 2))))
+        .background(WRect().fill(W.well.shadow(.inner(color: W.shade, radius: 2, y: 2))))
     }
 }
 

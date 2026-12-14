@@ -67,7 +67,7 @@ struct AgendaWeekGrid: View {
             }
         }
         .frame(height: 26)
-        .overlay(alignment: .bottom) { Rectangle().fill(Ph.line).frame(height: 1) }
+        .overlay(alignment: .bottom) { PhRect().fill(Ph.line).frame(height: 1) }
     }
 
     private func header(_ day: Date, narrow: Bool) -> some View {
@@ -79,7 +79,7 @@ struct AgendaWeekGrid: View {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(AgendaDates.weekdayShort(day))
                     .font(Ph.text(narrow ? 8 : 9, .semibold))
-                    .tracking(narrow ? 0.4 : 1.1)
+                    .phTracking(narrow ? 0.4 : 1.1)
                     .foregroundStyle(today ? Ph.onAccent : weekend ? Ph.ink3 : Ph.ink2)
                 Text("\(AgendaDates.dayNumber(day))")
                     .font(Ph.poster(narrow ? 14 : 17))
@@ -90,10 +90,10 @@ struct AgendaWeekGrid: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background {
                 if today {
-                    Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
+                    PhRect().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
                 }
             }
-            .contentShape(Rectangle())
+            .contentShape(PhRect())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(AgendaDates.dayAndMonth(day))
@@ -133,7 +133,7 @@ struct AgendaWeekGrid: View {
                 .foregroundStyle(Ph.ink3)
                 .frame(width: labelWidth, alignment: .trailing)
                 .offset(y: -6)
-            Rectangle().fill(Ph.hair).frame(height: 1)
+            PhRect().fill(Ph.hair).frame(height: 1)
         }
     }
 
@@ -142,7 +142,7 @@ struct AgendaWeekGrid: View {
         let today = AgendaDates.isToday(day)
         let height = AgendaDates.gridHeight(hourHeight)
         return ZStack(alignment: .topLeading) {
-            Rectangle()
+            PhRect()
                 .fill((today ? (Ph.isDark ? Ph.lime.opacity(0.07) : Color.white.opacity(0.55)) : Color.clear)
                     .shadow(.inner(color: Ph.shade.opacity(0.05), radius: 1, y: 1)))
                 .frame(width: width, height: height)
@@ -156,15 +156,15 @@ struct AgendaWeekGrid: View {
                 Group {
                     if blockWidth < 34 {
                         // Te smal voor tekst (liggend het weekend): alleen het blokje met de kleur van de agenda.
-                        Rectangle().fill(Ph.card)
-                            .overlay(alignment: .leading) { Rectangle().fill(event.color).frame(width: 3) }
+                        PhRect().fill(Ph.card)
+                            .overlay(alignment: .leading) { PhRect().fill(event.color).frame(width: 3) }
                             .opacity(event.end <= .now ? 0.55 : 1)
                     } else {
                         AgendaBlock(event: event, height: blockHeight, small: width < 110)
                     }
                 }
                 // Een tik opent de afspraak; een veeg niet.
-                .contentShape(Rectangle())
+                .contentShape(PhRect())
                 .onTapGesture { onOpen(event) }
                 .accessibilityLabel(event.title)
                 .accessibilityAddTraits(.isButton)
@@ -182,8 +182,8 @@ struct AgendaWeekGrid: View {
                 let hours = now.timeIntervalSince(AgendaDates.startOfDay(now)) / 3600
                 if hours >= Double(AgendaDates.startHour) && hours <= Double(AgendaDates.endHour) {
                     HStack(spacing: 0) {
-                        Rectangle().fill(Ph.ink).frame(width: 6, height: 6)
-                        Rectangle().fill(Ph.ink).frame(height: 2)
+                        PhRect().fill(Ph.ink).frame(width: 6, height: 6)
+                        PhRect().fill(Ph.isGlas ? Ph.lime : Ph.ink).frame(height: 2)
                     }
                     .frame(height: 6)
                     .padding(.leading, labelWidth - 2)

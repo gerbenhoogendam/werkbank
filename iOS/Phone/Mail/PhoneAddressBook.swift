@@ -97,10 +97,10 @@ struct PhoneAddressSuggestions: View {
                     }
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .padding(.horizontal, 14)
-                    .contentShape(Rectangle())
+                    .contentShape(PhRect())
                 }
                 .buttonStyle(.plain)
-                .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1) }
+                .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
             }
         }
         .task { await PhoneAddressBook.shared.prepare() }

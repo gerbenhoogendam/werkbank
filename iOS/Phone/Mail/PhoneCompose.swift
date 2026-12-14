@@ -103,15 +103,15 @@ struct PhoneComposeView: View {
 
     private var header: some View {
         HStack {
-            Button("ANNULEER") { dismiss() }
+            Button(Ph.caps("ANNULEER")) { dismiss() }
                 .font(Ph.text(12, .semibold))
-                .tracking(1.6)
+                .phTracking(1.6)
                 .foregroundStyle(Ph.ink2)
                 .frame(height: 44)
             Spacer()
-            Text(title.uppercased()).font(Ph.poster(28)).foregroundStyle(Ph.ink)
+            Text(title.phCaps).font(Ph.poster(28)).foregroundStyle(Ph.ink)
             Spacer()
-            Button("VERSTUUR") { send() }
+            Button(Ph.caps("VERSTUUR")) { send() }
                 .buttonStyle(PhPrimaryStyle(height: 40))
                 .frame(width: 110)
                 .disabled(MailAddress.parse(to).valid.isEmpty)
@@ -148,7 +148,7 @@ struct PhoneComposeView: View {
                     .autocorrectionDisabled()
                     .focused($focus, equals: .to)
                 if !showCc {
-                    Button("CC") { showCc = true }
+                    Button(Ph.caps("CC")) { showCc = true }
                         .font(Ph.text(11, .semibold))
                         .foregroundStyle(Ph.ink2)
                 }
@@ -190,7 +190,7 @@ struct PhoneComposeView: View {
                     .foregroundStyle(Ph.ink2)
                     .padding(.top, 8)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .overlay(alignment: .top) { Rectangle().fill(Ph.hair).frame(height: 1) }
+                    .overlay(alignment: .top) { PhRect().fill(Ph.hair).frame(height: 1) }
             }
             if let content = request.content, request.mode != .new {
                 Button {
@@ -248,7 +248,7 @@ struct PhoneComposeView: View {
             if !found.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(Array(found.enumerated()), id: \.offset) { index, snippet in
-                        if index > 0 { Rectangle().fill(Ph.hair).frame(height: 1) }
+                        if index > 0 { PhRect().fill(Ph.hair).frame(height: 1) }
                         Button { insert(snippet, replacing: range) } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(marked(snippet.title, query)).font(Ph.text(15, .semibold)).foregroundStyle(Ph.ink)
@@ -258,7 +258,7 @@ struct PhoneComposeView: View {
                             .lineLimit(1)
                             .padding(.horizontal, 12)
                             .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
-                            .contentShape(Rectangle())
+                            .contentShape(PhRect())
                         }
                         .buttonStyle(.plain)
                     }
@@ -332,7 +332,7 @@ struct PhoneComposeView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             if let preview = image.preview {
                                 Image(uiImage: preview).resizable().aspectRatio(contentMode: .fit).frame(height: 64)
-                                    .overlay(Rectangle().strokeBorder(Ph.line))
+                                    .overlay(PhRect().strokeBorder(Ph.line))
                             }
                             PhCaps(text: String(image.marker.dropFirst().dropLast()), size: 10)
                         }

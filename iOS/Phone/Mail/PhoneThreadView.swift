@@ -37,7 +37,7 @@ struct PhoneThreadView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     VStack(alignment: .leading, spacing: 6) {
                         PhEyebrow(text: messages.count == 1 ? "1 bericht" : "\(messages.count) berichten")
-                        Text((mail.item.subject.isEmpty ? "(geen onderwerp)" : mail.item.subject).uppercased())
+                        Text((mail.item.subject.isEmpty ? "(geen onderwerp)" : mail.item.subject).phCaps)
                             .font(Ph.poster(38))
                             .foregroundStyle(Ph.ink)
                             .fixedSize(horizontal: false, vertical: true)
@@ -134,7 +134,7 @@ struct PhoneThreadView: View {
                 .buttonStyle(PhInkStyle(height: 50))
                 .frame(width: archiveWidth)
                 .accessibilityLabel("Archiveer")
-                Button { reply(.reply) } label: { Text("ANTWOORD") }
+                Button { reply(.reply) } label: { Text(Ph.caps("ANTWOORD")) }
                     .buttonStyle(PhPrimaryStyle(height: 50))
                     .contextMenu {
                         Button { reply(.replyAll) } label: { Label("Allen beantwoorden", systemImage: "arrowshape.turn.up.left.2") }
@@ -150,7 +150,7 @@ struct PhoneThreadView: View {
         .padding(.top, 10)
         .padding(.bottom, 8)
         .background(Ph.paper)
-        .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
+        .overlay(alignment: .top) { PhRect().fill(Ph.rule).frame(height: 2) }
     }
 
     // MARK: Mails
@@ -205,7 +205,7 @@ struct PhoneThreadView: View {
                 .padding(.vertical, 12)
             }
             .buttonStyle(.plain)
-            Rectangle().fill(Ph.hair).frame(height: 1)
+            PhRect().fill(Ph.hair).frame(height: 1)
             if let content {
                 PhoneMailWebView(html: content.displayHTML, remoteImages: allowsImages(from: message.from))
                     .padding(.horizontal, 8)
@@ -260,7 +260,7 @@ struct PhoneThreadView: View {
         Button(action: action) {
             VStack(spacing: 5) {
                 Image(systemName: symbol).font(.system(size: 16, weight: .medium)).foregroundStyle(tint)
-                Text(title.uppercased()).font(Ph.text(9.5, .semibold)).tracking(1.2)
+                Text(title.phCaps).font(Ph.text(9.5, .semibold)).phTracking(1.2)
             }
             .foregroundStyle(Ph.ink)
             .frame(maxWidth: .infinity, minHeight: 54)

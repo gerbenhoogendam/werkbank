@@ -283,6 +283,13 @@ targets:
       - Widgets
       - path: Shared/Fonts/BebasNeue-Regular.ttf
         buildPhase: resources
+      # Glas: Geist (OFL).
+      - path: Shared/Fonts/Geist-Regular.ttf
+        buildPhase: resources
+      - path: Shared/Fonts/Geist-Medium.ttf
+        buildPhase: resources
+      - path: Shared/Fonts/Geist-SemiBold.ttf
+        buildPhase: resources
     settings:
       base:
         PRODUCT_NAME: ZwoegBankWidgets
@@ -297,6 +304,9 @@ targets:
         AppGroup: group.$(APP_BUNDLE_ID)
         UIAppFonts:
           - BebasNeue-Regular.ttf
+          - Geist-Regular.ttf
+          - Geist-Medium.ttf
+          - Geist-SemiBold.ttf
         NSCalendarsFullAccessUsageDescription: De widgets tonen je afspraken van vandaag.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension

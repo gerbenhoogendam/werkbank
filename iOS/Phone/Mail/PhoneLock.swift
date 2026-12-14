@@ -64,15 +64,15 @@ struct PhoneLockScreen: View {
                 .foregroundStyle(Ph.onAccent)
                 .frame(width: 58, height: 58)
                 .background(Ph.lime)
-                .overlay(Rectangle().strokeBorder(Ph.bar, lineWidth: 2))
-            Text("WERKBANK").font(Ph.poster(72)).foregroundStyle(Ph.ink)
+                .overlay(PhRect().strokeBorder(Ph.rule, lineWidth: 2))
+            Text(Ph.caps("WERKBANK")).font(Ph.poster(72)).foregroundStyle(Ph.ink)
             Spacer()
             Button {
                 Task { await lock.unlock() }
             } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "faceid")
-                    Text("ONTGRENDELEN")
+                    Text(Ph.caps("ONTGRENDELEN"))
                 }
             }
             .buttonStyle(PhPrimaryStyle(height: 54))

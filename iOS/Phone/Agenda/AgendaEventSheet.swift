@@ -47,7 +47,7 @@ struct AgendaEventSheet: View {
                                 .accessibilityLabel("Verwijder")
                             }
                         }
-                        Text(event.title.uppercased())
+                        Text(event.title.phCaps)
                             .font(Ph.poster(40))
                             .foregroundStyle(Ph.ink)
                             .lineLimit(3)
@@ -145,7 +145,7 @@ struct AgendaEventSheet: View {
                     Button {
                         navigate(to: location)
                     } label: {
-                        Label("NAVIGEER", systemImage: "location.fill")
+                        Label(Ph.caps("NAVIGEER"), systemImage: "location.fill")
                             .labelStyle(.titleAndIcon)
                             .padding(.horizontal, 10)
                     }
@@ -155,7 +155,7 @@ struct AgendaEventSheet: View {
             }
             PhFieldRow(label: "Agenda") {
                 HStack(spacing: 8) {
-                    Rectangle().fill(event.color).frame(width: 10, height: 10)
+                    PhRect().fill(event.color).frame(width: 10, height: 10)
                     Text(event.calendarTitle)
                         .font(Ph.text(14))
                         .foregroundStyle(Ph.ink)
@@ -220,7 +220,7 @@ struct AgendaEventSheet: View {
                     .padding(.horizontal, 14)
                     .frame(minHeight: 44)
                     .overlay(alignment: .bottom) {
-                        if index < event.attendees.count - 1 { Rectangle().fill(Ph.hair).frame(height: 1) }
+                        if index < event.attendees.count - 1 { PhRect().fill(Ph.hair).frame(height: 1) }
                     }
                 }
             }
@@ -234,25 +234,25 @@ struct AgendaEventSheet: View {
                 Button {
                     editor = AgendaEditorStart(mode: .duplicate(event))
                 } label: {
-                    Label("DUPLICEER", systemImage: "plus.square.on.square")
+                    Label(Ph.caps("DUPLICEER"), systemImage: "plus.square.on.square")
                 }
                 .buttonStyle(PhSecondaryStyle())
                 Button {
                     let seconds = Int(event.start.timeIntervalSinceReferenceDate)
                     if let url = URL(string: "calshow:\(seconds)") { openURL(url) }
                 } label: {
-                    Label("IN AGENDA", systemImage: "calendar")
+                    Label(Ph.caps("IN AGENDA"), systemImage: "calendar")
                 }
                 .buttonStyle(PhSecondaryStyle())
             }
             HStack(spacing: 8) {
                 if canModify {
-                    Button("BEWERK") { editor = AgendaEditorStart(mode: .edit(event)) }
+                    Button(Ph.caps("BEWERK")) { editor = AgendaEditorStart(mode: .edit(event)) }
                         .buttonStyle(PhSecondaryStyle(height: 52))
                         .frame(width: 130)
                 }
                 Button(action: onWriteTime) {
-                    Label("TIJD SCHRIJVEN", systemImage: "clock")
+                    Label(Ph.caps("TIJD SCHRIJVEN"), systemImage: "clock")
                 }
                 .buttonStyle(PhPrimaryStyle())
             }
@@ -261,6 +261,6 @@ struct AgendaEventSheet: View {
         .padding(.top, 12)
         .padding(.bottom, 8)
         .background(Ph.paper)
-        .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
+        .overlay(alignment: .top) { PhRect().fill(Ph.rule).frame(height: 2) }
     }
 }

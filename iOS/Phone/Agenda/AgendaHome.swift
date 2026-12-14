@@ -32,7 +32,7 @@ struct AgendaHome: View {
                 if mode != .lijst && !(landscape && mode != .dag) {
                     AgendaDayStrip(days: AgendaDates.weekDays(of: selected), selected: selected, shown: shownDays,
                                    onSelect: select, onShiftWeek: shiftWeek)
-                        .contentShape(Rectangle())
+                        .contentShape(PhRect())
                         .simultaneousGesture(weekSwipe)
                         .padding(.horizontal, 8)
                         .padding(.bottom, 6)
@@ -40,7 +40,7 @@ struct AgendaHome: View {
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .background(Ph.card.ignoresSafeArea(edges: .bottom))
-                    .overlay(alignment: .top) { Rectangle().fill(Ph.line).frame(height: 1) }
+                    .overlay(alignment: .top) { PhRect().fill(Ph.line).frame(height: 1) }
                     .clipped()
             } else {
                 AgendaAccessCard(service: service)
@@ -98,7 +98,7 @@ struct AgendaHome: View {
                     if mode != .lijst {
                         Text("WK \(AgendaDates.week(selected))")
                             .font(Ph.text(10, .semibold))
-                            .tracking(1.6)
+                            .phTracking(1.6)
                             .foregroundStyle(Ph.olive)
                     }
                 }
@@ -125,7 +125,7 @@ struct AgendaHome: View {
                 .foregroundStyle(Ph.ink2)
                 .frame(width: 32, height: 30)
                 .phWell()
-                .contentShape(Rectangle())
+                .contentShape(PhRect())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -146,9 +146,9 @@ struct AgendaHome: View {
             }
         } label: {
             HStack(spacing: 6) {
-                Text(modeTitle.uppercased())
+                Text(modeTitle.phCaps)
                     .font(Ph.text(11, .semibold))
-                    .tracking(1.3)
+                    .phTracking(1.3)
                 Image(systemName: "chevron.down")
                     .font(.system(size: 9, weight: .bold))
             }
@@ -156,10 +156,10 @@ struct AgendaHome: View {
             .padding(.leading, 11)
             .padding(.trailing, 9)
             .frame(height: 32)
-            .background(Rectangle().fill(Ph.card).shadow(color: Ph.shade.opacity(0.1), radius: 0, y: 1))
-            .overlay(Rectangle().strokeBorder(Ph.edge, lineWidth: 1))
-            .background(Rectangle().fill(Ph.bar).offset(y: 2))
-            .contentShape(Rectangle())
+            .background(PhRect().fill(Ph.card).shadow(color: Ph.shade.opacity(0.1), radius: 0, y: 1))
+            .overlay(PhRect().strokeBorder(Ph.edge, lineWidth: 1))
+            .background(PhRect().fill(Ph.rule).offset(y: 2))
+            .contentShape(PhRect())
         }
         .accessibilityLabel("Weergave: \(modeTitle)")
     }
@@ -298,7 +298,7 @@ struct AgendaHome: View {
             }
             .id(selected)
             .transition(.push(from: slideEdge))
-            .contentShape(Rectangle())
+            .contentShape(PhRect())
             .simultaneousGesture(swipe)
         case .drie:
             columns(threeDays, header: true)

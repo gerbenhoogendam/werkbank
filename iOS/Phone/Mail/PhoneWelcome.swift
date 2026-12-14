@@ -11,16 +11,16 @@ struct PhoneWelcomeView: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
                 PhEyebrow(text: "Welkom")
-                Text("WERKBANK")
+                Text(Ph.caps("WERKBANK"))
                     .font(Ph.poster(96))
                     .foregroundStyle(Ph.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .padding(.bottom, -10)
                 HStack(spacing: 4) {
-                    Rectangle().fill(Ph.lime).frame(width: 56, height: 6)
-                    Rectangle().fill(Ph.ink).frame(width: 56, height: 6)
-                    Rectangle().fill(Ph.line).frame(width: 56, height: 6)
+                    PhRect().fill(Ph.lime).frame(width: 56, height: 6)
+                    PhRect().fill(Ph.ink).frame(width: 56, height: 6)
+                    PhRect().fill(Ph.line).frame(width: 56, height: 6)
                 }
                 .padding(.top, 6)
                 .accessibilityHidden(true)
@@ -49,13 +49,13 @@ struct PhoneWelcomeView: View {
                     } label: {
                         HStack(spacing: 10) {
                             if gmail.isSigningIn { ProgressView().tint(Ph.ink) }
-                            Text("GMAIL TOEVOEGEN")
+                            Text(Ph.caps("GMAIL TOEVOEGEN"))
                         }
                     }
                 } else {
                     Button(action: onContinue) {
                         HStack(spacing: 10) {
-                            Text("VERDER")
+                            Text(Ph.caps("VERDER"))
                             Image(systemName: "arrow.right").font(.system(size: 14, weight: .semibold))
                         }
                     }
@@ -66,7 +66,7 @@ struct PhoneWelcomeView: View {
             .padding(.horizontal, 16)
             .padding(.top, 12)
             .padding(.bottom, 12)
-            .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
+            .overlay(alignment: .top) { PhRect().fill(Ph.rule).frame(height: 2) }
         }
         .phScreen()
         .task { await sync.pull() }
@@ -93,7 +93,7 @@ struct PhoneWelcomeView: View {
                     .padding(.leading, 14)
                     .padding(.trailing, 12)
                     .frame(minHeight: 56)
-                    .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1) }
+                    .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
                 }
                 Button {
                     Task { await gmail.signIn() }
@@ -102,14 +102,14 @@ struct PhoneWelcomeView: View {
                         Image(systemName: "plus").font(.system(size: 11, weight: .bold))
                         Text(gmail.accounts.isEmpty ? "GMAIL TOEVOEGEN" : "ANDER ACCOUNT")
                             .font(Ph.text(11.5, .semibold))
-                            .tracking(1.4)
+                            .phTracking(1.4)
                         Spacer()
                         if gmail.isSigningIn { ProgressView().tint(Ph.ink) }
                     }
                     .foregroundStyle(Ph.ink2)
                     .padding(.horizontal, 14)
                     .frame(minHeight: 48)
-                    .contentShape(Rectangle())
+                    .contentShape(PhRect())
                 }
                 .buttonStyle(.plain)
                 .disabled(gmail.isSigningIn)

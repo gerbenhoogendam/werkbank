@@ -19,6 +19,8 @@ struct PhSwipeRow<Content: View>: View {
     let id: String
     @Binding var openID: String?
     var background: Color = Ph.card
+    /// Glas: de ronde hoeken van een losse kaart (board); rijen in een lijst blijven recht.
+    var radius: CGFloat = 0
     let leading: [PhSwipeAction]
     let trailing: [PhSwipeAction]
     /// Helemaal doorvegen voert de eerste uit (uit voor iets als verwijderen).
@@ -54,14 +56,15 @@ struct PhSwipeRow<Content: View>: View {
             content()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(background)
-                .contentShape(Rectangle())
+                .contentShape(PhRect())
                 .offset(x: offset)
                 .onTapGesture {
                     if offset != 0 { close() } else { onTap() }
                 }
         }
         .background(GeometryReader { proxy in Color.clear.onAppear { width = proxy.size.width } })
-        .clipped()
+        // Glas: rond afknippen, anders blijft de schaduw van een kaart als rechthoek achter de ronde hoeken staan.
+        .clipShape(PhRect(radius: radius))
         .gesture(PhHorizontalPan(changed: dragChanged, ended: dragEnded))
         .onChange(of: openID) { _, open in
             if open != id, offset != 0 { withAnimation(.easeOut(duration: 0.2)) { offset = 0 } }
@@ -83,8 +86,8 @@ struct PhSwipeRow<Content: View>: View {
                 .foregroundStyle(action.primary ? Ph.onAccent : Ph.ink)
                 .frame(width: size, height: size - 4)
                 .background(action.primary ? Ph.lime : Ph.card)
-                .overlay(Rectangle().strokeBorder(Ph.bar, lineWidth: 2))
-                .background(Rectangle().fill(Ph.bar).offset(y: 3))
+                .overlay(PhRect().strokeBorder(Ph.rule, lineWidth: 2))
+                .background(PhRect().fill(Ph.rule).offset(y: 3))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(action.label)

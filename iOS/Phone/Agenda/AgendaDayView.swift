@@ -26,7 +26,7 @@ struct AgendaDayStrip: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Ph.ink2)
                 .frame(width: 22, height: 50)
-                .contentShape(Rectangle())
+                .contentShape(PhRect())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -43,7 +43,7 @@ struct AgendaDayStrip: View {
             VStack(spacing: 1) {
                 Text(AgendaDates.weekdayShort(day))
                     .font(Ph.text(10, .semibold))
-                    .tracking(0.9)
+                    .phTracking(0.9)
                     .foregroundStyle(on ? Ph.onAccent : weekend ? Ph.ink3 : Ph.ink2)
                 Text("\(AgendaDates.dayNumber(day))")
                     .font(Ph.poster(26))
@@ -54,18 +54,18 @@ struct AgendaDayStrip: View {
             .frame(maxWidth: .infinity, minHeight: 50)
             .background {
                 if on {
-                    Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
+                    PhRect().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
                         .shadow(color: Ph.shade.opacity(0.18), radius: 0, y: 1)
                 }
             }
             .overlay(alignment: .bottom) {
                 if inView && !on {
-                    Rectangle().fill(Ph.lime).frame(height: 2)
+                    PhRect().fill(Ph.lime).frame(height: 2)
                 } else if today && !on {
-                    Rectangle().fill(Ph.ink).frame(width: 14, height: 2).padding(.bottom, 2)
+                    PhRect().fill(Ph.ink).frame(width: 14, height: 2).padding(.bottom, 2)
                 }
             }
-            .contentShape(Rectangle())
+            .contentShape(PhRect())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(AgendaDates.dayAndMonth(day))
@@ -115,7 +115,7 @@ struct AgendaDayGrid: View {
             hourRow(AgendaDates.endHour)
                 .frame(height: 1, alignment: .top)
         }
-        .contentShape(Rectangle())
+        .contentShape(PhRect())
         .onTapGesture { location in
             guard onCreate != nil else { return }
             let start = quarter(at: location.y)
@@ -150,7 +150,7 @@ struct AgendaDayGrid: View {
                 .foregroundStyle(Ph.ink3)
                 .frame(width: labelWidth, alignment: .trailing)
                 .offset(y: -6)
-            Rectangle().fill(Ph.hair).frame(height: 1)
+            PhRect().fill(Ph.hair).frame(height: 1)
         }
     }
 
@@ -162,7 +162,7 @@ struct AgendaDayGrid: View {
         let laneWidth = width / CGFloat(placed.lanes)
         // Een tik opent de afspraak; een veeg die op de afspraak begint niet (dan gaat de agenda een dag verder).
         return AgendaBlock(event: event, height: height)
-            .contentShape(Rectangle())
+            .contentShape(PhRect())
             .onTapGesture { onOpen(event) }
             .accessibilityAddTraits(.isButton)
         .frame(width: max(0, laneWidth * CGFloat(placed.span) - 2), height: height)
@@ -207,10 +207,13 @@ struct AgendaDayGrid: View {
             .padding(.vertical, 4)
             .frame(width: max(0, width - 2), height: hourHeight - 2, alignment: .topLeading)
             .background(Ph.lime.opacity(0.5))
-            .overlay(Rectangle().strokeBorder(Ph.ink, lineWidth: 1.5))
+            .overlay(PhRect().strokeBorder(Ph.ink, lineWidth: 1.5))
             .offset(x: labelWidth + gap, y: top + 1)
             .allowsHitTesting(false)
     }
+
+    /// De lijn van nu: inkt in Etiket, oranje in Glas.
+    private var nowColor: Color { Ph.isGlas ? Ph.lime : Ph.ink }
 
     @ViewBuilder private var nowLine: some View {
         if AgendaDates.isToday(day) {
@@ -222,14 +225,14 @@ struct AgendaDayGrid: View {
                         Text(DutchDate.time(now))
                             .font(Ph.text(8.5, .bold))
                             .monospacedDigit()
-                            .foregroundStyle(Ph.paper)
-                            .padding(.horizontal, 1)
+                            .foregroundStyle(Ph.isGlas ? .white : Ph.paper)
+                            .padding(.horizontal, Ph.isGlas ? 4 : 1)
                             .padding(.vertical, 1)
-                            .background(Ph.ink)
+                            .background(PhRect(radius: 99).fill(nowColor))
                             .fixedSize()
                             .frame(width: labelWidth, alignment: .trailing)
-                        Rectangle().fill(Ph.ink).frame(width: 8, height: 8)
-                        Rectangle().fill(Ph.ink).frame(height: 2)
+                        PhRect(radius: 99).fill(nowColor).frame(width: 8, height: 8)
+                        PhRect().fill(nowColor).frame(height: Ph.isGlas ? 1.5 : 2)
                     }
                     .frame(height: 16)
                     .offset(y: AgendaDates.offset(of: now, on: now, hourHeight: hourHeight) - 8)

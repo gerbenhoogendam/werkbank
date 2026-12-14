@@ -110,7 +110,7 @@ struct PhoneClientView: View {
                         VStack(alignment: .leading, spacing: 5) {
                             let kind = person ? "Contact" : "Klant"
                             PhEyebrow(text: boxes.isEmpty ? kind : "\(kind) · \(boxes.count) \(boxes.count == 1 ? "mailbox" : "mailboxen")")
-                            Text(title.uppercased())
+                            Text(title.phCaps)
                                 .font(Ph.poster(48))
                                 .foregroundStyle(Ph.ink)
                                 .lineLimit(2)
@@ -183,7 +183,7 @@ struct PhoneClientView: View {
 
     private var buttons: some View {
         HStack(spacing: 6) {
-            Button("NIEUWE MAIL") {
+            Button(Ph.caps("NIEUWE MAIL")) {
                 compose = PhoneComposeRequest(mode: .new, account: mails.first?.account, to: address)
             }
             .buttonStyle(PhPrimaryStyle(height: 42))
@@ -191,7 +191,7 @@ struct PhoneClientView: View {
                 TimerService.startSupport(client: name, caseTitle: mails.first?.item.subject ?? name, in: context)
                 appState.showToast("Tijd loopt · \(name)")
             } label: {
-                Label("TIJD", systemImage: "play.fill")
+                Label(Ph.caps("TIJD"), systemImage: "play.fill")
             }
             .buttonStyle(PhSecondaryStyle(height: 42))
             // Vaste breedte: met layoutPriority nam NIEUWE MAIL (maxWidth .infinity) alle ruimte en bleef dit een streepje.
@@ -233,9 +233,9 @@ struct PhoneClientView: View {
             VStack(spacing: 0) {
                 ForEach(openCards) { card in
                     HStack(spacing: 10) {
-                        Text((titles[card.columnRaw] ?? card.columnRaw).uppercased())
+                        Text((titles[card.columnRaw] ?? card.columnRaw).phCaps)
                             .font(Ph.text(9.5, .semibold))
-                            .tracking(1.2)
+                            .phTracking(1.2)
                             .foregroundStyle(Ph.ink2)
                             .lineLimit(1)
                             .frame(width: 56)
@@ -247,7 +247,7 @@ struct PhoneClientView: View {
                     }
                     .padding(.horizontal, 12)
                     .frame(minHeight: 42)
-                    .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1) }
+                    .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
                 }
             }
             .phCard()
@@ -256,9 +256,9 @@ struct PhoneClientView: View {
 
     private func monthHeader(_ month: Date, count: Int) -> some View {
         HStack {
-            Text(Self.monthFormatter("MMMM yyyy").string(from: month).uppercased())
+            Text(Self.monthFormatter("MMMM yyyy").string(from: month).phCaps)
                 .font(Ph.text(10, .semibold))
-                .tracking(1.6)
+                .phTracking(1.6)
                 .foregroundStyle(Ph.olive)
             Spacer()
             Text("\(count)").font(Ph.text(10, .semibold)).foregroundStyle(Ph.ink3)
@@ -286,8 +286,8 @@ struct PhoneClientView: View {
         }
         .padding(.horizontal, 12)
         .frame(minHeight: 40)
-        .contentShape(Rectangle())
-        .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1) }
+        .contentShape(PhRect())
+        .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
     }
 
     // MARK: Laden

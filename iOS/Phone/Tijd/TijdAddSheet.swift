@@ -22,7 +22,7 @@ struct TijdAddSheet: View {
 
     private var chooser: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("TIJD SCHRIJVEN")
+            Text(Ph.caps("TIJD SCHRIJVEN"))
                 .font(Ph.poster(32))
                 .foregroundStyle(Ph.ink)
             HStack(spacing: 8) {
@@ -30,7 +30,7 @@ struct TijdAddSheet: View {
                     VStack(spacing: 10) {
                         Image(systemName: "mic.fill")
                             .font(.system(size: 24, weight: .medium))
-                        Text("INSPREKEN")
+                        Text(Ph.caps("INSPREKEN"))
                     }
                 }
                 .buttonStyle(PhPrimaryStyle(height: 120))
@@ -40,7 +40,7 @@ struct TijdAddSheet: View {
                     VStack(spacing: 10) {
                         Image(systemName: "keyboard")
                             .font(.system(size: 24, weight: .medium))
-                        Text("TYPEN")
+                        Text(Ph.caps("TYPEN"))
                     }
                 }
                 .buttonStyle(PhSecondaryStyle(height: 120))
@@ -133,7 +133,7 @@ struct TijdManualEntry: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(alignment: .lastTextBaseline) {
-                        Text("TIJD INVOEREN")
+                        Text(Ph.caps("TIJD INVOEREN"))
                             .font(Ph.poster(32))
                             .foregroundStyle(Ph.ink)
                         Spacer(minLength: 8)
@@ -231,9 +231,9 @@ struct TijdManualEntry: View {
                     withAnimation(.easeOut(duration: 0.15)) { day = date }
                 } label: {
                     VStack(spacing: 1) {
-                        Text(today ? "VANDAAG" : DutchDate.weekdayShort(date).uppercased())
+                        Text(today ? "VANDAAG" : DutchDate.weekdayShort(date).phCaps)
                             .font(Ph.text(9.5, .semibold))
-                            .tracking(1.2)
+                            .phTracking(1.2)
                             .foregroundStyle(on ? Ph.onAccent : Ph.ink2)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
@@ -244,12 +244,12 @@ struct TijdManualEntry: View {
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .background {
                         if on {
-                            Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
+                            PhRect().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
                                 .shadow(color: Ph.shade.opacity(0.18), radius: 0, y: 1)
                                 .shadow(color: Ph.shade.opacity(0.12), radius: 2, y: 2)
                         }
                     }
-                    .contentShape(Rectangle())
+                    .contentShape(PhRect())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
@@ -308,7 +308,7 @@ struct TijdManualEntry: View {
                 .foregroundStyle(Ph.onAccent)
                 .padding(.horizontal, 12)
                 .frame(height: 42)
-                .background(Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1))))
+                .background(PhRect().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1))))
         }
         .padding(.leading, 14)
         .padding(.trailing, 8)
@@ -320,7 +320,7 @@ struct TijdManualEntry: View {
 
     private var buttons: some View {
         HStack(spacing: 8) {
-            Button("ANNULEER") { dismiss() }
+            Button(Ph.caps("ANNULEER")) { dismiss() }
                 .buttonStyle(PhSecondaryStyle(height: 52))
                 .frame(width: 130)
             Button("BEWAAR \(Billing.formatHM(TimeInterval(billedMinutes * 60)))", action: save)
@@ -332,7 +332,7 @@ struct TijdManualEntry: View {
         .padding(.top, 12)
         .padding(.bottom, 8)
         .background(Ph.paper)
-        .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
+        .overlay(alignment: .top) { PhRect().fill(Ph.rule).frame(height: 2) }
     }
 
     /// Een afgeronde regel van begin tot einde op de gekozen dag. De gemeten duur wordt bewaard; afronden gebeurt

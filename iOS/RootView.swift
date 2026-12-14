@@ -277,6 +277,68 @@ struct PhTabBar: View {
     let timerRunning: Bool
 
     var body: some View {
+        Group {
+            if Ph.isGlas { glas } else { etiket }
+        }
+        // Waar de tabbalk begint: tot daar klapt het scherm weg bij wisselen.
+        .background(GeometryReader { proxy in
+            Color.clear
+                .onAppear { PhFold.tabBarTop = proxy.frame(in: .global).minY }
+                .onChange(of: proxy.frame(in: .global).minY) { _, top in PhFold.tabBarTop = top }
+        })
+    }
+
+    private func pick(_ item: PhTab) {
+        guard item != tab else { return }
+        PhFold.foldAway(above: PhFold.tabBarTop)
+        tab = item
+    }
+
+    /// Glas: een zwevende glazen capsule, het gekozen onderdeel wit erin; een oranje stip als er tijd loopt.
+    private var glas: some View {
+        HStack(spacing: 2) {
+            ForEach(PhTab.allCases, id: \.self) { item in
+                let on = item == tab
+                Button { pick(item) } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: item.symbol)
+                            .font(.system(size: 18, weight: .medium))
+                        Text(item.title)
+                            .font(.geist(10.5, .semibold))
+                    }
+                    .foregroundStyle(on ? Ph.ink : Ph.ink2)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background {
+                        if on {
+                            Capsule().fill(Ph.isDark ? Color(hex: 0x3A3B41) : .white)
+                                .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.5 : 0.14), radius: 5, y: 2)
+                        }
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        if item == .tijd && timerRunning {
+                            Circle().fill(Ph.lime).frame(width: 7, height: 7)
+                                .shadow(color: Ph.lime, radius: 4)
+                                .padding(.top, 9).padding(.trailing, 22)
+                                .accessibilityLabel("Tijd loopt")
+                        }
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(5)
+        .frame(height: 64)
+        .background(PhGlass())
+        .padding(.horizontal, 14)
+        .padding(.top, 6)
+        .padding(.bottom, 2)
+        .background(PhPaper().ignoresSafeArea(edges: .bottom))
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: tab)
+    }
+
+    private var etiket: some View {
         HStack(spacing: 6) {
             ForEach(PhTab.allCases, id: \.self) { item in
                 let on = item == tab
@@ -289,15 +351,15 @@ struct PhTabBar: View {
                     VStack(spacing: 4) {
                         Image(systemName: item.symbol)
                             .font(.system(size: 17, weight: .medium))
-                        Text(item.title.uppercased())
+                        Text(item.title.phCaps)
                             .font(Ph.text(10, .semibold))
-                            .tracking(1.6)
+                            .phTracking(1.6)
                     }
                     .foregroundStyle(on ? Ph.onAccent : Ph.ink2)
                     .frame(maxWidth: .infinity, minHeight: 49)
                     .background {
                         if on {
-                            Rectangle().fill(Ph.lime.shadow(.inner(color: Ph.shade.opacity(0.22), radius: 1.5, y: 2)))
+                            PhRect().fill(Ph.lime.shadow(.inner(color: Ph.shade.opacity(0.22), radius: 1.5, y: 2)))
                         }
                     }
                     .overlay(alignment: .topTrailing) {
@@ -308,7 +370,7 @@ struct PhTabBar: View {
                                 .accessibilityLabel("Tijd loopt")
                         }
                     }
-                    .contentShape(Rectangle())
+                    .contentShape(PhRect())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(on ? .isSelected : [])
@@ -318,16 +380,10 @@ struct PhTabBar: View {
         .padding(.top, 7)
         .padding(.bottom, 4)
         .background {
-            Rectangle().fill(Ph.paper.shadow(.drop(color: Ph.shade.opacity(0.05), radius: 7, y: -4)))
+            PhRect().fill(Ph.paper.shadow(.drop(color: Ph.shade.opacity(0.05), radius: 7, y: -4)))
                 .ignoresSafeArea(edges: .bottom)
         }
-        .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
-        // Waar de tabbalk begint: tot daar klapt het scherm weg bij wisselen.
-        .background(GeometryReader { proxy in
-            Color.clear
-                .onAppear { PhFold.tabBarTop = proxy.frame(in: .global).minY }
-                .onChange(of: proxy.frame(in: .global).minY) { _, top in PhFold.tabBarTop = top }
-        })
+        .overlay(alignment: .top) { PhRect().fill(Ph.rule).frame(height: 2) }
     }
 }
 
@@ -351,7 +407,7 @@ struct PhTabRail: View {
                         .frame(width: 44, height: 44)
                         .background {
                             if on {
-                                Rectangle().fill(Ph.lime.shadow(.inner(color: Ph.shade.opacity(0.22), radius: 1.5, y: 2)))
+                                PhRect().fill(Ph.lime.shadow(.inner(color: Ph.shade.opacity(0.22), radius: 1.5, y: 2)))
                             }
                         }
                         .overlay(alignment: .topTrailing) {
@@ -362,7 +418,7 @@ struct PhTabRail: View {
                                     .accessibilityLabel("Tijd loopt")
                             }
                         }
-                        .contentShape(Rectangle())
+                        .contentShape(PhRect())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(item.title)
@@ -372,7 +428,7 @@ struct PhTabRail: View {
         .frame(width: 58)
         .frame(maxHeight: .infinity)
         .background(Ph.paper.ignoresSafeArea())
-        .overlay(alignment: .trailing) { Rectangle().fill(Ph.bar).frame(width: 2).ignoresSafeArea() }
+        .overlay(alignment: .trailing) { PhRect().fill(Ph.rule).frame(width: 2).ignoresSafeArea() }
         // Liggend klapt het hele scherm weg (er is geen tabbalk onderin).
         .onAppear { PhFold.tabBarTop = nil }
     }

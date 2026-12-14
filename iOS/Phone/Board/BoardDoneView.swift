@@ -76,7 +76,7 @@ struct BoardDoneView: View {
                 Button {
                     dismiss()
                 } label: {
-                    Label("BOARD", systemImage: "chevron.left")
+                    Label(Ph.caps("BOARD"), systemImage: "chevron.left")
                         .labelStyle(.titleAndIcon)
                         .padding(.horizontal, 12)
                 }
@@ -90,7 +90,7 @@ struct BoardDoneView: View {
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 4) {
                     PhEyebrow(text: "\(DutchDate.weekdayAndDay(.now)) · \(list.count) \(list.count == 1 ? "taak" : "taken")")
-                    Text("GEDAAN")
+                    Text(Ph.caps("GEDAAN"))
                         .font(Ph.poster(52))
                         .foregroundStyle(Ph.ink)
                         .padding(.bottom, -6)
@@ -137,7 +137,7 @@ struct BoardDoneView: View {
                 HStack {
                     Text("TOTAAL · \(list.count) \(list.count == 1 ? "TAAK" : "TAKEN")")
                         .font(Ph.text(11, .semibold))
-                        .tracking(1.8)
+                        .phTracking(1.8)
                         .foregroundStyle(Ph.onBar)
                     Spacer(minLength: 8)
                     Text(Billing.formatHM(total))
@@ -156,7 +156,7 @@ struct BoardDoneView: View {
         let fromMail = card.mailThreadID != nil || card.senderLine != nil
         return HStack(spacing: 10) {
             ZStack {
-                Rectangle().fill(Ph.bar)
+                PhRect().fill(Ph.bar)
                 Image(systemName: "checkmark")
                     .font(.system(size: 11, weight: .bold))
                     .foregroundStyle(Ph.lime)
@@ -201,7 +201,7 @@ struct BoardDoneView: View {
                     .foregroundStyle(Ph.ink)
                     .frame(width: 38, height: 38)
                     .phWell()
-                    .contentShape(Rectangle())
+                    .contentShape(PhRect())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Herstel \(card.title)")
@@ -209,7 +209,7 @@ struct BoardDoneView: View {
         .padding(.leading, 12)
         .padding(.trailing, 6)
         .frame(minHeight: 60)
-        .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1) }
+        .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
     }
 
     // MARK: Eerder deze week
@@ -220,9 +220,9 @@ struct BoardDoneView: View {
             VStack(spacing: 0) {
                 ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
                     HStack(spacing: 12) {
-                        Text(DutchDate.weekdayShort(day.date).uppercased())
+                        Text(DutchDate.weekdayShort(day.date).phCaps)
                             .font(Ph.text(10, .semibold))
-                            .tracking(1.2)
+                            .phTracking(1.2)
                             .foregroundStyle(Ph.ink2)
                             .frame(width: 24, alignment: .leading)
                         Text("\(day.count) \(day.count == 1 ? "taak" : "taken")")
@@ -236,7 +236,7 @@ struct BoardDoneView: View {
                     .padding(.horizontal, 12)
                     .frame(minHeight: 42)
                     .overlay(alignment: .bottom) {
-                        if index < days.count - 1 { Rectangle().fill(Ph.hair).frame(height: 1) }
+                        if index < days.count - 1 { PhRect().fill(Ph.hair).frame(height: 1) }
                     }
                 }
             }

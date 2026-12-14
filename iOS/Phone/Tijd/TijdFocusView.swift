@@ -70,19 +70,19 @@ struct TijdFocusView: View {
         let fraction = CGFloat(inHour) / 3600
         let side: CGFloat = 318
         return ZStack {
-            Rectangle()
+            PhRect()
                 .fill(Ph.well.shadow(.inner(color: Ph.shade.opacity(0.18), radius: 3, y: 2)))
-            Rectangle()
+            PhRect()
                 .inset(by: 9)
                 .trim(from: 0, to: max(0.002, fraction))
                 .stroke(Ph.lime, style: StrokeStyle(lineWidth: 14, lineCap: .butt, lineJoin: .miter))
-            Rectangle()
+            PhRect()
                 .inset(by: 9)
                 .trim(from: 0, to: max(0.002, fraction))
                 .stroke(Ph.ink.opacity(0.35), style: StrokeStyle(lineWidth: 1, lineCap: .butt, lineJoin: .miter))
             VStack(spacing: 8) {
                 HStack(spacing: 7) {
-                    Rectangle()
+                    PhRect()
                         .fill(running ? Ph.late : Ph.ink3)
                         .frame(width: 8, height: 8)
                     PhCaps(text: running ? "Loopt" : "Pauze", size: 10.5, color: Ph.ink2)
@@ -108,9 +108,9 @@ struct TijdFocusView: View {
 
     private var details: some View {
         VStack(spacing: 8) {
-            Text(entry.client.uppercased())
+            Text(entry.client.phCaps)
                 .font(Ph.text(11.5, .semibold))
-                .tracking(1.6)
+                .phTracking(1.6)
                 .foregroundStyle(Ph.lime)
                 .lineLimit(1)
                 .padding(.horizontal, 12)
@@ -151,8 +151,8 @@ struct TijdFocusView: View {
                 onStop()
             } label: {
                 HStack(spacing: 10) {
-                    Rectangle().fill(Ph.late).frame(width: 14, height: 14)
-                    Text("STOP")
+                    PhRect().fill(Ph.late).frame(width: 14, height: 14)
+                    Text(Ph.caps("STOP"))
                 }
             }
             .buttonStyle(PhInkStyle(height: 60))

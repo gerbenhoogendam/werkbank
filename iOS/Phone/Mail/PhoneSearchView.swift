@@ -34,9 +34,9 @@ struct PhoneSearchView: View {
             PhHeader(eyebrow: results == nil ? "In \(boxes.count) \(boxes.count == 1 ? "mailbox" : "mailboxen")"
                                               : "\(results?.count ?? 0) resultaten",
                      title: "Zoeken", size: 48) {
-                Button("KLAAR") { dismiss() }
+                Button(Ph.caps("KLAAR")) { dismiss() }
                     .font(Ph.text(12, .semibold))
-                    .tracking(1.6)
+                    .phTracking(1.6)
                     .foregroundStyle(Ph.ink)
                     .frame(height: 44)
             }
@@ -56,13 +56,13 @@ struct PhoneSearchView: View {
             }
             if results == nil {
                 HStack(spacing: 8) {
-                    Button("WIS") { reset() }
+                    Button(Ph.caps("WIS")) { reset() }
                         .buttonStyle(PhSecondaryStyle(height: 52))
                         .frame(width: 80)
                     Button {
                         Task { await search() }
                     } label: {
-                        if searching { ProgressView().tint(Ph.ink) } else { Text("ZOEK") }
+                        if searching { ProgressView().tint(Ph.ink) } else { Text(Ph.caps("ZOEK")) }
                     }
                     .buttonStyle(PhPrimaryStyle())
                     .disabled(boxes.isEmpty || searching)
@@ -70,7 +70,7 @@ struct PhoneSearchView: View {
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
                 .padding(.bottom, 8)
-                .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
+                .overlay(alignment: .top) { PhRect().fill(Ph.rule).frame(height: 2) }
             }
         }
         .phScreen()
@@ -90,17 +90,17 @@ struct PhoneSearchView: View {
                 .submitLabel(.search)
                 .onSubmit { Task { await search() } }
             if results != nil {
-                Button("CRITERIA") { results = nil }
+                Button(Ph.caps("CRITERIA")) { results = nil }
                     .font(Ph.text(11, .semibold))
-                    .tracking(1.2)
+                    .phTracking(1.2)
                     .foregroundStyle(Ph.ink2)
             }
         }
         .foregroundStyle(Ph.ink)
         .padding(.horizontal, 14)
         .frame(height: 50)
-        .background(Rectangle().fill(Ph.card.shadow(.inner(color: Ph.shade.opacity(0.08), radius: 1.5, y: 2))))
-        .overlay(Rectangle().strokeBorder(Ph.bar, lineWidth: 2))
+        .background(PhRect().fill(Ph.card.shadow(.inner(color: Ph.shade.opacity(0.08), radius: 1.5, y: 2))))
+        .overlay(PhRect().strokeBorder(Ph.rule, lineWidth: 2))
     }
 
     // MARK: Criteria
@@ -152,7 +152,7 @@ struct PhoneSearchView: View {
                             .font(Ph.text(14))
                             .padding(.horizontal, 14)
                             .frame(minHeight: 44)
-                            .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1) }
+                            .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
                         }
                         .buttonStyle(.plain)
                     }
@@ -193,7 +193,7 @@ struct PhoneSearchView: View {
                     if isOpen {
                         VStack(alignment: .leading, spacing: 10) {
                             highlighted(mail.item.snippet).font(Ph.mail(14)).foregroundStyle(Ph.ink)
-                            Button("OPENEN") { opened = mail }
+                            Button(Ph.caps("OPENEN")) { opened = mail }
                                 .buttonStyle(PhInkStyle(height: 38))
                                 .frame(width: 120)
                         }

@@ -9,42 +9,62 @@ import WidgetKit
 enum Ph {
     /// Het thema Donker: crème wordt bruin (met korrel, `PhGrain`), inkt wordt crème, limoen wordt oranje.
     static var isDark: Bool { PhThemeStore.shared.accent.isDark }
-    private static func pick(_ light: UInt32, _ dark: UInt32) -> Color { Color(hex: isDark ? dark : light) }
+    /// Het thema Glas (licht of donker): grijs met een raster, witte kaarten met ronde hoeken, Geist, glazen knoppen.
+    static var isGlas: Bool { PhThemeStore.shared.accent.isGlas }
+    private static func pick(_ light: UInt32, _ dark: UInt32, glas: UInt32? = nil, glasDark: UInt32? = nil) -> Color {
+        if isGlas { return Color(hex: isDark ? (glasDark ?? dark) : (glas ?? light)) }
+        return Color(hex: isDark ? dark : light)
+    }
 
-    static var paper: Color { pick(0xF6F6F1, 0x1B1914) }
-    static var card: Color { isDark ? Color(hex: 0x25221C) : .white }
-    static var line: Color { pick(0xDADAD2, 0x3D372E) }
-    static var hair: Color { pick(0xECECE6, 0x2C2822) }
+    static var paper: Color { pick(0xF6F6F1, 0x1B1914, glas: 0xE8E8EA, glasDark: 0x111214) }
+    static var card: Color { isDark ? Color(hex: isGlas ? 0x1C1D21 : 0x25221C) : .white }
+    static var line: Color { pick(0xDADAD2, 0x3D372E, glas: 0xD9D9DE, glasDark: 0x2E2F35) }
+    static var hair: Color { pick(0xECECE6, 0x2C2822, glas: 0xEDEDF0, glasDark: 0x25262B) }
     /// Tekst en iconen (crème in Donker).
-    static var ink: Color { pick(0x0B0B0B, 0xEDE8DC) }
-    static var ink2: Color { pick(0x55554F, 0xA9A296) }
-    static var ink3: Color { pick(0x7A7A72, 0x7A7468) }
+    static var ink: Color { pick(0x0B0B0B, 0xEDE8DC, glas: 0x141416, glasDark: 0xF5F5F7) }
+    static var ink2: Color { pick(0x55554F, 0xA9A296, glas: 0x5D6068, glasDark: 0xA1A3AA) }
+    static var ink3: Color { pick(0x7A7A72, 0x7A7468, glas: 0x8A8D94, glasDark: 0x74777E) }
     /// Zwart dat zwart blijft: de harde balkjes onder knoppen, inktranden van wat naar voren komt, donkere balken.
-    static var bar: Color { pick(0x0B0B0B, 0x0B0A08) }
+    static var bar: Color { pick(0x0B0B0B, 0x0B0A08, glas: 0x141416, glasDark: 0x000000) }
+    /// De inktlijnen en harde schaduwen van Etiket; in Glas zijn die er niet.
+    static var rule: Color { isGlas ? .clear : bar }
     /// Tekst op `bar`.
-    static var onBar: Color { pick(0xF6F6F1, 0xEDE8DC) }
-    /// Tekst en iconen op het accent (limoen, blauw, oranje): altijd inkt.
-    static let onAccent = Color(hex: 0x0B0B0B)
+    static var onBar: Color { pick(0xF6F6F1, 0xEDE8DC, glas: 0xFFFFFF, glasDark: 0xF5F5F7) }
+    /// Tekst en iconen op het accent (limoen, blauw, oranje): inkt; in Glas wit op oranje.
+    static var onAccent: Color { isGlas ? .white : Color(hex: 0x0B0B0B) }
     /// Schaduwen en dimmen.
     static let shade = Color.black
     /// De rand van een witte knop of vinkje (in Donker een lijn, geen crème).
-    static var edge: Color { pick(0x0B0B0B, 0x4A443A) }
+    static var edge: Color { pick(0x0B0B0B, 0x4A443A, glas: 0xD9D9DE, glasDark: 0x2E2F35) }
+    /// Glas: diepblauw voor de handeling (Archiveer, Bewaar, wat aan staat).
+    static var action: Color { Color(hex: isDark ? 0x4F80F7 : 0x2A57DB) }
     /// De accentkleur van het thema (Limoen of Blauw, Voorkeuren › Weergave); de naam blijft `lime`.
     static var lime: Color { PhThemeStore.shared.accent.accent }
     /// De donkere bijschriftkleur die bij het accent hoort (olijf of donkerblauw).
     static var olive: Color { PhThemeStore.shared.accent.dark }
-    static var well: Color { pick(0xECECE5, 0x131110) }
-    static var band: Color { pick(0xF0F0E9, 0x1E1B16) }
+    static var well: Color { pick(0xECECE5, 0x131110, glas: 0xDEDFE3, glasDark: 0x1A1B1F) }
+    static var band: Color { pick(0xF0F0E9, 0x1E1B16, glas: 0xF1F1F4, glasDark: 0x232428) }
     static var chosen: Color { PhThemeStore.shared.accent.chosen }
     /// Datum van een mail met ster die blijft liggen: na meer dan 4 dagen, na meer dan 6 dagen.
     /// In Donker is oranje het accent: dan is "laat" crème (vet) en urgent roze.
-    static var late: Color { pick(0xFF6A00, 0xEDE8DC) }
+    static var late: Color { pick(0xFF6A00, 0xEDE8DC, glas: 0xEC5A00, glasDark: 0xFF7A1F) }
     static var urgent: Color { pick(0xFF0055, 0xFF4F6D) }
     static var danger: Color { pick(0xC8003F, 0xFF5A6E) }
     static let claude = Color(hex: 0xD97757)
 
-    /// Koppen en grote cijfers (Bebas Neue, meegeleverd).
-    static func poster(_ size: CGFloat) -> Font { .custom("BebasNeue-Regular", size: size) }
+    /// Koppen en grote cijfers (Bebas Neue, meegeleverd; in Glas Geist, kleiner want breder).
+    static func poster(_ size: CGFloat) -> Font {
+        isGlas ? .geist((size * 0.8).rounded(), .semibold) : .custom("BebasNeue-Regular", size: size)
+    }
+    /// Kapitalen in Etiket; in Glas gewone tekst met een hoofdletter.
+    static func caps(_ text: String) -> String {
+        guard isGlas else { return text.uppercased() }
+        // Tekst die al in kapitalen staat ("START") wordt "Start".
+        let base = text == text.uppercased() ? text.lowercased() : text
+        // De eerste letter (ook na een teken als "+", niet na een getal: "14 dec") wordt een hoofdletter.
+        guard let first = base.firstIndex(where: { $0.isLetter || $0.isNumber }), base[first].isLetter else { return base }
+        return base[..<first] + base[first...first].uppercased() + base[base.index(after: first)...]
+    }
 
     /// Bebas Neue zit in de app (Shared/Fonts) maar staat niet in Info.plist: één keer aanmelden bij het opstarten,
     /// anders valt elke kop terug op de systeemletter.
@@ -52,7 +72,10 @@ enum Ph {
         guard let url = Bundle.main.url(forResource: "BebasNeue-Regular", withExtension: "ttf") else { return }
         CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
     }
-    static func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight) }
+    /// In Glas Geist; kleine kapitalen worden daar gewone tekst, dus iets groter.
+    static func text(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        isGlas ? .geist(size < 12.5 ? size + 1.5 : size, weight) : .system(size: size, weight: weight)
+    }
     /// De letter van mailtekst.
     static func mail(_ size: CGFloat) -> Font { .custom("Helvetica", size: size) }
 }
@@ -66,11 +89,11 @@ struct PhEyebrow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Rectangle().fill(color).frame(width: 24, height: 1).accessibilityHidden(true)
-            Text(text.uppercased())
+            if !Ph.isGlas { Rectangle().fill(color).frame(width: 24, height: 1).accessibilityHidden(true) }
+            Text(text.phCaps)
                 .font(Ph.text(11, .semibold))
-                .tracking(2)
-                .foregroundStyle(color)
+                .phTracking(2)
+                .foregroundStyle(Ph.isGlas ? Ph.ink2 : color)
                 .lineLimit(1)
         }
     }
@@ -83,9 +106,9 @@ struct PhCaps: View {
     var color: Color = Ph.ink2
 
     var body: some View {
-        Text(text.uppercased())
+        Text(text.phCaps)
             .font(Ph.text(size, .semibold))
-            .tracking(size * 0.15)
+            .phTracking(size * 0.15)
             .foregroundStyle(color)
             .lineLimit(1)
     }
@@ -102,12 +125,13 @@ struct PhHeader<Trailing: View>: View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 4) {
                 if let eyebrow { PhEyebrow(text: eyebrow) }
-                Text(title.uppercased())
+                Text(title.phCaps)
                     .font(Ph.poster(size))
+                    .tracking(Ph.isGlas ? -size * 0.032 : 0)
                     .foregroundStyle(Ph.ink)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                    .padding(.bottom, -size * 0.12)
+                    .padding(.bottom, Ph.isGlas ? 0 : -size * 0.12)
             }
             Spacer(minLength: 8)
             trailing()
@@ -124,9 +148,86 @@ extension PhHeader where Trailing == EmptyView {
 
 // MARK: - Vlakken
 
+/// Rechthoekig in Etiket, met ronde hoeken in Glas (een grote straal wordt een capsule).
+struct PhRect: InsettableShape {
+    var radius: CGFloat = 14
+    var inset: CGFloat = 0
+
+    func path(in rect: CGRect) -> Path {
+        let box = rect.insetBy(dx: inset, dy: inset)
+        guard Ph.isGlas else { return Rectangle().path(in: box) }
+        let corner = min(radius, min(box.width, box.height) / 2)
+        return RoundedRectangle(cornerRadius: max(0, corner), style: .continuous).path(in: box)
+    }
+
+    func inset(by amount: CGFloat) -> PhRect { PhRect(radius: radius, inset: inset + amount) }
+}
+
+/// Glas: het glazen vlak van de Mac (verloop, lichtrand boven, zachte schaduw). Ook in donker.
+struct PhGlass: View {
+    var radius: CGFloat = 999
+    var lifted = true
+
+    var body: some View {
+        let shape = PhRect(radius: radius)
+        let dark = Ph.isDark
+        shape
+            .fill(LinearGradient(colors: dark
+                    ? [Color(hex: 0x3C3E44).opacity(0.75), Color(hex: 0x1E1F23).opacity(0.7), Color(hex: 0x2A2B30).opacity(0.72)]
+                    : [.white.opacity(0.8), Color(hex: 0xEAEBEF).opacity(0.6), Color(hex: 0xFAFAFC).opacity(0.75)],
+                startPoint: .top, endPoint: .bottom))
+            .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.22 : 1), .white.opacity(dark ? 0.04 : 0.5)],
+                                                       startPoint: .top, endPoint: .bottom), lineWidth: 1))
+            .overlay(shape.stroke(Ph.shade.opacity(dark ? 0.6 : 0.14), lineWidth: 0.5))
+            .shadow(color: Ph.shade.opacity(lifted ? (dark ? 0.5 : 0.12) : 0), radius: 8, y: 5)
+    }
+}
+
+/// Glas: het diepblauwe vlak van een handeling.
+struct PhDeepBlue: View {
+    var radius: CGFloat = 999
+
+    var body: some View {
+        let shape = PhRect(radius: radius)
+        shape
+            .fill(LinearGradient(colors: [Color(hex: 0x4F80F7), Color(hex: 0x3366EC), Color(hex: 0x2A57DB)],
+                                 startPoint: .top, endPoint: .bottom))
+            .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.5), Color(hex: 0xAAC6FF).opacity(0.7)],
+                                                       startPoint: .top, endPoint: .bottom), lineWidth: 1))
+            .shadow(color: Color(hex: 0x2450DC).opacity(0.45), radius: 9, y: 6)
+    }
+}
+
+extension String {
+    /// Kapitalen in Etiket, gewone tekst met een hoofdletter in Glas.
+    var phCaps: String { Ph.caps(self) }
+}
+
+extension Text {
+    /// Letterafstand voor kapitalen; in Glas (gewone tekst) geen.
+    func phTracking(_ amount: CGFloat) -> Text { tracking(Ph.isGlas ? 0 : amount) }
+}
+
+extension View {
+    func phTracking(_ amount: CGFloat) -> some View { tracking(Ph.isGlas ? 0 : amount) }
+}
+
 extension View {
     /// Een witte kaart met haarlijn die iets boven het papier ligt.
     func phCard(border: Color? = nil) -> some View {
+        Group {
+            if Ph.isGlas {
+                background(PhRect(radius: 18).fill(Ph.card)
+                    .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.5 : 0.05), radius: 1, y: 1)
+                    .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.45 : 0.10), radius: 14, y: 8))
+                .overlay(PhRect(radius: 18).strokeBorder(border ?? Ph.shade.opacity(Ph.isDark ? 0.5 : 0.06), lineWidth: border == nil ? 0.5 : 1))
+            } else {
+                etiketCard(border: border)
+            }
+        }
+    }
+
+    private func etiketCard(border: Color?) -> some View {
         background(
             Rectangle().fill(Ph.card)
                 .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.4 : 0.04), radius: 0, y: 1)
@@ -137,6 +238,18 @@ extension View {
 
     /// Een kaart die naar voren komt: inktrand en een harde schaduw eronder (de geopende mail).
     func phRaisedCard() -> some View {
+        Group {
+            if Ph.isGlas {
+                background(PhRect(radius: 24).fill(Ph.card)
+                    .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.55 : 0.16), radius: 18, y: 12))
+                .overlay(PhRect(radius: 24).strokeBorder(Ph.shade.opacity(Ph.isDark ? 0.5 : 0.06), lineWidth: 0.5))
+            } else {
+                etiketRaisedCard()
+            }
+        }
+    }
+
+    private func etiketRaisedCard() -> some View {
         background(
             Rectangle().fill(Ph.card)
                 .background(Rectangle().fill(Ph.bar).offset(y: 3))
@@ -147,8 +260,8 @@ extension View {
 
     /// Een putje: ligt in het papier (velden, sporen van keuzeknoppen, de band met sterren).
     func phWell(_ color: Color? = nil) -> some View {
-        background(Rectangle().fill((color ?? Ph.well)
-            .shadow(.inner(color: Ph.shade.opacity(Ph.isDark ? 0.55 : 0.12), radius: 1.5, y: 1))))
+        background(PhRect(radius: 12).fill((color ?? Ph.well)
+            .shadow(.inner(color: Ph.shade.opacity(Ph.isDark ? 0.55 : (Ph.isGlas ? 0.08 : 0.12)), radius: 1.5, y: 1))))
     }
 
     /// De achtergrond van elk scherm (in Donker met korrel).
@@ -162,8 +275,24 @@ struct PhPaper: View {
     var body: some View {
         ZStack {
             Ph.paper
-            if Ph.isDark { PhGrain() }
+            if Ph.isGlas { PhGrid() } else if Ph.isDark { PhGrain() }
         }
+    }
+}
+
+/// Glas: het raster op de grond, bovenin het sterkst (zoals op de Mac).
+struct PhGrid: View {
+    var body: some View {
+        Canvas { context, size in
+            var path = Path()
+            for x in stride(from: 0, through: size.width, by: 40) { path.addRect(CGRect(x: x, y: 0, width: 1, height: size.height)) }
+            for y in stride(from: 0, through: size.height, by: 40) { path.addRect(CGRect(x: 0, y: y, width: size.width, height: 1)) }
+            context.fill(path, with: .color(Ph.isDark ? .white.opacity(0.05) : Color(hex: 0x14161E).opacity(0.075)))
+        }
+        .mask(RadialGradient(colors: [.black, .black.opacity(0)], center: UnitPoint(x: 0.5, y: 0.12),
+                             startRadius: 60, endRadius: 520))
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -202,7 +331,22 @@ struct PhPrimaryStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let pressed = configuration.isPressed
-        configuration.label
+        if Ph.isGlas {
+            configuration.label
+                .font(Ph.text(15, .semibold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: height)
+                .background(PhDeepBlue())
+                .scaleEffect(pressed ? 0.97 : 1)
+                .animation(.spring(response: 0.25, dampingFraction: 0.7), value: pressed)
+                .contentShape(Capsule())
+        } else {
+            etiket(configuration.label, pressed: pressed)
+        }
+    }
+
+    private func etiket(_ label: Configuration.Label, pressed: Bool) -> some View {
+        label
             .font(Ph.text(13, .semibold))
             .tracking(1.8)
             .foregroundStyle(Ph.onAccent)
@@ -224,6 +368,20 @@ struct PhSecondaryStyle: ButtonStyle {
     var tint: Color? = nil
 
     func makeBody(configuration: Configuration) -> some View {
+        if Ph.isGlas {
+            configuration.label
+                .font(Ph.text(14, .semibold))
+                .foregroundStyle(tint ?? Ph.ink)
+                .frame(maxWidth: .infinity, minHeight: height)
+                .background(PhGlass())
+                .scaleEffect(configuration.isPressed ? 0.97 : 1)
+                .contentShape(Capsule())
+        } else {
+            etiket(configuration)
+        }
+    }
+
+    private func etiket(_ configuration: Configuration) -> some View {
         configuration.label
             .font(Ph.text(11.5, .semibold))
             .tracking(1.4)
@@ -241,6 +399,20 @@ struct PhInkStyle: ButtonStyle {
     var height: CGFloat = 48
 
     func makeBody(configuration: Configuration) -> some View {
+        if Ph.isGlas {
+            configuration.label
+                .font(Ph.text(14, .semibold))
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity, minHeight: height)
+                .background(PhDeepBlue())
+                .scaleEffect(configuration.isPressed ? 0.97 : 1)
+                .contentShape(Capsule())
+        } else {
+            etiket(configuration)
+        }
+    }
+
+    private func etiket(_ configuration: Configuration) -> some View {
         configuration.label
             .font(Ph.text(11.5, .semibold))
             .tracking(1.4)
@@ -257,6 +429,20 @@ struct PhIconButtonStyle: ButtonStyle {
     var size: CGFloat = 44
 
     func makeBody(configuration: Configuration) -> some View {
+        if Ph.isGlas {
+            configuration.label
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(Ph.ink)
+                .frame(width: size, height: size)
+                .background(PhGlass())
+                .scaleEffect(configuration.isPressed ? 0.94 : 1)
+                .contentShape(Circle())
+        } else {
+            etiket(configuration)
+        }
+    }
+
+    private func etiket(_ configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 17, weight: .medium))
             .foregroundStyle(Ph.ink)
@@ -316,7 +502,8 @@ struct PhSegmented<Value: Hashable>: View {
             }
         }
         .padding(3)
-        .phWell()
+        .background { if Ph.isGlas { PhGlass(lifted: false) } }
+        .modifier(PhEtiketWell())
     }
 
     private func choose(_ value: Value) {
@@ -331,28 +518,38 @@ struct PhSegmented<Value: Hashable>: View {
                     .frame(width: 30)
                     .accessibilityLabel(item.title)
             } else {
-                Text(item.title.uppercased())
+                Text(Ph.isGlas ? item.title : item.title.uppercased())
                     .font(Ph.text(11.5, .semibold))
-                    .tracking(1.3)
+                    .phTracking(1.3)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
             if let count = item.count, count > 0 {
                 Text("\(count)")
                     .font(Ph.text(10.5, .semibold))
-                    .foregroundStyle(on ? Ph.onAccent : Ph.olive)
+                    .foregroundStyle(Ph.isGlas ? Ph.ink2 : (on ? Ph.onAccent : Ph.olive))
             }
         }
-        .foregroundStyle(on ? Ph.onAccent : Ph.ink2)
+        .foregroundStyle(Ph.isGlas ? (on ? Ph.ink : Ph.ink2) : (on ? Ph.onAccent : Ph.ink2))
         .frame(maxWidth: .infinity, minHeight: height)
         .background {
-            if on {
+            if on && Ph.isGlas {
+                Capsule().fill(Ph.isDark ? Color(hex: 0x3A3B41) : .white)
+                    .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.5 : 0.14), radius: 4, y: 2)
+            } else if on {
                 Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
                     .shadow(color: Ph.ink.opacity(0.18), radius: 0, y: 1)
                     .shadow(color: Ph.ink.opacity(0.12), radius: 2, y: 2)
             }
         }
         .contentShape(Rectangle())
+    }
+}
+
+/// Het putje van een spoor in Etiket (in Glas ligt er een glazen capsule onder).
+struct PhEtiketWell: ViewModifier {
+    func body(content: Content) -> some View {
+        if Ph.isGlas { content } else { content.phWell() }
     }
 }
 
@@ -363,7 +560,14 @@ struct PhCheck: View {
 
     var body: some View {
         ZStack {
-            if isOn {
+            if Ph.isGlas {
+                if isOn {
+                    Circle().fill(Ph.lime).shadow(color: Ph.lime.opacity(0.4), radius: 3, y: 1)
+                    Image(systemName: "checkmark").font(.system(size: size * 0.45, weight: .bold)).foregroundStyle(.white)
+                } else {
+                    PhGlass(lifted: false)
+                }
+            } else if isOn {
                 Rectangle().fill(Ph.lime).shadow(color: Ph.ink.opacity(0.25), radius: 0, y: 1)
                 Image(systemName: "checkmark").font(.system(size: size * 0.5, weight: .bold)).foregroundStyle(Ph.onAccent)
             } else {
@@ -385,9 +589,9 @@ struct PhToggleStyle: ToggleStyle {
                 configuration.label
                 Spacer(minLength: 8)
                 ZStack(alignment: configuration.isOn ? .trailing : .leading) {
-                    Rectangle().fill((configuration.isOn ? Ph.lime : Ph.line)
+                    PhRect(radius: 99).fill((configuration.isOn ? (Ph.isGlas ? Ph.action : Ph.lime) : Ph.line)
                         .shadow(.inner(color: Ph.ink.opacity(0.25), radius: 1.5, y: 1)))
-                    Rectangle().fill(configuration.isOn ? Ph.bar : Ph.card)
+                    PhRect(radius: 99).fill(configuration.isOn && !Ph.isGlas ? Ph.bar : (Ph.isGlas ? .white : Ph.card))
                         .frame(width: 20, height: 20)
                         .shadow(color: .black.opacity(0.3), radius: 1, y: 1)
                         .padding(3)
@@ -409,21 +613,23 @@ struct PhChip: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title.uppercased())
+            Text(title.phCaps)
                 .font(Ph.text(11, .semibold))
-                .tracking(1.2)
-                .foregroundStyle(isOn ? Ph.onAccent : Ph.ink3)
-                .padding(.horizontal, 12)
+                .phTracking(1.2)
+                .foregroundStyle(isOn ? (Ph.isGlas ? .white : Ph.onAccent) : (Ph.isGlas ? Ph.ink2 : Ph.ink3))
+                .padding(.horizontal, Ph.isGlas ? 14 : 12)
                 .frame(minHeight: 40)
                 .background {
-                    if isOn {
+                    if Ph.isGlas {
+                        if isOn { PhDeepBlue() } else { PhGlass(lifted: false) }
+                    } else if isOn {
                         Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
                             .shadow(color: Ph.ink.opacity(0.18), radius: 0, y: 1)
                     } else {
                         Rectangle().fill(Ph.well.shadow(.inner(color: Ph.ink.opacity(0.12), radius: 1.5, y: 1.5)))
                     }
                 }
-                .overlay(Rectangle().strokeBorder(isOn ? Ph.bar : Ph.line, lineWidth: 1))
+                .overlay(Rectangle().strokeBorder(Ph.isGlas ? .clear : (isOn ? Ph.bar : Ph.line), lineWidth: 1))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isOn ? .isSelected : [])
@@ -514,13 +720,13 @@ struct PhBoxTag: View {
     let text: String
 
     var body: some View {
-        Text(text.uppercased())
+        Text(Ph.isGlas ? text.lowercased() : text.uppercased())
             .font(Ph.text(10, .semibold))
-            .tracking(1.2)
+            .phTracking(1.2)
             .foregroundStyle(Ph.ink2)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 2)
-            .background(Ph.band)
+            .padding(.horizontal, Ph.isGlas ? 7 : 5)
+            .padding(.vertical, Ph.isGlas ? 1 : 2)
+            .background(PhRect(radius: 99).fill(Ph.isGlas ? Ph.well : Ph.band))
     }
 }
 
@@ -643,24 +849,30 @@ struct PhSegmentLayout: Layout {
 /// Het kleurthema: alles blijft Etiket, alleen limoen, het olijf van de bijschriften en de tint van een gekozen rij
 /// wisselen. Blauw is B2 van het canvas (bord "Thema Etiket blauw").
 enum PhAccent: String, CaseIterable {
-    case limoen, blauw, donker
+    case limoen, blauw, donker, glas, glasDonker
 
     var title: String {
         switch self {
         case .limoen: "Limoen"
         case .blauw: "Blauw"
         case .donker: "Donker"
+        case .glas: "Glas"
+        case .glasDonker: "Glas donker"
         }
     }
 
-    /// Donker: bruin met korrel en oranje (bord "Donker" op het canvas).
-    var isDark: Bool { self == .donker }
+    /// Donker: bruin met korrel en oranje (bord "Donker" op het canvas). Glas donker: bijna zwart.
+    var isDark: Bool { self == .donker || self == .glasDonker }
+    /// Glas (canvas "Werkbank iOS", pagina Glas): geen Etiket maar de glazen stijl van de Mac.
+    var isGlas: Bool { self == .glas || self == .glasDonker }
 
     var accent: Color {
         switch self {
         case .limoen: Color(hex: 0xD4FF1E)
         case .blauw: Color(hex: 0x2EC5FF)
         case .donker: Color(hex: 0xFF6A01)
+        case .glas: Color(hex: 0xFF6900)
+        case .glasDonker: Color(hex: 0xFF7A1F)
         }
     }
 
@@ -670,6 +882,8 @@ enum PhAccent: String, CaseIterable {
         case .limoen: Color(hex: 0x4F5E00)
         case .blauw: Color(hex: 0x004E73)
         case .donker: Color(hex: 0xFF6A01)
+        case .glas: Color(hex: 0x2A57DB)
+        case .glasDonker: Color(hex: 0x8AA8FF)
         }
     }
 
@@ -678,6 +892,8 @@ enum PhAccent: String, CaseIterable {
         case .limoen: Color(hex: 0xF3F6E4)
         case .blauw: Color(hex: 0xE4F5FC)
         case .donker: Color(hex: 0x33261A)
+        case .glas: Color(hex: 0xE6ECFB)
+        case .glasDonker: Color(hex: 0x1D2433)
         }
     }
 }
@@ -699,14 +915,14 @@ final class PhThemeStore {
     @ObservationIgnored private var poll: Timer?
 
     /// De kleuren om uit te kiezen (voor licht).
-    static let lightChoices: [PhAccent] = [.limoen, .blauw]
+    static let lightChoices: [PhAccent] = [.limoen, .blauw, .glas]
 
     private static func lightChoice(_ raw: String?) -> PhAccent {
         let accent = PhAccent(rawValue: raw ?? "") ?? .limoen
         return lightChoices.contains(accent) ? accent : .limoen
     }
 
-    var accent: PhAccent { systemDark ? .donker : chosen }
+    var accent: PhAccent { systemDark ? (chosen.isGlas ? .glasDonker : .donker) : chosen }
 
     static var chosenIcon: String {
         get { UserDefaults.standard.string(forKey: iconKey) ?? (UIApplication.shared.alternateIconName ?? "") }

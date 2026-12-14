@@ -63,7 +63,7 @@ struct BoardNewTaskSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(alignment: .center) {
-                        Text("NIEUWE TAAK")
+                        Text(Ph.caps("NIEUWE TAAK"))
                             .font(Ph.poster(32))
                             .foregroundStyle(Ph.ink)
                         Spacer(minLength: 8)
@@ -120,9 +120,9 @@ struct BoardNewTaskSheet: View {
     private func pill(dot: Color, text: String) -> some View {
         HStack(spacing: 7) {
             Circle().fill(dot).frame(width: 7, height: 7)
-            Text(text.uppercased())
+            Text(text.phCaps)
                 .font(Ph.text(10.5, .semibold))
-                .tracking(1.4)
+                .phTracking(1.4)
                 .monospacedDigit()
                 .foregroundStyle(Ph.onBar)
         }
@@ -135,7 +135,7 @@ struct BoardNewTaskSheet: View {
     private var levelWell: some View {
         HStack(alignment: .center, spacing: 3) {
             ForEach(Array(levels.enumerated()), id: \.offset) { index, value in
-                Rectangle()
+                PhRect()
                     .fill(index >= levels.count - 6 ? Ph.olive : Ph.ink)
                     .frame(width: 3, height: max(4, CGFloat(value) * 52))
             }
@@ -212,10 +212,10 @@ struct BoardNewTaskSheet: View {
     private var buttons: some View {
         HStack(spacing: 8) {
             if canDictate { micButton }
-            Button("ANNULEER") { dismiss() }
+            Button(Ph.caps("ANNULEER")) { dismiss() }
                 .buttonStyle(PhSecondaryStyle(height: 52))
                 .frame(width: 120)
-            Button("MAAK TAAK", action: create)
+            Button(Ph.caps("MAAK TAAK"), action: create)
                 .buttonStyle(PhPrimaryStyle())
                 .disabled(!canCreate)
                 .opacity(canCreate ? 1 : 0.5)
@@ -224,7 +224,7 @@ struct BoardNewTaskSheet: View {
         .padding(.top, 12)
         .padding(.bottom, 8)
         .background(Ph.paper)
-        .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
+        .overlay(alignment: .top) { PhRect().fill(Ph.rule).frame(height: 2) }
     }
 
     /// Inkt met limoen terwijl hij luistert (ingedrukt), anders wit.
@@ -241,13 +241,13 @@ struct BoardNewTaskSheet: View {
                 .frame(width: 52, height: 52)
                 .background {
                     if on {
-                        Rectangle().fill(Ph.bar.shadow(.inner(color: .black.opacity(0.4), radius: 1.5, y: 2)))
+                        PhRect().fill(Ph.bar.shadow(.inner(color: .black.opacity(0.4), radius: 1.5, y: 2)))
                     } else {
-                        Rectangle().fill(Ph.card).shadow(color: Ph.shade.opacity(0.08), radius: 0, y: 1)
+                        PhRect().fill(Ph.card).shadow(color: Ph.shade.opacity(0.08), radius: 0, y: 1)
                     }
                 }
-                .overlay(Rectangle().strokeBorder(Ph.bar, lineWidth: 2))
-                .contentShape(Rectangle())
+                .overlay(PhRect().strokeBorder(Ph.rule, lineWidth: 2))
+                .contentShape(PhRect())
         }
         .buttonStyle(.plain)
         .disabled(transcribing)

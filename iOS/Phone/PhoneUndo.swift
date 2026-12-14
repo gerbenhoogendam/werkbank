@@ -70,7 +70,7 @@ struct PhoneUndoBar: View {
                         PhoneUndo.shared.undo()
                     } label: {
                         HStack(spacing: 8) {
-                            Text("ONGEDAAN MAKEN").tracking(1.4)
+                            Text(Ph.caps("ONGEDAAN MAKEN")).phTracking(1.4)
                             Text("\(Int(left.rounded(.up)))").monospacedDigit()
                         }
                         .font(Ph.text(11, .semibold))
@@ -80,7 +80,7 @@ struct PhoneUndoBar: View {
                         .padding(.horizontal, 12)
                         .frame(height: 40)
                         // De schaduw op het vlak, niet op de tekst (anders staat de tekst er dubbel).
-                        .background(Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
+                        .background(PhRect().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
                             .shadow(color: .black.opacity(0.6), radius: 0, y: 2))
                     }
                     .buttonStyle(.plain)
@@ -91,7 +91,7 @@ struct PhoneUndoBar: View {
                 PhCountdownLine(deadline: item.deadline, total: PhoneUndo.delay).id(item.id)
             }
             // Schaduw op het vlak, niet op de inhoud: anders staat alle tekst er 2 pt lager nog eens.
-            .background(Rectangle().fill(Ph.bar)
+            .background(PhRect().fill(Ph.bar)
                 .shadow(color: .black.opacity(0.5), radius: 0, y: 2)
                 .shadow(color: Ph.shade.opacity(0.32), radius: 12, y: 10))
         }
@@ -107,8 +107,8 @@ struct PhCountdownLine: View {
     var body: some View {
         let left = max(0, deadline.timeIntervalSinceNow)
         ZStack(alignment: .leading) {
-            Rectangle().fill(Color(hex: 0x3A3A36))
-            Rectangle().fill(Ph.lime)
+            PhRect().fill(Color(hex: 0x3A3A36))
+            PhRect().fill(Ph.lime)
                 .scaleEffect(x: gone ? 0 : left / total, anchor: .leading)
         }
         .frame(height: 3)

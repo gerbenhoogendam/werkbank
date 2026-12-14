@@ -180,7 +180,7 @@ struct PhFlipIn<Content: View>: View {
             .frame(width: 38, height: 5)
             .padding(.top, 6)
             .frame(maxWidth: .infinity, minHeight: 22, alignment: .top)
-            .contentShape(Rectangle())
+            .contentShape(PhRect())
             .gesture(DragGesture(minimumDistance: 10).onEnded { value in
                 if value.translation.height > 70 { close() }
             })

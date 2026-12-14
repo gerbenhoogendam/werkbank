@@ -66,9 +66,9 @@ struct AgendaListView: View {
     private func sub(_ day: Date) -> String {
         let calendar = AgendaDates.calendar
         if calendar.isDateInToday(day) || calendar.isDateInTomorrow(day) {
-            return DutchDate.weekdayAndDay(day).uppercased()
+            return DutchDate.weekdayAndDay(day).phCaps
         }
-        return DutchDate.short(day).uppercased()
+        return DutchDate.short(day).phCaps
     }
 
     private func header(_ group: DayGroup) -> some View {
@@ -85,13 +85,13 @@ struct AgendaListView: View {
         .frame(height: 30)
         .background {
             if today {
-                Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
+                PhRect().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
                     .shadow(color: Ph.shade.opacity(0.14), radius: 3, y: 2)
             } else {
-                Rectangle().fill(Ph.paper)
+                PhRect().fill(Ph.paper)
             }
         }
-        .overlay(alignment: .bottom) { Rectangle().fill(Ph.ink).frame(height: 1) }
+        .overlay(alignment: .bottom) { PhRect().fill(Ph.ink).frame(height: 1) }
     }
 
     // MARK: Regels
@@ -126,8 +126,8 @@ struct AgendaListView: View {
                 .foregroundStyle(Ph.ink)
                 .padding(.leading, 10)
                 .frame(width: 54, alignment: .leading)
-            Rectangle().fill(Ph.ink).frame(width: 7, height: 7)
-            Rectangle().fill(Ph.ink).frame(height: 2)
+            PhRect().fill(Ph.ink).frame(width: 7, height: 7)
+            PhRect().fill(Ph.ink).frame(height: 2)
         }
         .frame(height: 14)
         .accessibilityLabel("Nu \(DutchDate.time(now))")
@@ -156,10 +156,10 @@ struct AgendaListView: View {
             .lineLimit(1)
             .padding(.leading, 10)
             .frame(width: 54, alignment: .leading)
-            Rectangle()
+            PhRect()
                 .fill(event.color)
                 .frame(width: 4, height: 30)
-                .overlay(Rectangle().strokeBorder(Ph.ink.opacity(0.25), lineWidth: 1))
+                .overlay(PhRect().strokeBorder(Ph.ink.opacity(0.25), lineWidth: 1))
             VStack(alignment: .leading, spacing: 1) {
                 Text(event.title)
                     .font(Ph.text(13.5, .semibold))
@@ -175,8 +175,8 @@ struct AgendaListView: View {
             Spacer(minLength: 0)
         }
         .frame(height: 46)
-        .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1) }
+        .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
         .opacity(event.end <= .now ? 0.5 : 1)
-        .contentShape(Rectangle())
+        .contentShape(PhRect())
     }
 }

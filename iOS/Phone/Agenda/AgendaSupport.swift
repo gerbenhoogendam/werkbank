@@ -76,19 +76,19 @@ enum AgendaDates {
     static func week(_ date: Date) -> Int { DutchDate.isoWeek(date) }
 
     /// "DO"
-    static func weekdayShort(_ date: Date) -> String { DutchDate.weekdayShort(date).uppercased() }
+    static func weekdayShort(_ date: Date) -> String { DutchDate.weekdayShort(date).phCaps }
 
     /// "DONDERDAG 26"
     static func dayTitle(_ date: Date) -> String {
-        "\(weekdayLong.string(from: date)) \(calendar.component(.day, from: date))".uppercased()
+        "\(weekdayLong.string(from: date)) \(calendar.component(.day, from: date))".phCaps
     }
 
     /// "NOVEMBER"
-    static func monthName(_ date: Date) -> String { monthLong.string(from: date).uppercased() }
+    static func monthName(_ date: Date) -> String { monthLong.string(from: date).phCaps }
 
     /// "DONDERDAG 26 NOVEMBER"
     static func dayAndMonth(_ date: Date) -> String {
-        "\(weekdayLong.string(from: date)) \(dayMonth.string(from: date))".uppercased()
+        "\(weekdayLong.string(from: date)) \(dayMonth.string(from: date))".phCaps
     }
 
     /// "23 – 27 NOVEMBER", of "30 NOVEMBER – 4 DECEMBER".
@@ -108,9 +108,9 @@ enum AgendaDates {
         guard let first = days.first, let last = days.last else { return "" }
         let firstDay = calendar.component(.day, from: first)
         if calendar.component(.month, from: first) == calendar.component(.month, from: last) {
-            return "\(firstDay) – \(dayMonth.string(from: last))".uppercased()
+            return "\(firstDay) – \(dayMonth.string(from: last))".phCaps
         }
-        return "\(dayMonth.string(from: first)) – \(dayMonth.string(from: last))".uppercased()
+        return "\(dayMonth.string(from: first)) – \(dayMonth.string(from: last))".phCaps
     }
 
     static func dayNumber(_ date: Date) -> Int { calendar.component(.day, from: date) }
@@ -149,7 +149,7 @@ enum AgendaDates {
 
     /// "26 NOV"
     static func dayMonthShort(_ date: Date) -> String {
-        "\(dayNumber(date)) \(shortMonth.string(from: date).replacingOccurrences(of: ".", with: ""))".uppercased()
+        "\(dayNumber(date)) \(shortMonth.string(from: date).replacingOccurrences(of: ".", with: ""))".phCaps
     }
 
     /// "23 – 27 NOV", of "30 NOV – 4 DEC".
@@ -218,7 +218,7 @@ struct AgendaPersonalBand: View {
                         HStack(spacing: 8) {
                             Text(AgendaDates.weekdayShort(event.start))
                                 .font(Ph.text(9.5, .semibold))
-                                .tracking(0.8)
+                                .phTracking(0.8)
                                 .foregroundStyle(Ph.ink2)
                                 .frame(width: 20, alignment: .leading)
                             Text(AgendaDates.timeRange(event))
@@ -234,15 +234,15 @@ struct AgendaPersonalBand: View {
                         }
                         .padding(.horizontal, 8)
                         .frame(height: 22)
-                        .overlay(alignment: .bottom) { Rectangle().fill(Ph.line).frame(height: 1) }
-                        .contentShape(Rectangle())
+                        .overlay(alignment: .bottom) { PhRect().fill(Ph.line).frame(height: 1) }
+                        .contentShape(PhRect())
                     }
                     .onTapGesture { onOpen(event) }
                     .accessibilityAddTraits(.isButton)
                 }
             }
             .phWell(Ph.band)
-            .overlay(alignment: .bottom) { Rectangle().fill(Ph.bar).frame(height: 2) }
+            .overlay(alignment: .bottom) { PhRect().fill(Ph.rule).frame(height: 2) }
             .padding(.horizontal, 16)
         }
     }
@@ -262,18 +262,25 @@ struct AgendaBlock: View {
     var body: some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(Rectangle().fill(Ph.card).shadow(color: Ph.shade.opacity(0.12), radius: 1, y: 1))
-            .overlay(Rectangle().strokeBorder(Ph.edge, lineWidth: 1))
-            .overlay(alignment: small ? .top : .leading) {
-                if small {
-                    Rectangle().fill(event.color).frame(height: 3)
+            .background {
+                // Glas: getint vlak met een kleurbalk, zoals Apple Agenda (en de Mac in Glas).
+                if Ph.isGlas {
+                    PhRect(radius: 6).fill(Ph.card).overlay(PhRect(radius: 6).fill(event.color.opacity(Ph.isDark ? 0.3 : 0.18)))
                 } else {
-                    Rectangle().fill(event.color).frame(width: 4)
+                    PhRect().fill(Ph.card).shadow(color: Ph.shade.opacity(0.12), radius: 1, y: 1)
                 }
             }
-            .clipped()
+            .overlay(PhRect(radius: 6).strokeBorder(Ph.isGlas ? .clear : Ph.edge, lineWidth: 1))
+            .overlay(alignment: small ? .top : .leading) {
+                if small {
+                    PhRect().fill(event.color).frame(height: 3)
+                } else {
+                    PhRect().fill(event.color).frame(width: Ph.isGlas ? 3 : 4)
+                }
+            }
+            .clipShape(PhRect(radius: 6))
             .opacity(isPast ? 0.55 : 1)
-            .contentShape(Rectangle())
+            .contentShape(PhRect())
     }
 
     @ViewBuilder private var content: some View {
@@ -343,14 +350,14 @@ struct AgendaAccessCard: View {
             Image(systemName: "calendar")
                 .font(.system(size: 28, weight: .medium))
                 .foregroundStyle(Ph.ink)
-            Text("GEEN TOEGANG TOT AGENDA'S")
+            Text(Ph.caps("GEEN TOEGANG TOT AGENDA'S"))
                 .font(Ph.poster(28))
                 .foregroundStyle(Ph.ink)
             if service.isDenied || service.status == .writeOnly {
-                Button("INSTELLINGEN") { SystemSettings.openCalendarPrivacy() }
+                Button(Ph.caps("INSTELLINGEN")) { SystemSettings.openCalendarPrivacy() }
                     .buttonStyle(PhPrimaryStyle())
             } else {
-                Button("TOEGANG GEVEN") { Task { await service.requestAccess() } }
+                Button(Ph.caps("TOEGANG GEVEN")) { Task { await service.requestAccess() } }
                     .buttonStyle(PhPrimaryStyle())
             }
         }

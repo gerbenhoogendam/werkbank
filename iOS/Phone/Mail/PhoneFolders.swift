@@ -120,8 +120,8 @@ struct PhoneFoldersView: View {
         }
         .padding(.horizontal, 14)
         .frame(minHeight: 50)
-        .contentShape(Rectangle())
-        .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1) }
+        .contentShape(PhRect())
+        .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
     }
 
     private func count(_ folder: MailFolder) -> String {
@@ -228,14 +228,14 @@ struct PhoneFolderView: View {
                         } else {
                             NavigationLink(value: PhoneMailRoute.thread(mail)) {
                                 PhoneMailRow(mail: mail, showsBox: box.isEmpty)
-                                    .contentShape(Rectangle())
+                                    .contentShape(PhRect())
                             }
                             .buttonStyle(.plain)
                         }
                     }
                 }
                 .background(mails.isEmpty ? Color.clear : Ph.card)
-                .overlay(Rectangle().strokeBorder(mails.isEmpty ? Color.clear : Ph.line, lineWidth: 1))
+                .overlay(PhRect().strokeBorder(mails.isEmpty ? Color.clear : Ph.line, lineWidth: 1))
                 if mails.isEmpty {
                     Group {
                         if loading {
@@ -297,8 +297,8 @@ struct PhoneFolderView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
-        .contentShape(Rectangle())
-        .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1) }
+        .contentShape(PhRect())
+        .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
     }
 
     private func load() async {

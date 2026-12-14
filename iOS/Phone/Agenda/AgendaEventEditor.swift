@@ -205,7 +205,7 @@ struct AgendaEventEditor: View {
                     }
                 } label: {
                     HStack(spacing: 8) {
-                        Rectangle().fill(selectedCalendar?.color ?? Ph.line).frame(width: 10, height: 10)
+                        PhRect().fill(selectedCalendar?.color ?? Ph.line).frame(width: 10, height: 10)
                         Text(selectedCalendar?.title ?? "Kies")
                             .font(Ph.text(15))
                             .foregroundStyle(Ph.ink)
@@ -215,7 +215,7 @@ struct AgendaEventEditor: View {
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(Ph.ink2)
                     }
-                    .contentShape(Rectangle())
+                    .contentShape(PhRect())
                 }
             }
             PhFieldRow(label: "Dag") {
@@ -229,7 +229,7 @@ struct AgendaEventEditor: View {
             .toggleStyle(PhToggleStyle())
             .padding(.horizontal, 14)
             .frame(minHeight: 46)
-            .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1) }
+            .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
             if !isAllDay {
                 PhFieldRow(label: "Begin") {
                     DatePicker("Begin", selection: $start, displayedComponents: .hourAndMinute)
@@ -266,7 +266,7 @@ struct AgendaEventEditor: View {
             }
             .scrollIndicators(.never)
             .background(Ph.well)
-            .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1) }
+            .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
         }
     }
 
@@ -286,10 +286,10 @@ struct AgendaEventEditor: View {
 
     private var buttons: some View {
         HStack(spacing: 8) {
-            Button("ANNULEER") { dismiss() }
+            Button(Ph.caps("ANNULEER")) { dismiss() }
                 .buttonStyle(PhSecondaryStyle(height: 52))
                 .frame(width: 130)
-            Button("BEWAAR", action: save)
+            Button(Ph.caps("BEWAAR"), action: save)
                 .buttonStyle(PhPrimaryStyle())
                 .disabled(!canSave)
                 .opacity(canSave ? 1 : 0.5)
@@ -298,7 +298,7 @@ struct AgendaEventEditor: View {
         .padding(.top, 12)
         .padding(.bottom, 8)
         .background(Ph.paper)
-        .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
+        .overlay(alignment: .top) { PhRect().fill(Ph.rule).frame(height: 2) }
     }
 
     /// Dag uit het datumveld, uur en minuut uit de tijdvelden.

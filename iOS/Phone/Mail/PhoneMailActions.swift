@@ -42,7 +42,7 @@ struct PhSheetHeader: View {
 
     var body: some View {
         HStack(alignment: .lastTextBaseline) {
-            Text(title.uppercased()).font(Ph.poster(32)).foregroundStyle(Ph.ink)
+            Text(title.phCaps).font(Ph.poster(32)).foregroundStyle(Ph.ink)
             Spacer()
             if !detail.isEmpty { PhCaps(text: detail, size: 11) }
         }
@@ -65,8 +65,8 @@ struct PhInputField: View {
                 .foregroundStyle(Ph.ink)
                 .padding(.horizontal, 12)
                 .frame(height: 46)
-                .background(Rectangle().fill(Ph.card.shadow(.inner(color: Ph.shade.opacity(0.08), radius: 1.5, y: 2))))
-                .overlay(Rectangle().strokeBorder(Ph.bar, lineWidth: 2))
+                .background(PhRect().fill(Ph.card.shadow(.inner(color: Ph.shade.opacity(0.08), radius: 1.5, y: 2))))
+                .overlay(PhRect().strokeBorder(Ph.rule, lineWidth: 2))
         }
     }
 }
@@ -99,7 +99,7 @@ private struct PhoneTaskSheet: View {
             }
             .padding(.horizontal, 16)
             Spacer()
-            Button("MAAK TAAK") { make(columns) }
+            Button(Ph.caps("MAAK TAAK")) { make(columns) }
                 .buttonStyle(PhPrimaryStyle())
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
@@ -145,7 +145,7 @@ private struct PhoneTimeSheet: View {
                     appState.showToast("Tijd loopt")
                     dismiss()
                 } label: {
-                    Label("START NU", systemImage: "play.fill")
+                    Label(Ph.caps("START NU"), systemImage: "play.fill")
                 }
                 .buttonStyle(PhPrimaryStyle(height: 64))
                 PhInputField(label: "Klant", text: $client)
@@ -230,7 +230,7 @@ private struct PhonePlanSheet: View {
             }
             .padding(.horizontal, 16)
             Spacer()
-            Button("PLAN IN") { plan() }
+            Button(Ph.caps("PLAN IN")) { plan() }
                 .buttonStyle(PhPrimaryStyle())
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
@@ -297,7 +297,7 @@ private struct PhoneMoveSheet: View {
                         }
                         .padding(.horizontal, 14)
                         .frame(minHeight: 56)
-                        .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1) }
+                        .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
                     }
                     .buttonStyle(.plain)
                     .disabled(moving != nil)
@@ -351,7 +351,7 @@ private struct PhoneSenderSheet: View {
                 HStack {
                     Text(address?.address ?? from).font(Ph.text(15)).foregroundStyle(Ph.ink).textSelection(.enabled)
                     Spacer()
-                    Button("KOPIEER") { UIPasteboard.general.string = address?.address ?? from }
+                    Button(Ph.caps("KOPIEER")) { UIPasteboard.general.string = address?.address ?? from }
                         .font(Ph.text(11, .semibold))
                         .foregroundStyle(Ph.ink2)
                 }
@@ -361,21 +361,21 @@ private struct PhoneSenderSheet: View {
             .phCard()
             .padding(.horizontal, 16)
             HStack(spacing: 6) {
-                Button("NIEUWE MAIL") {
+                Button(Ph.caps("NIEUWE MAIL")) {
                     compose = PhoneComposeRequest(mode: .new, account: mail.account, to: address?.address ?? "")
                 }
                 .buttonStyle(PhSecondaryStyle())
-                Button("CONTACT") { addingContact = true }
+                Button(Ph.caps("CONTACT")) { addingContact = true }
                     .buttonStyle(PhPrimaryStyle(height: 48))
             }
             .padding(.horizontal, 16)
             if let address {
                 let domain = ClientNaming.registrableDomain(of: ClientNaming.domain(ofAddress: address.address) ?? "")
                 VStack(spacing: 6) {
-                    Button("ALLE MAIL VAN \(Self.firstName(address).uppercased())") { allMail = .person }
+                    Button(Ph.caps("Alle mail van \(Self.firstName(address))")) { allMail = .person }
                         .buttonStyle(PhInkStyle(height: 48))
                     if !domain.isEmpty, !ClientNaming.freemailDomains.contains(domain) {
-                        Button("ALLE MAIL @\(domain.uppercased())") { allMail = .domain }
+                        Button(Ph.isGlas ? "Alle mail @\(domain)" : "ALLE MAIL @\(domain.uppercased())") { allMail = .domain }
                             .buttonStyle(PhSecondaryStyle(height: 48))
                     }
                 }

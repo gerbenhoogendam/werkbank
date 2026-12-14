@@ -42,7 +42,7 @@ struct TijdEntryEditor: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("TIJDREGEL")
+                    Text(Ph.caps("TIJDREGEL"))
                         .font(Ph.poster(36))
                         .foregroundStyle(Ph.ink)
                     fields
@@ -61,7 +61,7 @@ struct TijdEntryEditor: View {
                             .font(Ph.text(13, .medium))
                             .foregroundStyle(Ph.danger)
                     }
-                    Button("VERWIJDER") { confirmDelete = true }
+                    Button(Ph.caps("VERWIJDER")) { confirmDelete = true }
                         .buttonStyle(PhSecondaryStyle(tint: Ph.danger))
                 }
                 .padding(.horizontal, 20)
@@ -127,7 +127,7 @@ struct TijdEntryEditor: View {
                     .focused($durationFocused)
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .phWell(Ph.card)
-                    .overlay(Rectangle().strokeBorder(Ph.bar, lineWidth: 2))
+                    .overlay(PhRect().strokeBorder(Ph.rule, lineWidth: 2))
                     .onSubmit(readDuration)
                     .onChange(of: durationFocused) { _, focused in
                         if !focused { readDuration() }
@@ -145,17 +145,17 @@ struct TijdEntryEditor: View {
 
     private var buttons: some View {
         HStack(spacing: 8) {
-            Button("ANNULEER") { dismiss() }
+            Button(Ph.caps("ANNULEER")) { dismiss() }
                 .buttonStyle(PhSecondaryStyle(height: 52))
                 .frame(width: 130)
-            Button("BEWAAR", action: save)
+            Button(Ph.caps("BEWAAR"), action: save)
                 .buttonStyle(PhPrimaryStyle())
         }
         .padding(.horizontal, 20)
         .padding(.top, 12)
         .padding(.bottom, 8)
         .background(Ph.paper)
-        .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
+        .overlay(alignment: .top) { PhRect().fill(Ph.rule).frame(height: 2) }
     }
 
     // MARK: Duur

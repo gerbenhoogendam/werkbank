@@ -36,9 +36,9 @@ struct PhonePreferencesView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 PhHeader(eyebrow: syncLine, title: "Voorkeuren", size: 46) {
-                    Button("KLAAR") { dismiss() }
+                    Button(Ph.caps("KLAAR")) { dismiss() }
                         .font(Ph.text(12, .semibold))
-                        .tracking(1.6)
+                        .phTracking(1.6)
                         .foregroundStyle(Ph.ink)
                         .frame(height: 44)
                 }
@@ -110,8 +110,8 @@ struct PhonePreferencesView: View {
                         }
                         .padding(.horizontal, 14)
                         .frame(minHeight: 56)
-                        .contentShape(Rectangle())
-                        .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1) }
+                        .contentShape(PhRect())
+                        .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
                     }
                     .buttonStyle(.plain)
                 }
@@ -120,14 +120,14 @@ struct PhonePreferencesView: View {
                 } label: {
                     HStack {
                         Image(systemName: "plus")
-                        Text("MAILBOX TOEVOEGEN").font(Ph.text(12, .semibold)).tracking(1.4)
+                        Text(Ph.caps("MAILBOX TOEVOEGEN")).font(Ph.text(12, .semibold)).phTracking(1.4)
                         Spacer()
                         if gmail.isSigningIn { ProgressView().tint(Ph.ink) }
                     }
                     .foregroundStyle(Ph.ink)
                     .padding(.horizontal, 14)
                     .frame(minHeight: 50)
-                    .contentShape(Rectangle())
+                    .contentShape(PhRect())
                 }
                 .buttonStyle(.plain)
             }
@@ -235,8 +235,8 @@ struct PhonePreferencesView: View {
                         .padding(.horizontal, 12)
                         .frame(height: 44)
                         .phWell(Ph.card)
-                        .overlay(Rectangle().strokeBorder(Ph.edge, lineWidth: 1))
-                    Button("BEWAAR") {
+                        .overlay(PhRect().strokeBorder(Ph.edge, lineWidth: 1))
+                    Button(Ph.caps("BEWAAR")) {
                         PhoneClaude.setAPIKey(claudeKey)
                         claudeKey = ""
                         hasKey = PhoneClaude.apiKey != nil
@@ -288,7 +288,7 @@ struct PhonePreferencesView: View {
         }
         .padding(.horizontal, 14)
         .frame(minHeight: 50)
-        .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1) }
+        .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
     }
 
     /// Kleur (via iCloud) en het app-icoon (alleen deze telefoon: iOS meldt de wissel zelf). Het is de keuze voor
@@ -337,7 +337,7 @@ struct PhonePreferencesView: View {
             .toggleStyle(PhToggleStyle())
             .padding(.horizontal, 14)
             .frame(minHeight: 50)
-            .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1) }
+            .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
     }
 
     /// Een keuze uit een paar waarden: de naam erboven, het spoor eronder.
@@ -349,7 +349,7 @@ struct PhonePreferencesView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1) }
+        .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
     }
 
     private func stepper(_ title: String, value: Binding<Int>, range: ClosedRange<Int>, suffix: String = "") -> some View {
@@ -357,7 +357,7 @@ struct PhonePreferencesView: View {
             HStack(spacing: 0) {
                 Button { value.wrappedValue = max(range.lowerBound, value.wrappedValue - 1) } label: {
                     // Zonder vorm telt bij .plain alleen het tekentje zelf als tikvlak.
-                    Image(systemName: "minus").frame(width: 44, height: 38).contentShape(Rectangle())
+                    Image(systemName: "minus").frame(width: 44, height: 38).contentShape(PhRect())
                 }
                 .accessibilityLabel("Minder")
                 Text("\(value.wrappedValue)\(suffix)")
@@ -366,7 +366,7 @@ struct PhonePreferencesView: View {
                     .frame(minWidth: 32, minHeight: 38)
                     .background(Ph.card)
                 Button { value.wrappedValue = min(range.upperBound, value.wrappedValue + 1) } label: {
-                    Image(systemName: "plus").frame(width: 44, height: 38).contentShape(Rectangle())
+                    Image(systemName: "plus").frame(width: 44, height: 38).contentShape(PhRect())
                 }
                 .accessibilityLabel("Meer")
             }
@@ -437,7 +437,7 @@ struct PhoneMailboxPreferences: View {
                     Button {
                         confirmRemove = true
                     } label: {
-                        Label("MAILBOX VERWIJDEREN", systemImage: "trash")
+                        Label(Ph.caps("MAILBOX VERWIJDEREN"), systemImage: "trash")
                     }
                     .buttonStyle(PhSecondaryStyle(height: 48, tint: Ph.danger))
                     .padding(.top, 10)

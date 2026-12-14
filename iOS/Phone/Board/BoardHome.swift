@@ -100,11 +100,11 @@ struct BoardHome: View {
                 .foregroundStyle(Ph.ink)
                 .padding(.horizontal, 11)
                 .frame(height: 44)
-                .background(Rectangle().fill(Ph.card)
+                .background(PhRect().fill(Ph.card)
                     .shadow(color: Ph.shade.opacity(0.08), radius: 0, y: 1)
                     .shadow(color: Ph.shade.opacity(0.06), radius: 3, y: 2))
-                .overlay(Rectangle().strokeBorder(Ph.edge, lineWidth: 1))
-                .contentShape(Rectangle())
+                .overlay(PhRect().strokeBorder(Ph.edge, lineWidth: 1))
+                .contentShape(PhRect())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Gedaan vandaag, \(doneToday)")
@@ -128,12 +128,12 @@ struct BoardHome: View {
                 .frame(width: 36, height: 32)
                 .background {
                     if on {
-                        Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
+                        PhRect().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
                             .shadow(color: Ph.shade.opacity(0.18), radius: 0, y: 1)
                             .shadow(color: Ph.shade.opacity(0.12), radius: 2, y: 2)
                     }
                 }
-                .contentShape(Rectangle())
+                .contentShape(PhRect())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -243,7 +243,7 @@ struct BoardHome: View {
                     .listRowBackground(Color.clear)
             }
             ForEach(columnCards) { card in
-                PhSwipeRow(id: card.id.uuidString, openID: $swipedOpen, background: .clear,
+                PhSwipeRow(id: card.id.uuidString, openID: $swipedOpen, background: .clear, radius: 18,
                            leading: leadingActions(card, next: next),
                            trailing: [
                                PhSwipeAction(id: "afronden", symbol: "checkmark", label: "Afronden", primary: true) {
@@ -356,7 +356,7 @@ struct BoardTaskRow: View {
             Button(action: onCheck) {
                 PhCheck(isOn: isCompleting)
                     .frame(width: 34, height: 34)
-                    .contentShape(Rectangle())
+                    .contentShape(PhRect())
             }
             .buttonStyle(.plain)
             .padding(.top, -5)
@@ -398,12 +398,16 @@ struct BoardTaskRow: View {
                 .foregroundStyle(Ph.ink2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+            .contentShape(PhRect())
             .onTapGesture(perform: onOpen)
         }
         .padding(EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 12))
         .frame(maxWidth: .infinity, alignment: .leading)
         .phCard()
-        .overlay(alignment: .leading) { Rectangle().fill(edge).frame(width: 3) }
+        .overlay(alignment: .leading) {
+            // Glas: de kleur als staafje binnen de ronde hoeken.
+            PhRect(radius: 99).fill(edge).frame(width: 3)
+                .padding(.vertical, Ph.isGlas ? 12 : 0).padding(.leading, Ph.isGlas ? 5 : 0)
+        }
     }
 }

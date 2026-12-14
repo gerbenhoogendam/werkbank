@@ -69,7 +69,7 @@ struct TijdHome: View {
         .padding(.top, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button("+ TIJD") { adding = true }
+            Button(Ph.caps("+ TIJD")) { adding = true }
                 .buttonStyle(PhPrimaryStyle())
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
@@ -115,7 +115,7 @@ struct TijdHome: View {
                 .font(Ph.poster(56))
                 .foregroundStyle(Ph.ink3)
                 .padding(.bottom, -6)
-            Button("START") { appState.timeEntry = .choose }
+            Button(Ph.caps("START")) { appState.timeEntry = .choose }
                 .buttonStyle(PhPrimaryStyle())
         }
         .padding(16)
@@ -214,7 +214,7 @@ struct TijdTimerCard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 if running {
-                    Rectangle().fill(Ph.late).frame(width: 7, height: 7)
+                    PhRect().fill(Ph.late).frame(width: 7, height: 7)
                 }
                 PhCaps(text: running ? "Loopt" : "Pauze", size: 10, color: running ? Ph.ink : Ph.ink3)
                 Spacer(minLength: 8)
@@ -253,14 +253,14 @@ struct TijdTimerCard: View {
                     }
                 }
                 .buttonStyle(PhSecondaryStyle())
-                Button("STOP") { appState.requestStop(entry, in: context) }
+                Button(Ph.caps("STOP")) { appState.requestStop(entry, in: context) }
                     .buttonStyle(PhInkStyle())
             }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .phRaisedCard()
-        .contentShape(Rectangle())
+        .contentShape(PhRect())
         .onTapGesture { onOpen?() }
         .accessibilityAction(named: Text("Volledig scherm")) { onOpen?() }
     }
@@ -311,9 +311,9 @@ struct TijdEntryRow: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .overlay(alignment: .bottom) {
-            if !isLast { Rectangle().fill(Ph.hair).frame(height: 1) }
+            if !isLast { PhRect().fill(Ph.hair).frame(height: 1) }
         }
-        .contentShape(Rectangle())
+        .contentShape(PhRect())
     }
 }
 
@@ -375,15 +375,15 @@ struct TijdWeekView: View {
                             .foregroundStyle(Ph.ink2)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
-                        Rectangle()
+                        PhRect()
                             .fill(today ? Ph.lime : Ph.ink)
                             .frame(height: max(2, 120 * CGFloat(day.seconds / maxValue)))
                             .overlay {
-                                if today { Rectangle().strokeBorder(Ph.bar, lineWidth: 1) }
+                                if today { PhRect().strokeBorder(Ph.bar, lineWidth: 1) }
                             }
-                        Text(DutchDate.weekdayShort(day.date).uppercased())
+                        Text(DutchDate.weekdayShort(day.date).phCaps)
                             .font(Ph.text(9.5, .semibold))
-                            .tracking(1.2)
+                            .phTracking(1.2)
                             .foregroundStyle(today ? Ph.ink : Ph.ink2)
                     }
                     .frame(maxWidth: .infinity)
@@ -409,7 +409,7 @@ struct TijdWeekView: View {
                             PhCaps(text: item.key, size: 10.5, color: Ph.ink)
                                 .frame(width: 104, alignment: .leading)
                             GeometryReader { geo in
-                                Rectangle()
+                                PhRect()
                                     .fill(Ph.ink)
                                     .frame(width: max(2, geo.size.width * CGFloat(item.value / maxValue)), height: 10)
                                     .frame(maxHeight: .infinity, alignment: .center)
@@ -423,7 +423,7 @@ struct TijdWeekView: View {
                         .padding(.horizontal, 14)
                         .frame(minHeight: 44)
                         .overlay(alignment: .bottom) {
-                            if index < clients.count - 1 { Rectangle().fill(Ph.hair).frame(height: 1) }
+                            if index < clients.count - 1 { PhRect().fill(Ph.hair).frame(height: 1) }
                         }
                     }
                 }

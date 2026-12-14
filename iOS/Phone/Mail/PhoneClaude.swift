@@ -105,7 +105,7 @@ struct PhoneClaudeSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 PhSpark(size: 20)
-                Text("CLAUDE").font(Ph.poster(32)).foregroundStyle(Ph.ink)
+                Text(Ph.caps("CLAUDE")).font(Ph.poster(32)).foregroundStyle(Ph.ink)
                 Spacer()
                 PhCaps(text: PhoneClaude.model.replacingOccurrences(of: "claude-", with: ""), size: 10)
             }
@@ -129,7 +129,7 @@ struct PhoneClaudeSheet: View {
                     if working { ProgressView().tint(Ph.claude).frame(maxWidth: .infinity, minHeight: 60) }
                     if let error { Text(error).font(Ph.text(13)).foregroundStyle(Ph.danger) }
                     if let draft {
-                        Button("GEBRUIK CONCEPT") {
+                        Button(Ph.caps("GEBRUIK CONCEPT")) {
                             compose = PhoneComposeRequest(mode: .reply, account: mail.account, threadID: mail.item.threadID,
                                                           source: source, content: sourceContent, body: draft)
                         }
@@ -145,7 +145,7 @@ struct PhoneClaudeSheet: View {
                     .padding(.horizontal, 12)
                     .frame(height: 46)
                     .phWell(Ph.card)
-                    .overlay(Rectangle().strokeBorder(Ph.edge, lineWidth: 1))
+                    .overlay(PhRect().strokeBorder(Ph.edge, lineWidth: 1))
                     .submitLabel(.send)
                     .onSubmit { Task { await follow() } }
                 Button { Task { await follow() } } label: { Image(systemName: "arrow.up") }
@@ -155,7 +155,7 @@ struct PhoneClaudeSheet: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
+            .overlay(alignment: .top) { PhRect().fill(Ph.rule).frame(height: 2) }
         }
         .phScreen()
         .task { await analyze() }

@@ -58,8 +58,9 @@ final class PhoneGmail {
     /// De korte naam van een mailbox (zoals op de Mac ingesteld), anders het deel voor de @ in hoofdletters.
     func displayName(_ account: String) -> String {
         let names = UserDefaults.standard.dictionary(forKey: Self.displayNamesKey) as? [String: String] ?? [:]
-        if let name = names[account], !name.isEmpty { return name.uppercased() }
-        return String(account.split(separator: "@").first ?? Substring(account)).uppercased()
+        if let name = names[account], !name.isEmpty { return Ph.isGlas ? name.lowercased() : name.uppercased() }
+        let local = String(account.split(separator: "@").first ?? Substring(account))
+        return Ph.isGlas ? local.lowercased() : local.uppercased()
     }
 
     func setDisplayName(_ name: String, for account: String) {

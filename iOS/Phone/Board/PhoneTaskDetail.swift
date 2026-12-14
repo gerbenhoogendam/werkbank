@@ -30,7 +30,7 @@ struct PhoneTaskDetailView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text("TAAK")
+                    Text(Ph.caps("TAAK"))
                         .font(Ph.poster(32))
                         .foregroundStyle(Ph.ink)
                     TextField("Titel", text: $title, axis: .vertical)
@@ -189,7 +189,7 @@ struct PhoneTaskDetailView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Afvinken en mail archiveren")
             }
-            Button("KLAAR") {
+            Button(Ph.caps("KLAAR")) {
                 commitHeader()
                 dismiss()
             }
@@ -199,7 +199,7 @@ struct PhoneTaskDetailView: View {
         .padding(.top, 10)
         .padding(.bottom, 10)
         .background(Ph.paper)
-        .overlay(alignment: .top) { Rectangle().fill(Ph.bar).frame(height: 2) }
+        .overlay(alignment: .top) { PhRect().fill(Ph.rule).frame(height: 2) }
     }
 
     private func iconFace(_ symbol: String, primary: Bool) -> some View {
@@ -208,8 +208,8 @@ struct PhoneTaskDetailView: View {
             .foregroundStyle(primary ? Ph.onAccent : Ph.ink)
             .frame(width: 58, height: 47)
             .background(primary ? Ph.lime : Ph.card)
-            .overlay(Rectangle().strokeBorder(Ph.bar, lineWidth: 2))
-            .background(Rectangle().fill(Ph.bar).offset(y: 3))
+            .overlay(PhRect().strokeBorder(Ph.rule, lineWidth: 2))
+            .background(PhRect().fill(Ph.rule).offset(y: 3))
             .padding(.bottom, 3)
     }
 
@@ -271,13 +271,13 @@ private struct PhoneSubtaskRow: View {
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(Ph.ink3)
                     .frame(width: 30, height: 30)
-                    .contentShape(Rectangle())
+                    .contentShape(PhRect())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Subtaak weghalen")
         }
         .padding(.horizontal, 12)
         .frame(minHeight: 46)
-        .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1) }
+        .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
     }
 }
