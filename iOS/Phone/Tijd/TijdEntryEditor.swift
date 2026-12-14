@@ -49,11 +49,8 @@ struct TijdEntryEditor: View {
 
     /// Glas: begin en einde met de wielen; de duur volgt.
     private var times: some View {
-        VStack(spacing: 0) {
-            PhReelRow(label: "Begin", selection: $begin, mode: .time, open: $openReel)
-            PhReelRow(label: "Einde", selection: $end, mode: .time, open: $openReel)
-        }
-        .phFieldCard()
+        PhTimeSpan(begin: $begin, end: $end, open: $openReel)
+            .phFieldCard()
         .onChange(of: begin) { _, _ in timesMoved() }
         .onChange(of: end) { _, _ in timesMoved() }
     }
@@ -75,15 +72,16 @@ struct TijdEntryEditor: View {
                             .foregroundStyle(Ph.ink)
                     }
                     fields
-                    if isFinished, Ph.isGlas, editsTimes { times.transition(.opacity) }
-                    if isFinished { duration }
+                    if isFinished, Ph.isGlas { times }
+                    if isFinished { if Ph.isGlas { glasDuration } else { duration } }
                     if isFinished {
                         Toggle(isOn: $written) {
-                            PhCaps(text: "Geschreven", size: 11, color: Ph.ink)
+                            if Ph.isGlas { PhFieldLabel(text: "Geschreven") }
+                            else { PhCaps(text: "Geschreven", size: 11, color: Ph.ink) }
                         }
                         .toggleStyle(PhToggleStyle())
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 48)
+                        .padding(.horizontal, Ph.isGlas ? 20 : 14)
+                        .frame(minHeight: Ph.isGlas ? 56 : 48)
                         .phCard()
                     }
                     if let failure {
@@ -102,19 +100,6 @@ struct TijdEntryEditor: View {
             }
             if Ph.isGlas {
                 PhSheetBar(actionIcon: "checkmark", actionLabel: "Bewaar", close: { dismiss() }, action: save) {
-                    if isFinished {
-                        Button {
-                            withAnimation(PhMotion.open) {
-                                editsTimes.toggle()
-                                openReel = editsTimes ? "Begin" : nil
-                            }
-                        } label: {
-                            Image(systemName: "clock").font(.system(size: 17, weight: .medium))
-                                .foregroundStyle(editsTimes ? Ph.lime : Ph.ink)
-                        }
-                        .buttonStyle(PhIconButtonStyle(size: 48))
-                        .accessibilityLabel("Begin en einde wijzigen")
-                    }
                     Button { confirmDelete = true } label: {
                         Image(systemName: "trash").font(.system(size: 16, weight: .medium)).foregroundStyle(Ph.danger)
                     }
@@ -140,29 +125,42 @@ struct TijdEntryEditor: View {
     private var fields: some View {
         VStack(spacing: 0) {
             PhFieldRow(label: "Klant") {
-                TextField("Klant", text: $client)
+                TextField("", text: $client)
                     .font(Ph.text(15))
                     .foregroundStyle(Ph.ink)
                     .textInputAutocapitalization(.words)
             }
             PhFieldRow(label: "Case") {
-                TextField("Case", text: $caseTitle)
+                TextField("", text: $caseTitle)
                     .font(Ph.text(15))
                     .foregroundStyle(Ph.ink)
             }
             // Eigen regel (de naam past niet in de smalle kolom van PhFieldRow).
             VStack(alignment: .leading, spacing: 6) {
-                PhCaps(text: "Uitgevoerd", size: 11)
-                TextField("Uitgevoerd", text: $performed, axis: .vertical)
+                if Ph.isGlas { PhFieldLabel(text: "Uitgevoerd") } else { PhCaps(text: "Uitgevoerd", size: 11) }
+                TextField("", text: $performed, axis: .vertical)
                     .font(Ph.text(15))
                     .foregroundStyle(Ph.ink)
                     .lineLimit(1...6)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
+            .padding(.horizontal, Ph.isGlas ? 20 : 14)
+            .padding(.vertical, Ph.isGlas ? 14 : 12)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .phFieldCard()
+    }
+
+    /// Glas: de duur als wiel in kwartieren (zoals Te factureren in het stopblad).
+    private var glasDuration: some View {
+        let current = Int((Double(minutes) / 15).rounded())
+        let last = max(64, current)
+        return PhReelWheel(labels: (0...last).map { Self.format($0 * 15) },
+                           index: Binding(get: { current }, set: { value in
+                               guard value != current else { return }
+                               setMinutes(value * 15)
+                           }), cyclic: false, width: 300, name: "Duur")
+            .phReelBand()
+            .phFieldCard()
     }
 
     private var duration: some View {

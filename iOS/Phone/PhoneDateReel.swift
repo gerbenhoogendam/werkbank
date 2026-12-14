@@ -308,3 +308,62 @@ extension View {
             .clipped()
     }
 }
+
+/// Begin en einde op één regel: twee even brede pillen met een pijl ertussen; een tik opent het wiel van die tijd
+/// eronder (één tegelijk). Overal waar een tijdvak gekozen wordt.
+struct PhTimeSpan: View {
+    @Binding var begin: Date
+    @Binding var end: Date
+    /// Welk wiel open staat ("Van" of "Tot").
+    @Binding var open: String?
+
+    private static let time: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "nl_NL")
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                chip("Van", date: begin)
+                Image(systemName: "arrow.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Ph.ink3)
+                    .accessibilityHidden(true)
+                chip("Tot", date: end)
+            }
+            .padding(6)
+            if open == "Van" {
+                PhDateReel(selection: $begin, mode: .time).padding(.bottom, 8).transition(.opacity)
+            } else if open == "Tot" {
+                PhDateReel(selection: $end, mode: .time).padding(.bottom, 8).transition(.opacity)
+            }
+        }
+    }
+
+    private func chip(_ label: String, date: Date) -> some View {
+        let isOpen = open == label
+        let text = Self.time.string(from: date)
+        return Button {
+            withAnimation(PhMotion.open) { open = isOpen ? nil : label }
+        } label: {
+            HStack(spacing: 8) {
+                Text(label).font(Ph.text(PhSize.label)).foregroundStyle(Ph.ink2)
+                Text(text)
+                    .font(Ph.text(16, isOpen ? .semibold : .regular))
+                    .monospacedDigit()
+                    .foregroundStyle(isOpen ? Ph.lime : Ph.ink)
+                    .contentTransition(.numericText())
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 44)
+            .background(Capsule().fill(isOpen ? Ph.lime.opacity(0.14) : Ph.well))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(label): \(text)")
+        .accessibilityAddTraits(isOpen ? .isSelected : [])
+    }
+}

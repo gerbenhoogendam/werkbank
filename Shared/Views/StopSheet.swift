@@ -572,24 +572,8 @@ extension StopSheet {
             VStack(alignment: .leading, spacing: 8) {
                 if Ph.isGlas {
                     // Glas: begin en einde met de wielen.
-                    VStack(spacing: 0) {
-                        HStack(spacing: 6) {
-                            reelChip("Van", text: startText)
-                            Image(systemName: "arrow.right")
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(Ph.ink3)
-                                .accessibilityHidden(true)
-                            reelChip("Tot", text: endText)
-                        }
-                        .padding(6)
-                        if openReel == "Van" {
-                            PhDateReel(selection: reelTime($startText, fallback: firstStart), mode: .time)
-                                .padding(.bottom, 8).transition(.opacity)
-                        } else if openReel == "Tot" {
-                            PhDateReel(selection: reelTime($endText, fallback: defaultEnd), mode: .time)
-                                .padding(.bottom, 8).transition(.opacity)
-                        }
-                    }
+                    PhTimeSpan(begin: reelTime($startText, fallback: firstStart),
+                               end: reelTime($endText, fallback: defaultEnd), open: $openReel)
                     .phFieldCard()
                 } else {
                 HStack(spacing: 6) {
@@ -639,30 +623,6 @@ extension StopSheet {
                 }
             }
         }
-    }
-
-    /// Een tijd op de regel Van → Tot; tikken opent zijn wiel eronder (één tegelijk).
-    private func reelChip(_ label: String, text: String) -> some View {
-        let isOpen = openReel == label
-        return Button {
-            withAnimation(PhMotion.open) { openReel = isOpen ? nil : label }
-        } label: {
-            HStack(spacing: 8) {
-                Text(label).font(Ph.text(PhSize.label)).foregroundStyle(Ph.ink2)
-                Text(text)
-                    .font(Ph.text(16, isOpen ? .semibold : .regular))
-                    .monospacedDigit()
-                    .foregroundStyle(isOpen ? Ph.lime : Ph.ink)
-                    .contentTransition(.numericText())
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 44)
-            .background(Capsule().fill(isOpen ? Ph.lime.opacity(0.14) : Ph.well))
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(label): \(text)")
-        .accessibilityAddTraits(isOpen ? .isSelected : [])
     }
 
     /// De tijd uit het tekstveld ("09:15") als moment op de dag van de timer, voor de wielen; kiezen schrijft de tekst.

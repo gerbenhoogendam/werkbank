@@ -233,7 +233,7 @@ struct TijdManualEntry: View {
     @ViewBuilder private var glasForm: some View {
         VStack(spacing: 0) {
             PhFieldRow(label: "Klant") {
-                TextField("", text: $client, prompt: Text("Geen").foregroundStyle(Ph.ink3))
+                TextField("", text: $client)
                     .font(Ph.text(15))
                     .foregroundStyle(Ph.ink)
                     .textInputAutocapitalization(.words)
@@ -265,8 +265,7 @@ struct TijdManualEntry: View {
         }
         glasDayStrip
         VStack(spacing: 0) {
-            PhReelRow(label: "Begin", selection: $start, mode: .time, open: $openReel)
-            PhReelRow(label: "Einde", selection: $end, mode: .time, open: $openReel)
+            PhTimeSpan(begin: $start, end: $end, open: $openReel).phRowLine()
             PhFieldRow(label: "Duur") {
                 let changed = Int(measured.rounded()) != billedMinutes * 60
                 if changed {
@@ -281,21 +280,20 @@ struct TijdManualEntry: View {
                     .foregroundStyle(Ph.ink)
                     .contentTransition(.numericText())
                 Spacer(minLength: 4)
-                if unit > 1 {
-                    Text("per \(unit) min").font(Ph.text(12.5)).foregroundStyle(Ph.ink3)
-                }
             }
         }
         .phFieldCard()
         .animation(.easeOut(duration: 0.2), value: billedMinutes)
-        TextField("Wat is er gedaan", text: $performed, axis: .vertical)
+        // Geen voorbeeldtekst; de tekst begint op de lijn van de veldnamen erboven.
+        TextField("", text: $performed, axis: .vertical)
             .font(Ph.text(15))
             .foregroundStyle(Ph.ink)
             .lineLimit(2...6)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .phCard()
+            .accessibilityLabel("Uitgevoerd")
     }
 
     /// De dagen als glazen spoor; de gekozen dag is de witte lens, vandaag heet "Vandaag" in het accent.

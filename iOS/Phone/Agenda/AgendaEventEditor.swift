@@ -248,8 +248,7 @@ struct AgendaEventEditor: View {
             .frame(minHeight: Ph.isGlas ? 50 : 46)
             .phRowLine()
             if !isAllDay, Ph.isGlas {
-                PhReelRow(label: "Begin", selection: $start, mode: .time, open: $openReel)
-                PhReelRow(label: "Einde", selection: $end, mode: .time, open: $openReel)
+                PhTimeSpan(begin: $start, end: $end, open: $openReel).phRowLine()
             } else if !isAllDay {
                 PhFieldRow(label: "Begin") {
                     DatePicker("Begin", selection: $start, displayedComponents: .hourAndMinute)
