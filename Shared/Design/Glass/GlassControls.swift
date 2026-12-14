@@ -196,7 +196,9 @@ struct GlassCheckbox: View {
         let shape = RoundedRectangle(cornerRadius: radius / 100 * box)
         return ZStack {
             // Ingetogen (subtaken): het lege vak een tik lichter.
-            shape.fill(palette.recess).opacity(subtle ? 0.55 : 1)
+            shape.fill(palette.recess).opacity(subtle && scheme != .dark ? 0.55 : 1)
+            // In donker viel het lege vak (wit op 6%) weg tegen het glas: een dunne lichte rand erbij.
+            if scheme == .dark { shape.strokeBorder(.white.opacity(0.28 * (1 - p)), lineWidth: 1) }
             shape.fill(GlassPalette.accent).opacity(p)
             Path { path in
                 path.move(to: CGPoint(x: box * 0.23, y: box * 0.52))
