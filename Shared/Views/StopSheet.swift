@@ -750,7 +750,34 @@ extension StopSheet {
     }
 
     /// Gewerkt en, in limoen, wat er gefactureerd wordt.
-    private var phoneSummary: some View {
+    @ViewBuilder private var phoneSummary: some View {
+        if Ph.isGlas {
+            // Glas: het getal groot, zoals de cijfers op liquidglass.onemorethink.dev; eronder lichtgrijs het bedrag.
+            VStack(spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(Billing.formatHours(billed))
+                        .font(.geist(56, .semibold))
+                        .tracking(-2)
+                        .monospacedDigit()
+                        .foregroundStyle(Ph.ink)
+                        .contentTransition(.numericText())
+                    Text("u").font(.geist(22, .medium)).foregroundStyle(Ph.ink3)
+                }
+                // shortcut: vast uurtarief van 105 euro; maak er een voorkeur van zodra er meer tarieven zijn.
+                Text("\((billed * 105).formatted(.currency(code: "EUR").locale(Locale(identifier: "nl_NL")))) · \(Billing.formatHMS(worked)) gewerkt")
+                    .font(.geist(PhSize.label, .regular))
+                    .monospacedDigit()
+                    .foregroundStyle(Ph.ink3.opacity(0.7))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .animation(PhMotion.slide, value: billed)
+        } else {
+            etiketSummary
+        }
+    }
+
+    private var etiketSummary: some View {
         HStack(spacing: 12) {
             PhCaps(text: "Gewerkt", size: 11)
             Text(Billing.formatHMS(worked))
