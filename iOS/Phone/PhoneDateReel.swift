@@ -52,6 +52,8 @@ struct PhReelWheel: View {
     /// Het hoeveelste wiel dit is: zoveel later komt het in beeld.
     var order = 0
     var name = ""
+    /// Waar de tekst in het wiel staat: een breed wiel (overal te slepen) houdt zo zijn cijfers bij de buren.
+    var align: Alignment = .center
 
     @State private var position: Int?
     @State private var arrived = false
@@ -73,7 +75,8 @@ struct PhReelWheel: View {
                         .monospacedDigit()
                         .foregroundStyle(Ph.ink)
                         .lineLimit(1)
-                        .frame(width: width, height: PhReel.row)
+                        .padding(.horizontal, align == .center ? 0 : 6)
+                        .frame(width: width, height: PhReel.row, alignment: align)
                         .contentShape(Rectangle())
                         // Een rij boven of onder de band aantikken draait hem erin.
                         .onTapGesture { withAnimation(PhReel.settle) { position = id } }
@@ -177,16 +180,16 @@ struct PhDateReel: View {
         HStack(spacing: 4) {
             switch mode {
             case .date:
-                PhReelWheel(labels: (1...31).map(String.init), index: part(.day, offset: -1), width: 52, order: 0,
-                            name: "Dag")
+                PhReelWheel(labels: (1...31).map(String.init), index: part(.day, offset: -1), width: 104, order: 0,
+                            name: "Dag", align: .trailing)
                 PhReelWheel(labels: Self.months, index: part(.month, offset: -1), width: 64, order: 1, name: "Maand")
-                PhReelWheel(labels: years.map(String.init), index: yearIndex, cyclic: false, width: 72, order: 2,
-                            name: "Jaar")
+                PhReelWheel(labels: years.map(String.init), index: yearIndex, cyclic: false, width: 112, order: 2,
+                            name: "Jaar", align: .leading)
             case .time:
                 PhReelWheel(labels: (0..<24).map { String(format: "%02d", $0) }, index: part(.hour, offset: 0),
-                            width: 60, order: 0, name: "Uur")
+                            width: 146, order: 0, name: "Uur", align: .trailing)
                 PhReelWheel(labels: stride(from: 0, to: 60, by: step).map { String(format: "%02d", $0) },
-                            index: minuteIndex, width: 60, order: 1, name: "Minuut")
+                            index: minuteIndex, width: 146, order: 1, name: "Minuut", align: .leading)
             }
         }
         .phReelBand()

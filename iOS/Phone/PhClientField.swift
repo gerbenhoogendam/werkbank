@@ -22,14 +22,14 @@ struct PhClientField: View {
             HStack(spacing: 10) {
                 if !text.isEmpty { ClientLogo(name: text, size: 20) }
                 TextField("", text: $text)
-                    .font(Ph.text(15))
+                    .font(Ph.text(Ph.isGlas ? 17 : 15))
                     .foregroundStyle(Ph.ink)
                     .textInputAutocapitalization(.words)
                     .autocorrectionDisabled()
                     .focused($focused)
             }
-            .padding(.horizontal, 12)
-            .frame(minHeight: 46)
+            .padding(.horizontal, Ph.isGlas ? 22 : 12)
+            .frame(minHeight: Ph.isGlas ? 56 : 46)
             .phCard(border: Ph.edge)
             let list = suggestions
             if !list.isEmpty {

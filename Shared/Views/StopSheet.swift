@@ -507,10 +507,10 @@ extension StopSheet {
                     phoneClient
                     phoneLabeled("Case") {
                         TextField("", text: $caseTitle)
-                            .font(Ph.text(15))
+                            .font(Ph.text(Ph.isGlas ? 17 : 15))
                             .foregroundStyle(Ph.ink)
-                            .padding(.horizontal, 12)
-                            .frame(minHeight: 46)
+                            .padding(.horizontal, Ph.isGlas ? 22 : 12)
+                            .frame(minHeight: Ph.isGlas ? 56 : 46)
                             .phCard(border: Ph.edge)
                     }
                     phoneTimes
@@ -615,7 +615,7 @@ extension StopSheet {
                     }
                     .buttonStyle(.plain)
                 }
-                phoneNote(infoText)
+                if !Ph.isGlas { phoneNote(infoText) }
                 if showsStartRange {
                     phoneNote("De begintijd moet vóór de eindtijd (\(DutchDate.time(evaluation.end))) liggen.", color: Ph.danger)
                 }
@@ -709,8 +709,15 @@ extension StopSheet {
                                     guard value != current else { return }
                                     billedText = Billing.formatHours(Double(value) * unitHours)
                                     billedChosen = true
-                                }), cyclic: false, width: 140, name: "Te factureren uren")
+                                }), cyclic: false, width: 300, name: "Te factureren uren")
                         .phReelBand()
+                    // shortcut: vast uurtarief van 105 euro; maak er een voorkeur van zodra er meer tarieven zijn.
+                    Text((billed * 105).formatted(.currency(code: "EUR").locale(Locale(identifier: "nl_NL"))))
+                        .font(.geist(PhSize.label, .regular))
+                        .monospacedDigit()
+                        .foregroundStyle(Ph.ink3.opacity(0.7))
+                        .contentTransition(.numericText())
+                        .padding(.bottom, 10)
                     if billedChosen && billed != autoBilled {
                         Button { billedChosen = false } label: {
                             Label(Billing.formatHours(autoBilled), systemImage: "arrow.uturn.backward")
@@ -801,8 +808,7 @@ extension StopSheet {
                         .contentTransition(.numericText())
                     Text("u").font(.geist(22, .medium)).foregroundStyle(Ph.ink3)
                 }
-                // shortcut: vast uurtarief van 105 euro; maak er een voorkeur van zodra er meer tarieven zijn.
-                Text("\((billed * 105).formatted(.currency(code: "EUR").locale(Locale(identifier: "nl_NL")))) · \(Billing.formatHMS(worked)) gewerkt")
+                Text("\(Billing.formatHMS(worked)) gewerkt")
                     .font(.geist(PhSize.label, .regular))
                     .monospacedDigit()
                     .foregroundStyle(Ph.ink3.opacity(0.7))
