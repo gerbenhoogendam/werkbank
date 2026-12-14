@@ -30,6 +30,20 @@ extension View {
         #endif
     }
 
+    /// Een rij aan/uit-knopjes (de werkdagen). In Glas een capsule die oranje is als hij aan staat; anders de knop
+    /// van macOS.
+    @ViewBuilder func werkChipToggle() -> some View {
+        #if os(macOS)
+        if ThemeStore.shared.look == .glas {
+            toggleStyle(GlasChipToggleStyle())
+        } else {
+            toggleStyle(.button)
+        }
+        #else
+        toggleStyle(.button)
+        #endif
+    }
+
     /// Glas op de Mac: knoppen en schakelaars zonder eigen stijl binnen deze weergave zijn van glas in plaats van de
     /// grijze onderdelen van macOS. Zet dit op de inhoud van elk venster, blad en paneel.
     @ViewBuilder func glasButtons() -> some View {
@@ -141,3 +155,22 @@ struct WerkSegmented<Value: Hashable>: View {
         if hidesLabel { picker.labelsHidden() } else { picker }
     }
 }
+
+#if os(macOS)
+/// Glas: een aan/uit-knopje als capsule; aan is oranje met wit (het accent: wat aan staat).
+struct GlasChipToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            configuration.label
+                .font(.werk(size: 12, weight: .semibold))
+                .foregroundStyle(configuration.isOn ? Color.white : ThingsColor.textSecondary)
+                .padding(.horizontal, 12)
+                .frame(minWidth: 40, minHeight: 28)
+                .background(Capsule().fill(configuration.isOn ? ThingsColor.running : ThingsColor.textPrimary.opacity(0.06)))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
+    }
+}
+#endif

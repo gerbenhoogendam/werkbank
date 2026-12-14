@@ -1153,7 +1153,7 @@ private struct SignatureInspector: View {
                     Toggle(isOn: $model.lockRatio) {
                         Image(systemName: model.lockRatio ? "lock.fill" : "lock.open")
                     }
-                    .toggleStyle(.button)
+                    .werkChipToggle()
                     .help("Verhouding vast")
                 }
             }

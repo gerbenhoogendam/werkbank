@@ -183,7 +183,7 @@ private struct CalendarsPreferences: View {
                     HStack(spacing: 4) {
                         ForEach(1...7, id: \.self) { day in
                             Toggle(Self.dayNames[day - 1], isOn: dayBinding(day))
-                                .toggleStyle(.button)
+                                .werkChipToggle()
                         }
                     }
                 }
