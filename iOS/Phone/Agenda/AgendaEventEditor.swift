@@ -211,13 +211,13 @@ struct AgendaEventEditor: View {
             }
             titleSuggestions
             PhFieldRow(label: "Agenda") {
-                Menu {
-                    ForEach(service.writableCalendars) { calendar in
-                        Button(calendar.title) { calendarID = calendar.id }
+                PhPickButton(choices: service.writableCalendars.map { calendar in
+                    PhChoice(title: calendar.title, isOn: calendar.id == calendarID, dot: calendar.color) {
+                        calendarID = calendar.id
                     }
-                } label: {
+                }) {
                     HStack(spacing: 8) {
-                        PhRect().fill(selectedCalendar?.color ?? Ph.line).frame(width: 10, height: 10)
+                        PhRect(radius: Ph.isGlas ? 5 : 0).fill(selectedCalendar?.color ?? Ph.line).frame(width: 10, height: 10)
                         Text(selectedCalendar?.title ?? "Kies")
                             .font(Ph.text(15))
                             .foregroundStyle(Ph.ink)

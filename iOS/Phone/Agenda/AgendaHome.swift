@@ -20,6 +20,7 @@ struct AgendaHome: View {
     @State private var writeTimeAfterClose = false
     /// Waar de nieuwe dag of week vandaan schuift: rechts bij vooruit, links bij terug.
     @State private var slideEdge: Edge = .trailing
+    @Namespace private var modeLens
 
     private var landscape: Bool { verticalSize == .compact }
     private var hourHeight: CGFloat { landscape ? 31 : AgendaDates.hourHeight }
@@ -34,14 +35,29 @@ struct AgendaHome: View {
                                    onSelect: select, onShiftWeek: shiftWeek)
                         .contentShape(PhRect())
                         .simultaneousGesture(weekSwipe)
-                        .padding(.horizontal, 8)
-                        .padding(.bottom, 6)
+                        .padding(.horizontal, Ph.isGlas ? PhSize.pad : 8)
+                        .padding(.bottom, Ph.isGlas ? PhSize.rowGap : 6)
                 }
+                if Ph.isGlas && mode == .lijst {
+                    // De lijst heeft zijn eigen kaarten per dag.
+                    content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                } else if Ph.isGlas {
+                    // Glas: het rooster is een ronde kaart op het raster van het scherm, niets steekt eruit.
+                    // Links staan de uren al ingesprongen; rechts krijgt evenveel lucht.
+                    content
+                        .padding(.trailing, 12)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .background(Ph.card)
+                        .clipShape(PhRect(radius: PhSize.card))
+                        .shadow(color: Ph.shade.opacity(0.06), radius: 6, y: 4)
+                        .padding(.horizontal, PhSize.pad)
+                } else {
                 content
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .background(Ph.card.ignoresSafeArea(edges: .bottom))
                     .overlay(alignment: .top) { PhRect().fill(Ph.line).frame(height: 1) }
                     .clipped()
+                }
             } else {
                 AgendaAccessCard(service: service)
                 Spacer(minLength: 0)
@@ -57,8 +73,9 @@ struct AgendaHome: View {
                 }
                 .buttonStyle(PhFabStyle())
                 .accessibilityLabel("Nieuwe afspraak")
-                .padding(.trailing, 22)
-                .padding(.bottom, 18)
+                // Dezelfde plek als de pen in Mail.
+                .padding(.trailing, Ph.isGlas ? PhSize.pad + 14 : 22)
+                .padding(.bottom, Ph.isGlas ? 14 : 18)
             }
         }
         .onAppear { service.refreshStatus() }
@@ -100,10 +117,11 @@ struct AgendaHome: View {
             }
             modeMenu
         }
-        .padding(.leading, Ph.isGlas ? 20 : 16)
+        .padding(.leading, 16)
         .padding(.trailing, Ph.isGlas ? 16 : 12)
         .frame(height: Ph.isGlas ? 62 : 44)
         .padding(.top, landscape ? 0 : 4)
+        .padding(.bottom, Ph.isGlas && !landscape ? 10 : 0)
     }
 
     /// Glas (canvas, pagina Glas): de datums klein en grijs boven een grote "Week 51".
@@ -155,7 +173,40 @@ struct AgendaHome: View {
     }
 
     /// Het knopje rechts: kies de weergave (werkweek, dag, 3 dagen, lijst) of ga naar vandaag.
-    private var modeMenu: some View {
+    @ViewBuilder private var modeMenu: some View {
+        if Ph.isGlas { glasModes } else { etiketModeMenu }
+    }
+
+    /// Glas: de vier weergaven als iconen in één baan (dag, drie dagen, werkweek, lijst); de gekozen is wit.
+    private var glasModes: some View {
+        HStack(spacing: 2) {
+            modeButton(.dag, symbol: "1.square", label: "Dag")
+            modeButton(.drie, symbol: "3.square", label: "3 dagen")
+            modeButton(.week, symbol: "5.square", label: "Werkweek")
+            modeButton(.lijst, symbol: "list.bullet", label: "Lijst")
+        }
+        .padding(3)
+        .modifier(PhTrack())
+    }
+
+    private func modeButton(_ value: AgendaMode, symbol: String, label: String) -> some View {
+        let on = mode == value
+        return Button {
+            withAnimation(PhMotion.slide) { mode = value }
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 17, weight: .medium))
+                .foregroundStyle(on ? Ph.ink : Ph.ink2)
+                .frame(width: 38, height: 38)
+                .background { if on { PhChosen().matchedGeometryEffect(id: "mode", in: modeLens) } }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    private var etiketModeMenu: some View {
         Menu {
             Picker("Weergave", selection: $mode.animation(.easeOut(duration: 0.15))) {
                 Text("Werkweek").tag(AgendaMode.week)

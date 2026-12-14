@@ -585,6 +585,83 @@ struct PhIconButtonStyle: ButtonStyle {
     }
 }
 
+/// Een keuze in een keuzepaneel: de naam, of hij gekozen is, en wat een tik doet.
+struct PhChoice: Identifiable {
+    let id = UUID()
+    var title: String
+    var isOn: Bool
+    /// Een kleurstip voor de naam (een agenda).
+    var dot: Color? = nil
+    var action: () -> Void
+}
+
+/// Het keuzepaneel van Glas, in plaats van een systeemmenu: per regel de naam met erachter een glazen vinkje; de hele
+/// regel is de knop.
+struct PhChoicePanel: View {
+    let choices: [PhChoice]
+    /// Blijft open na een tik (meer dan één keuze kan aan staan).
+    var keepsOpen = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(choices) { choice in
+                Button {
+                    withAnimation(PhMotion.press) { choice.action() }
+                    if !keepsOpen { dismiss() }
+                } label: {
+                    HStack(spacing: 10) {
+                        if let dot = choice.dot { Circle().fill(dot).frame(width: 10, height: 10) }
+                        Text(choice.title)
+                            .font(.geist(PhSize.title, choice.isOn ? .semibold : .regular))
+                            .foregroundStyle(Ph.ink)
+                            .lineLimit(1)
+                        Spacer(minLength: 24)
+                        PhCheck(isOn: choice.isOn, size: 28)
+                    }
+                    .padding(.horizontal, 20)
+                    .frame(height: PhSize.row + 4)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(choice.isOn ? .isSelected : [])
+            }
+        }
+        .padding(.vertical, 8)
+        .frame(minWidth: 250)
+        .presentationCompactAdaptation(.popover)
+    }
+}
+
+extension View {
+    /// Hangt het keuzepaneel aan deze knop.
+    func phChoices(isPresented: Binding<Bool>, keepsOpen: Bool = false,
+                   _ choices: @escaping () -> [PhChoice]) -> some View {
+        popover(isPresented: isPresented, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+            PhChoicePanel(choices: choices(), keepsOpen: keepsOpen)
+        }
+    }
+}
+
+/// Een knop die één van een rij laat kiezen: in Glas het keuzepaneel, anders het systeemmenu.
+struct PhPickButton<Label: View>: View {
+    let choices: [PhChoice]
+    @ViewBuilder let label: () -> Label
+    @State private var open = false
+
+    var body: some View {
+        if Ph.isGlas {
+            Button { open = true } label: { label() }
+                .buttonStyle(.plain)
+                .phChoices(isPresented: $open) { choices }
+        } else {
+            Menu {
+                ForEach(choices) { choice in Button(choice.title, action: choice.action) }
+            } label: { label() }
+        }
+    }
+}
+
 /// Glas: een knop met een eigen vlak die onder de vinger zwelt en terugveert.
 struct PhSwellStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {

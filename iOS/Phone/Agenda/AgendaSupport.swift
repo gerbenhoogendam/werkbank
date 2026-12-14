@@ -265,6 +265,8 @@ struct AgendaBlock: View {
     var small = false
 
     private var isPast: Bool { event.end <= .now }
+    /// Glas: ruim rond op de dag, klein in de smalle weekkolommen; een lage afspraak wordt een capsule.
+    private var radius: CGFloat { Ph.isGlas && !small ? min(12, height / 2) : 6 }
 
     var body: some View {
         content
@@ -272,20 +274,24 @@ struct AgendaBlock: View {
             .background {
                 // Glas: getint vlak met een kleurbalk, zoals Apple Agenda (en de Mac in Glas).
                 if Ph.isGlas {
-                    PhRect(radius: 6).fill(Ph.card).overlay(PhRect(radius: 6).fill(event.color.opacity(Ph.isDark ? 0.3 : 0.18)))
+                    PhRect(radius: radius).fill(Ph.card)
+                        .overlay(PhRect(radius: radius).fill(event.color.opacity(Ph.isDark ? 0.3 : 0.18)))
                 } else {
                     PhRect().fill(Ph.card).shadow(color: Ph.shade.opacity(0.12), radius: 1, y: 1)
                 }
             }
-            .overlay(PhRect(radius: 6).strokeBorder(Ph.isGlas ? .clear : Ph.edge, lineWidth: 1))
+            .overlay(PhRect(radius: radius).strokeBorder(Ph.isGlas ? .clear : Ph.edge, lineWidth: 1))
             .overlay(alignment: small ? .top : .leading) {
                 if small {
                     PhRect().fill(event.color).frame(height: 3)
+                } else if Ph.isGlas {
+                    // Een ronde kleurstaaf binnen de ronde hoek, geen rechte rand die eruit steekt.
+                    Capsule().fill(event.color).frame(width: 4).padding(.vertical, 6).padding(.leading, 6)
                 } else {
-                    PhRect().fill(event.color).frame(width: Ph.isGlas ? 3 : 4)
+                    PhRect().fill(event.color).frame(width: 4)
                 }
             }
-            .clipShape(PhRect(radius: 6))
+            .clipShape(PhRect(radius: radius))
             .opacity(isPast ? 0.55 : 1)
             .contentShape(PhRect())
     }
@@ -320,7 +326,7 @@ struct AgendaBlock: View {
                     .foregroundStyle(Ph.ink2)
                     .lineLimit(1)
             }
-            .padding(.leading, 12)
+            .padding(.leading, Ph.isGlas ? 18 : 12)
             .padding(.trailing, 8)
             .frame(maxHeight: .infinity)
         } else {
@@ -335,9 +341,9 @@ struct AgendaBlock: View {
                     .foregroundStyle(Ph.ink2)
                     .lineLimit(1)
             }
-            .padding(.leading, 12)
+            .padding(.leading, Ph.isGlas ? 18 : 12)
             .padding(.trailing, 8)
-            .padding(.vertical, 4)
+            .padding(.vertical, Ph.isGlas ? 6 : 4)
         }
     }
 

@@ -150,11 +150,9 @@ struct PhoneComposeView: View {
     private var fields: some View {
         VStack(spacing: 0) {
             PhFieldRow(label: "Van") {
-                Menu {
-                    ForEach(gmail.accounts, id: \.self) { account in
-                        Button(gmail.displayName(account)) { from = account }
-                    }
-                } label: {
+                PhPickButton(choices: gmail.accounts.map { account in
+                    PhChoice(title: gmail.displayName(account), isOn: account == from) { from = account }
+                }) {
                     HStack(spacing: 6) {
                         // Glas: de naam van de mailbox zoals hij overal staat (geen hoofdletter erbij).
                         if Ph.isGlas {
@@ -164,8 +162,8 @@ struct PhoneComposeView: View {
                         }
                         Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Ph.ink)
                     }
-                    .padding(.horizontal, 10)
-                    .frame(height: 30)
+                    .padding(.horizontal, Ph.isGlas ? 14 : 10)
+                    .frame(height: Ph.isGlas ? 36 : 30)
                     .phWell(Ph.band)
                 }
                 Spacer()

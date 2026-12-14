@@ -159,9 +159,15 @@ struct AgendaWeekGrid: View {
                 Group {
                     if blockWidth < 34 {
                         // Te smal voor tekst (liggend het weekend): alleen het blokje met de kleur van de agenda.
+                        if Ph.isGlas {
+                            // Glas: op de witte kaart een getint rond blokje (een losse streep leest niet als afspraak).
+                            PhRect(radius: 6).fill(event.color.opacity(Ph.isDark ? 0.45 : 0.32))
+                                .opacity(event.end <= .now ? 0.55 : 1)
+                        } else {
                         PhRect().fill(Ph.card)
                             .overlay(alignment: .leading) { PhRect().fill(event.color).frame(width: 3) }
                             .opacity(event.end <= .now ? 0.55 : 1)
+                        }
                     } else {
                         AgendaBlock(event: event, height: blockHeight, small: width < 110)
                     }

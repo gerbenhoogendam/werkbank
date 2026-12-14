@@ -36,6 +36,7 @@ struct MailHome: View {
     /// Glas: in de lijst omlaag gescrold. De kop wordt dan één rij knoppen en de sterren tonen alleen het onderwerp.
     @State private var compact = false
     @State private var showBoxes = false
+    @State private var showFilters = false
     /// Waar de lijst staat, ook als de kop even niet mee mag bewegen.
     @State private var scrolledDown = false
     @State private var action: PhoneMailAction?
@@ -328,8 +329,9 @@ struct MailHome: View {
                 filterMenu
             }
             .padding(.horizontal, 16)
-            // Alleen als er een filter aan staat: per filter een knopje om hem weer uit te zetten.
-            if filtersOn {
+            // Alleen als er een filter aan staat: per filter een knopje om hem weer uit te zetten. In Glas niet: daar
+            // is de filterknop oranje en staat de stand in het paneel.
+            if filtersOn && !Ph.isGlas {
                 HStack(spacing: 6) {
                     if filterUnread { activeFilter("Ongelezen") { filterUnread = false } }
                     if filterAttachment { activeFilter("Bijlage") { filterAttachment = false } }
@@ -345,7 +347,30 @@ struct MailHome: View {
 
     /// Ongelezen, Bijlage en Vandaag achter één klein knopje (trechter) naast de mailboxen; oranje/limoen als er een
     /// filter aan staat.
-    private var filterMenu: some View {
+    @ViewBuilder private var filterMenu: some View {
+        if Ph.isGlas {
+            Button { showFilters = true } label: {
+                Image(systemName: "line.3.horizontal.decrease")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(filtersOn ? .white : Ph.ink)
+                    .frame(width: compact ? PhSize.rowSmall : 44, height: compact ? PhSize.rowSmall : 44)
+                    // Oranje: het filter staat aan (blauw is alleen voor de ene handeling van een scherm).
+                    .background { if filtersOn { Circle().fill(Ph.lime) } else { PhGlass() } }
+                    .contentShape(Circle())
+            }
+            .buttonStyle(PhSwellStyle())
+            .accessibilityLabel(filtersOn ? "Filter, aan" : "Filter")
+            .phChoices(isPresented: $showFilters, keepsOpen: true) {
+                [PhChoice(title: "Ongelezen", isOn: filterUnread) { filterUnread.toggle() },
+                 PhChoice(title: "Met bijlage", isOn: filterAttachment) { filterAttachment.toggle() },
+                 PhChoice(title: "Vandaag", isOn: filterToday) { filterToday.toggle() }]
+            }
+        } else {
+            etiketFilterMenu
+        }
+    }
+
+    private var etiketFilterMenu: some View {
         Menu {
             Toggle("Ongelezen", isOn: $filterUnread.animation(.easeOut(duration: 0.15)))
             Toggle("Met bijlage", isOn: $filterAttachment.animation(.easeOut(duration: 0.15)))

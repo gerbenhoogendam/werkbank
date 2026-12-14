@@ -351,14 +351,9 @@ struct PhTabBar: View {
             ForEach(PhTab.allCases, id: \.self) { item in
                 let on = item == tab
                 Button { pick(item) } label: {
-                    VStack(spacing: 3) {
-                        // Vaste hoogte: anders staat "Tijd" (een hogere klok) lager dan de rest.
-                        Image(systemName: item.symbol)
-                            .font(.system(size: 18, weight: .medium))
-                            .frame(height: 22)
-                        Text(item.title)
-                            .font(.geist(10.5, .semibold))
-                    }
+                    // Alleen het icoon: de naam van het onderdeel staat al als titel op het scherm.
+                    Image(systemName: item.symbol)
+                        .font(.system(size: 21, weight: .medium))
                     .foregroundStyle(on ? Ph.ink : Ph.ink2)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .matchedGeometryEffect(id: item, in: lens, isSource: true)
@@ -366,13 +361,14 @@ struct PhTabBar: View {
                         if item == .tijd && timerRunning {
                             Circle().fill(Ph.lime).frame(width: 7, height: 7)
                                 .shadow(color: Ph.lime, radius: 4)
-                                .padding(.top, 9).padding(.trailing, 22)
+                                .padding(.top, 9).padding(.trailing, 24)
                                 .accessibilityLabel("Tijd loopt")
                         }
                     }
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(item.title)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
@@ -384,7 +380,7 @@ struct PhTabBar: View {
                 .matchedGeometryEffect(id: tab, in: lens, isSource: false)
         }
         .padding(5)
-        .frame(height: 64)
+        .frame(height: 58)
         .background(PhGlass())
         .padding(.horizontal, PhSize.pad)
         .padding(.top, 6)

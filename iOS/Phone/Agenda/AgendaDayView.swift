@@ -143,7 +143,7 @@ struct AgendaDayGrid: View {
         ScrollViewReader { proxy in
             ScrollView {
                 grid
-                    .padding(.top, 8)
+                    .padding(.top, Ph.isGlas ? 16 : 8)
                     .padding(.trailing, 2)
                     .padding(.bottom, 80)
             }

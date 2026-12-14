@@ -92,8 +92,10 @@ struct AgendaListView: View {
                 .font(.geist(13, .medium))
                 .foregroundStyle(Ph.ink3)
         }
-        .padding(.horizontal, 6)
+        // Glas: de dag lijnt met de rand van zijn kaart.
+        .padding(.horizontal, Ph.isGlas ? 0 : 6)
         .padding(.top, 8)
+        .padding(.bottom, Ph.isGlas ? 6 : 0)
         .frame(minHeight: 34, alignment: .bottom)
     }
 
@@ -135,12 +137,15 @@ struct AgendaListView: View {
                 Button {
                     onOpen(event)
                 } label: {
-                    eventRow(event, on: group.day)
+                    eventRow(event, on: group.day, last: index == group.events.count - 1)
                 }
                 .buttonStyle(.plain)
             }
             if nowIndex == group.events.count { nowLine(now) }
         }
+        // Glas: lucht boven en onder, en geen lijn die buiten de ronde hoek steekt.
+        .padding(.vertical, Ph.isGlas ? 6 : 0)
+        .clipShape(PhRect(radius: Ph.isGlas ? PhSize.card : 0))
         .phCard()
     }
 
@@ -150,13 +155,14 @@ struct AgendaListView: View {
                 .font(Ph.text(10, .semibold))
                 .monospacedDigit()
                 .foregroundStyle(Ph.isGlas ? Ph.lime : Ph.ink)
-                .padding(.leading, 10)
-                .frame(width: 54, alignment: .leading)
+                .padding(.leading, Ph.isGlas ? 16 : 10)
+                .frame(width: Ph.isGlas ? 60 : 54, alignment: .leading)
             // Glas: oranje, met een rondje (zoals de nu-lijn in het raster).
             PhRect(radius: 99).fill(Ph.isGlas ? Ph.lime : Ph.ink).frame(width: 7, height: 7)
             PhRect().fill(Ph.isGlas ? Ph.lime : Ph.ink).frame(height: Ph.isGlas ? 1.5 : 2)
+                .padding(.trailing, Ph.isGlas ? 16 : 0)
         }
-        .frame(height: 14)
+        .frame(height: Ph.isGlas ? 20 : 14)
         .accessibilityLabel("Nu \(DutchDate.time(now))")
     }
 
@@ -168,7 +174,7 @@ struct AgendaListView: View {
         return (start, end)
     }
 
-    private func eventRow(_ event: AgendaEvent, on day: Date) -> some View {
+    private func eventRow(_ event: AgendaEvent, on day: Date, last: Bool = false) -> some View {
         let time = times(event, on: day)
         return HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 0) {
@@ -181,12 +187,16 @@ struct AgendaListView: View {
             }
             .monospacedDigit()
             .lineLimit(1)
-            .padding(.leading, 10)
-            .frame(width: 54, alignment: .leading)
+            .padding(.leading, Ph.isGlas ? 16 : 10)
+            .frame(width: Ph.isGlas ? 60 : 54, alignment: .leading)
+            if Ph.isGlas {
+                Capsule().fill(event.color).frame(width: 4, height: 30)
+            } else {
             PhRect()
                 .fill(event.color)
                 .frame(width: 4, height: 30)
                 .overlay(PhRect().strokeBorder(Ph.ink.opacity(0.25), lineWidth: 1))
+            }
             VStack(alignment: .leading, spacing: 1) {
                 Text(event.title)
                     .font(Ph.text(13.5, .semibold))
@@ -201,8 +211,12 @@ struct AgendaListView: View {
             .padding(.trailing, 12)
             Spacer(minLength: 0)
         }
-        .frame(height: 46)
-        .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
+        .frame(height: Ph.isGlas ? 50 : 46)
+        .overlay(alignment: .bottom) {
+            // Glas: een lijn alleen tússen de regels.
+            PhRect().fill(Ph.hair.opacity(Ph.isGlas && last ? 0 : 1)).frame(height: 1)
+                .padding(.leading, Ph.isGlas ? 16 : 0)
+        }
         .opacity(event.end <= .now ? 0.5 : 1)
         .contentShape(PhRect())
     }
