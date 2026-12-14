@@ -13,6 +13,7 @@ struct PhoneTaskDetailView: View {
 
     @State private var title = ""
     @State private var label = ""
+    /// Het domein voor het logo is hier niet in te vullen (het logo komt vanzelf of niet); wat er al stond blijft bewaard.
     @State private var logoDomain = ""
     @State private var newSubtask = ""
     @State private var showsMail = false
@@ -52,29 +53,13 @@ struct PhoneTaskDetailView: View {
                                     .textInputAutocapitalization(.words)
                                     .autocorrectionDisabled()
                             }
-                            PhFieldRow(label: "Logo van domein") {
-                                TextField("studio-noord.nl", text: $logoDomain)
-                                    .font(Ph.text(15))
-                                    .foregroundStyle(Ph.ink)
-                                    .textInputAutocapitalization(.never)
-                                    .autocorrectionDisabled()
-                                    .keyboardType(.URL)
-                            }
                         }
                         .phFieldCard()
                     } else {
-                        HStack(spacing: 6) {
-                            field("Klant") {
-                                TextField("Geen klant", text: $label)
-                                    .textInputAutocapitalization(.words)
-                                    .autocorrectionDisabled()
-                            }
-                            field("Logo van domein") {
-                                TextField("studio-noord.nl", text: $logoDomain)
-                                    .textInputAutocapitalization(.never)
-                                    .autocorrectionDisabled()
-                                    .keyboardType(.URL)
-                            }
+                        field("Klant") {
+                            TextField("Geen klant", text: $label)
+                                .textInputAutocapitalization(.words)
+                                .autocorrectionDisabled()
                         }
                     }
                     if let sender = card.senderLine {
