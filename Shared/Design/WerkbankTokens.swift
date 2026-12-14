@@ -39,6 +39,11 @@ enum DutchDate {
     static func month(_ d: Date) -> String { monthName.string(from: d) }
     /// "09:15"
     static func time(_ d: Date) -> String { hourMinute.string(from: d) }
+    /// "28 sep · 09:15", met jaar als het niet dit jaar is: "28 sep '24 · 09:15".
+    static func dayAndTime(_ d: Date) -> String {
+        let sameYear = Calendar.current.isDate(d, equalTo: .now, toGranularity: .year)
+        return "\(sameYear ? short(d) : shortWithYear(d)) · \(time(d))"
+    }
     /// "09:15–10:15"
     static func range(_ a: Date, _ b: Date) -> String { "\(time(a))–\(time(b))" }
 

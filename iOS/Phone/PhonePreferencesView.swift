@@ -264,7 +264,7 @@ struct PhonePreferencesView: View {
         guard sync.isAvailable else { return "Geen iCloud" }
         guard let date = sync.lastSync else { return "iCloud" }
         let source = sync.lastSource.map { " · \($0)" } ?? ""
-        return "iCloud · " + date.formatted(date: .omitted, time: .shortened) + source
+        return "iCloud · " + DutchDate.time(date) + source
     }
 
     // MARK: Bouwstenen

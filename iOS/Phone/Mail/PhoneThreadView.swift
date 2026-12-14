@@ -194,7 +194,7 @@ struct PhoneThreadView: View {
                         HStack {
                             Text(senderName(message.from)).font(Ph.text(15, .semibold))
                             Spacer()
-                            Text(message.date.formatted(date: .abbreviated, time: .shortened))
+                            Text(DutchDate.dayAndTime(message.date))
                                 .font(Ph.text(12.5)).foregroundStyle(Ph.ink2)
                         }
                         Text(recipientsLine(message)).font(Ph.text(12.5)).foregroundStyle(Ph.ink2).lineLimit(1)
@@ -423,7 +423,9 @@ private struct PhoneMailWebRepresentable: UIViewRepresentable {
         configuration.defaultWebpagePreferences.allowsContentJavaScript = false
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.isOpaque = false
-        view.backgroundColor = .clear
+        // Donker: meteen het lichte papier, anders staat er even een leeg donker vlak voordat de mail er is.
+        view.backgroundColor = dark ? UIColor(red: 0xF6 / 255, green: 0xF6 / 255, blue: 0xF1 / 255, alpha: 1) : .clear
+        view.scrollView.backgroundColor = view.backgroundColor
         view.scrollView.isScrollEnabled = false
         view.navigationDelegate = context.coordinator
         return view

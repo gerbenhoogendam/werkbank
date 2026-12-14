@@ -537,7 +537,7 @@ struct MailHome: View {
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "arrow.clockwise").font(.system(size: 11, weight: .semibold))
-                        Text("BIJGEWERKT " + date.formatted(date: .omitted, time: .shortened))
+                        Text("BIJGEWERKT " + DutchDate.time(date))
                     }
                     .font(Ph.text(10.5, .semibold))
                     .tracking(1.4)
@@ -793,7 +793,7 @@ enum PhoneMailSettings {
     /// Vandaag de tijd, anders dag/maand.
     static func timeText(_ date: Date?) -> String {
         guard let date else { return "" }
-        if Calendar.current.isDateInToday(date) { return date.formatted(date: .omitted, time: .shortened) }
+        if Calendar.current.isDateInToday(date) { return DutchDate.time(date) }
         return StarredMail.dayMonth(date)
     }
 }
