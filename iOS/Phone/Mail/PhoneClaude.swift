@@ -105,12 +105,17 @@ struct PhoneClaudeSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 PhSpark(size: 20)
-                Text(Ph.caps("CLAUDE")).font(Ph.poster(32)).foregroundStyle(Ph.ink)
-                Spacer()
-                PhCaps(text: PhoneClaude.model.replacingOccurrences(of: "claude-", with: ""), size: 10)
+                if Ph.isGlas {
+                    Text("Claude").font(Ph.text(PhSize.title, .semibold)).foregroundStyle(Ph.ink)
+                    Spacer()
+                } else {
+                    Text(Ph.caps("CLAUDE")).font(Ph.poster(32)).foregroundStyle(Ph.ink)
+                    Spacer()
+                    PhCaps(text: PhoneClaude.model.replacingOccurrences(of: "claude-", with: ""), size: 10)
+                }
             }
             .padding(.horizontal, 16)
-            .padding(.top, 22)
+            .padding(.top, Ph.isGlas ? 26 : 22)
             .padding(.bottom, 12)
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
@@ -129,35 +134,51 @@ struct PhoneClaudeSheet: View {
                     if working { ProgressView().tint(Ph.claude).frame(maxWidth: .infinity, minHeight: 60) }
                     if let error { Text(error).font(Ph.text(13)).foregroundStyle(Ph.danger) }
                     if let draft {
+                        if Ph.isGlas {
+                            // Het concept als antwoord openen: de ene blauwe handeling, rond.
+                            HStack {
+                                Spacer()
+                                Button {
+                                    compose = PhoneComposeRequest(mode: .reply, account: mail.account,
+                                                                  threadID: mail.item.threadID, source: source,
+                                                                  content: sourceContent, body: draft)
+                                } label: { Image(systemName: "arrowshape.turn.up.left.fill") }
+                                .buttonStyle(PhActionCircleStyle())
+                                .accessibilityLabel("Gebruik concept")
+                            }
+                        } else {
                         Button(Ph.caps("GEBRUIK CONCEPT")) {
                             compose = PhoneComposeRequest(mode: .reply, account: mail.account, threadID: mail.item.threadID,
                                                           source: source, content: sourceContent, body: draft)
                         }
                         .buttonStyle(PhPrimaryStyle())
+                        }
                     }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
             }
             HStack(spacing: 8) {
-                TextField("Vraag", text: $question)
+                TextField(Ph.isGlas ? "" : "Vraag", text: $question)
                     .font(Ph.text(15))
-                    .padding(.horizontal, 12)
-                    .frame(height: 46)
-                    .phWell(Ph.card)
-                    .overlay(PhRect().strokeBorder(Ph.edge, lineWidth: 1))
+                    .padding(.horizontal, Ph.isGlas ? 20 : 12)
+                    .frame(height: Ph.isGlas ? PhSize.row : 46)
+                    .background { if Ph.isGlas { Capsule().fill(Ph.card) } }
+                    .modifier(PhEtiketWell())
+                    .overlay(PhRect().strokeBorder(Ph.isGlas ? .clear : Ph.edge, lineWidth: 1))
+                    .accessibilityLabel("Vraag")
                     .submitLabel(.send)
                     .onSubmit { Task { await follow() } }
                 Button { Task { await follow() } } label: { Image(systemName: "arrow.up") }
-                    .buttonStyle(PhIconButtonStyle(size: 46))
+                    .buttonStyle(PhIconButtonStyle(size: Ph.isGlas ? PhSize.row : 46))
                     .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty || working)
                     .accessibilityLabel("Verstuur vraag")
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .overlay(alignment: .top) { PhRect().fill(Ph.rule).frame(height: 2) }
+            .overlay(alignment: .top) { PhRect().fill(Ph.isGlas ? .clear : Ph.rule).frame(height: 2) }
         }
-        .phScreen()
+        .background { if Ph.isGlas { Ph.sheet.ignoresSafeArea() } else { PhPaper().ignoresSafeArea() } }
         .task { await analyze() }
         .phFlipCover(item: $compose) { request in
             PhoneComposeView(request: request)

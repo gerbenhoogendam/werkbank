@@ -1500,8 +1500,9 @@ enum PhAccent: String, CaseIterable {
         case .limoen: Color(hex: 0xF3F6E4)
         case .blauw: Color(hex: 0xE4F5FC)
         case .donker: Color(hex: 0x33261A)
-        case .glas: Color(hex: 0xE6ECFB)
-        case .glasDonker: Color(hex: 0x1D2433)
+        // Glas: wat gekozen is krijgt een zweem van het accent (oranje), niet van blauw.
+        case .glas: Color(hex: 0xFFF1E6)
+        case .glasDonker: Color(hex: 0x33261A)
         }
     }
 }

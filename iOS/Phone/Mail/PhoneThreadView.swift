@@ -126,9 +126,17 @@ struct PhoneThreadView: View {
             Button { markUnread() } label: { Image(systemName: "envelope.badge") }
                 .buttonStyle(PhIconButtonStyle(size: PhSize.rowSmall))
                 .accessibilityLabel("Markeer als ongelezen")
-            Button { showActions = true } label: { Image(systemName: "ellipsis") }
+            // Geen menu met tekst: verplaatsen en de prullenbak staan er gewoon als knop.
+            if gmail.accounts.count > 1 {
+                Button { action = PhoneMailAction(kind: .move, mail: mail) } label: {
+                    Image(systemName: "arrow.left.arrow.right")
+                }
                 .buttonStyle(PhIconButtonStyle(size: PhSize.rowSmall))
-                .accessibilityLabel("Meer")
+                .accessibilityLabel("Verplaats naar mailbox")
+            }
+            Button { trash() } label: { Image(systemName: "trash") }
+                .buttonStyle(PhIconButtonStyle(size: PhSize.rowSmall))
+                .accessibilityLabel("Naar de prullenbak")
         }
         .padding(.horizontal, PhSize.pad)
         .padding(.top, 4)

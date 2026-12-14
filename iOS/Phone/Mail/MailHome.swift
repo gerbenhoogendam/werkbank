@@ -721,7 +721,42 @@ struct MailHome: View {
     private func selectionBar(_ all: [PhoneMail]) -> some View {
         let picked = all.filter { chosen.contains($0.id) }
         let anyUnread = picked.contains(where: \.item.isUnread)
-        return HStack(spacing: 6) {
+        if Ph.isGlas {
+            // Glas: ronde iconen; archiveren is de blauwe handeling.
+            return AnyView(HStack(spacing: PhSize.gap) {
+                Button {
+                    let threads = picked.map { (threadID: $0.item.threadID, account: $0.account) }
+                    endSelection()
+                    Task {
+                        let done = await gmail.trash(threads)
+                        appState.showToast(done == 1 ? "Mail in de prullenbak" : "\(done) mails in de prullenbak")
+                    }
+                } label: { Image(systemName: "trash").foregroundStyle(Ph.danger) }
+                .buttonStyle(PhIconButtonStyle(size: PhSize.row))
+                .accessibilityLabel("Naar de prullenbak")
+                Button {
+                    stars.toggle(picked.map(\.item.threadID))
+                    endSelection()
+                } label: { Image(systemName: "star") }
+                .buttonStyle(PhIconButtonStyle(size: PhSize.row))
+                .accessibilityLabel("Ster")
+                Button {
+                    let threads = picked.map { (threadID: $0.item.threadID, account: $0.account) }
+                    Task { await gmail.setUnread(!anyUnread, threads) }
+                    endSelection()
+                } label: { Image(systemName: anyUnread ? "envelope.open" : "envelope.badge") }
+                .buttonStyle(PhIconButtonStyle(size: PhSize.row))
+                .accessibilityLabel(anyUnread ? "Gelezen" : "Ongelezen")
+                Spacer(minLength: 0)
+                Button { archive(picked) } label: { Image(systemName: "archivebox") }
+                    .buttonStyle(PhActionCircleStyle(enabled: !picked.isEmpty))
+                    .accessibilityLabel("Archiveer")
+            }
+            .disabled(picked.isEmpty)
+            .padding(.horizontal, PhSize.pad)
+            .padding(.vertical, 10))
+        }
+        return AnyView(HStack(spacing: 6) {
             Button(Ph.caps("ARCHIVEER")) { archive(picked) }
                 .buttonStyle(PhPrimaryStyle(height: 50))
             Button(Ph.caps(anyUnread ? "GELEZEN" : "ONGELEZEN")) {
@@ -749,7 +784,7 @@ struct MailHome: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background(Ph.paper)
-        .overlay(alignment: .top) { PhRect().fill(Ph.rule).frame(height: 2) }
+        .overlay(alignment: .top) { PhRect().fill(Ph.rule).frame(height: 2) })
     }
 
     // MARK: Handelingen
@@ -832,7 +867,9 @@ struct PhoneMailRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             if selecting {
-                PhCheck(isOn: isChosen, size: 22).padding(.top, 6)
+                // Glas: even breed als de avatar, zodat de tekst niet verspringt als je gaat kiezen.
+                if Ph.isGlas { PhCheck(isOn: isChosen, size: 28).frame(width: 34, height: 34) }
+                else { PhCheck(isOn: isChosen, size: 22).padding(.top, 6) }
             } else {
                 PhAvatar(name: mail.item.senderDisplay, address: mail.item.fromAddress ?? "")
             }
