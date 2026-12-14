@@ -68,6 +68,8 @@ enum Ph {
     /// Kapitalen in Etiket; in Glas gewone tekst met een hoofdletter.
     static func caps(_ text: String) -> String {
         guard isGlas else { return text.uppercased() }
+        // Een adres blijft zoals het is.
+        if text.contains("@") { return text }
         // Tekst die al in kapitalen staat ("START") wordt "Start".
         let base = text == text.uppercased() ? text.lowercased() : text
         // De eerste letter (ook na een teken als "+", niet na een getal: "14 dec") wordt een hoofdletter.
@@ -1014,7 +1016,7 @@ struct PhSegmented<Value: Hashable>: View {
                     if let onLongPress {
                         cell(item, on: on)
                             .onTapGesture { choose(item.value) }
-                            .onLongPressGesture(minimumDuration: 0.35) {
+                            .onLongPressGesture(minimumDuration: 0.5) {
                                 UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                                 withAnimation(.easeOut(duration: 0.15)) { onLongPress(item.value) }
                             }
@@ -1067,18 +1069,20 @@ struct PhSegmented<Value: Hashable>: View {
             if let count = item.count, count > 0 {
                 Text("\(count)")
                     .font(Ph.text(10.5, .semibold))
-                    .foregroundStyle(Ph.isGlas ? Ph.ink2 : (on ? Ph.onAccent : Ph.olive))
+                    .foregroundStyle(Ph.isGlas ? (on && !travels ? .white.opacity(0.85) : Ph.ink2)
+                                               : (on ? Ph.onAccent : Ph.olive))
             }
         }
-        .foregroundStyle(Ph.isGlas ? (on ? Ph.ink : Ph.ink2) : (on ? Ph.onAccent : Ph.ink2))
+        // Glas, meer tegelijk te kiezen: wat aan staat is oranje met wit (één keuze: de witte lens).
+        .foregroundStyle(Ph.isGlas ? (on ? (travels ? Ph.ink : .white) : Ph.ink2) : (on ? Ph.onAccent : Ph.ink2))
         .frame(maxWidth: .infinity, minHeight: height)
         .matchedGeometryEffect(id: item.value, in: lens, isSource: true)
         .background {
             if travels {
                 EmptyView()
             } else if on && Ph.isGlas {
-                Capsule().fill(Ph.isDark ? Color(hex: 0x3A3B41) : .white)
-                    .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.5 : 0.14), radius: 4, y: 2)
+                Capsule().fill(Ph.lime)
+                    .shadow(color: Ph.lime.opacity(0.35), radius: 4, y: 2)
             } else if on {
                 Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
                     .shadow(color: Ph.ink.opacity(0.18), radius: 0, y: 1)

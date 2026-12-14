@@ -134,12 +134,31 @@ struct PhoneSearchView: View {
     private var criteria: some View {
         VStack(alignment: .leading, spacing: 12) {
             PhCaps(text: "Mailboxen")
+            if Ph.isGlas {
+                // Glas: hetzelfde spoor als boven de maillijst. Tikken kiest één mailbox, vasthouden zet er een bij of
+                // haalt hem weg; het icoon rechts is alle mailboxen.
+                PhSegmented(items: gmail.accounts.map { .init(value: $0, title: gmail.displayName($0)) }
+                                + [.init(value: "", title: "Alle mailboxen", icon: "tray.2")],
+                            selection: Binding(get: { boxes.count == 1 ? (boxes.first ?? "") : "" },
+                                               set: { boxes = $0.isEmpty ? Set(gmail.accounts) : [$0] }),
+                            isOn: { value in
+                                let all = boxes.count == gmail.accounts.count
+                                return value.isEmpty ? all : (!all && boxes.contains(value))
+                            },
+                            onLongPress: { value in
+                                guard !value.isEmpty else { boxes = Set(gmail.accounts); return }
+                                if boxes.count == gmail.accounts.count { boxes = [value] }
+                                else if boxes.contains(value) { if boxes.count > 1 { boxes.remove(value) } }
+                                else { boxes.insert(value) }
+                            })
+            } else {
             PhFlow(spacing: 6) {
                 ForEach(gmail.accounts, id: \.self) { account in
                     PhChip(title: gmail.displayName(account), isOn: boxes.contains(account), plain: true) {
                         if boxes.contains(account) { boxes.remove(account) } else { boxes.insert(account) }
                     }
                 }
+            }
             }
             VStack(spacing: 0) {
                 PhFieldRow(label: "Van") { TextField("", text: $fromText).textInputAutocapitalization(.never) }

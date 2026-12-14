@@ -241,6 +241,28 @@ struct PhonePreferencesView: View {
                                 model = value
                                 sync.set(value, forKey: PhoneClaude.modelKey)
                             }), height: 36)
+                if Ph.isGlas {
+                    // Glas: een sleutel (oranje als hij bewaard is), het veld en een rond vinkje om te bewaren.
+                    HStack(spacing: PhSize.gap) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "key.fill").font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(hasKey ? Ph.lime : Ph.ink3)
+                                .accessibilityLabel(hasKey ? "Sleutel bewaard" : "Geen sleutel")
+                            SecureField("", text: $claudeKey).font(Ph.text(15)).accessibilityLabel("Sleutel")
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(height: PhSize.rowSmall)
+                        .background(Capsule().fill(Ph.well))
+                        Button {
+                            PhoneClaude.setAPIKey(claudeKey)
+                            claudeKey = ""
+                            hasKey = PhoneClaude.apiKey != nil
+                        } label: { Image(systemName: "checkmark") }
+                        .buttonStyle(PhIconButtonStyle(size: PhSize.rowSmall))
+                        .disabled(claudeKey.isEmpty)
+                        .accessibilityLabel("Bewaar")
+                    }
+                } else {
                 HStack(spacing: 8) {
                     SecureField(hasKey ? "Opgeslagen" : "Sleutel", text: $claudeKey)
                         .font(Ph.text(15))
@@ -258,6 +280,7 @@ struct PhonePreferencesView: View {
                 }
                 PhCaps(text: hasKey ? "In de sleutelhanger" : "Geen sleutel", size: 10,
                        color: hasKey ? Ph.olive : Ph.danger)
+                }
             }
             .padding(.vertical, 14).padding(.horizontal, Ph.isGlas ? 20 : 14)
             .phFieldCard()

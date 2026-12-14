@@ -13,6 +13,23 @@ struct PhBackBar: View {
     let action: () -> Void
 
     var body: some View {
+        if Ph.isGlas {
+            // Glas: een rond glazen knopje op de lijn van de kaarten; de naam van het vorige scherm hoeft er niet bij.
+            HStack {
+                Button(action: action) { Image(systemName: "chevron.left") }
+                    .buttonStyle(PhIconButtonStyle(size: PhSize.rowSmall))
+                    .accessibilityLabel("Terug naar \(title)")
+                Spacer()
+            }
+            .padding(.horizontal, PhSize.pad)
+            .padding(.top, 4)
+            .padding(.bottom, 4)
+        } else {
+            etiket
+        }
+    }
+
+    private var etiket: some View {
         HStack {
             Button(action: action) {
                 HStack(spacing: 6) {
@@ -63,25 +80,30 @@ struct PhoneFoldersView: View {
                     VStack(spacing: 0) {
                         ForEach(Self.system, id: \.self) { folder in
                             NavigationLink(value: PhoneMailRoute.folder(PhoneFolderRef(folder: folder, account: account))) {
-                                folderRow(mark: Self.mark(folder), title: folder == .inbox ? "Inbox" : folder.title,
-                                          count: count(folder), strong: folder == .inbox, depth: 0)
+                                folderRow(mark: Self.mark(folder), symbol: Self.symbol(folder),
+                                          title: folder == .inbox ? "Inbox" : folder.title,
+                                          count: count(folder), strong: folder == .inbox, depth: 0,
+                                          last: folder == Self.system.last)
                             }
                             .buttonStyle(.plain)
                         }
                     }
+                    .clipShape(PhRect(radius: Ph.isGlas ? PhSize.card : 0))
                     .phCard()
                     if !labels.isEmpty {
-                        PhCaps(text: "Labels").padding(.horizontal, 4)
+                        PhCaps(text: "Labels").padding(.horizontal, Ph.isGlas ? 0 : 4)
                         VStack(spacing: 0) {
                             ForEach(labels) { label in
                                 let folder = MailFolder.label(account: account, id: label.label.id, name: label.label.name)
                                 NavigationLink(value: PhoneMailRoute.folder(PhoneFolderRef(folder: folder, account: account))) {
                                     folderRow(mark: nil, title: label.label.leaf, count: label.total.map { "\($0)" } ?? "",
-                                              strong: (label.unread ?? 0) > 0, depth: label.label.depth)
+                                              strong: (label.unread ?? 0) > 0, depth: label.label.depth,
+                                              last: label.id == labels.last?.id)
                                 }
                                 .buttonStyle(.plain)
                             }
                         }
+                        .clipShape(PhRect(radius: Ph.isGlas ? PhSize.card : 0))
                         .phCard()
                     }
                     if let error {
@@ -98,9 +120,17 @@ struct PhoneFoldersView: View {
         .task(id: account) { await load() }
     }
 
-    private func folderRow(mark: String?, title: String, count: String, strong: Bool, depth: Int) -> some View {
-        HStack(spacing: 14) {
-            if let mark {
+    private func folderRow(mark: String?, symbol: String? = nil, title: String, count: String, strong: Bool,
+                           depth: Int, last: Bool = false) -> some View {
+        HStack(spacing: Ph.isGlas ? 12 : 14) {
+            if Ph.isGlas {
+                // Glas: een icoon per map (geen lettercode); een label springt per niveau in.
+                Image(systemName: symbol ?? "tag")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(symbol == nil ? Ph.ink2 : Ph.ink)
+                    .frame(width: 24, height: 30)
+                    .padding(.leading, CGFloat(depth) * 16)
+            } else if let mark {
                 Text(mark)
                     .font(Ph.poster(16))
                     .foregroundStyle(Ph.ink)
@@ -115,13 +145,17 @@ struct PhoneFoldersView: View {
             }
             Text(title).font(Ph.text(15)).foregroundStyle(Ph.ink).lineLimit(1)
             Spacer(minLength: 4)
-            Text(count).font(Ph.text(12.5, .semibold)).foregroundStyle(strong ? Ph.olive : Ph.ink2)
+            Text(count).font(Ph.text(12.5, .semibold)).foregroundStyle(strong ? (Ph.isGlas ? Ph.ink : Ph.olive) : Ph.ink2)
             Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(Ph.ink3)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, Ph.isGlas ? 20 : 14)
         .frame(minHeight: 50)
         .contentShape(PhRect())
-        .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
+        .overlay(alignment: .bottom) {
+            // Glas: een lijn alleen tússen de regels, vanaf de tekst.
+            PhRect().fill(Ph.hair.opacity(Ph.isGlas && last ? 0 : 1)).frame(height: 1)
+                .padding(.leading, Ph.isGlas ? 56 : 0)
+        }
     }
 
     private func count(_ folder: MailFolder) -> String {
@@ -136,6 +170,19 @@ struct PhoneFoldersView: View {
             return (draftCount ?? 0) > 0 ? "\(draftCount ?? 0)" : ""
         default:
             return ""
+        }
+    }
+
+    static func symbol(_ folder: MailFolder) -> String {
+        switch folder {
+        case .inbox: "tray"
+        case .starred: "star"
+        case .sent: "paperplane"
+        case .drafts: "doc"
+        case .all: "tray.2"
+        case .spam: "exclamationmark.octagon"
+        case .trash: "trash"
+        case .label: "tag"
         }
     }
 
