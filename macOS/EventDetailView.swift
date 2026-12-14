@@ -55,6 +55,8 @@ struct EventDetailView: View {
     @State private var floatingPanel: NSPanel?
     /// Breed genoeg (drie dagkolommen of een zwevend venster) voor de velden in twee kolommen, zonder scrollen.
     @State private var wide = false
+    /// Laag venster (de agenda als strook): geen kop, minder lucht, zodat de velden erin passen.
+    @State private var short = false
 
     private enum SpanAction: Hashable, Identifiable {
         case save, delete
@@ -88,6 +90,7 @@ struct EventDetailView: View {
             if !floating, !isEditing || draft == original { onClose() }
         })
         .onGeometryChange(for: Bool.self) { $0.size.width >= 600 } action: { wide = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.height < 480 } action: { short = $0 }
         .overlay(alignment: .topTrailing) {
             if ThemeStore.shared.look == .glas {
                 GlassButton(size: .sm, width: 28, action: onClose) {
@@ -406,7 +409,8 @@ struct EventDetailView: View {
         return VStack(spacing: 0) {
             ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: short ? 10 : 14) {
+                    if !short {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Image(systemName: "calendar")
                             .font(.werk(size: 17, weight: .semibold))
@@ -420,13 +424,16 @@ struct EventDetailView: View {
                     }
                     .foregroundStyle(ThingsColor.textPrimary)
                     .padding(.trailing, 28)
+                    }
 
                     if wide {
                         HStack(alignment: .top, spacing: 24) {
-                            VStack(alignment: .leading, spacing: 14) { mainFields(edit) }
+                            VStack(alignment: .leading, spacing: short ? 10 : 14) { mainFields(edit) }
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                            VStack(alignment: .leading, spacing: 14) { sideFields(edit) }
+                            VStack(alignment: .leading, spacing: short ? 10 : 14) { sideFields(edit) }
                                 .frame(maxWidth: .infinity, alignment: .leading)
+                                // Zonder kop staat de sluitknop rechtsboven over deze kolom.
+                                .padding(.trailing, short ? 34 : 0)
                         }
                     } else {
                         mainFields(edit)
@@ -434,7 +441,7 @@ struct EventDetailView: View {
                     }
                 }
                 .padding(.horizontal, 24)
-                .padding(.vertical, 20)
+                .padding(.vertical, short ? 10 : 20)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .onChange(of: scrollTarget) { _, id in
@@ -499,7 +506,7 @@ struct EventDetailView: View {
             }
             // Zelfde inspringing als de inhoud erboven, zodat de knoppen in de lijn van de tekst staan.
             .padding(.horizontal, 24)
-            .padding(.vertical, 12)
+            .padding(.vertical, short ? 8 : 12)
         }
     }
 
@@ -517,24 +524,21 @@ struct EventDetailView: View {
             EventLocationView(location: mapLocation, arrival: value.start, sideBySide: true)
         }
         dateFields(edit).id("tijd")
-        KeyChip(title: "Hele dag", isOn: value.isAllDay, checkbox: true,
-                onFocus: { if $0 { scrollTarget = "heledag" } }) {
-            edit.wrappedValue.isAllDay.toggle()
-        }
-        .id("heledag")
-        if wide {
+        if !wide { allDayChip(edit) }
+        HStack(alignment: .top, spacing: 24) {
             chipRow("Herhalen", Self.options([.none, .daily, .weekly, .monthly], current: value.repeatOption),
                     selection: edit.repeatOption, title: Self.repeatTitle)
             chipRow("Herinnering", Self.options([.none, .min15, .hour1, .day1], current: value.alert),
                     selection: edit.alert, title: Self.alertTitle)
-        } else {
-            HStack(alignment: .top, spacing: 24) {
-                chipRow("Herhalen", Self.options([.none, .daily, .weekly, .monthly], current: value.repeatOption),
-                        selection: edit.repeatOption, title: Self.repeatTitle)
-                chipRow("Herinnering", Self.options([.none, .min15, .hour1, .day1], current: value.alert),
-                        selection: edit.alert, title: Self.alertTitle)
-            }
         }
+    }
+
+    private func allDayChip(_ edit: Binding<EventEdit>) -> some View {
+        KeyChip(title: "Hele dag", isOn: edit.wrappedValue.isAllDay, checkbox: true,
+                onFocus: { if $0 { scrollTarget = "heledag" } }) {
+            edit.wrappedValue.isAllDay.toggle()
+        }
+        .id("heledag")
     }
 
     /// Kaart, agenda, notities en deelnemers: rechts in het brede venster.
@@ -547,8 +551,13 @@ struct EventDetailView: View {
             chipRow("Agenda", service.writableCalendars.map(\.id), selection: edit.calendarID) { id in
                 service.writableCalendars.first { $0.id == id }?.title ?? id
             }
-            chipRow("Toon als", Self.options([.busy, .free], current: value.availability),
-                    selection: edit.availability) { $0 == .free ? "Vrij" : $0.title }
+            HStack(alignment: .bottom, spacing: 24) {
+                chipRow("Toon als", Self.options([.busy, .free], current: value.availability),
+                        selection: edit.availability) { $0 == .free ? "Vrij" : $0.title }
+                    .fixedSize()
+                allDayChip(edit).padding(.bottom, 6)
+                Spacer(minLength: 0)
+            }
         } else {
             HStack(alignment: .top, spacing: 24) {
                 chipRow("Agenda", service.writableCalendars.map(\.id), selection: edit.calendarID) { id in
@@ -564,7 +573,7 @@ struct EventDetailView: View {
                 .font(.werk(size: 13))
                 .scrollContentBackground(.hidden)
                 .padding(6)
-                .frame(minHeight: 90)
+                .frame(minHeight: short ? 56 : 90)
                 .background(RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous)
                     .fill(ThingsColor.cardBackground))
                 .overlay(RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous)

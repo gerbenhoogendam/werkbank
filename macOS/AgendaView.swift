@@ -55,6 +55,8 @@ struct AgendaView: View {
     @State private var scrollHour = 8
     /// Glas: ingezoomd in de tijd (met het wieltje), 1 = de hele werkdag past.
     @State private var zoom: CGFloat = 1
+    /// Hoogte van het raster: is die te laag voor de afspraakeditor, dan krijgt die het hele agendavlak.
+    @State private var gridHeight: CGFloat = 1000
     @State private var agendaSize: CGSize = .zero
     @State private var eventDrag = EventDrag()
     @State private var weekSlide = WeekSlide()
@@ -121,6 +123,7 @@ struct AgendaView: View {
 
     /// Naar de week (of dag) van `date`, vanuit de tijdlijn.
     private func jump(to date: Date) {
+        guard !EventDetailStore.shared.justClosed else { return }
         let today = calendar.startOfDay(for: .now)
         let target: Int
         if isDayMode {
@@ -277,14 +280,17 @@ struct AgendaView: View {
                         await autoScroll(proxy)
                     }
                 }
-                .overlay(alignment: .topLeading) { eventDetail(in: geo.size, days: days) }
+                .overlay(alignment: .topLeading) {
+                    if gridHeight >= Self.roomyGrid { eventDetail(in: geo.size, days: days) }
+                }
                 .onChange(of: config, initial: true) { _, new in
                     drag.agenda.hourHeight = new.hourHeight
                     drag.agenda.startHour = new.startHour
                     drag.agenda.endHour = new.endHour
                 }
-                .onChange(of: geo.size, initial: true) { _, _ in
+                .onChange(of: geo.size, initial: true) { _, new in
                     drag.agenda.scrollViewport = geo.frame(in: .main)
+                    gridHeight = new.height
                 }
             }
             if ThemeStore.shared.look == .glas {
@@ -292,6 +298,19 @@ struct AgendaView: View {
                     .padding(.horizontal, 14)
                     .padding(.top, 4)
                     .padding(.bottom, 10)
+            }
+        }
+        // Laag raster (agenda als strook onder het board): de editor over het hele agendavlak, kop en dagen inbegrepen.
+        .overlay {
+            if gridHeight < Self.roomyGrid, let presented = EventDetailStore.shared.presented {
+                let radius: CGFloat = ThemeStore.shared.look == .etiket ? 0 : 12
+                EventDetailView(target: presented.target) { EventDetailStore.shared.close() }
+                    .id(presented.id)
+                    .background(ThingsColor.backgroundContent)
+                    .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(Self.detailEdge))
+                    .modifier(EditorDropShadow())
+                    .padding(4)
             }
         }
         .coordinateSpace(.named("agenda"))
@@ -388,6 +407,9 @@ struct AgendaView: View {
         .buttonStyle(.plain)
         .accessibilityLabel(store.enlarged ? "Verkleinen" : "Vergroten")
     }
+
+    /// Onder deze rasterhoogte past de editor niet in de dagkolommen.
+    static let roomyGrid: CGFloat = 380
 
     /// De rand van het afspraakvenster: in Etiket een inktlijn (in Etiket donker gedempt), anders de haarlijn.
     static var detailEdge: Color {

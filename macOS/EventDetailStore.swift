@@ -50,7 +50,13 @@ final class EventDetailStore {
         preview = nil
     }
 
+    /// Wanneer de editor voor het laatst sloot (zie `justClosed`).
+    private(set) var closedAt = Date.distantPast
+    /// De editor sloot net: de klik die hem sloot kan nog bij wat eronder ligt aankomen (de tijdlijn).
+    var justClosed: Bool { Date().timeIntervalSince(closedAt) < 0.4 }
+
     func close() {
+        if presented != nil { closedAt = Date() }
         presented = nil
         preview = nil
     }
