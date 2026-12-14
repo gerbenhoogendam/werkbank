@@ -30,14 +30,15 @@ struct BoardKanban<MenuContent: View>: View {
                         .containerRelativeFrame(.horizontal) { width, _ in
                             // De breedte is al zonder de marges links en rechts. Liggend niet breder dan een telefoon
                             // staand: daar passen er dan twee naast elkaar.
-                            min(width, 420)
+                            // Glas: de kolom begint op de lijn van de kop; rechts steekt de volgende er net uit.
+                            min(Ph.isGlas ? width - (Self.peek + Self.gap - PhSize.pad) : width, 420)
                         }
                 }
             }
             .scrollTargetLayout()
             .padding(.bottom, 12)
         }
-        .contentMargins(.horizontal, Self.peek + Self.gap, for: .scrollContent)
+        .contentMargins(.horizontal, Ph.isGlas ? PhSize.pad : Self.peek + Self.gap, for: .scrollContent)
         .scrollPosition(id: current)
         .scrollTargetBehavior(.viewAligned)
         .scrollIndicators(.never)

@@ -114,7 +114,8 @@ struct TijdEntryEditor: View {
         .phSheetFrame()
         .background(Ph.sheet.ignoresSafeArea())
         .phDetents([.large])
-        .presentationBackground { if Ph.isGlas { Ph.sheet } else { PhPaper() } }
+        // Glas: het blad is een kaart óp het scherm; de rest blijft doorzichtig, zodat je de pagina erachter ziet.
+        .presentationBackground { if Ph.isGlas { Color.clear } else { PhPaper() } }
         .tint(Ph.ink)
         .confirmationDialog("Tijdregel verwijderen?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Verwijder", role: .destructive, action: onDelete)

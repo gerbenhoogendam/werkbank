@@ -98,7 +98,8 @@ struct BoardHome: View {
         .phPanel(item: $editing) { card in
             PhoneTaskDetailView(card: card)
                 .phDetents([.medium, .large])
-                .presentationBackground { if Ph.isGlas { Ph.sheet } else { PhPaper() } }
+                // Glas: het blad is een kaart óp het scherm; de rest blijft doorzichtig, zodat je het bord erachter ziet.
+                .presentationBackground { if Ph.isGlas { Color.clear } else { PhPaper() } }
                 .presentationDragIndicator(Ph.isGlas ? .visible : .automatic)
         }
         .sheet(isPresented: $showsDone) {

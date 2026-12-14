@@ -41,7 +41,7 @@ struct PhoneTaskDetailView: View {
                         .font(Ph.text(Ph.isGlas ? 20 : 17, .semibold))
                         .foregroundStyle(Ph.ink)
                         .lineLimit(1...5)
-                        .padding(.horizontal, Ph.isGlas ? 22 : 14)
+                        .padding(.horizontal, Ph.isGlas ? 20 : 14)
                         .padding(.vertical, Ph.isGlas ? 17 : 12)
                         // Glas: zo hoog dat de einden rond zijn (een capsule bij één regel).
                         .phCard(border: Ph.isGlas ? nil : Ph.edge, radius: 30)
@@ -131,7 +131,7 @@ struct PhoneTaskDetailView: View {
                 .frame(minHeight: 110)
                 .modifier(PhNotesField())
                 .overlay(alignment: .topLeading) {
-                    if card.notes.isEmpty {
+                    if card.notes.isEmpty, !Ph.isGlas {
                         Text("Notities bij deze taak")
                             .font(Ph.text(15))
                             .foregroundStyle(Ph.ink3)
@@ -160,14 +160,15 @@ struct PhoneTaskDetailView: View {
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Ph.ink)
                         .frame(width: 22, height: 22)
-                    TextField("Nieuwe subtaak", text: $newSubtask)
+                    TextField(Ph.isGlas ? "" : "Nieuwe subtaak", text: $newSubtask)
+                        .accessibilityLabel("Nieuwe subtaak")
                         .font(Ph.text(15))
                         .focused($newSubtaskFocused)
                         .submitLabel(.next)
                         .onSubmit(addSubtask)
                 }
-                .padding(.horizontal, 12)
-                .frame(minHeight: 46)
+                .padding(.horizontal, Ph.isGlas ? 20 : 12)
+                .frame(minHeight: Ph.isGlas ? PhSize.row : 46)
             }
             .phCard()
         }
@@ -322,15 +323,19 @@ private struct PhoneSubtaskRow: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Subtaak weghalen")
         }
-        .padding(.horizontal, 12)
-        .frame(minHeight: 46)
-        .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
+        .padding(.leading, Ph.isGlas ? 20 : 12)
+        .padding(.trailing, Ph.isGlas ? 12 : 12)
+        .frame(minHeight: Ph.isGlas ? PhSize.row : 46)
+        .overlay(alignment: .bottom) {
+            PhRect().fill(Ph.hair).frame(height: 1).padding(.leading, Ph.isGlas ? 20 : 0)
+        }
     }
 }
 
 /// Het notitieveld: een putje in Etiket, in Glas een kaart met ronde hoeken zoals de andere velden.
 private struct PhNotesField: ViewModifier {
     func body(content: Content) -> some View {
-        if Ph.isGlas { content.padding(.horizontal, 6).phCard(radius: 25) } else { content.phWell(Ph.card) }
+        // 8 van het veld + 7 hier + 5 van het tekstvak zelf: de tekst begint op 20, de lijn van de andere velden.
+        if Ph.isGlas { content.padding(.horizontal, 7).phCard() } else { content.phWell(Ph.card) }
     }
 }
