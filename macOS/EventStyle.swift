@@ -36,11 +36,34 @@ struct AllDayChip: View {
     var horizontalPadding: CGFloat = 5
 
     @AppStorage(SettingsKey.eventOpacity) private var opacity = EventStyle.defaultOpacity
+    @AppStorage(SettingsKey.glasEventStyle) private var glasStyle = "agenda"
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        if ThemeStore.shared.look == .glas && glasStyle == "agenda" {
+            // Zelfde als de afspraken in de stijl Agenda: lichte tint, streep links, letters in een donkere tint.
+            let dark = colorScheme == .dark
+            let c = GlasEventPalette.color(for: color)
+            Text(title)
+                .thingsFont(.tag)
+                .fontWeight(.semibold)
+                .foregroundStyle(GlasEventPalette.ink(c, dark: dark))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, horizontalPadding + 2)
+                .padding(.trailing, horizontalPadding)
+                .padding(.vertical, 1)
+                .background(c.opacity(dark ? 0.28 : 0.16))
+                .overlay(alignment: .leading) { Rectangle().fill(c).frame(width: 3) }
+                .clipShape(RoundedRectangle(cornerRadius: 3))
+        } else {
+            plain
+        }
+    }
+
+    private var plain: some View {
         let fill = min(1, opacity + 0.07)
-        Text(title)
+        return Text(title)
             .thingsFont(.tag)
             .foregroundStyle(EventStyle.textColors(on: color, opacity: fill, dark: colorScheme == .dark).primary)
             .lineLimit(1)

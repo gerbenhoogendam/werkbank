@@ -1436,7 +1436,7 @@ struct EventBlock: View {
 
     @AppStorage(SettingsKey.eventOpacity) private var opacity = EventStyle.defaultOpacity
     @AppStorage(SettingsKey.glasEventOpacity) private var glasOpacity = 1.0
-    @AppStorage(SettingsKey.glasEventStyle) private var glasStyle = "vol"
+    @AppStorage(SettingsKey.glasEventStyle) private var glasStyle = "agenda"
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -1451,9 +1451,14 @@ struct EventBlock: View {
         let pulsPast = look == .puls && event.end <= now && !isLifted
         // Glaskaart: wit matglas met een afgeronde streep in de kleur, gewone letters.
         let glasCard = look == .glas && glasStyle == "glaskaart"
-        let glas = look == .glas && !glasCard
+        // Agenda (zoals Apple Agenda): lichte tint, volle streep links, letters in een donkere tint van de kleur.
+        let glasTint = look == .glas && glasStyle == "agenda"
+        let glas = look == .glas && !glasCard && !glasTint
+        let tintInk = GlasEventPalette.ink(GlasEventPalette.color(for: event.color), dark: dark)
         let text: (primary: Color, secondary: Color) = glasCard
             ? (ThingsColor.textPrimary, ThingsColor.textSecondary)
+            : glasTint
+            ? (tintInk, tintInk.opacity(0.78))
             : glas
             ? (Color.white, Color.white.opacity(0.85))
             : pulsNow
@@ -1501,7 +1506,7 @@ struct EventBlock: View {
             }
             // Glas: witte letters op volle kleur, met een korte slagschaduw zodat ze ook op geel leesbaar blijven.
             .shadow(color: glas ? .black.opacity(0.35) : .clear, radius: 1, y: 0.5)
-            .padding(.leading, glasCard ? 5 : 0)
+            .padding(.leading, glasCard ? 5 : (glasTint ? 1 : 0))
             .padding(.horizontal, look == .standaard ? 5 : 7)
             .padding(.vertical, look == .standaard ? 2 : 4)
             Spacer(minLength: 0)
@@ -1520,6 +1525,10 @@ struct EventBlock: View {
                             .padding(.vertical, 3)
                             .padding(.leading, 3)
                     }
+            case .glas where glasTint:
+                let color = GlasEventPalette.color(for: event.color)
+                shape.fill(color.opacity(dark ? 0.28 : 0.16))
+                    .overlay(alignment: .leading) { Rectangle().fill(color).frame(width: 3) }
             case .glas:
                 // De kleuren die achter de glaskaart van de site langs drijven, vol (dekking instelbaar).
                 shape.fill(GlasEventPalette.color(for: event.color).opacity(isLifted ? 1 : glasOpacity))
@@ -2002,6 +2011,15 @@ enum GlasEventPalette {
         }
         let hue = rgb.hueComponent * 360
         return colors.min { distance($0.hue, hue) < distance($1.hue, hue) }!.color
+    }
+
+    /// De letters op een lichte tint van `color`: licht een donkere tint ervan, donker een lichte.
+    static func ink(_ color: Color, dark: Bool) -> Color {
+        guard let c = NSColor(color).usingColorSpace(.sRGB) else { return ThingsColor.textPrimary }
+        let (to, t): (CGFloat, CGFloat) = dark ? (1, 0.45) : (0, 0.58)
+        return Color(red: c.redComponent + (to - c.redComponent) * t,
+                     green: c.greenComponent + (to - c.greenComponent) * t,
+                     blue: c.blueComponent + (to - c.blueComponent) * t)
     }
 
     private static func distance(_ a: Double, _ b: Double) -> Double {
