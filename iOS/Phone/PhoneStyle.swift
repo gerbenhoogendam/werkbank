@@ -19,6 +19,9 @@ enum Ph {
     }
 
     static var paper: Color { pick(0xF6F6F1, 0x1B1914, glas: 0xE8E8EA, glasDark: 0x111214) }
+    /// De grond van een opstelscherm. Glas: een egaal, iets lichter vlak zonder raster (een paneel is vlak, het glas
+    /// zit op de knoppen); anders het papier.
+    static var sheet: Color { isGlas ? Color(hex: isDark ? 0x17181B : 0xF0F0F3) : paper }
     static var card: Color { isDark ? Color(hex: isGlas ? 0x1C1D21 : 0x25221C) : .white }
     static var line: Color { pick(0xDADAD2, 0x3D372E, glas: 0xD9D9DE, glasDark: 0x2E2F35) }
     static var hair: Color { pick(0xECECE6, 0x2C2822, glas: 0xEDEDF0, glasDark: 0x25262B) }
@@ -219,7 +222,7 @@ struct PhDeepBlue: View {
                                  startPoint: .top, endPoint: .bottom))
             .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.5), Color(hex: 0xAAC6FF).opacity(0.7)],
                                                        startPoint: .top, endPoint: .bottom), lineWidth: 1))
-            .shadow(color: Color(hex: 0x2450DC).opacity(0.45), radius: 9, y: 6)
+            .shadow(color: Color(hex: 0x2450DC).opacity(0.32), radius: 7, y: 4)
     }
 }
 
@@ -258,8 +261,8 @@ extension View {
         Group {
             if Ph.isGlas {
                 background(PhRect(radius: 18).fill(Ph.card)
-                    .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.5 : 0.05), radius: 1, y: 1)
-                    .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.45 : 0.10), radius: 14, y: 8))
+                    .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.4 : 0.04), radius: 1, y: 1)
+                    .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.35 : 0.06), radius: 10, y: 4))
                 .overlay(PhRect(radius: 18).strokeBorder(border ?? Ph.shade.opacity(Ph.isDark ? 0.5 : 0.06), lineWidth: border == nil ? 0.5 : 1))
             } else {
                 etiketCard(border: border)
@@ -302,6 +305,11 @@ extension View {
     func phWell(_ color: Color? = nil) -> some View {
         background(PhRect(radius: 12).fill((color ?? Ph.well)
             .shadow(.inner(color: Ph.shade.opacity(Ph.isDark ? 0.55 : (Ph.isGlas ? 0.08 : 0.12)), radius: 1.5, y: 1))))
+    }
+
+    /// De achtergrond van een opstelscherm (`Ph.sheet`; buiten Glas het papier, in Donker met korrel).
+    @ViewBuilder func phSheet() -> some View {
+        if Ph.isGlas { background(Ph.sheet.ignoresSafeArea()) } else { phScreen() }
     }
 
     /// De achtergrond van elk scherm (in Donker met korrel).
@@ -495,6 +503,105 @@ struct PhIconButtonStyle: ButtonStyle {
     }
 }
 
+/// Glas: de ene handeling van een scherm als ronde blauwe knop met een icoon. Kan hij nog niet, dan is hij een
+/// grijs putje (niet de blauwe knop doorzichtig gemaakt).
+struct PhActionCircleStyle: ButtonStyle {
+    var enabled = true
+    var size: CGFloat = 44
+    /// Het accent (oranje) in plaats van blauw: afvinken, zoals het rondje in de lijst.
+    var accent = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundStyle(enabled ? .white : Ph.ink3)
+            .frame(width: size, height: size)
+            .background {
+                if !enabled {
+                    Circle().fill(Ph.well)
+                } else if accent {
+                    Circle().fill(Ph.lime)
+                        .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1))
+                        .shadow(color: Ph.lime.opacity(0.35), radius: 7, y: 4)
+                } else {
+                    PhDeepBlue()
+                }
+            }
+            .scaleEffect(configuration.isPressed ? 0.92 : 1)
+            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+            .animation(.easeOut(duration: 0.2), value: enabled)
+            .contentShape(Circle())
+    }
+}
+
+/// Glas: de kop van een opstelscherm. Links een klein kruisje, in het midden de naam (met eventueel een getal
+/// eronder), rechts de ene handeling als ronde blauwe knop (zonder `actionIcon` geen knop); `extra` staat daar links
+/// van (de microfoon).
+struct PhSheetBar<Extra: View>: View {
+    let title: String
+    var detail: String? = nil
+    var closeIcon = "xmark"
+    var closeLabel = "Annuleer"
+    var actionIcon: String? = nil
+    var actionLabel = ""
+    var enabled = true
+    var accent = false
+    let close: () -> Void
+    var action: () -> Void = {}
+    @ViewBuilder var extra: () -> Extra
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(action: close) {
+                Image(systemName: closeIcon).font(.system(size: 14, weight: .semibold))
+            }
+            .buttonStyle(PhIconButtonStyle(size: 40))
+            .accessibilityLabel(closeLabel)
+            Spacer(minLength: 8)
+            extra()
+            if let actionIcon {
+                Button(action: action) { Image(systemName: actionIcon) }
+                    .buttonStyle(PhActionCircleStyle(enabled: enabled, accent: accent))
+                    .disabled(!enabled)
+                    .accessibilityLabel(actionLabel)
+            }
+        }
+        .frame(height: 44)
+        .overlay {
+            VStack(spacing: 1) {
+                Text(title)
+                    .font(Ph.text(17, .semibold))
+                    .foregroundStyle(Ph.ink)
+                if let detail {
+                    Text(detail)
+                        .font(Ph.text(12, .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(Ph.ink2)
+                        .contentTransition(.numericText())
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+            .padding(.horizontal, 104)
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 22)
+        .padding(.bottom, 10)
+    }
+}
+
+extension PhSheetBar where Extra == EmptyView {
+    init(title: String, detail: String? = nil, closeIcon: String = "xmark", closeLabel: String = "Annuleer",
+         actionIcon: String? = nil, actionLabel: String = "", enabled: Bool = true,
+         close: @escaping () -> Void, action: @escaping () -> Void = {}) {
+        self.init(title: title, detail: detail, closeIcon: closeIcon, closeLabel: closeLabel, actionIcon: actionIcon,
+                  actionLabel: actionLabel, enabled: enabled, close: close, action: action) { EmptyView() }
+    }
+}
+
 // MARK: - Keuzes
 
 /// Een spoor met knoppen; de gekozen ligt er limoen bovenop. Met `isOn` en `onLongPress` kunnen er meer tegelijk aan
@@ -629,7 +736,7 @@ struct PhToggleStyle: ToggleStyle {
                 configuration.label
                 Spacer(minLength: 8)
                 ZStack(alignment: configuration.isOn ? .trailing : .leading) {
-                    PhRect(radius: 99).fill((configuration.isOn ? (Ph.isGlas ? Ph.action : Ph.lime) : Ph.line)
+                    PhRect(radius: 99).fill((configuration.isOn ? Ph.lime : Ph.line)
                         .shadow(.inner(color: Ph.ink.opacity(0.25), radius: 1.5, y: 1)))
                     PhRect(radius: 99).fill(configuration.isOn && !Ph.isGlas ? Ph.bar : (Ph.isGlas ? .white : Ph.card))
                         .frame(width: 20, height: 20)
@@ -661,7 +768,11 @@ struct PhChip: View {
                 .frame(minHeight: 40)
                 .background {
                     if Ph.isGlas {
-                        if isOn { PhDeepBlue() } else { PhGlass(lifted: false) }
+                        if isOn {
+                            Capsule().fill(Ph.lime).shadow(color: Ph.lime.opacity(0.35), radius: 3, y: 1)
+                        } else {
+                            PhGlass(lifted: false)
+                        }
                     } else if isOn {
                         Rectangle().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
                             .shadow(color: Ph.ink.opacity(0.18), radius: 0, y: 1)

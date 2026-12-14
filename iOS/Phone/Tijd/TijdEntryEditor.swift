@@ -40,11 +40,24 @@ struct TijdEntryEditor: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if Ph.isGlas {
+                PhSheetBar(title: "Tijdregel", actionIcon: "checkmark", actionLabel: "Bewaar",
+                           close: { dismiss() }, action: save) {
+                    Button { confirmDelete = true } label: {
+                        Image(systemName: "trash").font(.system(size: 15, weight: .medium)).foregroundStyle(Ph.danger)
+                    }
+                    .buttonStyle(PhIconButtonStyle(size: 40))
+                    .accessibilityLabel("Verwijder")
+                    .padding(.trailing, 4)
+                }
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text(Ph.caps("TIJDREGEL"))
-                        .font(Ph.poster(36))
-                        .foregroundStyle(Ph.ink)
+                    if !Ph.isGlas {
+                        Text(Ph.caps("TIJDREGEL"))
+                            .font(Ph.poster(36))
+                            .foregroundStyle(Ph.ink)
+                    }
                     fields
                     if isFinished { duration }
                     if isFinished {
@@ -61,18 +74,20 @@ struct TijdEntryEditor: View {
                             .font(Ph.text(13, .medium))
                             .foregroundStyle(Ph.danger)
                     }
-                    Button(Ph.caps("VERWIJDER")) { confirmDelete = true }
-                        .buttonStyle(PhSecondaryStyle(tint: Ph.danger))
+                    if !Ph.isGlas {
+                        Button(Ph.caps("VERWIJDER")) { confirmDelete = true }
+                            .buttonStyle(PhSecondaryStyle(tint: Ph.danger))
+                    }
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 24)
+                .padding(.horizontal, Ph.isGlas ? 16 : 20)
+                .padding(.top, Ph.isGlas ? 8 : 24)
                 .padding(.bottom, 16)
             }
-            buttons
+            if !Ph.isGlas { buttons }
         }
-        .background(Ph.paper.ignoresSafeArea())
+        .background(Ph.sheet.ignoresSafeArea())
         .presentationDetents([.large])
-        .presentationBackground { PhPaper() }
+        .presentationBackground { if Ph.isGlas { Ph.sheet } else { PhPaper() } }
         .tint(Ph.ink)
         .confirmationDialog("Tijdregel verwijderen?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Verwijder", role: .destructive, action: onDelete)

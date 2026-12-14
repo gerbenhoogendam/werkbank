@@ -60,18 +60,28 @@ struct BoardNewTaskSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if Ph.isGlas {
+                PhSheetBar(title: "Nieuwe taak", actionIcon: "checkmark", actionLabel: "Maak taak", enabled: canCreate,
+                           close: dismiss, action: create) {
+                    if canDictate { micButton }
+                }
+            }
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(alignment: .center) {
-                        Text(Ph.caps("NIEUWE TAAK"))
-                            .font(Ph.poster(32))
-                            .foregroundStyle(Ph.ink)
-                        Spacer(minLength: 8)
-                        status
+                VStack(alignment: .leading, spacing: Ph.isGlas ? 16 : 12) {
+                    if Ph.isGlas {
+                        if recordingSince != nil || transcribing { status.frame(maxWidth: .infinity) }
+                    } else {
+                        HStack(alignment: .center) {
+                            Text(Ph.caps("NIEUWE TAAK"))
+                                .font(Ph.poster(32))
+                                .foregroundStyle(Ph.ink)
+                            Spacer(minLength: 8)
+                            status
+                        }
                     }
                     if dictation.isRecording { levelWell }
                     textField
-                    fieldsGrid
+                    if Ph.isGlas { glasFields } else { fieldsGrid }
                     columnChips
                     if let failure {
                         Text(failure)
@@ -80,13 +90,13 @@ struct BoardNewTaskSheet: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 20)
+                .padding(.top, Ph.isGlas ? 8 : 20)
                 .padding(.bottom, 16)
             }
-            buttons
+            if !Ph.isGlas { buttons }
         }
-        .background(Ph.paper.ignoresSafeArea())
-        .tint(Ph.ink)
+        .background(Ph.sheet.ignoresSafeArea())
+        .tint(Ph.isGlas ? Ph.lime : Ph.ink)
         .task {
             if start.dictate && canDictate {
                 await startRecording()
@@ -161,6 +171,33 @@ struct BoardNewTaskSheet: View {
             .phCard()
     }
 
+    /// Glas: één kaart met regels. De titel staat er alleen als hij anders is dan wat er getypt is (een `#klant`).
+    private var glasFields: some View {
+        VStack(spacing: 0) {
+            PhFieldRow(label: "Klant") {
+                // Een `#klant` uit de tekst staat er als gevonden waarde (inkt), niet als grijze aanwijzing.
+                TextField("", text: $client,
+                          prompt: Text(parsed.label ?? "Geen").foregroundStyle(parsed.label == nil ? Ph.ink3 : Ph.ink))
+                    .font(Ph.text(15))
+                    .foregroundStyle(Ph.ink)
+                    .textInputAutocapitalization(.words)
+                    .autocorrectionDisabled()
+            }
+            if parsed.label != nil, !parsed.title.isEmpty {
+                PhFieldRow(label: "Titel") {
+                    Text(parsed.title)
+                        .font(Ph.text(15))
+                        .foregroundStyle(Ph.ink)
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 8)
+                }
+            }
+        }
+        .phFieldCard()
+        .animation(.spring(response: 0.3, dampingFraction: 0.85), value: parsed.label != nil)
+    }
+
     private var fieldsGrid: some View {
         VStack(spacing: 6) {
             fieldBox("Titel") {
@@ -191,7 +228,20 @@ struct BoardNewTaskSheet: View {
         .phCard(border: Ph.edge)
     }
 
-    private var columnChips: some View {
+    @ViewBuilder private var columnChips: some View {
+        // Glas: tot vijf kolommen als één spoor met een lens (een keuze uit een paar), anders losse chips.
+        if Ph.isGlas, columns.count <= 5 {
+            VStack(alignment: .leading, spacing: 8) {
+                PhCaps(text: "Kolom", size: 11).padding(.leading, 4)
+                PhSegmented(items: columns.map { PhSegmented<String>.Item(value: $0.id, title: $0.title) },
+                            selection: $columnID, height: 40)
+            }
+        } else {
+            chipRow
+        }
+    }
+
+    private var chipRow: some View {
         VStack(alignment: .leading, spacing: 6) {
             PhCaps(text: "Kolom", size: 11)
             ScrollView(.horizontal) {
@@ -228,7 +278,36 @@ struct BoardNewTaskSheet: View {
     }
 
     /// Inkt met limoen terwijl hij luistert (ingedrukt), anders wit.
-    private var micButton: some View {
+    @ViewBuilder private var micButton: some View {
+        if Ph.isGlas { glasMic } else { etiketMic }
+    }
+
+    private var glasMic: some View {
+        let on = dictation.isRecording
+        return Button {
+            Task {
+                if on { await stopRecording() } else { await startRecording() }
+            }
+        } label: {
+            Image(systemName: on ? "stop.fill" : "mic.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(on ? .white : Ph.ink)
+                .frame(width: 40, height: 40)
+                .background {
+                    if on {
+                        Circle().fill(Ph.lime).shadow(color: Ph.lime.opacity(0.4), radius: 5, y: 2)
+                    } else {
+                        PhGlass()
+                    }
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(transcribing)
+        .accessibilityLabel(on ? "Stop met inspreken" : "Inspreken")
+    }
+
+    private var etiketMic: some View {
         let on = dictation.isRecording
         return Button {
             Task {

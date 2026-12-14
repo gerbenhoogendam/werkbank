@@ -66,7 +66,8 @@ struct BoardHome: View {
         .sheet(item: $editing) { card in
             PhoneTaskDetailView(card: card)
                 .presentationDetents([.medium, .large])
-                .presentationBackground { PhPaper() }
+                .presentationBackground { if Ph.isGlas { Ph.sheet } else { PhPaper() } }
+                .presentationDragIndicator(Ph.isGlas ? .visible : .automatic)
         }
         .sheet(isPresented: $showsDone) {
             BoardDoneView()

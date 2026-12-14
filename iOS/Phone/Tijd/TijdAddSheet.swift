@@ -8,7 +8,8 @@ struct TijdAddSheet: View {
     let onVoice: () -> Void
 
     @State private var manual = false
-
+    @Environment(\.dismiss) private var systemDismiss
+    @Environment(\.phClose) private var phClose
 
     var body: some View {
         Group {
@@ -20,7 +21,40 @@ struct TijdAddSheet: View {
         }
     }
 
-    private var chooser: some View {
+    @ViewBuilder private var chooser: some View {
+        if Ph.isGlas { glasChooser } else { etiketChooser }
+    }
+
+    /// Glas: kruisje en naam in de kop, daaronder de twee manieren als lage vlakken.
+    private var glasChooser: some View {
+        VStack(spacing: 0) {
+            PhSheetBar(title: "Tijd schrijven", close: { if let phClose { phClose() } else { systemDismiss() } })
+            HStack(spacing: 10) {
+                Button(action: onVoice) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "mic.fill").font(.system(size: 17, weight: .semibold))
+                        Text("Inspreken")
+                    }
+                }
+                .buttonStyle(PhPrimaryStyle(height: 56))
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { manual = true }
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "keyboard").font(.system(size: 17, weight: .medium))
+                        Text("Typen").font(Ph.text(15, .semibold))
+                    }
+                }
+                .buttonStyle(PhSecondaryStyle(height: 56))
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Ph.sheet.ignoresSafeArea())
+    }
+
+    private var etiketChooser: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(Ph.caps("TIJD SCHRIJVEN"))
                 .font(Ph.poster(32))
@@ -130,36 +164,47 @@ struct TijdManualEntry: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if Ph.isGlas {
+                PhSheetBar(title: "Tijd invoeren", detail: Billing.formatHM(TimeInterval(billedMinutes * 60)),
+                           actionIcon: "checkmark", actionLabel: "Bewaar", enabled: measured > 0,
+                           close: dismiss, action: save)
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    HStack(alignment: .lastTextBaseline) {
-                        Text(Ph.caps("TIJD INVOEREN"))
-                            .font(Ph.poster(32))
-                            .foregroundStyle(Ph.ink)
-                        Spacer(minLength: 8)
-                        PhCaps(text: "Handmatig", size: 11)
+                    if !Ph.isGlas {
+                        HStack(alignment: .lastTextBaseline) {
+                            Text(Ph.caps("TIJD INVOEREN"))
+                                .font(Ph.poster(32))
+                                .foregroundStyle(Ph.ink)
+                            Spacer(minLength: 8)
+                            PhCaps(text: "Handmatig", size: 11)
+                        }
                     }
-                    clientField
-                    labeled("Case") {
-                        TextField("Case", text: $caseTitle)
-                            .font(Ph.text(15))
-                            .foregroundStyle(Ph.ink)
-                            .padding(.horizontal, 12)
-                            .frame(minHeight: 46)
-                            .phCard(border: Ph.edge)
-                    }
-                    labeled("Datum") { dayStrip }
-                    times
-                    durationRow
-                    labeled("Omschrijving") {
-                        TextField("Wat is er gedaan", text: $performed, axis: .vertical)
-                            .font(Ph.text(15))
-                            .foregroundStyle(Ph.ink)
-                            .lineLimit(1...5)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 12)
-                            .frame(minHeight: 46)
-                            .phCard()
+                    if Ph.isGlas {
+                        glasForm
+                    } else {
+                        clientField
+                        labeled("Case") {
+                            TextField("Case", text: $caseTitle)
+                                .font(Ph.text(15))
+                                .foregroundStyle(Ph.ink)
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: 46)
+                                .phCard(border: Ph.edge)
+                        }
+                        labeled("Datum") { dayStrip }
+                        times
+                        durationRow
+                        labeled("Omschrijving") {
+                            TextField("Wat is er gedaan", text: $performed, axis: .vertical)
+                                .font(Ph.text(15))
+                                .foregroundStyle(Ph.ink)
+                                .lineLimit(1...5)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 12)
+                                .frame(minHeight: 46)
+                                .phCard()
+                        }
                     }
                     if let failure {
                         Text(failure)
@@ -168,14 +213,14 @@ struct TijdManualEntry: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 20)
+                .padding(.top, Ph.isGlas ? 8 : 20)
                 .padding(.bottom, 16)
             }
-            buttons
+            if !Ph.isGlas { buttons }
         }
-        .background(Ph.paper.ignoresSafeArea())
+        .background(Ph.sheet.ignoresSafeArea())
         .environment(\.locale, Locale(identifier: "nl_NL"))
-        .tint(Ph.ink)
+        .tint(Ph.isGlas ? Ph.lime : Ph.ink)
         .onAppear {
             if names.isEmpty { names = WhisperModel.knownClients() }
         }
@@ -186,6 +231,114 @@ struct TijdManualEntry: View {
             PhCaps(text: label, size: 11)
             content()
         }
+    }
+
+    // MARK: Glas
+
+    /// Glas: dezelfde velden als regels in kaarten (naam links, waarde ernaast), de dagen als spoor met een lens.
+    @ViewBuilder private var glasForm: some View {
+        VStack(spacing: 0) {
+            PhFieldRow(label: "Klant") {
+                TextField("", text: $client, prompt: Text("Geen").foregroundStyle(Ph.ink3))
+                    .font(Ph.text(15))
+                    .foregroundStyle(Ph.ink)
+                    .textInputAutocapitalization(.words)
+                    .autocorrectionDisabled()
+            }
+            PhFieldRow(label: "Case") {
+                TextField("", text: $caseTitle)
+                    .font(Ph.text(15))
+                    .foregroundStyle(Ph.ink)
+            }
+        }
+        .phFieldCard()
+        let list = suggestions
+        if !list.isEmpty {
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(list, id: \.self) { name in
+                        PhChip(title: name, isOn: name == client) {
+                            withAnimation(.easeOut(duration: 0.15)) { client = name }
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            .contentMargins(.horizontal, 16, for: .scrollContent)
+            .scrollIndicators(.never)
+            .padding(.horizontal, -16)
+            .padding(.top, -6)
+        }
+        glasDayStrip
+        VStack(spacing: 0) {
+            PhFieldRow(label: "Begin") {
+                DatePicker("Begin", selection: $start, displayedComponents: .hourAndMinute).labelsHidden()
+                Spacer(minLength: 0)
+            }
+            PhFieldRow(label: "Einde") {
+                DatePicker("Einde", selection: $end, displayedComponents: .hourAndMinute).labelsHidden()
+                Spacer(minLength: 0)
+            }
+            PhFieldRow(label: "Duur") {
+                let changed = Int(measured.rounded()) != billedMinutes * 60
+                if changed {
+                    Text(Billing.formatHM(measured))
+                        .font(Ph.text(15))
+                        .foregroundStyle(Ph.ink3)
+                        .strikethrough(true, color: Ph.ink3)
+                }
+                Text(Billing.formatHM(TimeInterval(billedMinutes * 60)))
+                    .font(Ph.text(17, .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(Ph.ink)
+                    .contentTransition(.numericText())
+                Spacer(minLength: 4)
+                if unit > 1 {
+                    Text("per \(unit) min").font(Ph.text(12.5)).foregroundStyle(Ph.ink3)
+                }
+            }
+        }
+        .phFieldCard()
+        .animation(.easeOut(duration: 0.2), value: billedMinutes)
+        TextField("Wat is er gedaan", text: $performed, axis: .vertical)
+            .font(Ph.text(15))
+            .foregroundStyle(Ph.ink)
+            .lineLimit(2...6)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .phCard()
+    }
+
+    /// De dagen als glazen spoor; de gekozen dag is de witte lens, vandaag heet "Vandaag" in het accent.
+    private var glasDayStrip: some View {
+        HStack(spacing: 3) {
+            ForEach(days, id: \.self) { date in
+                let on = TijdDates.calendar.isDate(date, inSameDayAs: day)
+                let today = TijdDates.calendar.isDateInToday(date)
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { day = date }
+                } label: {
+                    VStack(spacing: 1) {
+                        Text(today ? "Vandaag" : DutchDate.weekdayShort(date).phCaps)
+                            .font(Ph.text(11, .medium))
+                            .foregroundStyle(today ? Ph.lime : Ph.ink2)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                        Text("\(TijdDates.calendar.component(.day, from: date))")
+                            .font(Ph.text(17, .semibold))
+                            .foregroundStyle(on ? Ph.ink : Ph.ink2)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .background { if on { PhChosen() } }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(PhGlass(radius: 28, lifted: false))
     }
 
     // MARK: Klant

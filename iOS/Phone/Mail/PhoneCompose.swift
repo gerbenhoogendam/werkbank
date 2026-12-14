@@ -71,7 +71,12 @@ struct PhoneComposeView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
+            if Ph.isGlas {
+                PhSheetBar(title: title, actionIcon: "arrow.up", actionLabel: "Verstuur",
+                           enabled: !MailAddress.parse(to).valid.isEmpty, close: dismiss, action: send)
+            } else {
+                header
+            }
             ScrollView {
                 VStack(spacing: 10) {
                     fields
@@ -81,12 +86,14 @@ struct PhoneComposeView: View {
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                .padding(.horizontal, 12)
+                .padding(.horizontal, Ph.isGlas ? 16 : 12)
+                .padding(.top, Ph.isGlas ? 8 : 0)
                 .padding(.bottom, 20)
             }
             .safeAreaInset(edge: .bottom) { snippetResults }
         }
-        .phScreen()
+        .phSheet()
+        .tint(Ph.isGlas ? Ph.lime : nil)
         .onAppear(perform: prefill)
         .interactiveDismissDisabled(!bodyText.isEmpty)
     }

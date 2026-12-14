@@ -28,29 +28,67 @@ struct PhoneTaskDetailView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if Ph.isGlas {
+                // Sluiten bewaart (pijl omlaag, geen kruisje); afvinken is het oranje rondje uit de lijst.
+                PhSheetBar(title: "Taak", closeIcon: "chevron.down", closeLabel: "Klaar", actionIcon: "checkmark",
+                           actionLabel: "Afvinken", accent: true,
+                           close: { commitHeader(); dismiss() }, action: { complete(archivingMail: false) }) {
+                    if hasMail {
+                        Button { complete(archivingMail: true) } label: {
+                            Image(systemName: "archivebox").font(.system(size: 15, weight: .medium))
+                        }
+                        .buttonStyle(PhIconButtonStyle(size: 40))
+                        .accessibilityLabel("Afvinken en mail archiveren")
+                        .padding(.trailing, 4)
+                    }
+                }
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text(Ph.caps("TAAK"))
-                        .font(Ph.poster(32))
-                        .foregroundStyle(Ph.ink)
+                    if !Ph.isGlas {
+                        Text(Ph.caps("TAAK"))
+                            .font(Ph.poster(32))
+                            .foregroundStyle(Ph.ink)
+                    }
                     TextField("Titel", text: $title, axis: .vertical)
                         .font(Ph.text(17, .semibold))
                         .foregroundStyle(Ph.ink)
                         .lineLimit(1...5)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 12)
-                        .phCard(border: Ph.edge)
-                    HStack(spacing: 6) {
-                        field("Klant") {
-                            TextField("Geen klant", text: $label)
-                                .textInputAutocapitalization(.words)
-                                .autocorrectionDisabled()
+                        .phCard(border: Ph.isGlas ? nil : Ph.edge)
+                    if Ph.isGlas {
+                        VStack(spacing: 0) {
+                            PhFieldRow(label: "Klant") {
+                                TextField("Geen", text: $label)
+                                    .font(Ph.text(15))
+                                    .foregroundStyle(Ph.ink)
+                                    .textInputAutocapitalization(.words)
+                                    .autocorrectionDisabled()
+                            }
+                            PhFieldRow(label: "Logo van domein") {
+                                TextField("studio-noord.nl", text: $logoDomain)
+                                    .font(Ph.text(15))
+                                    .foregroundStyle(Ph.ink)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .keyboardType(.URL)
+                            }
                         }
-                        field("Logo van domein") {
-                            TextField("studio-noord.nl", text: $logoDomain)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                                .keyboardType(.URL)
+                        .phFieldCard()
+                    } else {
+                        HStack(spacing: 6) {
+                            field("Klant") {
+                                TextField("Geen klant", text: $label)
+                                    .textInputAutocapitalization(.words)
+                                    .autocorrectionDisabled()
+                            }
+                            field("Logo van domein") {
+                                TextField("studio-noord.nl", text: $logoDomain)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                    .keyboardType(.URL)
+                            }
                         }
                     }
                     if let sender = card.senderLine {
@@ -61,14 +99,14 @@ struct PhoneTaskDetailView: View {
                     if let text = card.bodyText, !text.isEmpty { mailText(text) }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 20)
+                .padding(.top, Ph.isGlas ? 8 : 20)
                 .padding(.bottom, 16)
             }
             .scrollDismissesKeyboard(.interactively)
-            buttons
+            if !Ph.isGlas { buttons }
         }
-        .background(Ph.paper.ignoresSafeArea())
-        .tint(Ph.ink)
+        .background(Ph.sheet.ignoresSafeArea())
+        .tint(Ph.isGlas ? Ph.lime : Ph.ink)
         .onAppear {
             title = card.title
             label = card.clientLabel ?? ""

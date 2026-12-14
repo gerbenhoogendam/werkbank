@@ -216,8 +216,9 @@ struct PhFlipIn<Content: View>: View {
     private var sheet: some View {
         content()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(PhPaper())
-            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14))
+            .background { if glas { Ph.sheet } else { PhPaper() } }
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: glas ? 30 : 14, topTrailingRadius: glas ? 30 : 14,
+                                              style: .continuous))
             .overlay(alignment: .top) { grabber }
             .padding(.top, 8)
             // Alleen de rand onderaan: het toetsenbord duwt de inhoud nog wel omhoog.
@@ -278,7 +279,7 @@ private struct PhGrowStyle: ViewModifier {
                 .opacity(min(max((grow - 0.35) / 0.5, 0), 1))
                 .scaleEffect(0.9 + 0.1 * grow, anchor: UnitPoint(x: 0.5, y: 1))
                 // De vormen negeren de veilige rand, net als de kaart zelf: anders houdt het vlak boven de thuisbalk op.
-                .background { PhGrowShape(origin: origin, grow: grow, corners: corners).fill(Ph.paper).ignoresSafeArea(edges: .bottom) }
+                .background { PhGrowShape(origin: origin, grow: grow, corners: corners).fill(Ph.sheet).ignoresSafeArea(edges: .bottom) }
                 .mask { PhGrowShape(origin: origin, grow: grow, corners: corners).ignoresSafeArea(edges: .bottom) }
                 .shadow(color: Ph.shade.opacity(0.18 * min(grow, 1)), radius: 24, y: 8)
         } else {
@@ -305,7 +306,7 @@ private struct PhGrowShape: Shape {
                            y: start.minY + (rect.minY - start.minY) * t,
                            width: max(start.width + (rect.width - start.width) * t, 0),
                            height: max(start.height + (rect.height - start.height) * t, 0))
-        let radius = 28 + (14 - 28) * CGFloat(min(max(corners, 0), 1))
+        let radius = 28 + (30 - 28) * CGFloat(min(max(corners, 0), 1))
         return Path(roundedRect: frame, cornerRadius: min(radius, frame.height / 2, frame.width / 2),
                     style: .continuous)
     }

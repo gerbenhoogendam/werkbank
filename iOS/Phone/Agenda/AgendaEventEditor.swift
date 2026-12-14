@@ -114,19 +114,26 @@ struct AgendaEventEditor: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if Ph.isGlas {
+                PhSheetBar(title: heading.phCaps, detail: isAllDay ? nil : Billing.formatHM(duration),
+                           actionIcon: "checkmark", actionLabel: "Bewaar", enabled: canSave,
+                           close: dismiss, action: save)
+            }
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    HStack(alignment: .lastTextBaseline) {
-                        Text(heading.phCaps)
-                            .font(Ph.poster(36))
-                            .foregroundStyle(Ph.ink)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        Spacer(minLength: 8)
-                        if !isAllDay {
-                            Text(Billing.formatHM(duration))
-                                .font(Ph.poster(26))
-                                .foregroundStyle(Ph.ink2)
+                    if !Ph.isGlas {
+                        HStack(alignment: .lastTextBaseline) {
+                            Text(heading.phCaps)
+                                .font(Ph.poster(36))
+                                .foregroundStyle(Ph.ink)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                            Spacer(minLength: 8)
+                            if !isAllDay {
+                                Text(Billing.formatHM(duration))
+                                    .font(Ph.poster(26))
+                                    .foregroundStyle(Ph.ink2)
+                            }
                         }
                     }
                     fields
@@ -137,15 +144,15 @@ struct AgendaEventEditor: View {
                             .foregroundStyle(Ph.danger)
                     }
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 24)
+                .padding(.horizontal, Ph.isGlas ? 16 : 20)
+                .padding(.top, Ph.isGlas ? 8 : 24)
                 .padding(.bottom, 16)
             }
-            buttons
+            if !Ph.isGlas { buttons }
         }
-        .background(Ph.paper.ignoresSafeArea())
+        .background(Ph.sheet.ignoresSafeArea())
         .environment(\.locale, Locale(identifier: "nl_NL"))
-        .tint(Ph.ink)
+        .tint(Ph.isGlas ? Ph.lime : Ph.ink)
         .onAppear(perform: load)
         .task { await ClientDirectory.shared.refresh() }
         // Begin verschuiven neemt het einde mee (zelfde duur).
@@ -229,7 +236,7 @@ struct AgendaEventEditor: View {
             .toggleStyle(PhToggleStyle())
             .padding(.horizontal, 14)
             .frame(minHeight: 46)
-            .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
+            .phRowLine()
             if !isAllDay {
                 PhFieldRow(label: "Begin") {
                     DatePicker("Begin", selection: $start, displayedComponents: .hourAndMinute)

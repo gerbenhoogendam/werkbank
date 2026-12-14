@@ -56,7 +56,7 @@ struct TimeEntrySheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
+            if Ph.isGlas { PhSheetBar(title: "Tijd schrijven", closeLabel: "Sluit", close: close) } else { header }
             Group {
                 if choosing {
                     chooser
@@ -68,8 +68,8 @@ struct TimeEntrySheet: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .background(Ph.paper.ignoresSafeArea())
-        .tint(Ph.ink)
+        .background(Ph.sheet.ignoresSafeArea())
+        .tint(Ph.isGlas ? Ph.lime : Ph.ink)
         .sensoryFeedback(.impact(weight: .light), trigger: step)
         .task { if !choosing { await begin() } }
         // Het model is binnen: nu opnemen.
@@ -123,10 +123,11 @@ struct TimeEntrySheet: View {
             Image(systemName: symbol).font(.system(size: 30, weight: .medium))
             Text(title.phCaps)
         }
+        let height: CGFloat = Ph.isGlas ? 110 : 150
         if filled {
-            Button(action: action) { label }.buttonStyle(PhPrimaryStyle(height: 150))
+            Button(action: action) { label }.buttonStyle(PhPrimaryStyle(height: height))
         } else {
-            Button(action: action) { label }.buttonStyle(PhSecondaryStyle(height: 150))
+            Button(action: action) { label }.buttonStyle(PhSecondaryStyle(height: height))
         }
     }
 
