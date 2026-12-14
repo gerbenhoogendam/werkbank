@@ -366,12 +366,19 @@ struct BoardTaskRow: View {
             .accessibilityLabel("\(card.title) klaar")
 
             VStack(alignment: .leading, spacing: 5) {
-                Text(card.title.isEmpty ? "Nieuwe taak" : card.title)
-                    .font(Ph.text(14.5, .medium))
-                    .foregroundStyle(isCompleting ? Ph.ink3 : Ph.ink)
-                    .strikethrough(isCompleting, color: Ph.ink3)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.leading)
+                HStack(alignment: .top, spacing: 6) {
+                    // Glas: nieuw is een stip voor de titel (zoals ongelezen mail), loopt er tijd dan is hij oranje.
+                    if Ph.isGlas, isRunning || card.isNew {
+                        Circle().fill(isRunning ? Ph.lime : Ph.olive).frame(width: 7, height: 7).padding(.top, 6)
+                            .accessibilityLabel(isRunning ? "Tijd loopt" : "Nieuw")
+                    }
+                    Text(card.title.isEmpty ? "Nieuwe taak" : card.title)
+                        .font(Ph.text(14.5, .medium))
+                        .foregroundStyle(isCompleting ? Ph.ink3 : Ph.ink)
+                        .strikethrough(isCompleting, color: Ph.ink3)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
                 HStack(spacing: 8) {
                     if let label = card.clientLabel, !label.isEmpty {
                         PhBoxTag(text: label)
@@ -406,9 +413,8 @@ struct BoardTaskRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .phCard()
         .overlay(alignment: .leading) {
-            // Glas: de kleur als staafje binnen de ronde hoeken.
-            PhRect(radius: 99).fill(edge).frame(width: 3)
-                .padding(.vertical, Ph.isGlas ? 12 : 0).padding(.leading, Ph.isGlas ? 5 : 0)
+            // Glas heeft geen staafje (niets is daar smaller dan een rondje): een stip voor de titel.
+            if !Ph.isGlas { PhRect().fill(edge).frame(width: 3) }
         }
     }
 }

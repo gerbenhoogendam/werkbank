@@ -457,7 +457,8 @@ struct PhTabRail: View {
                         .font(.system(size: 17, weight: .medium))
                         .foregroundStyle(on ? Ph.onChosen : Ph.ink2)
                         .frame(width: 44, height: 44)
-                        .background { if on { PhChosen() } }
+                        // Glas: elk onderdeel een eigen glazen rondje (geen staande kolom: niets is smaller dan een rondje).
+                        .background { if on { PhChosen() } else if Ph.isGlas { PhGlass(lifted: false) } }
                         .overlay(alignment: .topTrailing) {
                             if item == .tijd && timerRunning {
                                 Circle().fill(Ph.isDark ? Ph.lime : Ph.late).frame(width: 7, height: 7)
@@ -473,10 +474,7 @@ struct PhTabRail: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        // Glas: een zwevende glazen kolom, zoals de tabbalk staand.
-        .padding(.vertical, Ph.isGlas ? 6 : 0)
         .frame(width: Ph.isGlas ? 56 : 58)
-        .background { if Ph.isGlas { PhGlass(radius: 28) } }
         .padding(.horizontal, Ph.isGlas ? 6 : 0)
         .frame(maxHeight: .infinity)
         .background(Ph.isGlas ? Color.clear : Ph.paper, ignoresSafeAreaEdges: .all)

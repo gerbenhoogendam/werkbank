@@ -135,8 +135,11 @@ struct BoardKanbanCard: View {
                     PhRect()
                         .fill(Ph.late)
                         .frame(width: 7, height: 7)
-                        .padding(.top, 5)
+                        .padding(.top, Ph.isGlas ? 7 : 5)
                         .accessibilityLabel("Tijd loopt")
+                } else if Ph.isGlas, card.isNew {
+                    Circle().fill(Ph.olive).frame(width: 7, height: 7).padding(.top, 7)
+                        .accessibilityLabel("Nieuw")
                 }
                 Text(card.title.isEmpty ? "Nieuwe taak" : card.title)
                     .font(Ph.text(Ph.isGlas ? 16 : 13.5, .medium))
@@ -165,14 +168,13 @@ struct BoardKanbanCard: View {
             }
             .foregroundStyle(Ph.ink2)
         }
-        .padding(Ph.isGlas ? EdgeInsets(top: 14, leading: 18, bottom: 14, trailing: 14)
+        .padding(Ph.isGlas ? EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 14)
                            : EdgeInsets(top: 9, leading: 10, bottom: 9, trailing: 10))
         .frame(maxWidth: .infinity, alignment: .leading)
         .phCard()
         .overlay(alignment: .leading) {
-            // Glas: de kleur als staafje binnen de ronde hoeken (zoals in de lijst).
-            PhRect(radius: 99).fill(edge).frame(width: 3)
-                .padding(.vertical, Ph.isGlas ? 14 : 0).padding(.leading, Ph.isGlas ? 8 : 0)
+            // Glas heeft geen staafje (niets is daar smaller dan een rondje): een stip voor de titel.
+            if !Ph.isGlas { PhRect().fill(edge).frame(width: 3) }
         }
         .contentShape(PhRect())
     }

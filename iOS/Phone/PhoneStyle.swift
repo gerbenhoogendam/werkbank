@@ -724,9 +724,10 @@ struct PhSegmented<Value: Hashable>: View {
     private func cell(_ item: Item, on: Bool) -> some View {
         HStack(spacing: 5) {
             if let icon = item.icon {
+                // Glas: zo breed als hoog, dan is de lens een rondje en geen staand ovaal.
                 Image(systemName: icon)
                     .font(.system(size: 15, weight: .medium))
-                    .frame(width: 30)
+                    .frame(width: Ph.isGlas ? height : 30)
                     .accessibilityLabel(item.title)
             } else {
                 Text(Ph.isGlas ? item.title : item.title.uppercased())

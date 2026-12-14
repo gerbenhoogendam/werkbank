@@ -9,6 +9,7 @@ struct AgendaDayStrip: View {
     let shown: [Date]
     let onSelect: (Date) -> Void
     let onShiftWeek: (Int) -> Void
+    @Namespace private var ring
 
     var body: some View {
         HStack(spacing: 2) {
@@ -18,6 +19,8 @@ struct AgendaDayStrip: View {
         }
         .padding(2)
         .modifier(PhTrack())
+        // Glas: de ring glijdt naar de dag die je kiest.
+        .animation(Ph.isGlas ? PhMotion.slide : nil, value: selected)
     }
 
     private func arrow(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
@@ -51,25 +54,39 @@ struct AgendaDayStrip: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    /// Glas: vandaag een oranje rondje om het getal, de gekozen dag (of de dagen in beeld) een witte lens.
+    /// Glas: alles om het getal is een rondje (nooit smaller dan hoog). Vandaag een oranje rondje, de gekozen dag een
+    /// oranje ring eromheen (om vandaag met wat lucht ertussen), de dagen in beeld een zacht wit rondje.
     private func glasChip(_ day: Date, on: Bool, inView: Bool, today: Bool, weekend: Bool) -> some View {
-        VStack(spacing: 2) {
+        let chosen = AgendaDates.sameDay(day, selected)
+        return VStack(spacing: 4) {
             Text(AgendaDates.weekdayShort(day))
                 .font(.geist(11, .medium))
                 .foregroundStyle(weekend ? Ph.ink3 : Ph.ink2)
             Text("\(AgendaDates.dayNumber(day))")
                 .font(.geist(17, .semibold))
-                .foregroundStyle(today ? .white : weekend ? Ph.ink2 : Ph.ink)
-                .frame(width: 30, height: 30)
-                .background { if today { Circle().fill(Ph.lime) } }
+                .foregroundStyle(today ? .white : weekend && !chosen ? Ph.ink2 : Ph.ink)
+                .frame(width: 34, height: 34)
+                .background {
+                    if today {
+                        Circle().fill(Ph.lime)
+                    } else if chosen {
+                        Circle().fill(Ph.isDark ? Color(hex: 0x3A3B41) : .white)
+                            .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.5 : 0.12), radius: 3, y: 1)
+                    } else if inView {
+                        Circle().fill(Ph.isDark ? Color.white.opacity(0.06) : Color.white.opacity(0.55))
+                    }
+                }
+                .overlay {
+                    if chosen {
+                        Circle().strokeBorder(Ph.lime, lineWidth: 2)
+                            .padding(today ? -4 : 0)
+                            .matchedGeometryEffect(id: "ring", in: ring)
+                    }
+                }
         }
         .lineLimit(1)
-        .frame(maxWidth: .infinity, minHeight: 54)
-        .background {
-            if on { PhChosen() } else if inView { Capsule().fill(Ph.isDark ? Color.white.opacity(0.06) : Color.white.opacity(0.55)) }
-        }
-        .animation(.snappy(duration: 0.25), value: on)
-        .contentShape(Capsule())
+        .frame(maxWidth: .infinity, minHeight: 60)
+        .contentShape(Rectangle())
     }
 
     private func etiketChip(_ day: Date, on: Bool, inView: Bool, today: Bool, weekend: Bool) -> some View {
