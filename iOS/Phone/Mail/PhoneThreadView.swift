@@ -36,7 +36,10 @@ struct PhoneThreadView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     VStack(alignment: .leading, spacing: 6) {
-                        PhEyebrow(text: messages.count == 1 ? "1 bericht" : "\(messages.count) berichten")
+                        // Glas: het aantal alleen als het iets zegt (meer dan één bericht).
+                        if !Ph.isGlas || messages.count > 1 {
+                            PhEyebrow(text: messages.count == 1 ? "1 bericht" : "\(messages.count) berichten")
+                        }
                         Text((mail.item.subject.isEmpty ? "(geen onderwerp)" : mail.item.subject).phCaps)
                             .font(Ph.poster(38))
                             .foregroundStyle(Ph.ink)
@@ -170,22 +173,19 @@ struct PhoneThreadView: View {
         if Ph.isGlas { glasBottomBar } else { etiketBottomBar }
     }
 
-    /// Glas: Antwoord als brede glazen knop, archiveren rechts als de ene blauwe handeling (rond, met een icoon).
+    /// Glas: antwoord, allen en doorsturen als ronde glazen knoppen; archiveren rechts als de ene blauwe handeling.
     private var glasBottomBar: some View {
         HStack(spacing: PhSize.gap) {
-            Button { reply(.reply) } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "arrowshape.turn.up.left").font(.system(size: 16, weight: .semibold))
-                    Text("Antwoord")
-                }
-            }
-            .buttonStyle(PhSecondaryStyle(height: PhSize.row))
-            .contextMenu {
-                Button { reply(.replyAll) } label: { Label("Allen beantwoorden", systemImage: "arrowshape.turn.up.left.2") }
-                Button { reply(.forward) } label: { Label("Doorsturen", systemImage: "arrowshape.turn.up.right") }
-            }
-            .accessibilityAction(named: "Allen beantwoorden") { reply(.replyAll) }
-            .accessibilityAction(named: "Doorsturen") { reply(.forward) }
+            Button { reply(.reply) } label: { Image(systemName: "arrowshape.turn.up.left") }
+                .buttonStyle(PhIconButtonStyle(size: PhSize.row))
+                .accessibilityLabel("Antwoord")
+            Button { reply(.replyAll) } label: { Image(systemName: "arrowshape.turn.up.left.2") }
+                .buttonStyle(PhIconButtonStyle(size: PhSize.row))
+                .accessibilityLabel("Allen beantwoorden")
+            Button { reply(.forward) } label: { Image(systemName: "arrowshape.turn.up.right") }
+                .buttonStyle(PhIconButtonStyle(size: PhSize.row))
+                .accessibilityLabel("Doorsturen")
+            Spacer(minLength: 0)
             Button { archive() } label: { Image(systemName: "archivebox") }
                 .buttonStyle(PhActionCircleStyle())
                 .accessibilityLabel("Archiveer")
@@ -316,11 +316,15 @@ struct PhoneThreadView: View {
     }
 
     private var tools: some View {
-        HStack(spacing: 5) {
+        HStack(spacing: Ph.isGlas ? 0 : 5) {
             tool("Claude", symbol: "sparkle", tint: Ph.claude) { action = PhoneMailAction(kind: .claude, mail: mail) }
+            toolGap
             tool("Taak", symbol: "checkmark.square") { action = PhoneMailAction(kind: .task, mail: mail) }
+            toolGap
             tool("Plan", symbol: "calendar") { action = PhoneMailAction(kind: .plan, mail: mail) }
+            toolGap
             tool("Tijd", symbol: "clock") { action = PhoneMailAction(kind: .time, mail: mail) }
+            toolGap
             tool("Contact", symbol: "person.crop.circle.badge.plus") {
                 action = PhoneMailAction(kind: .contact(newest?.from ?? "", html: newest.flatMap { contents[$0.id]?.displayHTML }),
                                          mail: mail)
@@ -330,8 +334,21 @@ struct PhoneThreadView: View {
         .padding(.vertical, Ph.isGlas ? 14 : 12)
     }
 
+    /// Glas: de knoppen verdelen zich van rand tot rand van de kaart.
+    @ViewBuilder private var toolGap: some View {
+        if Ph.isGlas { Spacer(minLength: 0) }
+    }
+
     private func tool(_ title: String, symbol: String, tint: Color = Ph.ink, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        if Ph.isGlas {
+            // Glas: een rond knopje met alleen het icoon, eerlijk verdeeld over de breedte.
+            return AnyView(Button(action: action) {
+                Image(systemName: symbol).font(.system(size: 18, weight: .medium)).foregroundStyle(tint)
+            }
+            .buttonStyle(PhIconButtonStyle(size: PhSize.row))
+            .accessibilityLabel(title))
+        }
+        return AnyView(Button(action: action) {
             VStack(spacing: 5) {
                 Image(systemName: symbol).font(.system(size: 16, weight: .medium)).foregroundStyle(tint)
                 Text(title.phCaps).font(Ph.text(9.5, .semibold)).phTracking(1.2)
@@ -340,7 +357,7 @@ struct PhoneThreadView: View {
             .frame(maxWidth: .infinity, minHeight: 54)
             .phCard()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain))
     }
 
     // MARK: Laden en handelingen

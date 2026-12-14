@@ -111,6 +111,10 @@ groen zijn. Lokaal bouwen en testen gaat voor: push pas als het lokaal bouwt.
     een scherm; oranje is het accent (wat aan staat, gekozen is of loopt).
   - Datum en tijd kies je met de wielen (`PhReelRow`), niet met de kiezer van iOS.
   - Geen veld voor iets dat vanzelf gevonden wordt (zoals het logo van een domein).
+  - Een knop heeft geen tekst: alleen een icoon, rond. Tekst staat alleen waar het een gegeven of een veldnaam is.
+  - Alles staat op één raster: schermrand 16 (`PhSize.pad`), kop, kaarten en balken lijnen op dezelfde lijn; iets ronds
+    in een ronde hoek staat even ver van de bovenrand als van de zijrand; schuift een icoon op, dan schuift de tekst
+    ernaast mee.
   - Een vinkje is van glas (`PhCheck`), staat altijd achter de naam (rechts), en de hele regel is de knop. Geen
     systeemmenu met vinkjes ervoor.
 - In Glas klapt er niets: bewegingen komen uit `PhMotion` (veren en tijden van liquidglass.onemorethink.dev). Wisselen

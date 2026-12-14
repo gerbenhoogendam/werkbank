@@ -156,7 +156,12 @@ struct PhoneComposeView: View {
                     }
                 } label: {
                     HStack(spacing: 6) {
-                        PhCaps(text: gmail.displayName(from), size: 12, color: Ph.ink)
+                        // Glas: de naam van de mailbox zoals hij overal staat (geen hoofdletter erbij).
+                        if Ph.isGlas {
+                            Text(gmail.displayName(from)).font(.geist(PhSize.label, .semibold)).foregroundStyle(Ph.ink)
+                        } else {
+                            PhCaps(text: gmail.displayName(from), size: 12, color: Ph.ink)
+                        }
                         Image(systemName: "chevron.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Ph.ink)
                     }
                     .padding(.horizontal, 10)
@@ -207,6 +212,8 @@ struct PhoneComposeView: View {
                 .foregroundStyle(Ph.ink)
                 .scrollContentBackground(.hidden)
                 .frame(minHeight: 220)
+                // Een tekstvak springt zelf vijf punten in; dat halen we eraf.
+                .padding(.horizontal, Ph.isGlas ? -5 : 0)
                 .focused($focus, equals: .body)
             snippetThumbnails
             if let signature = signatureText, !signature.isEmpty {
@@ -250,7 +257,9 @@ struct PhoneComposeView: View {
                 }
             }
         }
-        .padding(14)
+        // Glas: de tekst begint op dezelfde lijn als de veldnamen erboven.
+        .padding(.vertical, 14)
+        .padding(.horizontal, Ph.isGlas ? 20 : 14)
         .phCard()
     }
 
