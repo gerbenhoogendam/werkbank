@@ -268,9 +268,7 @@ struct PhReelRow: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                PhCaps(text: label, size: 11)
-                    .fixedSize()
-                    .frame(minWidth: 96, alignment: .leading)
+                PhFieldLabel(text: label)
                 Button {
                     withAnimation(PhMotion.open) { open = isOpen ? nil : label }
                 } label: {
@@ -289,8 +287,8 @@ struct PhReelRow: View {
                 .accessibilityAddTraits(isOpen ? .isSelected : [])
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 18)
-            .frame(minHeight: 50)
+            .padding(.horizontal, 20)
+            .frame(minHeight: PhSize.row)
             if isOpen {
                 PhDateReel(selection: $selection, mode: mode)
                     .padding(.bottom, 8)

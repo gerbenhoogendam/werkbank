@@ -87,7 +87,49 @@ struct PhoneThreadView: View {
 
     // MARK: Kop en voet
 
-    private var topBar: some View {
+    @ViewBuilder private var topBar: some View {
+        if Ph.isGlas { glasTopBar } else { etiketTopBar }
+    }
+
+    /// Glas: terug als glazen capsule, de drie handelingen als glazen rondjes; één rij van 40 hoog.
+    private var glasTopBar: some View {
+        HStack(spacing: PhSize.gap) {
+            Button { dismiss() } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.left").font(.system(size: 13, weight: .semibold))
+                    Text(gmail.displayName(mail.account)).font(.geist(PhSize.label, .semibold))
+                }
+                .foregroundStyle(Ph.ink)
+                .padding(.leading, 12)
+                .padding(.trailing, 16)
+                .frame(height: PhSize.rowSmall)
+                .background(PhGlass())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Terug naar \(gmail.displayName(mail.account))")
+            Spacer(minLength: 8)
+            Button { stars.toggle([mail.item.threadID]) } label: {
+                if stars.contains(mail.item.threadID) {
+                    PhStar(size: 17)
+                } else {
+                    Image(systemName: "star")
+                }
+            }
+            .buttonStyle(PhIconButtonStyle(size: PhSize.rowSmall))
+            .accessibilityLabel("Ster")
+            Button { markUnread() } label: { Image(systemName: "envelope.badge") }
+                .buttonStyle(PhIconButtonStyle(size: PhSize.rowSmall))
+                .accessibilityLabel("Markeer als ongelezen")
+            Button { showActions = true } label: { Image(systemName: "ellipsis") }
+                .buttonStyle(PhIconButtonStyle(size: PhSize.rowSmall))
+                .accessibilityLabel("Meer")
+        }
+        .padding(.horizontal, PhSize.pad)
+        .padding(.top, 4)
+    }
+
+    private var etiketTopBar: some View {
         HStack {
             Button { dismiss() } label: {
                 HStack(spacing: 6) {
@@ -123,7 +165,37 @@ struct PhoneThreadView: View {
     }
 
     /// Archiveren links (een vijfde van de breedte), Antwoord rechts; lang drukken op Antwoord voor allen of doorsturen.
-    private var bottomBar: some View {
+    @ViewBuilder private var bottomBar: some View {
+        if Ph.isGlas { glasBottomBar } else { etiketBottomBar }
+    }
+
+    /// Glas: Antwoord als brede glazen knop, archiveren rechts als de ene blauwe handeling (rond, met een icoon).
+    private var glasBottomBar: some View {
+        HStack(spacing: PhSize.gap) {
+            Button { reply(.reply) } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "arrowshape.turn.up.left").font(.system(size: 16, weight: .semibold))
+                    Text("Antwoord")
+                }
+            }
+            .buttonStyle(PhSecondaryStyle(height: PhSize.row))
+            .contextMenu {
+                Button { reply(.replyAll) } label: { Label("Allen beantwoorden", systemImage: "arrowshape.turn.up.left.2") }
+                Button { reply(.forward) } label: { Label("Doorsturen", systemImage: "arrowshape.turn.up.right") }
+            }
+            .accessibilityAction(named: "Allen beantwoorden") { reply(.replyAll) }
+            .accessibilityAction(named: "Doorsturen") { reply(.forward) }
+            Button { archive() } label: { Image(systemName: "archivebox") }
+                .buttonStyle(PhActionCircleStyle())
+                .accessibilityLabel("Archiveer")
+        }
+        .disabled(newest == nil)
+        .padding(.horizontal, PhSize.pad)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
+    }
+
+    private var etiketBottomBar: some View {
         GeometryReader { proxy in
             let spacing: CGFloat = 6
             let archiveWidth = ((proxy.size.width - spacing) * 0.2).rounded()

@@ -294,8 +294,8 @@ struct PhFlipIn<Content: View>: View {
             .environment(\.phInCover, true)
             .frame(maxWidth: .infinity, maxHeight: tall ? .infinity : nil)
             .background { if glas { Ph.sheet } else { PhPaper() } }
-            .clipShape(UnevenRoundedRectangle(topLeadingRadius: glas ? 30 : 14, topTrailingRadius: glas ? 30 : 14,
-                                              style: .continuous))
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: glas ? PhSize.pane : 14,
+                                              topTrailingRadius: glas ? PhSize.pane : 14, style: .continuous))
             .overlay(alignment: .top) { grabber }
     }
 
@@ -387,7 +387,7 @@ private struct PhGrowShape: Shape {
                            y: start.minY + (rect.minY - start.minY) * t,
                            width: max(start.width + (rect.width - start.width) * t, 0),
                            height: max(start.height + (rect.height - start.height) * t, 0))
-        let radius = 28 + (30 - 28) * CGFloat(min(max(corners, 0), 1))
+        let radius = 28 + (PhSize.pane - 28) * CGFloat(min(max(corners, 0), 1))
         return Path(roundedRect: frame, cornerRadius: min(radius, frame.height / 2, frame.width / 2),
                     style: .continuous)
     }
@@ -450,6 +450,17 @@ private struct PhFlipToken: Identifiable {
 }
 
 extension View {
+    /// Een blad bij iets dat je aantikt (een taak, een tijdregel). Glas: het groeit uit waar je tikte en krimpt daar
+    /// weer in, zoals een opstelscherm; anders het blad van iOS.
+    @ViewBuilder func phPanel<Item: Identifiable, C: View>(item: Binding<Item?>, onDismiss: (() -> Void)? = nil,
+                                                           @ViewBuilder content: @escaping (Item) -> C) -> some View {
+        if Ph.isGlas {
+            phFlipCover(item: item, onDismiss: onDismiss, content: content)
+        } else {
+            sheet(item: item, onDismiss: onDismiss, content: content)
+        }
+    }
+
     func phFlipCover<Item: Identifiable, C: View>(item: Binding<Item?>, onDismiss: (() -> Void)? = nil,
                                                   @ViewBuilder content: @escaping (Item) -> C) -> some View {
         modifier(PhFlipCover(item: item, onDismiss: onDismiss, cover: content))

@@ -87,26 +87,46 @@ enum Ph {
     static func mail(_ size: CGFloat) -> Font { .custom("Helvetica", size: size) }
 }
 
+// MARK: - Maten
+
+/// Glas: de maten van de onderdelen, gemeten aan liquidglass.onemorethink.dev (knoppen sm 32, md 40, lg 48 hoog met
+/// 13, 14 en 15 punts halfvet; een venster dat over de pagina opent heeft een straal van 38, een kaart 28; 8 tussen
+/// bedieningen in een rij, 12 tussen rijen en vlakken, 16 binnen een vlak; titel 17 halfvet, tekst 15, bijschrift 13).
+enum PhSize {
+    /// De hoogte van een rij bedieningen: alles in één rij is even hoog.
+    static let row: CGFloat = 48
+    static let rowSmall: CGFloat = 40
+    static let gap: CGFloat = 8
+    static let rowGap: CGFloat = 12
+    static let pad: CGFloat = 16
+    static let pane: CGFloat = 38
+    static let card: CGFloat = 28
+    static let title: CGFloat = 17
+    static let body: CGFloat = 15
+    static let label: CGFloat = 14
+    static let caption: CGFloat = 13
+}
+
 // MARK: - Beweging
 
 /// Glas: hoe de glazen onderdelen bewegen, naar de veren en tijden van liquidglass.onemorethink.dev (MIT, `engine.ts`:
 /// SPRINGS, MENU en QUICK), iets vlotter waar de eigenaar dat vroeg. Etiket gebruikt deze niet.
 enum PhMotion {
     /// Een druk: het glas zwelt onder de vinger en veert terug (ω 16, ζ 0,6).
-    static let press = Animation.spring(response: 0.39, dampingFraction: 0.6)
+    static let press = Animation.spring(response: 0.24, dampingFraction: 0.6)
     /// Hoeveel een knop zwelt onder een druk.
     static let swell: CGFloat = 1.05
     /// Een lens die naar de nieuwe keuze glijdt (ω 14, ζ 0,75; hier iets korter).
-    static let slide = Animation.spring(response: 0.36, dampingFraction: 0.75)
+    static let slide = Animation.spring(response: 0.28, dampingFraction: 0.75)
     /// Een vlak dat uit zijn knop groeit (Menu op tempo vlot: 0,4 s, iets voorbij en terug) en er weer in krimpt (0,27 s).
-    static let open = Animation.spring(duration: 0.4, bounce: 0.2)
-    static let close = Animation.spring(duration: 0.27, bounce: 0)
+    static let open = Animation.spring(duration: 0.32, bounce: 0.2)
+    static let close = Animation.spring(duration: 0.2, bounce: 0)
     /// Wat op het glas ligt is bij sluiten in 0,12 s weg (MENU.closeFade).
-    static let contentOut = Animation.easeOut(duration: 0.12)
+    static let contentOut = Animation.easeOut(duration: 0.08)
     /// Iets dat verschijnt (een melding, het volgende scherm): het komt op terwijl het groeit, iets voorbij en terug.
-    static let arrive = Animation.spring(duration: 0.34, bounce: 0.22)
+    static let arrive = Animation.spring(duration: 0.26, bounce: 0.22)
     /// Iets dat gaat: in een zevende seconde vervaagt het terwijl het iets groeit (Toast).
-    static let leave = Animation.easeOut(duration: 0.15)
+    static let leave = Animation.easeOut(duration: 0.12)
 
     /// Een balk of melding tonen en weghalen: in Glas als hierboven, anders zoals het was.
     static var show: Animation { Ph.isGlas ? arrive : .easeOut(duration: 0.2) }
@@ -296,18 +316,19 @@ extension View {
     func phRowLine() -> some View {
         overlay(alignment: .bottom) {
             Rectangle().fill(Ph.hair).frame(height: 1)
-                .padding(.leading, Ph.isGlas ? 18 : 0)
+                .padding(.leading, Ph.isGlas ? 20 : 0)
                 .offset(y: Ph.isGlas ? 1 : 0)
         }
     }
 
     /// Een kaart met `PhFieldRow`s: in Glas geknipt op de ronde hoeken, zonder lijn onder de laatste rij.
     func phFieldCard() -> some View {
-        clipShape(PhRect(radius: Ph.isGlas ? 25 : 0)).phCard(radius: 25)
+        // 24: bij één regel van 48 hoog is de kaart een capsule.
+        clipShape(PhRect(radius: Ph.isGlas ? 24 : 0)).phCard(radius: 24)
     }
 
     /// `radius` geldt in Glas (Etiket is rechthoekig): 18 voor een gewone kaart, groter voor een veld dat rond moet ogen.
-    func phCard(border: Color? = nil, radius: CGFloat = 18) -> some View {
+    func phCard(border: Color? = nil, radius: CGFloat = PhSize.card) -> some View {
         Group {
             if Ph.isGlas {
                 background(PhRect(radius: radius).fill(Ph.card)
@@ -353,8 +374,9 @@ extension View {
     }
 
     /// Een putje: ligt in het papier (velden, sporen van keuzeknoppen, de band met sterren).
-    func phWell(_ color: Color? = nil) -> some View {
-        background(PhRect(radius: 12).fill((color ?? Ph.well)
+    func phWell(_ color: Color? = nil, radius: CGFloat = 22) -> some View {
+        // Glas: een ruime ronding (een laag putje wordt vanzelf een capsule); Etiket is rechthoekig.
+        background(PhRect(radius: radius).fill((color ?? Ph.well)
             .shadow(.inner(color: Ph.shade.opacity(Ph.isDark ? 0.55 : (Ph.isGlas ? 0.08 : 0.12)), radius: 1.5, y: 1))))
     }
 
@@ -431,10 +453,11 @@ struct PhPrimaryStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let pressed = configuration.isPressed
         if Ph.isGlas {
+            // De gewone hoogte (52 in Etiket) is in Glas die van een rij: 48.
             configuration.label
-                .font(Ph.text(15, .semibold))
+                .font(Ph.text(PhSize.body, .semibold))
                 .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, minHeight: height)
+                .frame(maxWidth: .infinity, minHeight: height == 52 ? PhSize.row : height)
                 .background(PhDeepBlue(radius: Ph.buttonRadius(height)))
                 .scaleEffect(pressed ? 1.03 : 1)
                 .animation(PhMotion.press, value: pressed)
@@ -469,9 +492,9 @@ struct PhSecondaryStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         if Ph.isGlas {
             configuration.label
-                .font(Ph.text(14, .semibold))
+                .font(Ph.text(PhSize.body, .semibold))
                 .foregroundStyle(tint ?? Ph.ink)
-                .frame(maxWidth: .infinity, minHeight: height)
+                .frame(maxWidth: .infinity, minHeight: height == 52 ? PhSize.row : height)
                 .background(PhGlass(radius: Ph.buttonRadius(height)))
                 .scaleEffect(configuration.isPressed ? 1.03 : 1)
                 .animation(PhMotion.press, value: configuration.isPressed)
@@ -532,9 +555,10 @@ struct PhIconButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         if Ph.isGlas {
             configuration.label
+                // De gewone maat (44 in Etiket) is in Glas die van een rij: 48.
                 .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(Ph.ink)
-                .frame(width: size, height: size)
+                .frame(width: size == 44 ? PhSize.row : size, height: size == 44 ? PhSize.row : size)
                 .background(PhGlass())
                 .scaleEffect(configuration.isPressed ? 1.1 : 1)
                 .animation(PhMotion.press, value: configuration.isPressed)
@@ -561,7 +585,7 @@ struct PhIconButtonStyle: ButtonStyle {
 /// grijs putje (niet de blauwe knop doorzichtig gemaakt).
 struct PhActionCircleStyle: ButtonStyle {
     var enabled = true
-    var size: CGFloat = 44
+    var size: CGFloat = PhSize.row
     /// Het accent (oranje) in plaats van blauw: afvinken, zoals het rondje in de lijst.
     var accent = false
 
@@ -600,7 +624,7 @@ struct PhSheetTitle: View {
                 .foregroundStyle(Ph.ink)
             if let detail {
                 Text(detail)
-                    .font(Ph.text(12, .medium))
+                    .font(Ph.text(PhSize.caption, .medium))
                     .monospacedDigit()
                     .foregroundStyle(Ph.ink2)
                     .contentTransition(.numericText())
@@ -642,7 +666,7 @@ struct PhSheetBar<Extra: View>: View {
             extra()
             if let actionIcon {
                 Button(action: action) { Image(systemName: actionIcon) }
-                    .buttonStyle(PhActionCircleStyle(enabled: enabled, size: 52, accent: accent))
+                    .buttonStyle(PhActionCircleStyle(enabled: enabled, accent: accent))
                     .disabled(!enabled)
                     .accessibilityLabel(actionLabel)
             }
@@ -841,7 +865,7 @@ struct PhSegmented<Value: Hashable>: View {
                     .accessibilityLabel(item.title)
             } else {
                 Text(Ph.isGlas ? item.title : item.title.uppercased())
-                    .font(Ph.text(11.5, .semibold))
+                    .font(Ph.isGlas ? .geist(PhSize.label, .semibold) : Ph.text(11.5, .semibold))
                     .phTracking(1.3)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
@@ -978,7 +1002,7 @@ struct PhChip: View {
     var body: some View {
         Button(action: action) {
             Text(title.phCaps)
-                .font(Ph.text(11, .semibold))
+                .font(Ph.isGlas ? .geist(PhSize.label, .semibold) : Ph.text(11, .semibold))
                 .phTracking(1.2)
                 .foregroundStyle(isOn ? (Ph.isGlas ? .white : Ph.onAccent) : (Ph.isGlas ? Ph.ink2 : Ph.ink3))
                 .padding(.horizontal, Ph.isGlas ? 14 : 12)
@@ -1106,14 +1130,29 @@ struct PhFieldRow<Content: View>: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            PhCaps(text: label, size: 11)
-                .fixedSize()
-                .frame(minWidth: 96, alignment: .leading)
+            PhFieldLabel(text: label)
             content()
         }
-        .padding(.horizontal, Ph.isGlas ? 18 : 14)
-        .frame(minHeight: Ph.isGlas ? 50 : 46)
+        .padding(.horizontal, Ph.isGlas ? 20 : 14)
+        .frame(minHeight: Ph.isGlas ? PhSize.row : 46)
         .phRowLine()
+    }
+}
+
+/// De naam van een veld, links in de regel. Glas: 14 punts medium (het opschrift van een veld op de site).
+struct PhFieldLabel: View {
+    let text: String
+
+    var body: some View {
+        Group {
+            if Ph.isGlas {
+                Text(text).font(.geist(PhSize.label, .medium)).foregroundStyle(Ph.ink2).lineLimit(1)
+            } else {
+                PhCaps(text: text, size: 11)
+            }
+        }
+        .fixedSize()
+        .frame(minWidth: 96, alignment: .leading)
     }
 }
 

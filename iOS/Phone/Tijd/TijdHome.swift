@@ -77,7 +77,7 @@ struct TijdHome: View {
                 .background(Ph.paper)
         }
         .phScreen()
-        .sheet(item: $editing) { entry in
+        .phPanel(item: $editing) { entry in
             TijdEntryEditor(entry: entry) {
                 editing = nil
                 TimerService.discard(entry, in: context)

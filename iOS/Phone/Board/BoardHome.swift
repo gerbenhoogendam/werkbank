@@ -63,7 +63,7 @@ struct BoardHome: View {
         .onAppear { BoardService.ensureColumns(in: context) }
         // Ook na wijzigingen van buiten (iCloud): dubbele kolommen opruimen.
         .onChange(of: columnRecords.count) { BoardService.ensureColumns(in: context) }
-        .sheet(item: $editing) { card in
+        .phPanel(item: $editing) { card in
             PhoneTaskDetailView(card: card)
                 .phDetents([.medium, .large])
                 .presentationBackground { if Ph.isGlas { Ph.sheet } else { PhPaper() } }

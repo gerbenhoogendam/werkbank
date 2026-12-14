@@ -433,9 +433,9 @@ struct MailHome: View {
         // De schaduw hoort bij het vlak erachter, niet bij de lijst zelf: een schaduw op een lijst laat iOS de hele
         // lijst bij elk beeld apart (buiten beeld) tekenen.
         // Glas: de rijen op de ronde hoeken van het vlak afknippen (anders steekt er een wit puntje uit de hoek).
-        .clipShape(PhRect(radius: 20))
-        .background(PhRect(radius: 20).fill(Ph.card).shadow(color: Ph.shade.opacity(0.06), radius: 6, y: 4))
-        .overlay(PhRect(radius: 20).strokeBorder(Ph.isGlas ? Ph.shade.opacity(0.06) : Ph.line, lineWidth: Ph.isGlas ? 0.5 : 1)
+        .clipShape(PhRect(radius: PhSize.card))
+        .background(PhRect(radius: PhSize.card).fill(Ph.card).shadow(color: Ph.shade.opacity(0.06), radius: 6, y: 4))
+        .overlay(PhRect(radius: PhSize.card).strokeBorder(Ph.isGlas ? Ph.shade.opacity(0.06) : Ph.line, lineWidth: Ph.isGlas ? 0.5 : 1)
             .allowsHitTesting(false))
         .padding(.horizontal, 16)
         .padding(.top, 10)

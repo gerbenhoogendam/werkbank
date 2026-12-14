@@ -62,7 +62,7 @@ struct BoardKanban<MenuContent: View>: View {
         }
         .padding(.horizontal, Ph.isGlas ? 12 : 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .phWell()
+        .phWell(radius: PhSize.card + 6)
     }
 
     private func header(_ column: BoardColumn, cards: [TodoCard]) -> some View {
