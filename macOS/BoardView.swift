@@ -26,6 +26,12 @@ private struct StackFrameKey: PreferenceKey {
     }
 }
 
+/// Glas: hoeveel de kolomtitels samen kleiner moeten om allemaal te passen (de krapste kolom telt).
+private struct TitleFitKey: PreferenceKey {
+    static var defaultValue: CGFloat = 1
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = min(value, nextValue()) }
+}
+
 private struct BoardFrameKey: PreferenceKey {
     static var defaultValue: CGRect = .zero
     static func reduce(value: inout CGRect, nextValue: () -> CGRect) { value = nextValue() }
@@ -69,6 +75,8 @@ struct BoardView: View {
     @State private var dropTargetColumn: BoardColumn?
     /// Kolom waar de muis boven hangt: in een thema verschijnen + en … dan pas.
     @State private var hoveredColumn: String?
+    /// Glas: één maat voor alle kolomtitels, zodat een korte naam niet groter staat dan een lange.
+    @State private var titleScale: CGFloat = 1
     @GestureState private var gestureActive = false
 
     private var runningTodoIDs: Set<UUID> { Set(running.compactMap(\.todoID)) }
@@ -160,6 +168,7 @@ struct BoardView: View {
         .onPreferenceChange(ColumnFrameKey.self) { drag.columnFrames = $0 }
         .onPreferenceChange(StackFrameKey.self) { drag.stackFrames = $0 }
         .onPreferenceChange(BoardFrameKey.self) { drag.boardFrame = $0 }
+        .onPreferenceChange(TitleFitKey.self) { titleScale = $0 }
         .animation(ThingsMotion.reorder, value: columns.map(\.id))
         // Kolom-sleepgebaar verdwenen zonder onEnded (focusverlies e.d.): terugzetten.
         .onChange(of: columnGestureActive) { _, active in
@@ -245,13 +254,15 @@ struct BoardView: View {
                     if look == .glas {
                         // Glas: de koppen van de site (Geist 45, semibold, regelhoogte 72, spatiëring -1,8,
                         // oklch(0.205 0 0) = #171717), het aantal klein erachter.
+                        // Alle kolommen krijgen dezelfde maat: die waarin de langste titel past (`TitleFitKey`).
+                        let size = max(22, (45 * titleScale * 2).rounded(.down) / 2)
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(column.title)
-                                .font(.geist(45, .semibold))
-                                .tracking(-1.8)
+                                .font(.geist(size, .semibold))
+                                .tracking(-1.8 * size / 45)
                                 .foregroundStyle(Color.dynamic(light: 0x171717, dark: 0xF5F5F5))
                                 .lineLimit(1)
-                                .minimumScaleFactor(0.5)
+                                .minimumScaleFactor(0.9)
                             Text("\(columnCards.count)")
                                 .font(.geist(15, .medium))
                                 .foregroundStyle(ThingsColor.textTertiary)
@@ -259,6 +270,22 @@ struct BoardView: View {
                             Spacer(minLength: 0)
                         }
                         .frame(height: 72)
+                        .background {
+                            // Volle breedte van de titel op 45 tegen de ruimte die de rij ervoor heeft.
+                            GeometryReader { row in
+                                let count = ("\(columnCards.count)" as NSString).size(withAttributes:
+                                    [.font: NSFont(name: "Geist-Medium", size: 15) ?? .systemFont(ofSize: 15)]).width
+                                Text(column.title)
+                                    .font(.geist(45, .semibold))
+                                    .tracking(-1.8)
+                                    .fixedSize()
+                                    .hidden()
+                                    .background(GeometryReader { title in
+                                        Color.clear.preference(key: TitleFitKey.self,
+                                            value: min(1, (row.size.width - count - 10) / max(title.size.width, 1)))
+                                    })
+                            }
+                        }
                     } else if themed {
                         HStack(spacing: 6) {
                             ThemedHeading(title: column.title, count: columnCards.count,
