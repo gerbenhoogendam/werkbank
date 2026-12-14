@@ -320,11 +320,7 @@ struct StopSheet: View {
                     .multilineTextAlignment(.center)
                     .frame(width: 56)
                     .padding(.vertical, 5)
-                    .background(
-                        RoundedRectangle(cornerRadius: ThingsMetrics.selectionRadius, style: .continuous)
-                            .strokeBorder(billedChosen && typedBilled == nil ? ThingsColor.error : ThingsColor.separator,
-                                          lineWidth: 1.5)
-                    )
+                    .background(Self.fieldBox(error: billedChosen && typedBilled == nil))
                     .focused($billedFocused)
                     .onSubmit(snapBilled)
                     #if os(iOS)
@@ -379,6 +375,18 @@ struct StopSheet: View {
         return "Eerste start \(first) · laatst gestart \(last) · daarna \(Billing.formatHM(evaluation.continuousSeconds)) onafgebroken"
     }
 
+    /// Het vak om Te factureren en Uitgevoerd: in Glas zoals `entryField()` (wit vlak, rand van 8 %), anders een rand.
+    @ViewBuilder static func fieldBox(error: Bool) -> some View {
+        if ThemeStore.shared.look == .glas {
+            let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+            shape.fill(ThingsColor.cardBackground)
+                .overlay(shape.strokeBorder(error ? ThingsColor.error : Color.primary.opacity(0.08), lineWidth: error ? 1.5 : 1))
+        } else {
+            RoundedRectangle(cornerRadius: ThingsMetrics.selectionRadius, style: .continuous)
+                .strokeBorder(error ? ThingsColor.error : ThingsColor.separator, lineWidth: 1.5)
+        }
+    }
+
     // MARK: Klant en case
 
     /// Zoals de regel in het boekhoudpakket komt: klant, case (zeer kort) en wat er is uitgevoerd.
@@ -388,19 +396,19 @@ struct StopSheet: View {
                 ClientField(text: $clientName)
             }
             bookingRow("Case") {
-                TextField("", text: $caseTitle)
+                // Zoals Klant (`ClientField`): in Glas een wit vlak, anders het systeemveld.
+                TextField("", text: $caseTitle).entryField()
             }
         }
     }
 
     private func bookingRow<Field: View>(_ label: String, @ViewBuilder field: () -> Field) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
+        HStack(alignment: .center, spacing: 8) {
             Text(label)
                 .font(.werk(size: 13, weight: .semibold))
                 .foregroundStyle(Color.fieldLabel)
                 .frame(width: 84, alignment: .leading)
             field()
-                .textFieldStyle(.roundedBorder)
         }
     }
 
@@ -420,10 +428,7 @@ struct StopSheet: View {
                 .focused($descriptionFocused)
                 .frame(minHeight: 110)
                 .padding(6)
-                .background(
-                    RoundedRectangle(cornerRadius: ThingsMetrics.selectionRadius, style: .continuous)
-                        .strokeBorder(descriptionError ? ThingsColor.error : ThingsColor.separator, lineWidth: 1.5)
-                )
+                .background(Self.fieldBox(error: descriptionError))
                 .modifier(ShakeEffect(shakes: shakes))
                 .onChange(of: workDescription) { _, _ in
                     if descriptionError && TimerService.validDescription(workDescription) { descriptionError = false }
