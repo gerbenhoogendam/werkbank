@@ -289,8 +289,8 @@ struct PhReelRow: View {
                 .accessibilityAddTraits(isOpen ? .isSelected : [])
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 46)
+            .padding(.horizontal, 18)
+            .frame(minHeight: 50)
             if isOpen {
                 PhDateReel(selection: $selection, mode: mode)
                     .padding(.bottom, 8)

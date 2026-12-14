@@ -380,9 +380,11 @@ struct TimeNextView: View {
                 .font(W.text(8.5, .semibold)).wTracking(1.4).foregroundStyle(W.ink2).lineLimit(1)
             if let event = entry.next {
                 // Ontwerp D3: de tijd op een limoen etiket met een balkje eronder.
+                // Glas: het etiket is een blok over de hele breedte van het vak.
                 Text(W.time(event.start)).font(W.poster(32)).foregroundStyle(W.onAccent)
                     .padding(.horizontal, 5).padding(.top, 2)
-                    .background(WRect(radius: 6).fill(W.lime))
+                    .frame(maxWidth: W.isGlas ? .infinity : nil)
+                    .background(WRect(radius: 9).fill(W.lime))
                     .background(WRect().fill(W.bar).offset(y: 2))
                     .padding(.top, 6)
                 Text(event.title).font(W.text(12, .semibold)).foregroundStyle(W.ink).lineLimit(1).padding(.top, 6)

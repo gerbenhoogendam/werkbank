@@ -96,6 +96,17 @@ groen zijn. Lokaal bouwen en testen gaat voor: push pas als het lokaal bouwt.
 - Ontwerpen staan op het Claude Design-canvas "Werkbank iOS"; bouw na akkoord van de eigenaar op een ontwerp.
 - Klapanimaties: wisselen van onderdeel klapt het scherm weg (`PhFold`, een SwiftUI-laag in `RootView`); iets nieuws
   maken opent met `phFlipCover` en sluit met `phClose` (niet `dismiss`).
+- Regels voor Glas op de iPhone (van de eigenaar, 14 dec); loop ze bij elke wijziging na op het hele scherm, niet
+  alleen op het onderdeel waar het om ging:
+  - Alles is rond. Een rond of afgerond onderdeel is nooit smaller dan hoog (een rondje of breder), en er steekt
+    nergens een rechte hoek uit een ronde kaart (lijsten afknippen op de vorm van hun kaart).
+  - Een veld van één regel is zo hoog dat zijn einden rond zijn; een blok in een vak loopt tot de rand van dat vak.
+  - Wat je aantikt staat zo laag mogelijk, bij de duim: een opstelscherm is zo hoog als zijn inhoud en ligt onderaan,
+    met het kruisje en de ronde handeling onderin (`PhSheetTitle`, `PhSheetBody`, `PhSheetBar`, `phSheetFrame`).
+  - Minder tekst, meer iconen: een handeling is een ronde knop met een icoon. Blauw is alleen de ene handeling van
+    een scherm; oranje is het accent (wat aan staat, gekozen is of loopt).
+  - Datum en tijd kies je met de wielen (`PhReelRow`), niet met de kiezer van iOS.
+  - Geen veld voor iets dat vanzelf gevonden wordt (zoals het logo van een domein).
 - In Glas klapt er niets: bewegingen komen uit `PhMotion` (veren en tijden van liquidglass.onemorethink.dev). Wisselen
   laat de lens in de tabbalk glijden, het vorige scherm vervaagt en het nieuwe zakt op zijn plek; iets nieuws maken
   groeit uit de knop waarop getikt is (zelfde `phFlipCover`).

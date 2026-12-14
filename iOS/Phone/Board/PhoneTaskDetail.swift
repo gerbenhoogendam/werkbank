@@ -38,12 +38,13 @@ struct PhoneTaskDetailView: View {
                             .foregroundStyle(Ph.ink)
                     }
                     TextField("Titel", text: $title, axis: .vertical)
-                        .font(Ph.text(17, .semibold))
+                        .font(Ph.text(Ph.isGlas ? 20 : 17, .semibold))
                         .foregroundStyle(Ph.ink)
                         .lineLimit(1...5)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
-                        .phCard(border: Ph.isGlas ? nil : Ph.edge)
+                        .padding(.horizontal, Ph.isGlas ? 22 : 14)
+                        .padding(.vertical, Ph.isGlas ? 17 : 12)
+                        // Glas: zo hoog dat de einden rond zijn (een capsule bij één regel).
+                        .phCard(border: Ph.isGlas ? nil : Ph.edge, radius: 30)
                     if Ph.isGlas {
                         VStack(spacing: 0) {
                             PhFieldRow(label: "Klant") {
@@ -128,7 +129,7 @@ struct PhoneTaskDetailView: View {
                 .scrollContentBackground(.hidden)
                 .padding(8)
                 .frame(minHeight: 110)
-                .phWell(Ph.card)
+                .modifier(PhNotesField())
                 .overlay(alignment: .topLeading) {
                     if card.notes.isEmpty {
                         Text("Notities bij deze taak")
@@ -324,5 +325,12 @@ private struct PhoneSubtaskRow: View {
         .padding(.horizontal, 12)
         .frame(minHeight: 46)
         .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
+    }
+}
+
+/// Het notitieveld: een putje in Etiket, in Glas een kaart met ronde hoeken zoals de andere velden.
+private struct PhNotesField: ViewModifier {
+    func body(content: Content) -> some View {
+        if Ph.isGlas { content.padding(.horizontal, 6).phCard(radius: 25) } else { content.phWell(Ph.card) }
     }
 }

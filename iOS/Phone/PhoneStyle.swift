@@ -296,23 +296,25 @@ extension View {
     func phRowLine() -> some View {
         overlay(alignment: .bottom) {
             Rectangle().fill(Ph.hair).frame(height: 1)
-                .padding(.leading, Ph.isGlas ? 14 : 0)
+                .padding(.leading, Ph.isGlas ? 18 : 0)
                 .offset(y: Ph.isGlas ? 1 : 0)
         }
     }
 
     /// Een kaart met `PhFieldRow`s: in Glas geknipt op de ronde hoeken, zonder lijn onder de laatste rij.
     func phFieldCard() -> some View {
-        clipShape(PhRect(radius: Ph.isGlas ? 18 : 0)).phCard()
+        clipShape(PhRect(radius: Ph.isGlas ? 25 : 0)).phCard(radius: 25)
     }
 
-    func phCard(border: Color? = nil) -> some View {
+    /// `radius` geldt in Glas (Etiket is rechthoekig): 18 voor een gewone kaart, groter voor een veld dat rond moet ogen.
+    func phCard(border: Color? = nil, radius: CGFloat = 18) -> some View {
         Group {
             if Ph.isGlas {
-                background(PhRect(radius: 18).fill(Ph.card)
+                background(PhRect(radius: radius).fill(Ph.card)
                     .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.4 : 0.04), radius: 1, y: 1)
                     .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.35 : 0.06), radius: 10, y: 4))
-                .overlay(PhRect(radius: 18).strokeBorder(border ?? Ph.shade.opacity(Ph.isDark ? 0.5 : 0.06), lineWidth: border == nil ? 0.5 : 1))
+                .overlay(PhRect(radius: radius).strokeBorder(border ?? Ph.shade.opacity(Ph.isDark ? 0.5 : 0.06),
+                                                             lineWidth: border == nil ? 0.5 : 1))
             } else {
                 etiketCard(border: border)
             }
@@ -667,6 +669,8 @@ struct PhSheetBody<Content: View>: View {
     var fills = false
     @ViewBuilder var content: () -> Content
     @State private var height: CGFloat = 0
+    /// Hoe hoog het schuifvlak nu is: wat de inhoud daarboven uitkomt past nog niet (zie `PhSheetFrame`).
+    @State private var viewport: CGFloat = 0
 
     var body: some View {
         if Ph.isGlas && !fills {
@@ -675,10 +679,18 @@ struct PhSheetBody<Content: View>: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .frame(maxHeight: height > 0 ? height : nil)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
+            .preference(key: PhSheetOverflowKey.self, value: viewport > 0 ? max(0, height - viewport) : 0)
         } else {
             ScrollView { content() }
         }
     }
+}
+
+/// Hoeveel van de inhoud van een opstelscherm nog niet past (dan moet het blad hoger).
+private struct PhSheetOverflowKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
 private struct PhInCoverKey: EnvironmentKey {
@@ -695,21 +707,61 @@ extension EnvironmentValues {
 
 private struct PhSheetFrame: ViewModifier {
     @Environment(\.phInCover) private var inCover
+    /// De hoogte van de inhoud: zo hoog wordt een blad van iOS (met Groot als tweede stand).
+    @State private var height: CGFloat = 0
+    @State private var overflow: CGFloat = 0
+    @State private var detent: PresentationDetent = .medium
+
+    /// Zo hoog als de inhoud nodig heeft: wat er nu staat plus wat nog niet past. Pas gezet als beide maten van
+    /// dezelfde opmaakronde binnen zijn (anders telt een oude rest even dubbel en schiet het blad te hoog).
+    @State private var needed: CGFloat = 0
+
+    private func settle() {
+        DispatchQueue.main.async {
+            let value = (height + overflow).rounded(.up)
+            guard value > 0, value != needed else { return }
+            needed = value
+            if detent != .large { detent = .height(value) }
+        }
+    }
 
     func body(content: Content) -> some View {
-        // In een blad van iOS (vaste hoogte) ligt de inhoud onderaan; in een opstelscherm van de app is de kaart zelf
-        // zo hoog als de inhoud.
+        // In een opstelscherm van de app is de kaart zelf zo hoog als de inhoud. Een blad van iOS krijgt die hoogte als
+        // stand, zodat er geen leeg vlak boven de inhoud staat; de inhoud ligt onderaan.
         if Ph.isGlas && !inCover {
-            content.frame(maxHeight: .infinity, alignment: .bottom)
+            content
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                    height = $0
+                    settle()
+                }
+                .onPreferenceChange(PhSheetOverflowKey.self) {
+                    overflow = $0
+                    settle()
+                }
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .presentationDetents(needed > 0 ? [.height(needed), .large] : [.medium, .large], selection: $detent)
+                .presentationDragIndicator(.visible)
         } else {
             content
         }
     }
 }
 
+private struct PhDetents: ViewModifier {
+    let detents: Set<PresentationDetent>
+
+    func body(content: Content) -> some View {
+        // Glas bepaalt de hoogte zelf (`phSheetFrame`).
+        if Ph.isGlas { content } else { content.presentationDetents(detents) }
+    }
+}
+
 extension View {
     /// Glas: de inhoud van een blad onderaan, bij de duim.
     func phSheetFrame() -> some View { modifier(PhSheetFrame()) }
+
+    /// De standen van een blad buiten Glas (in Glas is het blad zo hoog als zijn inhoud).
+    func phDetents(_ detents: Set<PresentationDetent>) -> some View { modifier(PhDetents(detents: detents)) }
 }
 
 // MARK: - Keuzes
@@ -1059,8 +1111,8 @@ struct PhFieldRow<Content: View>: View {
                 .frame(minWidth: 96, alignment: .leading)
             content()
         }
-        .padding(.horizontal, 14)
-        .frame(minHeight: 46)
+        .padding(.horizontal, Ph.isGlas ? 18 : 14)
+        .frame(minHeight: Ph.isGlas ? 50 : 46)
         .phRowLine()
     }
 }

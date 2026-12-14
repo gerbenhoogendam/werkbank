@@ -65,7 +65,7 @@ struct BoardHome: View {
         .onChange(of: columnRecords.count) { BoardService.ensureColumns(in: context) }
         .sheet(item: $editing) { card in
             PhoneTaskDetailView(card: card)
-                .presentationDetents([.medium, .large])
+                .phDetents([.medium, .large])
                 .presentationBackground { if Ph.isGlas { Ph.sheet } else { PhPaper() } }
                 .presentationDragIndicator(Ph.isGlas ? .visible : .automatic)
         }

@@ -168,10 +168,10 @@ struct BoardNewTaskSheet: View {
             .foregroundStyle(Ph.ink)
             .lineLimit(3...8)
             .focused($textFocused)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 12)
+            .padding(.horizontal, Ph.isGlas ? 20 : 14)
+            .padding(.vertical, Ph.isGlas ? 16 : 12)
             .frame(minHeight: 96, alignment: .topLeading)
-            .phCard()
+            .phCard(radius: 28)
     }
 
     /// Glas: één kaart met regels. De titel staat er alleen als hij anders is dan wat er getypt is (een `#klant`).

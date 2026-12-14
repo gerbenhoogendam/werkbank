@@ -243,8 +243,8 @@ struct AgendaEventEditor: View {
                 PhCaps(text: "Hele dag", size: 11)
             }
             .toggleStyle(PhToggleStyle())
-            .padding(.horizontal, 14)
-            .frame(minHeight: 46)
+            .padding(.horizontal, Ph.isGlas ? 18 : 14)
+            .frame(minHeight: Ph.isGlas ? 50 : 46)
             .phRowLine()
             if !isAllDay, Ph.isGlas {
                 PhReelRow(label: "Begin", selection: $start, mode: .time, open: $openReel)

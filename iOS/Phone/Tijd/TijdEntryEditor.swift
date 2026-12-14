@@ -88,7 +88,7 @@ struct TijdEntryEditor: View {
         }
         .phSheetFrame()
         .background(Ph.sheet.ignoresSafeArea())
-        .presentationDetents([.large])
+        .phDetents([.large])
         .presentationBackground { if Ph.isGlas { Ph.sheet } else { PhPaper() } }
         .tint(Ph.ink)
         .confirmationDialog("Tijdregel verwijderen?", isPresented: $confirmDelete, titleVisibility: .visible) {
