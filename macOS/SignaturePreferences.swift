@@ -268,7 +268,7 @@ private struct MailClientsSection: View {
                         Text(account).font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                .toggleStyle(.checkbox)
+                .werkCheckbox()
             }
             ForEach(excluded, id: \.self) { name in
                 LabeledContent(name) {

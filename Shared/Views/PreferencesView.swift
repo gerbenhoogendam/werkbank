@@ -177,11 +177,7 @@ private struct CalendarsPreferences: View {
     var body: some View {
         Form {
             Section("Indeling") {
-                Picker("Weergave", selection: $agendaMode) {
-                    Text("Werkweek").tag("week")
-                    Text("Dag").tag("day")
-                }
-                .pickerStyle(.segmented)
+                WerkSegmented(title: "Weergave", selection: $agendaMode, options: [("week", "Werkweek"), ("day", "Dag")])
 
                 LabeledContent("Werkdagen") {
                     HStack(spacing: 4) {
@@ -207,7 +203,7 @@ private struct CalendarsPreferences: View {
                                 }
                             }
                             #if os(macOS)
-                            .toggleStyle(.checkbox)
+                            .werkCheckbox()
                             #endif
                             Spacer()
                             // Eigen naam in Werkbank (leeg: de naam van de agenda zelf).
@@ -248,12 +244,8 @@ private struct CalendarsPreferences: View {
                 }
                 Section {
                     if ThemeStore.shared.look == .glas {
-                        Picker("Stijl", selection: $glasEventStyle) {
-                            Text("Agenda").tag("agenda")
-                            Text("Vol").tag("vol")
-                            Text("Glaskaart").tag("glaskaart")
-                        }
-                        .pickerStyle(.segmented)
+                        WerkSegmented(title: "Stijl", selection: $glasEventStyle,
+                                      options: [("agenda", "Agenda"), ("vol", "Vol"), ("glaskaart", "Glaskaart")])
                     }
                     if ThemeStore.shared.look != .glas || glasEventStyle == "vol" {
                     LabeledContent("Dekking") {
@@ -326,12 +318,8 @@ private struct DisplayPreferences: View {
     var body: some View {
         Form {
             Section("Uiterlijk") {
-                Picker("Licht of donker", selection: $appearance) {
-                    ForEach(AppearanceSetting.allCases) { option in
-                        Text(option.title).tag(option.rawValue)
-                    }
-                }
-                .pickerStyle(.segmented)
+                WerkSegmented(title: "Licht of donker", selection: $appearance,
+                              options: AppearanceSetting.allCases.map { ($0.rawValue, $0.title) })
 
                 if ThemeStore.shared.look == .glas {
                     LabeledContent("Achtergrond") {
@@ -388,12 +376,8 @@ private struct DisplayPreferences: View {
             // Glas kiest zijn eigen icoon (licht of donker).
             if ThemeStore.shared.look != .glas {
             Section("Dock") {
-                Picker("Icoon", selection: $dockIcon) {
-                    ForEach(DockIcon.allCases) { icon in
-                        Text(icon.title).tag(icon.rawValue)
-                    }
-                }
-                .pickerStyle(.segmented)
+                WerkSegmented(title: "Icoon", selection: $dockIcon,
+                              options: DockIcon.allCases.map { ($0.rawValue, $0.title) })
                 .onChange(of: dockIcon) { _, value in
                     (DockIcon(rawValue: value) ?? .papier).apply()
                 }
@@ -401,12 +385,8 @@ private struct DisplayPreferences: View {
             }
 
             Section {
-                Picker("Grootte", selection: $miniTimerSize) {
-                    ForEach(MiniTimerSize.allCases) { option in
-                        Text(option.title).tag(option.rawValue)
-                    }
-                }
-                .pickerStyle(.segmented)
+                WerkSegmented(title: "Grootte", selection: $miniTimerSize,
+                              options: MiniTimerSize.allCases.map { ($0.rawValue, $0.title) })
             } header: {
                 Text("Minitimer")
             }

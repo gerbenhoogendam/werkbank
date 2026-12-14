@@ -76,7 +76,7 @@ struct NotificationPreferences: View {
                                     MailNotifier.set(email, notifies: on)
                                 }))
                                 .labelsHidden()
-                                .toggleStyle(.switch)
+                                .werkSwitch()
                                 .controlSize(.small)
                         }
                     }
@@ -99,7 +99,7 @@ struct NotificationPreferences: View {
                 LabeledContent("Verplaatst naar een andere mailbox") {
                     HStack(spacing: 8) {
                         playButton(MailSounds.moved)
-                        Toggle("", isOn: $moveSound).labelsHidden().toggleStyle(.switch).controlSize(.small)
+                        Toggle("", isOn: $moveSound).labelsHidden().werkSwitch().controlSize(.small)
                     }
                 }
                 LabeledContent("Verstuurd") { playButton(MailSounds.sent) }

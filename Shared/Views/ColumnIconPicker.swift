@@ -83,11 +83,8 @@ struct ColumnIconPicker: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     preview
-                    Picker("Soort icoon", selection: $kind) {
-                        ForEach(Kind.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
+                    WerkSegmented(title: "Soort icoon", selection: $kind, options: Kind.allCases.map { ($0, $0.rawValue) },
+                                  hidesLabel: true)
 
                     if kind == .symbol { symbolSection } else { emojiSection }
                     colorSection

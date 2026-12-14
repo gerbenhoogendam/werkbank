@@ -175,11 +175,8 @@ struct PlatformPicker: View {
     @Binding var selection: FeaturePlatform
 
     var body: some View {
-        Picker("", selection: $selection) {
-            ForEach(FeaturePlatform.allCases) { Text($0.title).tag($0) }
-        }
-        .labelsHidden()
-        .pickerStyle(.segmented)
+        WerkSegmented(title: "Platform", selection: $selection, options: FeaturePlatform.allCases.map { ($0, $0.title) },
+                      hidesLabel: true)
         .fixedSize()
     }
 }

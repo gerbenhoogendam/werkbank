@@ -30,17 +30,31 @@ extension View {
         #endif
     }
 
-    /// Glas op de Mac: knoppen zonder eigen stijl binnen deze weergave zijn glazen capsules in plaats van de grijze
-    /// knoppen van macOS. Zet dit op de inhoud van elk venster, blad en paneel.
+    /// Glas op de Mac: knoppen en schakelaars zonder eigen stijl binnen deze weergave zijn van glas in plaats van de
+    /// grijze onderdelen van macOS. Zet dit op de inhoud van elk venster, blad en paneel.
     @ViewBuilder func glasButtons() -> some View {
         #if os(macOS)
         if ThemeStore.shared.look == .glas {
             buttonStyle(SheetButtonStyle(kind: .secondary))
+                .toggleStyle(GlasSwitchToggleStyle())
         } else {
             self
         }
         #else
         self
+        #endif
+    }
+
+    /// Een schakelaar die het thema volgt (waar eerst `.toggleStyle(.switch)` stond).
+    @ViewBuilder func werkSwitch() -> some View {
+        #if os(macOS)
+        if ThemeStore.shared.look == .glas {
+            toggleStyle(GlasSwitchToggleStyle())
+        } else {
+            toggleStyle(.switch)
+        }
+        #else
+        toggleStyle(.switch)
         #endif
     }
 
@@ -65,5 +79,65 @@ extension View {
         #else
         self
         #endif
+    }
+}
+
+#if os(macOS)
+extension View {
+    /// Een vinkje dat het thema volgt (waar eerst `.toggleStyle(.checkbox)` stond): in Glas het ronde glazen vinkje.
+    @ViewBuilder func werkCheckbox() -> some View {
+        if ThemeStore.shared.look == .glas {
+            toggleStyle(ThemedCheckboxStyle())
+        } else {
+            toggleStyle(.checkbox)
+        }
+    }
+}
+
+/// Glas op de Mac: de schakelaar van glas (de knop zwelt onderweg op tot een lens), met het opschrift ervoor zoals in
+/// een formulier.
+struct GlasSwitchToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        LabeledContent {
+            GlassSwitch(isOn: configuration.$isOn, height: 22)
+        } label: {
+            configuration.label
+        }
+    }
+}
+#endif
+
+/// Een keuze uit een paar, naast elkaar. Glas op de Mac: een glazen spoor met een lens die naar de keuze glijdt
+/// (`GlassTabs`); anders de segmentknop van het systeem.
+struct WerkSegmented<Value: Hashable>: View {
+    let title: String
+    @Binding var selection: Value
+    let options: [(value: Value, label: String)]
+    /// Zonder opschrift ervoor (de keuze staat op zichzelf).
+    var hidesLabel = false
+
+    var body: some View {
+        #if os(macOS)
+        if ThemeStore.shared.look == .glas {
+            if hidesLabel {
+                GlassTabs(options: options, selection: $selection, size: .sm)
+                    .accessibilityLabel(title)
+            } else {
+                LabeledContent(title) { GlassTabs(options: options, selection: $selection, size: .sm) }
+            }
+        } else {
+            system
+        }
+        #else
+        system
+        #endif
+    }
+
+    @ViewBuilder private var system: some View {
+        let picker = Picker(title, selection: $selection) {
+            ForEach(options, id: \.value) { option in Text(option.label).tag(option.value) }
+        }
+        .pickerStyle(.segmented)
+        if hidesLabel { picker.labelsHidden() } else { picker }
     }
 }

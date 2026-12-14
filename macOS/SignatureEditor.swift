@@ -366,12 +366,9 @@ struct SignatureEditorWindow: View {
         .navigationTitle("Handtekening")
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Picker("Weergave", selection: Binding(get: { model.showsHTML }, set: { model.setShowsHTML($0) })) {
-                    Text("Ontwerp").tag(false)
-                    Text("HTML").tag(true)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
+                WerkSegmented(title: "Weergave",
+                              selection: Binding(get: { model.showsHTML }, set: { model.setShowsHTML($0) }),
+                              options: [(false, "Ontwerp"), (true, "HTML")], hidesLabel: true)
                 .frame(width: 180)
             }
             ToolbarItemGroup(placement: .primaryAction) {
@@ -802,13 +799,9 @@ private struct SignatureLinkEditor: View {
                 }
                 GridRow {
                     label("Soort")
-                    Picker("Soort", selection: $kind) {
-                        Text("Website").tag(LinkKind.website)
-                        Text("E-mail").tag(LinkKind.email)
-                        Text("Telefoon").tag(LinkKind.phone)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
+                    WerkSegmented(title: "Soort", selection: $kind,
+                                  options: [(LinkKind.website, "Website"), (.email, "E-mail"), (.phone, "Telefoon")],
+                                  hidesLabel: true)
                 }
                 GridRow {
                     label("Kleur")
@@ -826,7 +819,7 @@ private struct SignatureLinkEditor: View {
                         }
                         ColorPicker("Kleur", selection: $color, supportsOpacity: false).labelsHidden()
                         Spacer(minLength: 8)
-                        Toggle("Onderstreept", isOn: $underline).toggleStyle(.checkbox)
+                        Toggle("Onderstreept", isOn: $underline).werkCheckbox()
                     }
                 }
             }

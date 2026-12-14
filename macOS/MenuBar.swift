@@ -49,11 +49,8 @@ struct MenuBarPanel: View {
                 Rectangle().fill(ThingsColor.separator).frame(height: 1)
             }
 
-            Picker("", selection: $mode) {
-                ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            WerkSegmented(title: "Weergave", selection: $mode, options: Mode.allCases.map { ($0, $0.rawValue) },
+                          hidesLabel: true)
 
             switch mode {
             case .todo:    todoSection

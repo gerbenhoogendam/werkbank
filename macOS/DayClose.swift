@@ -437,7 +437,7 @@ struct DayCloseView: View {
     private func row(_ proposal: Binding<DayProposal>) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Toggle("", isOn: proposal.isOn)
-                .toggleStyle(.checkbox)
+                .werkCheckbox()
                 .labelsHidden()
                 .frame(width: Width.check)
             ClientField(text: proposal.client)

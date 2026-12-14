@@ -128,12 +128,9 @@ struct EventLocationView: View {
         VStack(alignment: .leading, spacing: 8) {
             map
 
-            Picker("Vanaf", selection: $origin) {
-                ForEach(Origin.allCases) { Text($0.rawValue).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: 200)
+            WerkSegmented(title: "Vanaf", selection: $origin, options: Origin.allCases.map { ($0, $0.rawValue) },
+                          hidesLabel: true)
+                .frame(maxWidth: ThemeStore.shared.look == .glas ? nil : 200, alignment: .leading)
 
             if let travel {
                 let departure = arrival.addingTimeInterval(-travel.time)
