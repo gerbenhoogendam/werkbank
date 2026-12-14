@@ -1528,7 +1528,8 @@ struct EventBlock: View {
             }
             // Glas: witte letters op volle kleur, met een korte slagschaduw zodat ze ook op geel leesbaar blijven.
             .shadow(color: glas ? .black.opacity(0.35) : .clear, radius: 1, y: 0.5)
-            .padding(.leading, glasCard ? 5 : (glasTint ? 1 : 0))
+            // De tekst schuift mee met de kleurstaaf (die nu 4 van de rand staat).
+            .padding(.leading, glasCard ? 5 : (glasTint ? 5 : 0))
             .padding(.horizontal, look == .standaard ? 5 : 7)
             .padding(.vertical, look == .standaard ? 2 : 4)
             Spacer(minLength: 0)
@@ -1549,8 +1550,11 @@ struct EventBlock: View {
                     }
             case .glas where glasTint:
                 let color = GlasEventPalette.color(for: event.color)
+                // Een ronde kleurstaaf binnen de ronde hoek (zoals op de iPhone), geen rechte rand die eruit steekt.
                 shape.fill(color.opacity(dark ? 0.28 : 0.16))
-                    .overlay(alignment: .leading) { Rectangle().fill(color).frame(width: 3) }
+                    .overlay(alignment: .leading) {
+                        Capsule().fill(color).frame(width: 3).padding(.vertical, 4).padding(.leading, 4)
+                    }
             case .glas:
                 // De kleuren die achter de glaskaart van de site langs drijven, vol (dekking instelbaar).
                 shape.fill(GlasEventPalette.color(for: event.color).opacity(isLifted ? 1 : glasOpacity))

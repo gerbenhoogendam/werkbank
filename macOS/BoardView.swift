@@ -348,7 +348,8 @@ struct BoardView: View {
                 .help("Kolom hernoemen of verwijderen")
                 .accessibilityLabel("Kolomopties voor \(column.title)")
             }
-            .padding(.horizontal, look == .principes || look == .drukproef || look == .karmijn ? 4 : (look == .glas ? 24 : 12))
+            // Glas: de kolomnaam begint op de rand van de kaarten eronder.
+            .padding(.horizontal, look == .principes || look == .drukproef || look == .karmijn ? 4 : (look == .glas ? 16 : 12))
             .padding(.top, look == .tischsuper ? 4 : (look == .puls ? 14 : (look == .glas ? 6 : 10)))
             .padding(.bottom, look == .tischsuper ? 14 : (look == .glas ? 0 : 6))
             .onHover { inside in

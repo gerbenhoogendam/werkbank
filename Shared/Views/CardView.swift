@@ -139,6 +139,8 @@ struct CardView: View {
             }
         }
         .padding(.horizontal, ThemeStore.shared.look == .drukproef ? 2 : (ThemeStore.shared.look == .glas ? 16 : 10))
+        // Glas: de ronde knoppen rechts staan even ver van de zijrand als van boven en onder (12).
+        .padding(.trailing, ThemeStore.shared.look == .glas ? -4 : 0)
         // Sneeuwwitje: een lopende kaart heeft links een houten rand.
         .padding(.leading, isTimerRunning && ThemeStore.shared.look == .sneeuwwitje ? 8 : 0)
         .padding(.top, ThemeStore.shared.look == .glas ? 12 : 10)
