@@ -77,8 +77,9 @@ struct PhoneThreadView: View {
         }
         .sheet(item: $action) { action in
             PhoneMailActionSheet(action: action)
-                .presentationBackground { PhPaper() }
-                .presentationDetents([.medium, .large])
+                .presentationBackground { if Ph.isGlas { Ph.sheet } else { PhPaper() } }
+                .phDetents([.medium, .large])
+                .presentationDragIndicator(Ph.isGlas ? .visible : .automatic)
         }
         .confirmationDialog("Meer", isPresented: $showActions) {
             Button(stars.contains(mail.item.threadID) ? "Ster eraf" : "Ster") { stars.toggle([mail.item.threadID]) }

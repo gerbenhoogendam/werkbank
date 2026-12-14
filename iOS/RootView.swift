@@ -126,6 +126,8 @@ struct RootView: View {
             open(url)
         }
         .task {
+            // De kolommen van het bord moeten er zijn voordat een blad ze toont (een taak uit een mail).
+            BoardService.ensureColumns(in: context)
             FeedbackRound.shared.install(appState: appState)
             if lock.isLocked { Task { await lock.unlock() } }
             // Na het eerste beeld (niet ervoor): het webproces opwarmen, zodat de eerste mail niet op WebKit wacht.

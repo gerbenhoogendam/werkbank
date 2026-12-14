@@ -191,8 +191,9 @@ struct MailHome: View {
         }
         .sheet(item: $action) { action in
             PhoneMailActionSheet(action: action)
-                .presentationBackground { PhPaper() }
-                .presentationDetents([.medium, .large])
+                .presentationBackground { if Ph.isGlas { Ph.sheet } else { PhPaper() } }
+                .phDetents([.medium, .large])
+                .presentationDragIndicator(Ph.isGlas ? .visible : .automatic)
         }
     }
 

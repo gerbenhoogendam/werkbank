@@ -35,6 +35,48 @@ struct PhoneMailActionSheet: View {
     }
 }
 
+/// Glas: het kader van een blad bij een mail: de naam bovenaan, de inhoud zo hoog als nodig, en onderin het kruisje
+/// met de ronde handelingen (de blauwe is de ene handeling van het blad).
+struct PhActionFrame<Content: View, Extra: View>: View {
+    let title: String
+    var detail: String? = nil
+    var actionIcon: String? = nil
+    var actionLabel = ""
+    var enabled = true
+    var action: () -> Void = {}
+    @ViewBuilder var extra: () -> Extra
+    @ViewBuilder var content: () -> Content
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            PhSheetTitle(title: title, detail: detail)
+            PhSheetBody {
+                VStack(alignment: .leading, spacing: PhSize.rowGap) { content() }
+                    .padding(.horizontal, PhSize.pad)
+                    .padding(.bottom, 8)
+            }
+            PhSheetBar(actionIcon: actionIcon, actionLabel: actionLabel, enabled: enabled, close: { dismiss() },
+                       action: action, extra: extra)
+        }
+        .phSheetFrame()
+        .background(Ph.sheet.ignoresSafeArea())
+    }
+}
+
+/// Glas: één veld als regel in een kaart (naam links, waarde ernaast).
+struct PhGlasField: View {
+    let label: String
+    @Binding var text: String
+
+    var body: some View {
+        PhFieldRow(label: label) {
+            TextField("", text: $text).font(Ph.text(15)).foregroundStyle(Ph.ink).accessibilityLabel(label)
+        }
+        .phFieldCard()
+    }
+}
+
 /// De kop van een blad: grote titel, rechts een bijschrift.
 struct PhSheetHeader: View {
     let title: String
@@ -85,6 +127,27 @@ private struct PhoneTaskSheet: View {
 
     var body: some View {
         let columns = BoardService.columns(in: context).filter { $0.id != BoardColumn.doneID }
+        Group {
+            if Ph.isGlas { glas(columns) } else { etiket(columns) }
+        }
+        .onAppear { title = mail.item.subject }
+    }
+
+    private func glas(_ columns: [BoardColumn]) -> some View {
+        PhActionFrame(title: "Taak", actionIcon: "checkmark", actionLabel: "Maak taak",
+                      enabled: !title.trimmingCharacters(in: .whitespaces).isEmpty, action: { make(columns) },
+                      extra: { EmptyView() }) {
+            PhGlasField(label: "Titel", text: $title)
+            PhSegmented(items: columns.map { .init(value: $0.id, title: $0.title) }, selection: $column, height: 40)
+            Toggle(isOn: $archive) { PhFieldLabel(text: "Archiveren") }
+                .toggleStyle(PhToggleStyle())
+                .padding(.horizontal, 20)
+                .frame(minHeight: 56)
+                .phCard()
+        }
+    }
+
+    private func etiket(_ columns: [BoardColumn]) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             PhSheetHeader(title: "Taak", detail: "Uit mail · \(mail.item.senderDisplay)")
             VStack(alignment: .leading, spacing: 14) {
@@ -105,7 +168,6 @@ private struct PhoneTaskSheet: View {
                 .padding(.bottom, 12)
                 .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
         }
-        .onAppear { title = mail.item.subject }
     }
 
     private func make(_ columns: [BoardColumn]) {
@@ -137,6 +199,46 @@ private struct PhoneTimeSheet: View {
     @State private var minutes = 30
 
     var body: some View {
+        Group {
+            if Ph.isGlas { glas } else { etiket }
+        }
+        .onAppear {
+            client = Self.client(of: mail)
+        }
+    }
+
+    /// Glas: klant en omschrijving, de duur voor achteraf; onderin schrijven (klok met vinkje) en de blauwe start.
+    private var glas: some View {
+        PhActionFrame(title: "Tijd", actionIcon: "play.fill", actionLabel: "Start nu", action: {
+            TimerService.startSupport(client: client, caseTitle: mail.item.subject, performed: performed, in: context)
+            appState.showToast("Tijd loopt")
+            dismiss()
+        }, extra: {
+            Button {
+                TimerService.logSupport(client: client, caseTitle: mail.item.subject, performed: performed,
+                                        minutes: minutes, in: context)
+                appState.showToast("\(Self.label(minutes)) geschreven")
+                dismiss()
+            } label: { Image(systemName: "clock.badge.checkmark") }
+            .buttonStyle(PhIconButtonStyle(size: 48))
+            .accessibilityLabel("Schrijf \(Self.label(minutes))")
+        }) {
+            VStack(spacing: 0) {
+                PhFieldRow(label: "Klant") {
+                    TextField("", text: $client).font(Ph.text(15)).foregroundStyle(Ph.ink).accessibilityLabel("Klant")
+                }
+                PhFieldRow(label: "Uitgevoerd") {
+                    TextField("", text: $performed).font(Ph.text(15)).foregroundStyle(Ph.ink)
+                        .accessibilityLabel("Uitgevoerd")
+                }
+            }
+            .phFieldCard()
+            PhSegmented(items: [15, 30, 45, 60, 90, 120].map { .init(value: $0, title: Self.label($0)) },
+                        selection: $minutes, height: 40)
+        }
+    }
+
+    private var etiket: some View {
         VStack(alignment: .leading, spacing: 14) {
             PhSheetHeader(title: "Tijd", detail: client)
             VStack(alignment: .leading, spacing: 14) {
@@ -165,9 +267,6 @@ private struct PhoneTimeSheet: View {
             .buttonStyle(PhInkStyle(height: 52))
             .padding(.horizontal, 16)
             .padding(.bottom, 12)
-        }
-        .onAppear {
-            client = Self.client(of: mail)
         }
     }
 
@@ -211,6 +310,32 @@ private struct PhonePlanSheet: View {
     }
 
     var body: some View {
+        Group {
+            if Ph.isGlas { glas } else { etiket }
+        }
+        .onAppear {
+            title = "\(mail.item.senderDisplay): \(mail.item.subject)"
+            let next = Calendar.current.nextDate(after: Date(), matching: DateComponents(minute: 0),
+                                                 matchingPolicy: .nextTime) ?? Date()
+            start = next
+        }
+        .task { if !calendar.hasAccess { await calendar.requestAccess() } }
+    }
+
+    private var glas: some View {
+        PhActionFrame(title: "Inplannen", actionIcon: "checkmark", actionLabel: "Plan in", action: plan,
+                      extra: { EmptyView() }) {
+            PhGlasField(label: "Titel", text: $title)
+            PhSegmented(items: days.map { .init(value: $0, title: Self.dayTitle($0)) }, selection: $day, height: 44)
+            PhReelRow(label: "Begin", selection: $start, mode: .time, open: $openReel)
+                .phFieldCard()
+            PhSegmented(items: [15, 30, 60, 90, 120].map { .init(value: $0, title: "\($0) min") },
+                        selection: $minutes, height: 40)
+            if let error { Text(error).font(Ph.text(13)).foregroundStyle(Ph.danger) }
+        }
+    }
+
+    private var etiket: some View {
         VStack(alignment: .leading, spacing: 14) {
             PhSheetHeader(title: "Inplannen", detail: "\(minutes) min")
             VStack(alignment: .leading, spacing: 14) {
@@ -242,13 +367,6 @@ private struct PhonePlanSheet: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
         }
-        .onAppear {
-            title = "\(mail.item.senderDisplay): \(mail.item.subject)"
-            let next = Calendar.current.nextDate(after: Date(), matching: DateComponents(minute: 0),
-                                                 matchingPolicy: .nextTime) ?? Date()
-            start = next
-        }
-        .task { if !calendar.hasAccess { await calendar.requestAccess() } }
     }
 
     static func dayTitle(_ date: Date) -> String {
@@ -286,7 +404,41 @@ private struct PhoneMoveSheet: View {
     private let gmail = PhoneGmail.shared
     @State private var moving: String?
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if Ph.isGlas {
+            let others = gmail.accounts.filter { $0 != mail.account }
+            PhActionFrame(title: "Verplaats", extra: { EmptyView() }) {
+                VStack(spacing: 0) {
+                    ForEach(others, id: \.self) { account in
+                        Button { move(to: account) } label: {
+                            HStack(spacing: 10) {
+                                Text(gmail.displayName(account)).font(.geist(PhSize.title, .semibold))
+                                    .foregroundStyle(Ph.ink)
+                                Text(account).font(Ph.text(PhSize.caption)).foregroundStyle(Ph.ink2).lineLimit(1)
+                                Spacer(minLength: 8)
+                                if moving == account { ProgressView().tint(Ph.ink) }
+                            }
+                            .padding(.horizontal, 20)
+                            .frame(minHeight: PhSize.row + 4)
+                            .contentShape(Rectangle())
+                            .overlay(alignment: .bottom) {
+                                PhRect().fill(Ph.hair.opacity(account == others.last ? 0 : 1)).frame(height: 1)
+                                    .padding(.leading, 20)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(moving != nil)
+                    }
+                }
+                .clipShape(PhRect(radius: PhSize.card))
+                .phCard()
+            }
+        } else {
+            etiket
+        }
+    }
+
+    private var etiket: some View {
         VStack(alignment: .leading, spacing: 14) {
             PhSheetHeader(title: "Verplaats", detail: "Nu in \(gmail.displayName(mail.account))")
             VStack(spacing: 0) {
@@ -352,6 +504,64 @@ private struct PhoneSenderSheet: View {
 
     var body: some View {
         let address = MailAddress.parse(from).valid.first
+        Group {
+            if Ph.isGlas { glas(address) } else { etiket(address) }
+        }
+        .sheet(item: $allMail) { scope in
+            if let address {
+                PhoneClientView(address: address.address, displayName: address.name, person: scope == .person)
+                    .presentationBackground { PhPaper() }
+            }
+        }
+        .sheet(isPresented: $addingContact) {
+            PhoneNewContact(card: fullCard)
+        }
+        .phFlipCover(item: $compose) { request in
+            PhoneComposeView(request: request)
+        }
+    }
+
+    /// Glas: het adres met een kopieerknop; onderin alle mail van deze persoon, van het domein, een nieuwe mail, en
+    /// de blauwe knop voor het contact.
+    private func glas(_ address: MailAddress?) -> some View {
+        let domain = address.map { ClientNaming.registrableDomain(of: ClientNaming.domain(ofAddress: $0.address) ?? "") } ?? ""
+        return PhActionFrame(title: card.displayName.isEmpty ? (address?.address ?? "Afzender") : card.displayName,
+                             actionIcon: "person.crop.circle.badge.plus", actionLabel: "Contact",
+                             action: { addingContact = true }, extra: {
+            if address != nil {
+                Button { allMail = .person } label: { Image(systemName: "person.text.rectangle") }
+                    .buttonStyle(PhIconButtonStyle(size: 48))
+                    .accessibilityLabel("Alle mail van deze persoon")
+                if !domain.isEmpty, !ClientNaming.freemailDomains.contains(domain) {
+                    Button { allMail = .domain } label: { Image(systemName: "building.2") }
+                        .buttonStyle(PhIconButtonStyle(size: 48))
+                        .accessibilityLabel("Alle mail van \(domain)")
+                }
+            }
+            Button {
+                compose = PhoneComposeRequest(mode: .new, account: mail.account, to: address?.address ?? "")
+            } label: { Image(systemName: "square.and.pencil") }
+            .buttonStyle(PhIconButtonStyle(size: 48))
+            .accessibilityLabel("Nieuwe mail")
+        }) {
+            HStack(spacing: 10) {
+                Text(address?.address ?? from).font(Ph.text(15)).foregroundStyle(Ph.ink).textSelection(.enabled)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                Button { UIPasteboard.general.string = address?.address ?? from } label: {
+                    Image(systemName: "doc.on.doc")
+                }
+                .buttonStyle(PhIconButtonStyle(size: PhSize.rowSmall))
+                .accessibilityLabel("Kopieer")
+            }
+            .padding(.leading, 20)
+            .padding(.trailing, 8)
+            .frame(minHeight: 56)
+            .phCard()
+        }
+    }
+
+    private func etiket(_ address: MailAddress?) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             PhSheetHeader(title: card.displayName.isEmpty ? (address?.address ?? "Afzender") : card.displayName)
             VStack(spacing: 0) {
@@ -389,18 +599,6 @@ private struct PhoneSenderSheet: View {
                 .padding(.horizontal, 16)
             }
             Spacer()
-        }
-        .sheet(item: $allMail) { scope in
-            if let address {
-                PhoneClientView(address: address.address, displayName: address.name, person: scope == .person)
-                    .presentationBackground { PhPaper() }
-            }
-        }
-        .sheet(isPresented: $addingContact) {
-            PhoneNewContact(card: fullCard)
-        }
-        .phFlipCover(item: $compose) { request in
-            PhoneComposeView(request: request)
         }
     }
 }
