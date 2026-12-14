@@ -363,7 +363,10 @@ struct GmailPanel: View {
         .foregroundStyle(ThingsColor.onAccent)
         .padding(.horizontal, 3)
         .padding(.vertical, 4)
-        .background(Capsule().fill(ThingsColor.accent))
+        .background {
+            // Glas: getint glas, zoals een gekozen mailbox.
+            if look == .glas { GlasSheen(shape: Capsule(), tint: ThingsColor.accent) } else { Capsule().fill(ThingsColor.accent) }
+        }
     }
 
     private func tab(title: String, isOn: Bool, action: @escaping () -> Void) -> some View {

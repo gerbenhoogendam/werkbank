@@ -39,7 +39,8 @@ public enum DateProposals {
     public static func find(in text: String, reference: Date, calendar: Calendar = .current) -> [DateProposal] {
         let ns = text as NSString
         let all = NSRange(location: 0, length: ns.length)
-        var anchors: [(range: NSRange, day: Date)] = []
+        // weak: een losse weekdag ("maandag"), alleen een voorstel met een tijd erbij (niet "aanwezig van maandag t/m vrijdag").
+        var anchors: [(range: NSRange, day: Date, weak: Bool)] = []
         var taken: [NSRange] = []
 
         func overlapsTaken(_ range: NSRange, slack: Int = 0) -> Bool {
@@ -69,7 +70,7 @@ public enum DateProposals {
             let month = months.first { $0.0 == name }?.1 ?? 0
             let explicit = match.range(at: 3).location != NSNotFound ? Int(ns.substring(with: match.range(at: 3))) : nil
             guard (1...31).contains(day), month > 0, let date = resolve(day: day, month: month, explicitYear: explicit) else { continue }
-            anchors.append((match.range, date))
+            anchors.append((match.range, date, false))
             taken.append(match.range)
         }
         for match in numeric.matches(in: text, range: all) where !overlapsTaken(match.range) {
@@ -81,7 +82,7 @@ public enum DateProposals {
             }
             guard (1...31).contains(day), (1...12).contains(month),
                   let date = resolve(day: day, month: month, explicitYear: explicit) else { continue }
-            anchors.append((match.range, date))
+            anchors.append((match.range, date, false))
             taken.append(match.range)
         }
         for match in weekday.matches(in: text, range: all) {
@@ -104,14 +105,14 @@ public enum DateProposals {
                     date = mondayCalendar.date(byAdding: .day, value: offset, to: nextWeekStart) ?? date
                 }
             }
-            anchors.append((match.range, date))
+            anchors.append((match.range, date, match.range(at: 1).location == NSNotFound))
             taken.append(match.range)
         }
         for match in relative.matches(in: text, range: all) where !overlapsTaken(match.range) {
             let word = ns.substring(with: match.range).lowercased()
             let offset = word == "vandaag" ? 0 : (word == "morgen" ? 1 : 2)
             guard let date = calendar.date(byAdding: .day, value: offset, to: today) else { continue }
-            anchors.append((match.range, date))
+            anchors.append((match.range, date, false))
             taken.append(match.range)
         }
 
@@ -123,6 +124,7 @@ public enum DateProposals {
             let before = NSRange(location: beforeStart, length: anchor.range.location - beforeStart)
             let found = time.matches(in: text, range: after).first { !overlapsTaken($0.range) }
                 ?? time.matches(in: text, range: before).last { !overlapsTaken($0.range) }
+            if anchor.weak && found == nil { continue }
             var start = calendar.date(byAdding: .hour, value: 10, to: anchor.day) ?? anchor.day
             var end = start.addingTimeInterval(3600)
             var hasTime = false

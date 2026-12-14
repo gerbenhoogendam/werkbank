@@ -105,6 +105,23 @@ struct MailWindowView: View {
 
     private var isBusy: Bool { gmail.busyMessageIDs.contains(ref.messageID) }
 
+    /// Het Mail-paneel heeft geen mailmodus die om een antwoord vraagt: dan vragen de knoppen het zelf.
+    @State private var ownTrigger = MailReplyTrigger()
+    private var replyTrigger: MailReplyTrigger { trigger ?? ownTrigger }
+
+    /// De nieuwste mail van de afzender (niet een eigen antwoord): daar staat de handtekening in.
+    private var senderRef: MailRef {
+        var sender = ref
+        if let mail = model.mails.last(where: { !$0.isSent }) { sender.messageID = mail.id }
+        return sender
+    }
+
+    private func analyzeNewest() {
+        if let newest = model.mails.last, let block = model.analyze(messageID: newest.id) {
+            scrollTarget = "analyse-\(block.id)"
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if !embedded {
@@ -113,9 +130,13 @@ struct MailWindowView: View {
                 notesRow
                 if showTaskRow { taskRow }
                 Rectangle().fill(ThingsColor.separator).frame(height: 1)
+            } else {
+                notesRow.padding(.top, 10)
             }
             conversation
         }
+        .onChange(of: trigger?.noteRequest) { _, _ in addingNote = true }
+        .onChange(of: trigger?.analyzeRequest) { _, _ in analyzeNewest() }
         .background(ThingsColor.backgroundContent)
         .task(id: ref.messageID) { await start() }
         // Mailmodus: een antwoord met tekst melden (dan archiveert een handeling het gesprek niet) en bewaren als deze
@@ -244,70 +265,31 @@ struct MailWindowView: View {
                 .foregroundStyle(ThingsColor.textPrimary)
                 .textSelection(.enabled)
                 .padding(.trailing, 28)
-            HStack(spacing: ThemeStore.shared.look == .glas ? 6 : 10) {
-                headerButton {
-                    Task {
-                        gmail.note(account: ref.account, forMessageID: ref.threadID)
-                        await gmail.archiveMessage(ref.summary, appState: appState)
-                        dismiss()
-                    }
-                } label: {
-                    Label("Archiveren", systemImage: "archivebox")
-                }
-                .disabled(isBusy)
-                .help("Gesprek archiveren (⇧⌘A)")
-
-                headerButton {
-                    Task {
-                        gmail.note(account: ref.account, forMessageID: ref.threadID)
-                        if await gmail.trashBulk(threadIDs: [ref.threadID]).isEmpty {
-                            appState.showToast("Verwijderen mislukt", seconds: 4)
-                        } else {
-                            appState.announce("Mail in de prullenbak")
-                            dismiss()
-                        }
-                    }
-                } label: {
-                    Label("Verwijderen", systemImage: "trash")
-                }
-                .disabled(isBusy)
-
-                headerButton {
-                    if let newest = model.mails.last, let block = model.analyze(messageID: newest.id) {
-                        scrollTarget = "analyse-\(block.id)"
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        ClaudeSpark().frame(width: 13, height: 13)
-                        Text("Analyseer gesprek")
-                    }
-                }
-                .disabled(model.mails.isEmpty)
-
-                headerButton {
-                    withAnimation(.easeOut(duration: 0.15)) { showTaskRow.toggle() }
-                } label: {
-                    Label("Taak maken", systemImage: "checkmark.circle")
-                }
-
-                headerButton { addingNote = true } label: {
-                    Label("Aantekening", systemImage: "note.text")
-                }
-
-                MailTimerButton(threadID: ref.threadID, subject: ref.subject,
-                                senders: model.mails.filter { !$0.isSent }.map(\.from)
-                                    + [ref.fromAddress.map { MailAddress(name: ref.fromName, address: $0).displayString } ?? ""],
-                                glassSurface: .surface)
-
-                headerButton {
-                    // De nieuwste mail van de afzender (niet een eigen antwoord): daar staat de handtekening in.
-                    var sender = ref
-                    if let mail = model.mails.last(where: { !$0.isSent }) { sender.messageID = mail.id }
-                    ContactCapture.run(sender)
-                } label: {
-                    Label("Contact", systemImage: "person.crop.circle.badge.plus")
-                }
-                .help("Afzender in Contacten zetten, met de gegevens uit de handtekening")
+            HStack(spacing: 10) {
+                MailActionBar(disabled: isBusy,
+                              archive: {
+                                  Task {
+                                      gmail.note(account: ref.account, forMessageID: ref.threadID)
+                                      await gmail.archiveMessage(ref.summary, appState: appState)
+                                      dismiss()
+                                  }
+                              },
+                              trash: {
+                                  Task {
+                                      gmail.note(account: ref.account, forMessageID: ref.threadID)
+                                      if await gmail.trashBulk(threadIDs: [ref.threadID]).isEmpty {
+                                          appState.showToast("Verwijderen mislukt", seconds: 4)
+                                      } else {
+                                          appState.announce("Mail in de prullenbak")
+                                          dismiss()
+                                      }
+                                  }
+                              },
+                              reply: { replyTrigger.reply($0) },
+                              note: { addingNote = true },
+                              task: { withAnimation(.easeOut(duration: 0.15)) { showTaskRow.toggle() } },
+                              claude: analyzeNewest,
+                              contact: { ContactCapture.run(senderRef) })
 
                 Spacer()
                 if model.isLoading { ProgressView().controlSize(.small) }
@@ -329,16 +311,6 @@ struct MailWindowView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.bottom, 10)
-    }
-
-    /// Een knop in de kop: in Glas glas op het vlak van het paneel, anders een gewone knop.
-    @ViewBuilder
-    private func headerButton<L: View>(_ action: @escaping () -> Void, @ViewBuilder label: () -> L) -> some View {
-        if ThemeStore.shared.look == .glas {
-            MailGlassButton(surface: ThemeStore.shared.rgb(.surface), action: action, label: label)
-        } else {
-            Button(action: action, label: label)
-        }
     }
 
     /// Aantekeningen bij dit gesprek, voluit, en de regel voor een nieuwe.
@@ -498,9 +470,9 @@ struct MailWindowView: View {
                 .opacity(0)
                 .accessibilityHidden(true)
             }
-            .onChange(of: trigger?.request?.id) { _, _ in
-                // De mailmodus vraagt om een antwoord op de nieuwste mail, eventueel met tekst erin.
-                guard let request = trigger?.request, let newest = model.mails.last else { return }
+            .onChange(of: replyTrigger.request?.id) { _, _ in
+                // De mailmodus of een knop vraagt om een antwoord op de nieuwste mail, eventueel met tekst erin.
+                guard let request = replyTrigger.request, let newest = model.mails.last else { return }
                 replyAttachments = request.attachments
                 replyRef = composeRef(request.mode, for: newest)
                 if let text = request.text { replyBody = text }
@@ -1303,5 +1275,91 @@ struct MailFileCommands: Commands {
         var loose = ref
         loose.analyze = false
         openWindow(value: loose)
+    }
+}
+
+// MARK: - Knoppen bij een mail
+
+/// De knoppen bij een geopende mail, alleen iconen (de naam bij aanwijzen): dezelfde in het Mail-paneel van Zwoegbank
+/// en in de mailmodus. Beantwoorden, Allen beantwoorden en Doorsturen staan samen in één groep.
+struct MailActionBar: View {
+    var disabled = false
+    /// Mailmodus: de toetsen staan bij de naam.
+    var showsKeys = false
+    let archive: () -> Void
+    let trash: () -> Void
+    let reply: (ComposeRef.Mode) -> Void
+    let note: () -> Void
+    let task: () -> Void
+    let claude: () -> Void
+    let contact: () -> Void
+
+    private var glas: Bool { ThemeStore.shared.look == .glas }
+
+    var body: some View {
+        HStack(spacing: 6) {
+            icon("Archiveren", key: .archive, prominent: true, action: archive) { Image(systemName: "archivebox") }
+                .disabled(disabled)
+            icon("Verwijderen", action: trash) { Image(systemName: "trash") }
+                .disabled(disabled)
+            replyGroup
+            icon("Aantekening", action: note) { Image(systemName: "note.text") }
+            icon("Taak maken", key: .task, action: task) { Image(systemName: "checkmark.circle") }
+            icon("Laat Claude het gesprek analyseren", action: claude) { ClaudeSpark().frame(width: 13, height: 13) }
+            icon("Contact toevoegen", action: contact) { Image(systemName: "person.crop.circle.badge.plus") }
+        }
+    }
+
+    private var replyGroup: some View {
+        let parts: [(String, String, ComposeRef.Mode, MailModeAction?)] = [
+            ("Beantwoorden", "arrowshape.turn.up.left", .reply, nil),
+            ("Allen beantwoorden", "arrowshape.turn.up.left.2", .replyAll, .reply),
+            ("Doorsturen", "arrowshape.turn.up.right", .forward, nil),
+        ]
+        return HStack(spacing: 0) {
+            ForEach(parts, id: \.0) { title, symbol, mode, key in
+                Button { reply(mode) } label: {
+                    Image(systemName: symbol)
+                        .font(.werk(size: 12, weight: .semibold))
+                        .foregroundStyle(ThingsColor.textPrimary)
+                        .frame(width: 32, height: 30)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(GlasPressStyle())
+                .help(helpText(title, key))
+                .accessibilityLabel(title)
+            }
+        }
+        .padding(.horizontal, 3)
+        .background {
+            if glas {
+                GlasSheen(shape: Capsule(), raised: false)
+            } else {
+                RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous).fill(ThingsColor.cardBackground)
+                    .overlay(RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous)
+                        .strokeBorder(ThingsColor.separator))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func icon<L: View>(_ title: String, key: MailModeAction? = nil, prominent: Bool = false,
+                               action: @escaping () -> Void, @ViewBuilder label: () -> L) -> some View {
+        Group {
+            if glas {
+                MailGlassButton(surface: ThemeStore.shared.rgb(.surface), tinted: prominent, height: 30, width: 30,
+                                action: action, label: label)
+            } else {
+                Button(action: action) { label().frame(width: 14, height: 14) }
+                    .buttonStyle(MailModeButtonStyle(prominent: prominent))
+            }
+        }
+        .help(helpText(title, key))
+        .accessibilityLabel(title)
+    }
+
+    private func helpText(_ title: String, _ key: MailModeAction?) -> String {
+        guard showsKeys, let key else { return title }
+        return "\(title) (\(MailModeKeys.key(for: key)))"
     }
 }

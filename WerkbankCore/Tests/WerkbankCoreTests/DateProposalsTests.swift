@@ -45,9 +45,17 @@ final class DateProposalsTests: XCTestCase {
     func testPastDatesAndDurationsAreNoProposals() {
         XCTAssertTrue(DateProposals.find(in: "De factuur van 3 oktober is betaald.", reference: reference,
                                          calendar: calendar).isEmpty)
-        let dateOnly = DateProposals.find(in: "Ik ben woensdag op kantoor.", reference: reference, calendar: calendar)
+        let dateOnly = DateProposals.find(in: "Ik ben aanstaande woensdag op kantoor.", reference: reference, calendar: calendar)
         XCTAssertEqual(dateOnly.first?.start, date(11, 4, 10))
         XCTAssertEqual(dateOnly.first?.hasTime, false)
+    }
+
+    func testBareWeekdayNeedsATime() {
+        // Een handtekening noemt weekdagen zonder dat er een afspraak in staat.
+        XCTAssertTrue(DateProposals.find(in: "Ik ben aanwezig van maandag t/m vrijdag.", reference: reference,
+                                         calendar: calendar).isEmpty)
+        let withTime = DateProposals.find(in: "Kan het woensdag om 14:00?", reference: reference, calendar: calendar)
+        XCTAssertEqual(withTime.first?.start, date(11, 4, 14))
     }
 
     func testFreeSlotsSkipBusyTimeAndWeekends() {

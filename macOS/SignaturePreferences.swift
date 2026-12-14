@@ -182,23 +182,14 @@ struct MailModeKeysSection: View {
     @State private var monitor: Any?
     @State private var error: String?
     @State private var revision = 0
-    @AppStorage(MailModeKeys.hiddenButtonsKey) private var hiddenButtons = ""
 
     var body: some View {
-        Section("Knoppen en sneltoetsen in de mailmodus") {
+        Section("Sneltoetsen in de mailmodus") {
             ForEach(MailModeAction.allCases) { action in
                 LabeledContent {
                     keyButton(action)
                 } label: {
-                    if MailModeKeys.buttons.contains(action) {
-                        // Aangevinkt: de knop staat in de mail. De sneltoets werkt hoe dan ook.
-                        Toggle(action.title, isOn: Binding(
-                            get: { MailModeKeys.showsButton(action, hidden: hiddenButtons) },
-                            set: { hiddenButtons = MailModeKeys.hidden(hiddenButtons, showing: $0, action) }))
-                            .toggleStyle(.checkbox)
-                    } else {
-                        Text(action.title)
-                    }
+                    Text(action.title)
                 }
             }
             .id(revision)

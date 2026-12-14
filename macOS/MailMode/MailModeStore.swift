@@ -900,6 +900,11 @@ final class MailModeStore {
     /// De gekozen mails naar de prullenbak (het hele gesprek, zoals in Gmail); één keer ⌘Z haalt ze er weer uit.
     func trashMarked(appState: AppState) { trashAll(takeMarked(), appState: appState) }
 
+    /// Het gekozen gesprek naar de prullenbak en de volgende mail openen.
+    func trashSelected(appState: AppState) {
+        if isMarking { trashMarked(appState: appState) } else if let item = selected { trashAll([item], appState: appState) }
+    }
+
     private func archiveAll(_ chosen: [GmailMailItem], appState: AppState) {
         guard !chosen.isEmpty else { return }
         let threads = chosen.map(\.threadID)
@@ -1391,6 +1396,12 @@ final class MailReplyTrigger {
     func reply(_ mode: ComposeRef.Mode = .replyAll, text: String? = nil, attachments: [MailAttachment] = []) {
         request = Request(mode: mode, text: text, attachments: attachments)
     }
+
+    /// Vanuit de knoppen van de mailmodus: een aantekening of een Claude-analyse in het gesprek.
+    private(set) var noteRequest = 0
+    private(set) var analyzeRequest = 0
+    func addNote() { noteRequest += 1 }
+    func analyze() { analyzeRequest += 1 }
 
     /// De knop Beantwoord op een melding van nieuwe mail. Die mail wordt dan pas gekozen en opgehaald, dus `request`
     /// (dat werkt op het gesprek dat er al staat) komt te vroeg: het gesprek opent het antwoord zelf zodra de mail

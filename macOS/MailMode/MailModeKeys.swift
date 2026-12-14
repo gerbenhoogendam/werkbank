@@ -45,13 +45,8 @@ enum MailModeAction: String, CaseIterable, Identifiable {
 
 enum MailModeKeys {
     static let storageKey = "mailMode.keys"
-    /// Handelingen waarvan de knop niet in de mail staat (Voorkeuren › Mail); de sneltoets werkt wel.
-    static let hiddenButtonsKey = "mailMode.hiddenButtons"
     /// Zo staat de tabtoets in de voorkeuren.
     static let tab = "⇥"
-
-    /// De handelingen die als knop in de mail staan, in die volgorde.
-    static let buttons: [MailModeAction] = [.archive, .reply, .task, .time, .plan, .follow, .claude, .unread]
 
     /// Combinaties die van macOS of de app zelf zijn (kopiëren, plakken, ongedaan maken, zoeken, ⌘1 werkbank,
     /// ⌘2 mail, ⌘N nieuwe mail, ⌘O mail loshalen …).
@@ -112,19 +107,5 @@ enum MailModeKeys {
     static func action(for event: NSEvent) -> MailModeAction? {
         guard let key = key(from: event) else { return nil }
         return MailModeAction.allCases.first { self.key(for: $0) == key }
-    }
-
-    // MARK: Knoppen in de mail
-
-    /// `hidden`: de opgeslagen tekst (namen met komma's), zodat een view hem met @AppStorage kan volgen.
-    static func showsButton(_ action: MailModeAction, hidden: String) -> Bool {
-        !hidden.split(separator: ",").contains { $0 == action.rawValue }
-    }
-
-    /// De nieuwe tekst voor `hiddenButtonsKey`.
-    static func hidden(_ hidden: String, showing shown: Bool, _ action: MailModeAction) -> String {
-        var names = Set(hidden.split(separator: ",").map(String.init))
-        if shown { names.remove(action.rawValue) } else { names.insert(action.rawValue) }
-        return names.sorted().joined(separator: ",")
     }
 }

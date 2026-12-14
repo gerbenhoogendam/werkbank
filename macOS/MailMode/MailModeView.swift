@@ -715,10 +715,8 @@ struct MailModeFolders: View {
 
 private struct MailModeReader: View {
     @Environment(AppState.self) private var appState
-    @AppStorage(MailModeKeys.hiddenButtonsKey) private var hiddenButtons = ""
     private let store = MailModeStore.shared
 
-    private func shows(_ action: MailModeAction) -> Bool { MailModeKeys.showsButton(action, hidden: hiddenButtons) }
 
     var body: some View {
         if store.isMarking {
@@ -806,43 +804,15 @@ private struct MailModeReader: View {
                     .accessibilityLabel("Volgende mail")
                 }
             }
-            // Welke knoppen er staan, kies je in Voorkeuren › Mail; de sneltoetsen werken altijd.
-            WrapStack(spacing: 6) {
-                if shows(.archive) {
-                    MailActionButton(title: "Archiveren", systemImage: "archivebox", action: .archive, prominent: true) {
-                        store.archiveSelected(appState: appState)
-                    }
-                }
-                if shows(.reply) {
-                    MailActionButton(title: "Beantwoorden", systemImage: "arrowshape.turn.up.left", action: .reply) {
-                        store.replyTrigger.reply()
-                    }
-                }
-                if shows(.task) {
-                    MailActionButton(title: "Taak", systemImage: "checkmark.circle", action: .task) { store.openSheet(.task) }
-                }
-                if shows(.time) {
-                    MailActionButton(title: "Tijd schrijven", systemImage: "clock", action: .time) { store.openSheet(.time) }
-                }
-                if shows(.plan) {
-                    MailActionButton(title: "Inplannen", systemImage: "calendar", action: .plan) { store.openSheet(.plan) }
-                }
-                if shows(.follow) {
-                    MailActionButton(title: "Opvolgen", systemImage: "arrow.uturn.backward.circle", action: .follow) {
-                        store.openSheet(.follow)
-                    }
-                }
-                if shows(.claude) {
-                    MailActionButton(title: "Concept", systemImage: "sparkles", action: .claude) { store.openSheet(.concept) }
-                }
-                if shows(.unread) {
-                    // Zegt wat de knop doet: een ongelezen mail wordt gelezen en andersom. Archiveert niet.
-                    MailActionButton(title: item.isUnread ? "Markeer gelezen" : "Markeer ongelezen",
-                                     systemImage: item.isUnread ? "envelope.open" : "envelope.badge", action: .unread) {
-                        store.toggleUnread(appState: appState)
-                    }
-                }
-            }
+            // Alleen iconen; Tijd schrijven, Inplannen, Opvolgen, Concept en (on)gelezen gaan met hun toets.
+            MailActionBar(showsKeys: true,
+                          archive: { store.archiveSelected(appState: appState) },
+                          trash: { store.trashSelected(appState: appState) },
+                          reply: { store.replyTrigger.reply($0) },
+                          note: { store.replyTrigger.addNote() },
+                          task: { store.openSheet(.task) },
+                          claude: { store.replyTrigger.analyze() },
+                          contact: { ContactCapture.run(MailRef(message: item.summary)) })
         }
         .padding(.horizontal, 22)
         .padding(.top, 16)
