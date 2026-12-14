@@ -570,7 +570,7 @@ struct TimeEntryRow: View {
 
     private var plainSummary: some View {
         HStack(spacing: 8) {
-            TodoCheckbox(status: writtenBinding, title: entry.title)
+            TodoCheckbox(status: writtenBinding, title: entry.title, glasBox: 20)
                 .disabled(entry.status != .finished)
                 .help(entry.status == .finished ? "Geschreven in het facturatiesysteem" : "Stop eerst de timer")
             ClientLogo(name: entry.client, size: 16, keepsSpace: true)

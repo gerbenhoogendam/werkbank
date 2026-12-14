@@ -97,6 +97,8 @@ enum TodoStatus: Equatable {
 struct TodoCheckbox: View {
     @Binding var status: TodoStatus
     var title: String = ""
+    /// Glas: maat van het rondje (12 bij subtaken, 20 zoals het afvinkrondje op een kaart).
+    var glasBox: CGFloat = 12
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var size: CGFloat = ThingsMetrics.checkboxSize
@@ -106,7 +108,7 @@ struct TodoCheckbox: View {
     @ViewBuilder var body: some View {
         if ThemeStore.shared.look == .glas && status != .canceled {
             GlassCheckbox(isOn: Binding(get: { status == .completed }, set: { status = $0 ? .completed : .open }),
-                          box: 12, circle: true, subtle: true)
+                          box: glasBox, circle: true, subtle: true)
                 .frame(width: ThingsMetrics.minTapTarget * 0.6, height: ThingsMetrics.minTapTarget * 0.6)
                 .glassSurface(ThemeStore.shared.rgb(.surface))
                 .opacity(enabled ? 1 : 0.4)
