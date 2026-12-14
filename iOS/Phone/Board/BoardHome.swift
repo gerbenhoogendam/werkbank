@@ -220,7 +220,7 @@ struct BoardHome: View {
                 .foregroundStyle(Ph.ink2)
                 .frame(width: 30)
                 .accessibilityHidden(true)
-            TextField("Nieuwe taak", text: $draft)
+            TextField(Ph.hint("Nieuwe taak"), text: $draft)
                 .font(Ph.text(15))
                 .foregroundStyle(Ph.ink)
                 .focused($addFocused)

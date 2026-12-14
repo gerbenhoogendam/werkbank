@@ -72,6 +72,17 @@ struct BoardDoneView: View {
         let total = list.reduce(0.0) { $0 + (seconds[$1.id] ?? 0) }
         let earlierDays = earlier(seconds: seconds)
         VStack(alignment: .leading, spacing: 0) {
+            if Ph.isGlas {
+                // Glas: sluiten is een rond vinkje, rechts bij de duim.
+                HStack {
+                    Spacer()
+                    Button { dismiss() } label: { Image(systemName: "checkmark") }
+                        .buttonStyle(PhIconButtonStyle(size: PhSize.rowSmall))
+                        .accessibilityLabel("Klaar")
+                }
+                .padding(.horizontal, PhSize.pad)
+                .padding(.top, 16)
+            } else {
             HStack {
                 Button {
                     dismiss()
@@ -86,6 +97,7 @@ struct BoardDoneView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 16)
+            }
 
             HStack(alignment: .bottom) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -104,13 +116,14 @@ struct BoardDoneView: View {
                         .padding(.bottom, -6)
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Ph.isGlas ? PhSize.pad : 20)
             .padding(.top, 14)
             .padding(.bottom, 12)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    todayCard(list, seconds: seconds, total: total)
+                    // Glas: zonder afgeronde taken geen kaart met een zin erin; de 0 in de kop zegt het al.
+                    if !(Ph.isGlas && list.isEmpty) { todayCard(list, seconds: seconds, total: total) }
                     if !earlierDays.isEmpty { earlierCard(earlierDays) }
                 }
                 .padding(.horizontal, 16)
@@ -128,7 +141,7 @@ struct BoardDoneView: View {
     private func todayCard(_ list: [TodoCard], seconds: [UUID: TimeInterval], total: TimeInterval) -> some View {
         VStack(spacing: 0) {
             if list.isEmpty {
-                PhCaps(text: "Nog niets afgerond vandaag", size: 11, color: Ph.ink3)
+                PhCaps(text: Ph.empty("Nog niets afgerond vandaag"), size: 11, color: Ph.ink3)
                     .frame(maxWidth: .infinity, minHeight: 52)
             } else {
                 ForEach(list) { card in

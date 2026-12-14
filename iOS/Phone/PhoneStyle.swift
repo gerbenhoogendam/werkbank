@@ -49,6 +49,12 @@ enum Ph {
     static var lime: Color { PhThemeStore.shared.accent.accent }
     /// De donkere bijschriftkleur die bij het accent hoort (olijf of donkerblauw).
     static var olive: Color { PhThemeStore.shared.accent.dark }
+    /// De voorbeeldtekst van een leeg veld; in Glas geen (de veldnaam staat ernaast).
+    static func hint(_ text: String) -> String { isGlas ? "" : text }
+
+    /// Wat er staat als een lijst leeg is; in Glas alleen een streepje (geen zin).
+    static func empty(_ text: String) -> String { isGlas ? "–" : text }
+
     /// Kleine tekst bij iets (een klant, een aantal). In Glas grijs: blauw is daar alleen de ene handeling.
     static var tag: Color { isGlas ? ink2 : olive }
     static var well: Color { pick(0xECECE5, 0x131110, glas: 0xDEDFE3, glasDark: 0x1A1B1F) }

@@ -37,7 +37,7 @@ struct PhoneTaskDetailView: View {
                             .font(Ph.poster(32))
                             .foregroundStyle(Ph.ink)
                     }
-                    TextField("Titel", text: $title, axis: .vertical)
+                    TextField(Ph.hint("Titel"), text: $title, axis: .vertical)
                         .font(Ph.text(Ph.isGlas ? 20 : 17, .semibold))
                         .foregroundStyle(Ph.ink)
                         .lineLimit(1...5)
@@ -48,7 +48,7 @@ struct PhoneTaskDetailView: View {
                     if Ph.isGlas {
                         VStack(spacing: 0) {
                             PhFieldRow(label: "Klant") {
-                                TextField("Geen", text: $label)
+                                TextField(Ph.hint("Geen"), text: $label)
                                     .font(Ph.text(15))
                                     .foregroundStyle(Ph.ink)
                                     .textInputAutocapitalization(.words)
@@ -58,7 +58,7 @@ struct PhoneTaskDetailView: View {
                         .phFieldCard()
                     } else {
                         field("Klant") {
-                            TextField("Geen klant", text: $label)
+                            TextField(Ph.hint("Geen klant"), text: $label)
                                 .textInputAutocapitalization(.words)
                                 .autocorrectionDisabled()
                         }
@@ -307,7 +307,7 @@ private struct PhoneSubtaskRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(subtask.isDone ? "Subtaak heropenen" : "Subtaak afvinken")
-            TextField("Subtaak", text: $subtask.title)
+            TextField(Ph.hint("Subtaak"), text: $subtask.title)
                 .font(Ph.text(15))
                 .strikethrough(subtask.isDone)
                 .foregroundStyle(subtask.isDone ? Ph.ink3 : Ph.ink)

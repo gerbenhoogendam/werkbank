@@ -200,7 +200,7 @@ struct TijdHome: View {
         let list = todayEntries
         VStack(spacing: 0) {
             if list.isEmpty {
-                PhCaps(text: "Nog niets vandaag", size: 11, color: Ph.ink3)
+                PhCaps(text: Ph.empty("Nog niets vandaag"), size: 11, color: Ph.ink3)
                     .frame(maxWidth: .infinity, minHeight: 52)
             } else {
                 ForEach(list) { entry in
@@ -396,10 +396,11 @@ struct TijdEntryRow: View {
                 }
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        // Glas: dezelfde 20 als de velden erboven.
+        .padding(.horizontal, Ph.isGlas ? 20 : 14)
+        .padding(.vertical, Ph.isGlas ? 12 : 10)
         .overlay(alignment: .bottom) {
-            if !isLast { PhRect().fill(Ph.hair).frame(height: 1) }
+            if !isLast { PhRect().fill(Ph.hair).frame(height: 1).padding(.leading, Ph.isGlas ? 20 : 0) }
         }
         .contentShape(PhRect())
     }
@@ -463,12 +464,20 @@ struct TijdWeekView: View {
                             .foregroundStyle(Ph.ink2)
                             .lineLimit(1)
                             .minimumScaleFactor(0.7)
+                        if Ph.isGlas {
+                            // Glas: ronde staven zonder rand; een lege dag is een zacht streepje.
+                            let height = max(6, 120 * CGFloat(day.seconds / maxValue))
+                            PhRect(radius: min(14, height / 2))
+                                .fill(day.seconds > 0 ? (today ? Ph.lime : Ph.ink) : Ph.ink.opacity(0.08))
+                                .frame(height: height)
+                        } else {
                         PhRect()
                             .fill(today ? Ph.lime : Ph.ink)
                             .frame(height: max(2, 120 * CGFloat(day.seconds / maxValue)))
                             .overlay {
                                 if today { PhRect().strokeBorder(Ph.bar, lineWidth: 1) }
                             }
+                        }
                         Text(DutchDate.weekdayShort(day.date).phCaps)
                             .font(Ph.text(9.5, .semibold))
                             .phTracking(1.2)
@@ -479,7 +488,7 @@ struct TijdWeekView: View {
             }
             .frame(height: 160, alignment: .bottom)
         }
-        .padding(14)
+        .padding(Ph.isGlas ? 20 : 14)
         .phCard()
     }
 
@@ -489,7 +498,7 @@ struct TijdWeekView: View {
             PhCaps(text: "Per klant", size: 11, color: Ph.tag)
             VStack(spacing: 0) {
                 if clients.isEmpty {
-                    PhCaps(text: "Nog niets deze week", size: 11, color: Ph.ink3)
+                    PhCaps(text: Ph.empty("Nog niets deze week"), size: 11, color: Ph.ink3)
                         .frame(maxWidth: .infinity, minHeight: 52)
                 } else {
                     ForEach(Array(clients.enumerated()), id: \.offset) { index, item in
@@ -498,8 +507,9 @@ struct TijdWeekView: View {
                                 .frame(width: 104, alignment: .leading)
                             GeometryReader { geo in
                                 PhRect()
-                                    .fill(Ph.ink)
-                                    .frame(width: max(2, geo.size.width * CGFloat(item.value / maxValue)), height: 10)
+                                    .fill(Ph.ink.opacity(Ph.isGlas ? 0.75 : 1))
+                                    .frame(width: max(Ph.isGlas ? 8 : 2, geo.size.width * CGFloat(item.value / maxValue)),
+                                           height: Ph.isGlas ? 8 : 10)
                                     .frame(maxHeight: .infinity, alignment: .center)
                             }
                             .frame(height: 14)
@@ -508,10 +518,12 @@ struct TijdWeekView: View {
                                 .foregroundStyle(Ph.ink)
                                 .frame(width: 52, alignment: .trailing)
                         }
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 44)
+                        .padding(.horizontal, Ph.isGlas ? 20 : 14)
+                        .frame(minHeight: Ph.isGlas ? PhSize.row : 44)
                         .overlay(alignment: .bottom) {
-                            if index < clients.count - 1 { PhRect().fill(Ph.hair).frame(height: 1) }
+                            if index < clients.count - 1 {
+                                PhRect().fill(Ph.hair).frame(height: 1).padding(.leading, Ph.isGlas ? 20 : 0)
+                            }
                         }
                     }
                 }

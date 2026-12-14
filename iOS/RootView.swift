@@ -500,7 +500,7 @@ struct QuickAddSheet: View {
             Text("Nieuwe kaart in \(column.title)")
                 .thingsFont(.listTitle)
                 .foregroundStyle(ThingsColor.textPrimary)
-            TextField("Titel — #klant voor een label", text: $text)
+            TextField(Ph.hint("Titel — #klant voor een label"), text: $text)
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
                 .submitLabel(.done)

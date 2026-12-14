@@ -163,7 +163,8 @@ struct BoardNewTaskSheet: View {
     // MARK: Velden
 
     private var textField: some View {
-        TextField("Wat moet er gebeuren? #klant", text: $text, axis: .vertical)
+        TextField(Ph.isGlas ? "" : "Wat moet er gebeuren? #klant", text: $text, axis: .vertical)
+            .accessibilityLabel("Taak")
             .font(Ph.text(17))
             .foregroundStyle(Ph.ink)
             .lineLimit(3...8)
@@ -180,7 +181,8 @@ struct BoardNewTaskSheet: View {
             PhFieldRow(label: "Klant") {
                 // Een `#klant` uit de tekst staat er als gevonden waarde (inkt), niet als grijze aanwijzing.
                 TextField("", text: $client,
-                          prompt: Text(parsed.label ?? "Geen").foregroundStyle(parsed.label == nil ? Ph.ink3 : Ph.ink))
+                          prompt: Text(parsed.label ?? (Ph.isGlas ? "" : "Geen"))
+                              .foregroundStyle(parsed.label == nil ? Ph.ink3 : Ph.ink))
                     .font(Ph.text(15))
                     .foregroundStyle(Ph.ink)
                     .textInputAutocapitalization(.words)
@@ -234,11 +236,9 @@ struct BoardNewTaskSheet: View {
     @ViewBuilder private var columnChips: some View {
         // Glas: tot vijf kolommen als één spoor met een lens (een keuze uit een paar), anders losse chips.
         if Ph.isGlas, columns.count <= 5 {
-            VStack(alignment: .leading, spacing: 8) {
-                PhCaps(text: "Kolom", size: 11).padding(.leading, 4)
-                PhSegmented(items: columns.map { PhSegmented<String>.Item(value: $0.id, title: $0.title) },
-                            selection: $columnID, height: 40)
-            }
+            // Het spoor met de kolommen spreekt voor zich: geen kopje erboven.
+            PhSegmented(items: columns.map { PhSegmented<String>.Item(value: $0.id, title: $0.title) },
+                        selection: $columnID, height: 40)
         } else {
             chipRow
         }

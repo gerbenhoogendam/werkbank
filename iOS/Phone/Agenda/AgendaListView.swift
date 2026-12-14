@@ -33,7 +33,7 @@ struct AgendaListView: View {
         let groups = self.groups
         ScrollView {
             if groups.isEmpty {
-                PhCaps(text: "Geen afspraken", size: 11, color: Ph.ink3)
+                PhCaps(text: Ph.empty("Geen afspraken"), size: 11, color: Ph.ink3)
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .phCard()
                     .padding(.horizontal, 16)

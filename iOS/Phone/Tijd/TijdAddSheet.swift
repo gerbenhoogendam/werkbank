@@ -170,7 +170,7 @@ struct TijdManualEntry: View {
                     } else {
                         clientField
                         labeled("Case") {
-                            TextField("Case", text: $caseTitle)
+                            TextField(Ph.hint("Case"), text: $caseTitle)
                                 .font(Ph.text(15))
                                 .foregroundStyle(Ph.ink)
                                 .padding(.horizontal, 12)
@@ -181,7 +181,7 @@ struct TijdManualEntry: View {
                         times
                         durationRow
                         labeled("Omschrijving") {
-                            TextField("Wat is er gedaan", text: $performed, axis: .vertical)
+                            TextField(Ph.hint("Wat is er gedaan"), text: $performed, axis: .vertical)
                                 .font(Ph.text(15))
                                 .foregroundStyle(Ph.ink)
                                 .lineLimit(1...5)
@@ -332,7 +332,7 @@ struct TijdManualEntry: View {
     private var clientField: some View {
         labeled("Klant") {
             VStack(alignment: .leading, spacing: 6) {
-                TextField("Klant", text: $client)
+                TextField(Ph.hint("Klant"), text: $client)
                     .font(Ph.text(15))
                     .foregroundStyle(Ph.ink)
                     .textInputAutocapitalization(.words)
