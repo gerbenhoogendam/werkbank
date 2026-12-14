@@ -861,7 +861,8 @@ struct PhSheetBar<Extra: View>: View {
                     .accessibilityLabel(actionLabel)
             }
         }
-        .padding(.horizontal, 20)
+        // De knoppen lijnen met de kaarten erboven.
+        .padding(.horizontal, PhSize.pad)
         .padding(.top, 10)
         // In een opstelscherm van de app loopt de kaart door tot de onderrand: zelf ruimte houden boven de thuisbalk.
         .padding(.bottom, inCover ? 22 : 8)

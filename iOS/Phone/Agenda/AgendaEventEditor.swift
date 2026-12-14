@@ -240,10 +240,11 @@ struct AgendaEventEditor: View {
                 }
             }
             Toggle(isOn: $isAllDay) {
-                PhCaps(text: "Hele dag", size: 11)
+                // Dezelfde letter en dezelfde lijn als de andere veldnamen.
+                if Ph.isGlas { PhFieldLabel(text: "Hele dag") } else { PhCaps(text: "Hele dag", size: 11) }
             }
             .toggleStyle(PhToggleStyle())
-            .padding(.horizontal, Ph.isGlas ? 18 : 14)
+            .padding(.horizontal, Ph.isGlas ? 20 : 14)
             .frame(minHeight: Ph.isGlas ? 50 : 46)
             .phRowLine()
             if !isAllDay, Ph.isGlas {

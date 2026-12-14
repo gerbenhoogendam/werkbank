@@ -34,7 +34,8 @@ struct AgendaEventSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 6) {
-                        HStack(alignment: .center) {
+                        // Glas: de agenda staat al in de kaart en verwijderen staat onderin bij de duim.
+                        if !Ph.isGlas { HStack(alignment: .center) {
                             PhEyebrow(text: event.calendarTitle)
                             Spacer(minLength: 8)
                             if canModify {
@@ -46,7 +47,7 @@ struct AgendaEventSheet: View {
                                 .buttonStyle(PhIconButtonStyle(size: 40))
                                 .accessibilityLabel("Verwijder")
                             }
-                        }
+                        } }
                         Text(event.title.phCaps)
                             .font(Ph.poster(40))
                             .foregroundStyle(Ph.ink)
@@ -71,11 +72,11 @@ struct AgendaEventSheet: View {
                             .foregroundStyle(Ph.danger)
                     }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, Ph.isGlas ? PhSize.pad : 20)
                 .padding(.top, 24)
                 .padding(.bottom, 16)
             }
-            actions
+            if Ph.isGlas { glasActions } else { actions }
         }
         .background(Ph.paper.ignoresSafeArea())
         .presentationDetents([.medium, .large])
@@ -142,6 +143,11 @@ struct AgendaEventSheet: View {
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, 12)
+                    if Ph.isGlas {
+                        Button { navigate(to: location) } label: { Image(systemName: "location.fill") }
+                            .buttonStyle(PhIconButtonStyle(size: PhSize.rowSmall))
+                            .accessibilityLabel("Navigeer")
+                    } else {
                     Button {
                         navigate(to: location)
                     } label: {
@@ -151,11 +157,12 @@ struct AgendaEventSheet: View {
                     }
                     .buttonStyle(PhSecondaryStyle(height: 34))
                     .fixedSize()
+                    }
                 }
             }
             PhFieldRow(label: "Agenda") {
                 HStack(spacing: 8) {
-                    PhRect().fill(event.color).frame(width: 10, height: 10)
+                    PhRect(radius: Ph.isGlas ? 5 : 0).fill(event.color).frame(width: 10, height: 10)
                     Text(event.calendarTitle)
                         .font(Ph.text(14))
                         .foregroundStyle(Ph.ink)
@@ -226,6 +233,40 @@ struct AgendaEventSheet: View {
             }
             .phCard()
         }
+    }
+
+    /// Glas: alle handelingen als ronde iconen in één rij bij de duim; tijd schrijven is de ene blauwe.
+    private var glasActions: some View {
+        HStack(spacing: PhSize.gap) {
+            if canModify {
+                Button { confirmDelete = true } label: { Image(systemName: "trash") }
+                    .buttonStyle(PhIconButtonStyle(size: PhSize.row))
+                    .accessibilityLabel("Verwijder")
+            }
+            Button { editor = AgendaEditorStart(mode: .duplicate(event)) } label: {
+                Image(systemName: "plus.square.on.square")
+            }
+            .buttonStyle(PhIconButtonStyle(size: PhSize.row))
+            .accessibilityLabel("Dupliceer")
+            Button {
+                let seconds = Int(event.start.timeIntervalSinceReferenceDate)
+                if let url = URL(string: "calshow:\(seconds)") { openURL(url) }
+            } label: { Image(systemName: "calendar") }
+            .buttonStyle(PhIconButtonStyle(size: PhSize.row))
+            .accessibilityLabel("In Agenda openen")
+            if canModify {
+                Button { editor = AgendaEditorStart(mode: .edit(event)) } label: { Image(systemName: "pencil") }
+                    .buttonStyle(PhIconButtonStyle(size: PhSize.row))
+                    .accessibilityLabel("Bewerk")
+            }
+            Spacer(minLength: 0)
+            Button(action: onWriteTime) { Image(systemName: "clock") }
+                .buttonStyle(PhActionCircleStyle())
+                .accessibilityLabel("Tijd schrijven")
+        }
+        .padding(.horizontal, PhSize.pad)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
     }
 
     private var actions: some View {
