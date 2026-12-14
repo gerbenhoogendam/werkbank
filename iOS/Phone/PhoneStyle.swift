@@ -975,14 +975,15 @@ struct PhSpark: View {
 /// Een label met de mailbox ("SUPP").
 struct PhBoxTag: View {
     let text: String
+    var size: CGFloat = 10
 
     var body: some View {
         Text(Ph.isGlas ? text.lowercased() : text.uppercased())
-            .font(Ph.text(10, .semibold))
+            .font(Ph.text(size, .semibold))
             .phTracking(1.2)
             .foregroundStyle(Ph.ink2)
-            .padding(.horizontal, Ph.isGlas ? 7 : 5)
-            .padding(.vertical, Ph.isGlas ? 1 : 2)
+            .padding(.horizontal, Ph.isGlas ? (size > 10 ? 9 : 7) : 5)
+            .padding(.vertical, Ph.isGlas ? (size > 10 ? 3 : 1) : 2)
             .background(PhRect(radius: 99).fill(Ph.isGlas ? Ph.well : Ph.band))
     }
 }

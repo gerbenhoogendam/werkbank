@@ -15,26 +15,36 @@ struct BoardKanban<MenuContent: View>: View {
     let onAdd: (BoardColumn) -> Void
     @ViewBuilder let menu: (TodoCard) -> MenuContent
 
-    static var columnWidth: CGFloat { 240 }
+    /// Hoeveel van de kolom links en rechts te zien blijft: genoeg om te weten dat hij er is.
+    private static var peek: CGFloat { 18 }
+    private static var gap: CGFloat { 10 }
 
     var body: some View {
+        // De kolom waar je in zit vult bijna het scherm; de buren steken er net naast uit. Vegen klikt per kolom vast.
         ScrollView(.horizontal) {
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .top, spacing: Self.gap) {
                 ForEach(columns) { column in
                     columnView(column, cards: grouped[column.id] ?? [])
+                        .containerRelativeFrame(.horizontal) { width, _ in
+                            // De breedte is al zonder de marges links en rechts. Liggend niet breder dan een telefoon
+                            // staand: daar passen er dan twee naast elkaar.
+                            min(width, 420)
+                        }
                 }
             }
-            .padding(.horizontal, 16)
+            .scrollTargetLayout()
             .padding(.bottom, 12)
         }
+        .contentMargins(.horizontal, Self.peek + Self.gap, for: .scrollContent)
+        .scrollTargetBehavior(.viewAligned)
         .scrollIndicators(.never)
     }
 
     private func columnView(_ column: BoardColumn, cards: [TodoCard]) -> some View {
-        VStack(spacing: 6) {
+        VStack(spacing: Ph.isGlas ? 8 : 6) {
             header(column, cards: cards)
             ScrollView {
-                LazyVStack(spacing: 6) {
+                LazyVStack(spacing: Ph.isGlas ? 8 : 6) {
                     if cards.isEmpty {
                         PhCaps(text: "Leeg", size: 10.5, color: Ph.ink3)
                             .frame(maxWidth: .infinity, minHeight: 44)
@@ -50,9 +60,8 @@ struct BoardKanban<MenuContent: View>: View {
             }
             .scrollIndicators(.never)
         }
-        .padding(.horizontal, 8)
-        .frame(width: Self.columnWidth)
-        .frame(maxHeight: .infinity, alignment: .top)
+        .padding(.horizontal, Ph.isGlas ? 12 : 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .phWell()
     }
 
@@ -60,14 +69,14 @@ struct BoardKanban<MenuContent: View>: View {
         let total = cards.reduce(0) { $0 + (minutes[$1.id] ?? 0) }
         return HStack(spacing: 8) {
             Text(column.title.phCaps)
-                .font(Ph.isGlas ? .geist(17, .semibold) : Ph.text(11.5, .semibold))
+                .font(Ph.isGlas ? .geist(20, .semibold) : Ph.text(11.5, .semibold))
                 .phTracking(1.6)
                 .foregroundStyle(Ph.ink)
                 .lineLimit(1)
             if Ph.isGlas {
                 // Glas: het aantal klein en grijs naast de kop, zoals op de Mac.
                 Text("\(cards.count)")
-                    .font(.geist(13, .medium))
+                    .font(.geist(15, .medium))
                     .foregroundStyle(Ph.ink2)
             } else {
                 Text("\(cards.count)")
@@ -88,16 +97,17 @@ struct BoardKanban<MenuContent: View>: View {
                 onAdd(column)
             } label: {
                 Image(systemName: "plus")
-                    .font(.system(size: 11, weight: .bold))
+                    .font(.system(size: Ph.isGlas ? 14 : 11, weight: .bold))
                     .foregroundStyle(Ph.ink)
-                    .frame(width: 28, height: 28)
-                    .background(PhRect().fill(Ph.card).shadow(color: Ph.shade.opacity(0.1), radius: 1, y: 1))
-                    .contentShape(PhRect())
+                    .frame(width: Ph.isGlas ? 36 : 28, height: Ph.isGlas ? 36 : 28)
+                    .background(PhRect(radius: 99).fill(Ph.card).shadow(color: Ph.shade.opacity(0.1), radius: 1, y: 1))
+                    .contentShape(PhRect(radius: 99))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Taak toevoegen aan \(column.title)")
         }
-        .frame(height: 40)
+        .frame(height: Ph.isGlas ? 52 : 40)
+        .padding(.horizontal, Ph.isGlas ? 4 : 0)
         .overlay(alignment: .bottom) { PhRect().fill(Ph.rule).frame(height: 2) }
     }
 }
@@ -119,7 +129,7 @@ struct BoardKanbanCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: Ph.isGlas ? 10 : 7) {
             HStack(alignment: .top, spacing: 6) {
                 if isRunning {
                     PhRect()
@@ -129,39 +139,40 @@ struct BoardKanbanCard: View {
                         .accessibilityLabel("Tijd loopt")
                 }
                 Text(card.title.isEmpty ? "Nieuwe taak" : card.title)
-                    .font(Ph.text(13.5, .medium))
+                    .font(Ph.text(Ph.isGlas ? 16 : 13.5, .medium))
                     .foregroundStyle(Ph.ink)
-                    .lineLimit(2)
+                    .lineLimit(Ph.isGlas ? 3 : 2)
                     .multilineTextAlignment(.leading)
             }
             HStack(spacing: 6) {
                 if let label = card.clientLabel, !label.isEmpty {
-                    PhBoxTag(text: label)
+                    PhBoxTag(text: label, size: Ph.isGlas ? 11.5 : 10)
                         .lineLimit(1)
                 }
                 if minutes > 0 {
-                    Text("\(minutes) MIN")
-                        .font(Ph.text(10.5))
+                    Text(Ph.isGlas ? "\(minutes) min" : "\(minutes) MIN")
+                        .font(Ph.text(Ph.isGlas ? 11.5 : 10.5))
                         .monospacedDigit()
                         .lineLimit(1)
                         .fixedSize()
                 }
                 if fromMail {
                     Image(systemName: "envelope")
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.system(size: Ph.isGlas ? 12 : 10, weight: .medium))
                         .accessibilityLabel("Uit mail")
                 }
                 Spacer(minLength: 0)
             }
             .foregroundStyle(Ph.ink2)
         }
-        .padding(EdgeInsets(top: 9, leading: 10, bottom: 9, trailing: 10))
+        .padding(Ph.isGlas ? EdgeInsets(top: 14, leading: 18, bottom: 14, trailing: 14)
+                           : EdgeInsets(top: 9, leading: 10, bottom: 9, trailing: 10))
         .frame(maxWidth: .infinity, alignment: .leading)
         .phCard()
         .overlay(alignment: .leading) {
             // Glas: de kleur als staafje binnen de ronde hoeken (zoals in de lijst).
             PhRect(radius: 99).fill(edge).frame(width: 3)
-                .padding(.vertical, Ph.isGlas ? 12 : 0).padding(.leading, Ph.isGlas ? 5 : 0)
+                .padding(.vertical, Ph.isGlas ? 14 : 0).padding(.leading, Ph.isGlas ? 8 : 0)
         }
         .contentShape(PhRect())
     }
