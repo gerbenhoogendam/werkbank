@@ -1280,8 +1280,9 @@ struct MailFileCommands: Commands {
 
 // MARK: - Knoppen bij een mail
 
-/// De knoppen bij een geopende mail, alleen iconen (de naam bij aanwijzen): dezelfde in het Mail-paneel van Zwoegbank
-/// en in de mailmodus. Beantwoorden, Allen beantwoorden en Doorsturen staan samen in één groep.
+/// De knoppen bij een geopende mail, alleen iconen: bij aanwijzen schuift een knop uit en staat de naam erbij. Dezelfde
+/// in het Mail-paneel van Zwoegbank en in de mailmodus. Beantwoorden, Allen beantwoorden en Doorsturen staan samen in
+/// één groep.
 struct MailActionBar: View {
     var disabled = false
     /// Mailmodus: de toetsen staan bij de naam.
@@ -1294,6 +1295,10 @@ struct MailActionBar: View {
     let claude: () -> Void
     let contact: () -> Void
 
+    /// De knop onder de muis: die toont zijn naam.
+    @State private var hovered: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     private var glas: Bool { ThemeStore.shared.look == .glas }
 
     var body: some View {
@@ -1304,8 +1309,10 @@ struct MailActionBar: View {
                 .disabled(disabled)
             replyGroup
             icon("Aantekening", action: note) { Image(systemName: "note.text") }
-            icon("Taak maken", key: .task, action: task) { Image(systemName: "checkmark.circle") }
-            icon("Laat Claude het gesprek analyseren", action: claude) { ClaudeSpark().frame(width: 13, height: 13) }
+            icon("Taak", help: "Taak maken", key: .task, action: task) { Image(systemName: "checkmark.circle") }
+            icon("Claude", help: "Laat Claude het gesprek analyseren", action: claude) {
+                ClaudeSpark().frame(width: 13, height: 13)
+            }
             icon("Contact toevoegen", action: contact) { Image(systemName: "person.crop.circle.badge.plus") }
         }
     }
@@ -1318,14 +1325,20 @@ struct MailActionBar: View {
         ]
         return HStack(spacing: 0) {
             ForEach(parts, id: \.0) { title, symbol, mode, key in
+                let open = hovered == title
                 Button { reply(mode) } label: {
-                    Image(systemName: symbol)
-                        .font(.werk(size: 12, weight: .semibold))
-                        .foregroundStyle(ThingsColor.textPrimary)
-                        .frame(width: 32, height: 30)
-                        .contentShape(Rectangle())
+                    HStack(spacing: 5) {
+                        Image(systemName: symbol)
+                        if open { name(title) }
+                    }
+                    .font(.werk(size: 12, weight: .semibold))
+                    .foregroundStyle(ThingsColor.textPrimary)
+                    .padding(.horizontal, open ? 10 : 0)
+                    .frame(minWidth: 32, minHeight: 30)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(GlasPressStyle())
+                .onHover { hover(title, $0) }
                 .help(helpText(title, key))
                 .accessibilityLabel(title)
             }
@@ -1343,19 +1356,38 @@ struct MailActionBar: View {
     }
 
     @ViewBuilder
-    private func icon<L: View>(_ title: String, key: MailModeAction? = nil, prominent: Bool = false,
+    private func icon<L: View>(_ title: String, help: String? = nil, key: MailModeAction? = nil, prominent: Bool = false,
                                action: @escaping () -> Void, @ViewBuilder label: () -> L) -> some View {
+        let open = hovered == title
+        let content = HStack(spacing: 5) {
+            label()
+            if open { name(title) }
+        }
         Group {
             if glas {
-                MailGlassButton(surface: ThemeStore.shared.rgb(.surface), tinted: prominent, height: 30, width: 30,
-                                action: action, label: label)
+                MailGlassButton(surface: ThemeStore.shared.rgb(.surface), tinted: prominent, height: 30,
+                                width: open ? nil : 30, action: action) { content }
             } else {
-                Button(action: action) { label().frame(width: 14, height: 14) }
+                Button(action: action) { content.frame(minWidth: 14, minHeight: 14) }
                     .buttonStyle(MailModeButtonStyle(prominent: prominent))
             }
         }
-        .help(helpText(title, key))
-        .accessibilityLabel(title)
+        .onHover { hover(title, $0) }
+        .help(helpText(help ?? title, key))
+        .accessibilityLabel(help ?? title)
+    }
+
+    private func name(_ title: String) -> some View {
+        Text(title)
+            .lineLimit(1)
+            .fixedSize()
+            .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .leading)))
+    }
+
+    private func hover(_ title: String, _ inside: Bool) {
+        withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.82)) {
+            if inside { hovered = title } else if hovered == title { hovered = nil }
+        }
     }
 
     private func helpText(_ title: String, _ key: MailModeAction?) -> String {
