@@ -36,11 +36,18 @@ struct PhonePreferencesView: View {
         NavigationStack {
             VStack(spacing: 0) {
                 PhHeader(eyebrow: syncLine, title: "Voorkeuren", size: 46) {
+                    if Ph.isGlas {
+                        // Klaar is een rond vinkje.
+                        Button { dismiss() } label: { Image(systemName: "checkmark") }
+                            .buttonStyle(PhIconButtonStyle())
+                            .accessibilityLabel("Klaar")
+                    } else {
                     Button(Ph.caps("KLAAR")) { dismiss() }
                         .font(Ph.text(12, .semibold))
                         .phTracking(1.6)
                         .foregroundStyle(Ph.ink)
                         .frame(height: 44)
+                    }
                 }
                 .padding(.top, 18)
                 .padding(.bottom, 12)
@@ -97,7 +104,12 @@ struct PhonePreferencesView: View {
                     NavigationLink(value: account) {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                PhCaps(text: gmail.displayName(account), size: 13, color: Ph.ink)
+                                // Glas: de naam zoals hij overal staat, zonder hoofdletter erbij.
+                                if Ph.isGlas {
+                                    Text(gmail.displayName(account)).font(.geist(PhSize.body, .semibold)).foregroundStyle(Ph.ink)
+                                } else {
+                                    PhCaps(text: gmail.displayName(account), size: 13, color: Ph.ink)
+                                }
                                 Text(account).font(Ph.text(12.5)).foregroundStyle(Ph.ink2)
                             }
                             Spacer()
@@ -108,7 +120,7 @@ struct PhonePreferencesView: View {
                                 .font(.system(size: 11, weight: .semibold))
                                 .foregroundStyle(Ph.ink3)
                         }
-                        .padding(.horizontal, 14)
+                        .padding(.horizontal, Ph.isGlas ? 20 : 14)
                         .frame(minHeight: 56)
                         .contentShape(PhRect())
                         .phRowLine()
@@ -125,7 +137,7 @@ struct PhonePreferencesView: View {
                         if gmail.isSigningIn { ProgressView().tint(Ph.ink) }
                     }
                     .foregroundStyle(Ph.ink)
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, Ph.isGlas ? 20 : 14)
                     .frame(minHeight: 50)
                     .contentShape(PhRect())
                 }
@@ -247,7 +259,7 @@ struct PhonePreferencesView: View {
                 PhCaps(text: hasKey ? "In de sleutelhanger" : "Geen sleutel", size: 10,
                        color: hasKey ? Ph.olive : Ph.danger)
             }
-            .padding(14)
+            .padding(.vertical, 14).padding(.horizontal, Ph.isGlas ? 20 : 14)
             .phFieldCard()
         }
     }
@@ -270,7 +282,7 @@ struct PhonePreferencesView: View {
     // MARK: Bouwstenen
 
     private func section(_ title: String) -> some View {
-        PhCaps(text: title).padding(.top, 10).padding(.horizontal, 2)
+        PhCaps(text: title).padding(.top, 10).padding(.horizontal, Ph.isGlas ? 0 : 2)
     }
 
     private func menuLabel(_ title: String) -> some View {
@@ -286,7 +298,7 @@ struct PhonePreferencesView: View {
             Spacer()
             content()
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, Ph.isGlas ? 20 : 14)
         .frame(minHeight: 50)
         .phRowLine()
     }
@@ -309,7 +321,7 @@ struct PhonePreferencesView: View {
                     Text(iconError)
                         .font(Ph.text(13))
                         .foregroundStyle(Ph.urgent)
-                        .padding(.horizontal, 14)
+                        .padding(.horizontal, Ph.isGlas ? 20 : 14)
                         .padding(.vertical, 10)
                 }
             }
@@ -336,7 +348,7 @@ struct PhonePreferencesView: View {
     private func toggle(_ title: String, isOn: Binding<Bool>) -> some View {
         Toggle(isOn: isOn) { Text(title).font(Ph.text(15)).foregroundStyle(Ph.ink) }
             .toggleStyle(PhToggleStyle())
-            .padding(.horizontal, 14)
+            .padding(.horizontal, Ph.isGlas ? 20 : 14)
             .frame(minHeight: 50)
             .phRowLine()
     }
@@ -348,7 +360,7 @@ struct PhonePreferencesView: View {
             PhSegmented(items: options.map { PhSegmented<String>.Item(value: $0.0, title: $0.1) }, selection: selection,
                         height: 32)
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, Ph.isGlas ? 20 : 14)
         .padding(.vertical, 10)
         .phRowLine()
     }
@@ -431,7 +443,7 @@ struct PhoneMailboxPreferences: View {
                     PhEyebrow(text: "Gedrag").padding(.top, 6)
                     Toggle(isOn: inAll) { Text("Tonen in Alle").font(Ph.text(15)).foregroundStyle(Ph.ink) }
                         .toggleStyle(PhToggleStyle())
-                        .padding(.horizontal, 14)
+                        .padding(.horizontal, Ph.isGlas ? 20 : 14)
                         .frame(minHeight: 50)
                         .phFieldCard()
 

@@ -34,11 +34,14 @@ struct PhoneSearchView: View {
             PhHeader(eyebrow: results == nil ? "In \(boxes.count) \(boxes.count == 1 ? "mailbox" : "mailboxen")"
                                               : "\(results?.count ?? 0) resultaten",
                      title: "Zoeken", size: 48) {
-                Button(Ph.caps("KLAAR")) { dismiss() }
-                    .font(Ph.text(12, .semibold))
-                    .phTracking(1.6)
-                    .foregroundStyle(Ph.ink)
-                    .frame(height: 44)
+                // Glas: sluiten staat onderin als kruisje.
+                if !Ph.isGlas {
+                    Button(Ph.caps("KLAAR")) { dismiss() }
+                        .font(Ph.text(12, .semibold))
+                        .phTracking(1.6)
+                        .foregroundStyle(Ph.ink)
+                        .frame(height: 44)
+                }
             }
             .padding(.top, 18)
             .padding(.bottom, 12)
@@ -54,7 +57,23 @@ struct PhoneSearchView: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)
             }
-            if results == nil {
+            if Ph.isGlas {
+                // Glas: kruisje links; rechts wissen (of terug naar de criteria) en de blauwe zoekknop.
+                PhSheetBar(closeIcon: "checkmark", closeLabel: "Klaar",
+                           actionIcon: results == nil ? "magnifyingglass" : nil, actionLabel: "Zoek",
+                           enabled: !boxes.isEmpty && !searching, close: { dismiss() },
+                           action: { Task { await search() } }) {
+                    if results == nil {
+                        Button { reset() } label: { Image(systemName: "arrow.counterclockwise") }
+                            .buttonStyle(PhIconButtonStyle(size: 48))
+                            .accessibilityLabel("Wis")
+                    } else {
+                        Button { results = nil } label: { Image(systemName: "slider.horizontal.3") }
+                            .buttonStyle(PhIconButtonStyle(size: 48))
+                            .accessibilityLabel("Criteria")
+                    }
+                }
+            } else if results == nil {
                 HStack(spacing: 8) {
                     Button(Ph.caps("WIS")) { reset() }
                         .buttonStyle(PhSecondaryStyle(height: 52))
@@ -85,11 +104,12 @@ struct PhoneSearchView: View {
     private var searchField: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold))
-            TextField("Met de woorden", text: $words)
+            TextField(Ph.isGlas ? "" : "Met de woorden", text: $words)
                 .font(Ph.text(17))
                 .submitLabel(.search)
                 .onSubmit { Task { await search() } }
-            if results != nil {
+                .accessibilityLabel("Zoekwoorden")
+            if results != nil, !Ph.isGlas {
                 Button(Ph.caps("CRITERIA")) { results = nil }
                     .font(Ph.text(11, .semibold))
                     .phTracking(1.2)
@@ -97,10 +117,16 @@ struct PhoneSearchView: View {
             }
         }
         .foregroundStyle(Ph.ink)
-        .padding(.horizontal, 14)
-        .frame(height: 50)
-        .background(PhRect().fill(Ph.card.shadow(.inner(color: Ph.shade.opacity(0.08), radius: 1.5, y: 2))))
-        .overlay(PhRect().strokeBorder(Ph.rule, lineWidth: 2))
+        .padding(.horizontal, Ph.isGlas ? 20 : 14)
+        .frame(height: Ph.isGlas ? 56 : 50)
+        .background {
+            if Ph.isGlas {
+                Capsule().fill(Ph.card).shadow(color: Ph.shade.opacity(0.06), radius: 6, y: 4)
+            } else {
+                PhRect().fill(Ph.card.shadow(.inner(color: Ph.shade.opacity(0.08), radius: 1.5, y: 2)))
+            }
+        }
+        .overlay(PhRect().strokeBorder(Ph.isGlas ? .clear : Ph.rule, lineWidth: 2))
     }
 
     // MARK: Criteria
@@ -110,7 +136,7 @@ struct PhoneSearchView: View {
             PhCaps(text: "Mailboxen")
             PhFlow(spacing: 6) {
                 ForEach(gmail.accounts, id: \.self) { account in
-                    PhChip(title: gmail.displayName(account), isOn: boxes.contains(account)) {
+                    PhChip(title: gmail.displayName(account), isOn: boxes.contains(account), plain: true) {
                         if boxes.contains(account) { boxes.remove(account) } else { boxes.insert(account) }
                     }
                 }
@@ -121,12 +147,13 @@ struct PhoneSearchView: View {
                 PhFieldRow(label: "Onderwerp") { TextField("", text: $subjectText) }
                 PhFieldRow(label: "Niet") { TextField("", text: $notText) }
                 VStack(alignment: .leading, spacing: 8) {
-                    PhCaps(text: "Periode")
+                    if Ph.isGlas { PhFieldLabel(text: "Periode") } else { PhCaps(text: "Periode") }
                     PhSegmented(items: [.init(value: Period.week, title: "7 dgn"), .init(value: .month, title: "30 dgn"),
                                         .init(value: .year, title: "Jaar"), .init(value: .all, title: "Alles")],
-                                selection: $period, height: 34)
+                                selection: $period, height: Ph.isGlas ? 40 : 34)
                 }
-                .padding(14)
+                .padding(.vertical, 14)
+                .padding(.horizontal, Ph.isGlas ? 20 : 14)
             }
             .font(Ph.text(15))
             .foregroundStyle(Ph.ink)
@@ -193,9 +220,15 @@ struct PhoneSearchView: View {
                     if isOpen {
                         VStack(alignment: .leading, spacing: 10) {
                             highlighted(mail.item.snippet).font(Ph.mail(14)).foregroundStyle(Ph.ink)
+                            if Ph.isGlas {
+                                Button { opened = mail } label: { Image(systemName: "arrow.up.right") }
+                                    .buttonStyle(PhIconButtonStyle(size: PhSize.rowSmall))
+                                    .accessibilityLabel("Openen")
+                            } else {
                             Button(Ph.caps("OPENEN")) { opened = mail }
                                 .buttonStyle(PhInkStyle(height: 38))
                                 .frame(width: 120)
+                            }
                         }
                         .padding(14)
                         .frame(maxWidth: .infinity, alignment: .leading)

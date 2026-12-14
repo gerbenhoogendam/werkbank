@@ -183,6 +183,15 @@ enum DecodedLogos {
 
 /// Toont het logo van een domein; bij mislukken de eerste letter van de klantnaam in een klein vierkant.
 struct LogoView: View {
+    /// Glas: ronde hoeken; een letter zonder logo staat in een rondje.
+    private static var isGlas: Bool {
+        #if os(iOS)
+        Ph.isGlas
+        #else
+        ThemeStore.shared.look == .glas
+        #endif
+    }
+
     let domain: String
     let fallbackName: String
     var size: CGFloat = 16
@@ -203,13 +212,14 @@ struct LogoView: View {
                     .font(.werk(size: size * 0.6, weight: .semibold))
                     .foregroundStyle(ThingsColor.tagText)
                     .frame(width: size, height: size)
-                    .background(RoundedRectangle(cornerRadius: 3, style: .continuous).fill(ThingsColor.tagBackground))
+                    .background(RoundedRectangle(cornerRadius: Self.isGlas ? size / 2 : 3, style: .continuous)
+                        .fill(ThingsColor.tagBackground))
             } else {
                 Color.clear
             }
         }
         .frame(width: size, height: size)
-        .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: Self.isGlas ? size * 0.28 : 3, style: .continuous))
         .accessibilityHidden(true)
         .task(id: domain) {
             if let cached = DecodedLogos.image(for: key) {

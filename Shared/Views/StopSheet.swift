@@ -512,7 +512,7 @@ extension StopSheet {
                         TextField("", text: $caseTitle)
                             .font(Ph.text(Ph.isGlas ? 17 : 15))
                             .foregroundStyle(Ph.ink)
-                            .padding(.horizontal, Ph.isGlas ? 22 : 12)
+                            .padding(.horizontal, Ph.isGlas ? 20 : 12)
                             .frame(minHeight: Ph.isGlas ? 56 : 46)
                             .phCard(border: Ph.edge)
                     }

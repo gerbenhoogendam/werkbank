@@ -1191,11 +1191,13 @@ private struct PhGlasSwitch: View {
 struct PhChip: View {
     let title: String
     let isOn: Bool
+    /// De naam precies zoals gegeven (een mailbox heet "gh", niet "Gh").
+    var plain = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(title.phCaps)
+            Text(plain && Ph.isGlas ? title : title.phCaps)
                 .font(Ph.isGlas ? .geist(PhSize.label, .semibold) : Ph.text(11, .semibold))
                 .phTracking(1.2)
                 .foregroundStyle(isOn ? (Ph.isGlas ? .white : Ph.onAccent) : (Ph.isGlas ? Ph.ink2 : Ph.ink3))

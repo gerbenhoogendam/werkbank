@@ -292,7 +292,15 @@ struct MailHome: View {
             PhHeader(eyebrow: selecting ? "\(chosen.count) gekozen" : eyebrow(unread: unread),
                      title: selecting ? "Kiezen" : "Mail") {
                 HStack(spacing: 6) {
-                    if selecting {
+                    if selecting, Ph.isGlas {
+                        // Klaar is een rond vinkje.
+                        Button {
+                            selecting = false
+                            chosen = []
+                        } label: { Image(systemName: "checkmark") }
+                        .buttonStyle(PhIconButtonStyle())
+                        .accessibilityLabel("Klaar")
+                    } else if selecting {
                         Button(Ph.caps("KLAAR")) {
                             selecting = false
                             chosen = []

@@ -28,7 +28,7 @@ struct PhClientField: View {
                     .autocorrectionDisabled()
                     .focused($focused)
             }
-            .padding(.horizontal, Ph.isGlas ? 22 : 12)
+            .padding(.horizontal, Ph.isGlas ? 20 : 12)
             .frame(minHeight: Ph.isGlas ? 56 : 46)
             .phCard(border: Ph.edge)
             let list = suggestions
