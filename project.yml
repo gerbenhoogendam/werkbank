@@ -243,7 +243,9 @@ targets:
             UTTypeConformsTo:
               - public.data
         ITSAppUsesNonEncryptionExempt: true
-        UILaunchScreen: {}
+        # Het papier van de app (licht en Donker), zodat er bij het starten geen wit scherm flitst.
+        UILaunchScreen:
+          UIColorName: LaunchPaper
         UIBackgroundModes:
           - remote-notification
         UIApplicationSceneManifest:
