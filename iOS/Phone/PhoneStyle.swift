@@ -1274,7 +1274,7 @@ enum PhAccent: String, CaseIterable {
 final class PhThemeStore {
     static let shared = PhThemeStore()
     static let key = "phone.theme"
-    /// Het icoon dat in Voorkeuren gekozen is ("" is Papier).
+    /// Het icoon dat in Voorkeuren gekozen is ("" is Glas, het gewone icoon van de app).
     static let iconKey = "phone.icon"
 
     /// De kleur uit Voorkeuren, voor licht (Limoen of Blauw). Donker is geen keuze meer: dat komt vanzelf met het

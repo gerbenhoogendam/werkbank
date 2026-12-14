@@ -175,7 +175,7 @@ struct StopSheet: View {
                 .keyboardShortcut(.cancelAction)
             Button("Bewaar") { save() }
                 .keyboardShortcut(.return, modifiers: .command)
-                .buttonStyle(.borderedProminent)
+                .werkProminent()
                 .tint(ThingsColor.accent)
         }
     }

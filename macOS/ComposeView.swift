@@ -82,6 +82,7 @@ struct ComposeView: View {
     @State private var isLoading = false
     @State private var isSending = false
     @State private var importing = false
+    private var glas: Bool { ThemeStore.shared.look == .glas }
     @State private var errorText: String?
     @State private var suggestionDismissed = false
     @State private var signatureHeight: CGFloat = 60
@@ -546,7 +547,12 @@ struct ComposeView: View {
                 Text(errorText).thingsFont(.metadata).foregroundStyle(ThingsColor.deadline)
             }
             HStack(spacing: 12) {
-                Button { importing = true } label: { Label("Bijlage", systemImage: "paperclip") }
+                // Glas: knoppen met alleen een icoon (de naam bij aanwijzen), zoals bij een geopende mail.
+                Button { importing = true } label: {
+                    if glas { Image(systemName: "paperclip") } else { Label("Bijlage", systemImage: "paperclip") }
+                }
+                .help("Bijlage toevoegen")
+                .accessibilityLabel("Bijlage")
                 Toggle("Handtekening", isOn: $useSignature)
                     .toggleStyle(ThemedCheckboxStyle())
                     .disabled(signaturePreview == nil)
@@ -555,9 +561,10 @@ struct ComposeView: View {
                 } label: {
                     HStack(spacing: 5) {
                         ClaudeSpark().frame(width: 13, height: 13)
-                        Text("Controleer")
+                        if !glas { Text("Controleer") }
                     }
                 }
+                .accessibilityLabel("Controleer")
                 .disabled(bodyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || reviewer.phase == .running)
                 .keyboardShortcut("k", modifiers: [.command, .shift])
                 .help("Taal en inhoud laten controleren (⇧⌘K)")
@@ -593,13 +600,14 @@ struct ComposeView: View {
                         Image(systemName: "chevron.down").font(.werk(size: 8, weight: .semibold))
                     }
                     .foregroundStyle(followUpDays == nil ? ThingsColor.textSecondary : ThingsColor.accent)
+                    .glasMenuLabel()
                     .contentShape(Rectangle())
                 }
                 .themedMenu()
                 .fixedSize()
                 if isSending { ProgressView().controlSize(.small) }
                 Button("Verstuur") { sendDirectly() }
-                    .buttonStyle(.borderedProminent)
+                    .werkProminent()
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(isSending || isLoading)
                     .help("Versturen (⌘↩ of ⇧⌘D)")
@@ -859,7 +867,7 @@ struct ComposeView: View {
                 pickingTime = true
             }
         } label: {
-            Image(systemName: "clock")
+            Image(systemName: "clock").glasMenuLabel(round: true)
         }
         .themedMenu()
         .menuIndicator(.hidden)
@@ -886,7 +894,7 @@ struct ComposeView: View {
                         pickingTime = false
                         scheduleSend(at: customTime)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .werkProminent()
                     .keyboardShortcut(.defaultAction)
                 }
             }
@@ -1130,8 +1138,9 @@ struct ComposeFooterKey: PreferenceKey {
 private extension View {
     /// Een witte kaart met rand op de vensterkleur, zoals de mails in het losse mailvenster.
     func mailCard() -> some View {
-        background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(ThingsColor.mailPaper))
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(ThingsColor.separator))
+        let radius: CGFloat = ThemeStore.shared.look == .glas ? 18 : 10
+        return background(RoundedRectangle(cornerRadius: radius, style: .continuous).fill(ThingsColor.mailPaper))
+            .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(ThingsColor.separator))
     }
 }

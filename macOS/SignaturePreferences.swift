@@ -209,7 +209,7 @@ struct MailModeKeysSection: View {
     @ViewBuilder private func keyButton(_ action: MailModeAction) -> some View {
         if recording == action {
             Button("…") { stop() }
-                .buttonStyle(.borderedProminent)
+                .werkProminent()
                 .frame(minWidth: 54)
         } else {
             Button(MailModeKeys.key(for: action)) { record(action) }

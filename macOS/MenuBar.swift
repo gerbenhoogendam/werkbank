@@ -154,7 +154,7 @@ struct MenuBarPanel: View {
                     selectedID = nil
                     closePanel()
                 }
-                .buttonStyle(.borderedProminent)
+                .werkProminent()
                 .disabled(selectedID == nil)
             }
         }

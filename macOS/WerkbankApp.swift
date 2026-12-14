@@ -102,6 +102,7 @@ struct WerkbankApp: App {
     var body: some Scene {
         Window("Zwoegbank", id: "main") {
             MainView()
+                .glasButtons()
                 .environment(appState)
                 .environment(drag)
                 .modelContainer(Persistence.container)
@@ -148,6 +149,7 @@ struct WerkbankApp: App {
 
         MenuBarExtra {
             MenuBarPanel()
+                .glasButtons()
                 .scrollIndicators(.never)
                 .environment(appState)
                 .modelContainer(Persistence.container)
@@ -161,6 +163,7 @@ struct WerkbankApp: App {
         WindowGroup("Mail", id: "mail", for: MailRef.self) { $ref in
             if let ref {
                 MailWindowView(ref: ref, detached: true)
+                    .glasButtons()
                     .environment(appState)
                     .modelContainer(Persistence.container)
             }
@@ -171,6 +174,7 @@ struct WerkbankApp: App {
         WindowGroup("Mail", id: "compose", for: DetachedCompose.self) { $value in
             if let value {
                 DetachedComposeWindow(value: value)
+                    .glasButtons()
                     .environment(appState)
                     .modelContainer(Persistence.container)
             }
@@ -184,6 +188,7 @@ struct WerkbankApp: App {
         // De handtekening-editor (per mailbox, "" voor alle), te openen vanuit Voorkeuren › Mail.
         WindowGroup("Handtekening", id: "signature", for: String.self) { $key in
             SignatureEditorWindow(key: key ?? MailSignatures.defaultKey)
+                .glasButtons()
                 .environment(appState)
         }
         .defaultSize(width: 1280, height: 800)
@@ -191,6 +196,7 @@ struct WerkbankApp: App {
         // Snippets bewerken, te openen vanuit Voorkeuren › Mail.
         Window("Snippets", id: "snippets") {
             SnippetsEditor()
+                .glasButtons()
                 .frame(minWidth: 1040, minHeight: 480)
                 .environment(appState)
         }
@@ -205,6 +211,7 @@ struct WerkbankApp: App {
 
         Settings {
             PreferencesView()
+                .glasButtons()
                 .scrollIndicators(.never)
                 .environment(appState)
                 .modelContainer(Persistence.container)

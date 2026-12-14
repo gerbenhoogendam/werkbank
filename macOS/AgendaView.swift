@@ -1668,7 +1668,7 @@ private struct DraftBlock: View {
                         .foregroundStyle(ThingsColor.textPrimary)
                         .monospacedDigit()
                     Button("Volgende") { drag.draft?.step = .confirm }
-                        .buttonStyle(.borderedProminent)
+                        .werkProminent()
                         .controlSize(.small)
                 }
                 .padding(.horizontal, 8)

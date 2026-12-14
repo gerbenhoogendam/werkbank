@@ -19,7 +19,7 @@ struct CalendarAccessView: View {
                     .foregroundStyle(ThingsColor.textSecondary)
                     .multilineTextAlignment(.center)
                 Button("Open Systeeminstellingen") { SystemSettings.openCalendarPrivacy() }
-                    .buttonStyle(.borderedProminent)
+                    .werkProminent()
             } else {
                 Text("Toon je agenda en plan to-do's in")
                     .thingsFont(.todoTitleOpen)
@@ -27,7 +27,7 @@ struct CalendarAccessView: View {
                 Button("Toegang tot agenda's geven…") {
                     Task { await service.requestAccess() }
                 }
-                .buttonStyle(.borderedProminent)
+                .werkProminent()
             }
         }
         .padding(24)

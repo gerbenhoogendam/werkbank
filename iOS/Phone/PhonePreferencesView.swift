@@ -302,8 +302,9 @@ struct PhonePreferencesView: View {
                     sync.set(value, forKey: PhThemeStore.key)
                 }), options: PhThemeStore.lightChoices.map { ($0.rawValue, $0.title) })
                 choice("App-icoon", selection: Binding(get: { icon }, set: setIcon),
-                       options: [("", "Papier"), ("AppIconLimoen", "Limoen"), ("AppIconOranje", "Oranje"),
-                                ("AppIconBlauw", "Blauw")])
+                       // Het gewone icoon ("") is Glas: iOS wisselt zelf tussen licht en donker, zonder melding.
+                       options: [("", "Glas"), ("AppIconPapier", "Papier"), ("AppIconLimoen", "Limoen"),
+                                ("AppIconOranje", "Oranje"), ("AppIconBlauw", "Blauw")])
                 if let iconError {
                     Text(iconError)
                         .font(Ph.text(13))

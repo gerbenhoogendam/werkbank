@@ -277,40 +277,55 @@ private struct PanelChrome: View {
             case .mail(let ref):
                 MailWindowView(ref: ref)
                     .overlay(alignment: .topTrailing) {
-                        Button {
-                            PanelStore.shared.close(panel)
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.werk(size: 17))
-                                .foregroundStyle(ThingsColor.textTertiary)
-                                .padding(10)
-                        }
-                        .buttonStyle(.plain)
-                        .help("Sluiten")
+                        PanelCloseButton(help: "Sluiten") { PanelStore.shared.close(panel) }
                     }
             case .claude:
                 ClaudeAnalysisView()
             case .compose(let ref):
                 ComposeView(ref: ref)
                     .overlay(alignment: .topTrailing) {
-                        Button {
-                            PanelStore.shared.close(panel)
-                        } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.werk(size: 17))
-                                .foregroundStyle(ThingsColor.textTertiary)
-                                .padding(10)
-                        }
-                        .buttonStyle(.plain)
-                        .help("Sluiten zonder te versturen")
+                        PanelCloseButton(help: "Sluiten zonder te versturen") { PanelStore.shared.close(panel) }
                     }
             case .event(let event):
                 EventDetailView(target: .existing(event)) { PanelStore.shared.close(panel) }
             }
         }
         .background(PanelProbe(panelID: panel.id))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(ThingsColor.separator))
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .strokeBorder(glas ? Color.white.opacity(ThemeStore.shared.isDark ? 0.1 : 0.7) : ThingsColor.separator))
         .shadow(color: ThingsColor.cardShadow, radius: 18, x: 0, y: 6)
+    }
+
+    private var glas: Bool { ThemeStore.shared.look == .glas }
+    /// Glas: ruimere ronde hoeken, zoals de bladen.
+    private var radius: CGFloat { glas ? 22 : 12 }
+}
+
+/// Het kruisje rechtsboven in een paneel. Glas: een rond glazen knopje; anders het gevulde kruisje van macOS.
+struct PanelCloseButton: View {
+    let help: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            if ThemeStore.shared.look == .glas {
+                Image(systemName: "xmark")
+                    .font(.werk(size: 11, weight: .semibold))
+                    .foregroundStyle(ThingsColor.textPrimary)
+                    .frame(width: 28, height: 28)
+                    .background { GlasSheen(shape: Circle(), raised: false, interactive: true) }
+                    .contentShape(Circle())
+                    .padding(10)
+            } else {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.werk(size: 17))
+                    .foregroundStyle(ThingsColor.textTertiary)
+                    .padding(10)
+            }
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(help)
     }
 }

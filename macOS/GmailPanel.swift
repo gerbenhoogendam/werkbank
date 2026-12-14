@@ -490,7 +490,7 @@ struct GmailPanel: View {
                     Text("Inloggen met Google")
                 }
             }
-            .buttonStyle(.borderedProminent)
+            .werkProminent()
             .disabled(gmail.state == .signingIn)
             if let error = gmail.lastError {
                 Text(error)

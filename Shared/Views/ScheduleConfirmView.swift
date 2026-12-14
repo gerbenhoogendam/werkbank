@@ -112,11 +112,11 @@ struct ScheduleConfirmView: View {
             HStack {
                 Spacer()
                 Button("Annuleer", action: onCancel)
-                    .buttonStyle(.bordered)
+                    .werkBordered()
                     .keyboardShortcut(.cancelAction)
                 Button("Inplannen") { onSchedule(title, calendarID) }
                     .keyboardShortcut(.defaultAction)
-                    .buttonStyle(.borderedProminent)
+                    .werkProminent()
                     .disabled(calendarID.isEmpty)
             }
         }

@@ -354,7 +354,7 @@ struct MailWindowView: View {
                     dismiss()
                 }
             }
-            .buttonStyle(.borderedProminent)
+            .werkProminent()
             .disabled(isBusy || taskTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         .padding(.horizontal, 16)
@@ -965,7 +965,7 @@ private struct ThreadAnalysisView: View {
                         } label: {
                             Label("Concept in antwoord", systemImage: "text.append")
                         }
-                        .buttonStyle(.borderedProminent)
+                        .werkProminent()
                         .tint(claudeTint)
                         .help("Voegt het conceptantwoord toe aan je antwoord onderaan")
                     }

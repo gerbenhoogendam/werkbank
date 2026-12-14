@@ -173,7 +173,7 @@ struct ClaudeAnalysisView: View {
                     .frame(maxWidth: 320)
                     .onSubmit(save)
                 Button("Bewaar en analyseer", action: save)
-                    .buttonStyle(.borderedProminent)
+                    .werkProminent()
                     .disabled(keyText.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             Spacer()
@@ -262,7 +262,7 @@ struct ClaudeAnalysisView: View {
                     .focused($questionFocused)
                     .onSubmit(send)
                 Button("Stuur", action: send)
-                    .buttonStyle(.borderedProminent)
+                    .werkProminent()
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(analyzer.isBusy || question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                               || analyzer.turns.isEmpty)

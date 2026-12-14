@@ -151,10 +151,10 @@ struct SupportEntryView: View {
             } else {
             HStack {
                 Button("Start timer") { submit(startTimer: true) }
-                    .buttonStyle(.bordered)
+                    .werkBordered()
                 Spacer()
                 Button("Log \(minutes) min") { submit(startTimer: false) }
-                    .buttonStyle(.borderedProminent)
+                    .werkProminent()
                     .keyboardShortcut(.return, modifiers: .command)
                     .help("Loggen (⌘↩)")
             }

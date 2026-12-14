@@ -97,7 +97,7 @@ struct TaskDetailView: View {
                 } else {
                     Button("Klaar", action: close)
                         .keyboardShortcut(.defaultAction)
-                        .buttonStyle(.borderedProminent)
+                        .werkProminent()
                 }
             }
             // Zelfde inspringing als de inhoud erboven.
@@ -131,10 +131,8 @@ struct TaskDetailView: View {
                 .textFieldStyle(.plain)
                 .font(.werk(size: 20, weight: .semibold))
                 .foregroundStyle(ThingsColor.textPrimary)
-            HStack(spacing: 10) {
-                labeledField("Klant", text: $label)
-                labeledField("Logo van domein", text: $logoDomain)
-            }
+            // Het domein voor het logo is niet in te vullen (het logo komt vanzelf of niet); wat er stond blijft bewaard.
+            labeledField("Klant", text: $label)
             if let sender = card.senderLine {
                 Text(sender)
                     .thingsFont(.metadata)

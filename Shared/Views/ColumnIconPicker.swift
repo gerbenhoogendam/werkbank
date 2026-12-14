@@ -99,7 +99,7 @@ struct ColumnIconPicker: View {
                 Spacer()
                 Button("Klaar") { dismiss() }
                     .keyboardShortcut(.defaultAction)
-                    .buttonStyle(.borderedProminent)
+                    .werkProminent()
             }
             .padding(12)
         }
