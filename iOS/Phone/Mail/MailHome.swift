@@ -154,8 +154,9 @@ struct MailHome: View {
                     }
                     .buttonStyle(PhFabStyle())
                     .accessibilityLabel("Nieuwe mail")
-                    .padding(.trailing, 22)
-                    .padding(.bottom, 18)
+                    // Even ver van de zijrand als van de onderrand van de kaart.
+                    .padding(.trailing, Ph.isGlas ? PhSize.pad + 14 : 22)
+                    .padding(.bottom, Ph.isGlas ? 14 : 18)
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -439,7 +440,13 @@ struct MailHome: View {
                     ForEach(starred) { mail in
                         starRow(mail)
                             .frame(minHeight: rowHeight)
-                        PhRect().fill(Ph.line.opacity(0.6)).frame(height: 1)
+                        // Glas: een lijn alleen tússen de regels, ingesprongen tot de tekst.
+                        if !Ph.isGlas {
+                            PhRect().fill(Ph.line.opacity(0.6)).frame(height: 1)
+                        } else {
+                            PhRect().fill(Ph.line.opacity(mail.id == starred.last?.id ? 0 : 0.6))
+                                .frame(height: 1).padding(.leading, 38)
+                        }
                     }
                 }
             }
@@ -463,10 +470,13 @@ struct MailHome: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Nog \(hidden) met ster, waarvan \(urgent) urgent")
-            } else {
+            } else if !Ph.isGlas {
                 PhRect().fill(Ph.rule).frame(height: 2)
             }
         }
+        // Glas: lucht boven en onder, en niets steekt buiten de ronde vorm.
+        .padding(.vertical, Ph.isGlas ? 5 : 0)
+        .clipShape(PhRect(radius: 22))
         .phWell(Ph.band)
         .padding(.horizontal, 16)
     }
@@ -501,7 +511,7 @@ struct MailHome: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .foregroundStyle(Ph.ink)
-        .padding(.horizontal, 10)
+        .padding(.horizontal, Ph.isGlas ? 14 : 10)
         .padding(.vertical, 7)
         .contentShape(PhRect())
         .onTapGesture { open(mail) }
@@ -794,7 +804,8 @@ struct PhoneMailRow: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Circle().fill(mail.item.isUnread ? Ph.olive : .clear).frame(width: 7, height: 7)
+                    // Alleen bij ongelezen: een gelezen naam staat recht boven het onderwerp.
+                    if mail.item.isUnread { Circle().fill(Ph.olive).frame(width: 7, height: 7) }
                     Text(mail.item.senderDisplay)
                         .font(Ph.text(15, mail.item.isUnread ? .semibold : .regular))
                         .lineLimit(1)
@@ -814,10 +825,12 @@ struct PhoneMailRow: View {
             }
             .foregroundStyle(Ph.ink)
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 11)
-        .padding(.bottom, 11)
-        .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1).padding(.leading, 56) }
+        // Glas: de avatar staat even ver van de bovenrand als van de zijrand, zodat hij in de ronde hoek past.
+        .padding(.horizontal, Ph.isGlas ? 14 : 12)
+        .padding(.vertical, Ph.isGlas ? 14 : 11)
+        .overlay(alignment: .bottom) {
+            PhRect().fill(Ph.hair).frame(height: 1).padding(.leading, Ph.isGlas ? 58 : 56)
+        }
     }
 }
 

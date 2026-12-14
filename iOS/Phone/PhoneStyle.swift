@@ -215,7 +215,8 @@ struct PhHeader<Trailing: View>: View {
             Spacer(minLength: 8)
             trailing()
         }
-        .padding(.horizontal, 20)
+        // Glas: de kop lijnt met de kaarten eronder.
+        .padding(.horizontal, Ph.isGlas ? PhSize.pad : 20)
     }
 }
 

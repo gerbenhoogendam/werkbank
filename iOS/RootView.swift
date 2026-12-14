@@ -386,7 +386,7 @@ struct PhTabBar: View {
         .padding(5)
         .frame(height: 64)
         .background(PhGlass())
-        .padding(.horizontal, 14)
+        .padding(.horizontal, PhSize.pad)
         .padding(.top, 6)
         .padding(.bottom, 2)
         .background(PhPaper().ignoresSafeArea(edges: .bottom))

@@ -84,8 +84,8 @@ struct BoardHome: View {
                 }
                 .buttonStyle(PhSwellStyle())
                 .accessibilityLabel("Taak toevoegen aan \(shown.title)")
-                .padding(.trailing, 22)
-                .padding(.bottom, 18)
+                .padding(.trailing, PhSize.pad + 14)
+                .padding(.bottom, 14)
             }
         }
         .onChange(of: shownColumn) { _, id in if let id { selectedID = id } }
