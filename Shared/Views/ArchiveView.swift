@@ -117,6 +117,6 @@ private struct ArchiveRow: View {
 
     private var dateText: String {
         guard let date = card.completedAt else { return "Afgerond" }
-        return "Afgerond " + date.formatted(.dateTime.day().month(.abbreviated).year())
+        return "Afgerond " + DutchDate.shortWithYear(date)
     }
 }

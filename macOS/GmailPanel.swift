@@ -957,7 +957,7 @@ struct GmailRow: View {
         if Calendar.current.isDateInToday(date) {
             return DutchDate.time(date)
         }
-        return date.formatted(.dateTime.day().month(.abbreviated))
+        return DutchDate.short(date)
     }
 }
 

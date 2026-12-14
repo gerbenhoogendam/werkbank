@@ -743,7 +743,7 @@ extension OtherPreferences {
         LabeledContent(title) {
             if let entry {
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text((entry.succeeded ? "gelukt " : "mislukt ") + entry.date.formatted(date: .abbreviated, time: .standard))
+                    Text((entry.succeeded ? "gelukt " : "mislukt ") + DutchDate.dayAndTime(entry.date))
                     if let error = entry.error {
                         Text(error).font(.caption).foregroundStyle(.red).textSelection(.enabled)
                     }
