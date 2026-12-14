@@ -16,6 +16,7 @@ enum WidgetBridge {
             WidgetSnapshot.Running(client: entry.client, accumulated: entry.accumulated,
                                    runningSince: entry.status == .running ? entry.runningSince : nil)
         }
+        TimerActivity.sync(entries)
         let hidden = AppSettings.hiddenCalendarIDs
         let end = calendar.date(byAdding: .day, value: 14, to: day) ?? now
         let events = CalendarService.shared.events(from: day, to: end, hiddenCalendarIDs: hidden).map { event in

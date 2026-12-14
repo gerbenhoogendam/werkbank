@@ -16,6 +16,7 @@ struct ZwoegWidgets: WidgetBundle {
         SpeakTimeControl()
         TypeTimeControl()
         StopTimerControl()
+        TimerLiveActivity()
     }
 }
 

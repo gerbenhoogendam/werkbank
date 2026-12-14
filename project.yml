@@ -190,6 +190,8 @@ targets:
       path: iOS/Info.plist
       properties:
         CFBundleDisplayName: Zwoeg Bank
+        # De lopende timer op het vergrendelscherm (TimerActivity).
+        NSSupportsLiveActivities: true
         # De gedeelde map met de widgets (WidgetShare).
         AppGroup: group.$(APP_BUNDLE_ID)
         # mailto-links openen Nieuwe mail (standaard-mailapp kan pas met de toestemming van Apple, zie OVERDRACHT).

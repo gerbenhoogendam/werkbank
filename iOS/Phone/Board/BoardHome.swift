@@ -74,13 +74,13 @@ struct BoardHome: View {
                 Button { newTask = BoardNewTaskStart(column: shown, dictate: false) } label: {
                     Image(systemName: "plus").font(.system(size: 24, weight: .semibold))
                         .foregroundStyle(.white)
-                        .frame(width: 76, height: 60)
-                        .background(Capsule().fill(Ph.lime)
-                            .overlay(Capsule().fill(LinearGradient(colors: [.white.opacity(0.28), .clear],
+                        .frame(width: 64, height: 64)
+                        .background(Circle().fill(Ph.lime)
+                            .overlay(Circle().fill(LinearGradient(colors: [.white.opacity(0.28), .clear],
                                                                    startPoint: .top, endPoint: .center)))
-                            .overlay(Capsule().strokeBorder(.white.opacity(0.4), lineWidth: 1))
+                            .overlay(Circle().strokeBorder(.white.opacity(0.4), lineWidth: 1))
                             .shadow(color: Ph.lime.opacity(0.4), radius: 10, y: 5))
-                        .contentShape(Capsule())
+                        .contentShape(Circle())
                 }
                 .buttonStyle(PhSwellStyle())
                 .accessibilityLabel("Taak toevoegen aan \(shown.title)")
