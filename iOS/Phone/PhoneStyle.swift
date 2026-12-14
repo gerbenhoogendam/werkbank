@@ -49,6 +49,9 @@ enum Ph {
     static var lime: Color { PhThemeStore.shared.accent.accent }
     /// De donkere bijschriftkleur die bij het accent hoort (olijf of donkerblauw).
     static var olive: Color { PhThemeStore.shared.accent.dark }
+    /// De vulling van "schuif om te stoppen": inkt, in donker een donkergrijs dat onder de witte duim zichtbaar blijft.
+    static var stopFill: Color { isDark ? Color(hex: 0x4A4B52) : ink }
+
     /// De voorbeeldtekst van een leeg veld; in Glas geen (de veldnaam staat ernaast).
     static func hint(_ text: String) -> String { isGlas ? "" : text }
 
@@ -736,7 +739,8 @@ struct PhSlideToConfirm: View {
                     .padding(.trailing, inset * 2)
                 Image(systemName: done ? "checkmark" : icon)
                     .font(.system(size: thumb * 0.38, weight: .semibold))
-                    .foregroundStyle(held || done ? fill : Ph.ink)
+                    // De duim is altijd wit, dus het icoon altijd donker (ook in de donkere weergave).
+                    .foregroundStyle(held || done ? fill : Color(hex: 0x141416))
                     .contentTransition(.symbolEffect(.replace))
                     .frame(width: thumb, height: thumb)
                     .background(Circle().fill(.white.opacity(held ? 0.82 : 1))

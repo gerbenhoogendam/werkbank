@@ -181,7 +181,7 @@ struct TijdFocusView: View {
                 } label: { Image(systemName: running ? "pause.fill" : "play.fill") }
                 .buttonStyle(PhIconButtonStyle(size: 56))
                 .accessibilityLabel(running ? "Pauze" : "Hervat")
-                PhSlideToConfirm(label: "Schuif om te stoppen", icon: "stop.fill", fill: Ph.ink, height: 56) { onStop() }
+                PhSlideToConfirm(label: "Schuif om te stoppen", icon: "stop.fill", fill: Ph.stopFill, height: 56) { onStop() }
             }
             .padding(.horizontal, PhSize.pad)
             .padding(.vertical, 12)

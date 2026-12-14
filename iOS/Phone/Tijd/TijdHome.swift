@@ -328,7 +328,7 @@ struct TijdTimerCard: View {
                     }
                     .buttonStyle(PhIconButtonStyle(size: 56))
                     .accessibilityLabel(running ? "Pauze" : "Hervat")
-                    PhSlideToConfirm(label: "Schuif om te stoppen", icon: "stop.fill", fill: Ph.ink, height: 56) { appState.requestStop(entry, in: context) }
+                    PhSlideToConfirm(label: "Schuif om te stoppen", icon: "stop.fill", fill: Ph.stopFill, height: 56) { appState.requestStop(entry, in: context) }
                 }
             } else {
             HStack(spacing: 8) {
@@ -345,7 +345,7 @@ struct TijdTimerCard: View {
             }
             }
         }
-        .padding(16)
+        .padding(Ph.isGlas ? 20 : 16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .phRaisedCard()
         .contentShape(PhRect())
