@@ -344,7 +344,6 @@ private struct MailModeList: View {
     @Environment(AppState.self) private var appState
     private let store = MailModeStore.shared
     private let gmail = GmailSession.shared
-    @FocusState private var searchFocused: Bool
 
     var body: some View {
         // Eén keer per weergave uitrekenen: de kop, de lijst en de bundel vragen er allemaal om.
@@ -352,41 +351,15 @@ private struct MailModeList: View {
         let bundle = store.bundle
         return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.werk(size: 12, weight: .medium))
-                        .foregroundStyle(ThingsColor.textSecondary)
-                    TextField("Zoeken in \(store.searchTitle)",
-                              text: Binding(get: { store.query }, set: { store.setQuery($0) }))
-                        .textFieldStyle(.plain)
-                        .font(.werk(size: 13))
-                        .focused($searchFocused)
-                        .onExitCommand { searchFocused = false }
-                    if !store.query.isEmpty {
-                        // Het kruisje: de zoekopdracht weg, ook in het zoekvenster.
-                        Button { store.clearSearch() } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .font(.werk(size: 13, weight: .medium))
-                                .foregroundStyle(ThingsColor.textTertiary)
-                        }
-                        .buttonStyle(.plain)
-                        .help("Zoekopdracht wissen")
-                        .accessibilityLabel("Zoekopdracht wissen")
-                    }
-                    Button { store.openSheet(.search) } label: {
-                        Image(systemName: "slider.horizontal.3")
-                            .font(.werk(size: 12, weight: .medium))
-                            .foregroundStyle(ThingsColor.textSecondary)
-                    }
-                    .buttonStyle(.plain)
-                    .help("Uitgebreid zoeken (⌘F)")
-                    .accessibilityLabel("Uitgebreid zoeken")
-                }
-                .padding(.horizontal, 10)
-                .frame(height: 32)
-                .mailSearchField()
-
                 WrapStack(spacing: 6) {
+                    // Zoeken gaat in het zoekvenster (⌘F of /); een zoekopdracht staat hier als knopje met een kruisje.
+                    if store.query.isEmpty {
+                        filterChip("Zoeken", systemImage: "magnifyingglass", isOn: false) { store.openSheet(.search) }
+                            .help("Zoeken (⌘F)")
+                    } else {
+                        filterChip("“\(store.query)”", systemImage: "xmark", isOn: true) { store.clearSearch() }
+                            .help("Zoekopdracht wissen")
+                    }
                     if let mailboxes = store.searchAccounts {
                         Button { store.clearSearch() } label: {
                             HStack(spacing: 5) {
@@ -409,8 +382,7 @@ private struct MailModeList: View {
                         .help("Klantfilter wissen")
                     }
                     ForEach(MailModeStore.Filter.allCases) { filter in
-                        Button(filter.title) { store.toggle(filter) }
-                            .buttonStyle(MailFilterChipStyle(isOn: store.filters.contains(filter)))
+                        filterChip(filter.title, isOn: store.filters.contains(filter)) { store.toggle(filter) }
                     }
                 }
             }
@@ -436,7 +408,6 @@ private struct MailModeList: View {
         }
         .mailColumnBackground(ThingsColor.mailBackground)
         .darkScheme(ThemeStore.shared.theme.darkMail)
-        .onChange(of: store.searchFocusRequest) { _, _ in searchFocused = true }
     }
 
     @ViewBuilder private func content(listed: [GmailMailItem], bundle: [GmailMailItem]) -> some View {
@@ -481,6 +452,21 @@ private struct MailModeList: View {
     }
 
     /// Meer mails gekozen (⌘- of ⇧-klik): wat ermee moet, boven de lijst.
+    /// Een filterknop boven de lijst; in Glas echt glas, zoals de mailboxen (aan: oranje getint).
+    @ViewBuilder
+    private func filterChip(_ title: String, systemImage: String? = nil, isOn: Bool,
+                            action: @escaping () -> Void) -> some View {
+        let label = HStack(spacing: 5) {
+            if let systemImage { Image(systemName: systemImage).font(.werk(size: 10, weight: .bold)) }
+            Text(title).lineLimit(1)
+        }
+        if ThemeStore.shared.look == .glas {
+            MailGlassButton(surface: ThemeStore.shared.rgb(.mail), tinted: isOn, height: 26, action: action) { label }
+        } else {
+            Button(action: action) { label }.buttonStyle(MailFilterChipStyle(isOn: isOn))
+        }
+    }
+
     private func markedBar(_ marked: [GmailMailItem]) -> some View {
         let labels = store.labelNames(for: marked)
         let mailboxes = store.targetMailboxes(for: marked)

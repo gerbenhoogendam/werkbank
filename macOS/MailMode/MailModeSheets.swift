@@ -54,7 +54,34 @@ struct MailModeSheetHost: View {
 
 /// Een vinkje in de stijl van het thema: Etiket recht met limoen en inkt, de rest afgerond in de accentkleur.
 struct ThemedCheckboxStyle: ToggleStyle {
-    func makeBody(configuration: Configuration) -> some View {
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        if ThemeStore.shared.look == .glas { glas(configuration) } else { themed(configuration) }
+    }
+
+    /// Glas: een rond, zacht rondje zoals het afvinkrondje in Tijd schrijven; aan oranje glas met een wit vinkje.
+    private func glas(_ configuration: Configuration) -> some View {
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: 7) {
+                ZStack {
+                    GlasSheen(shape: Circle(), raised: configuration.isOn,
+                              tint: configuration.isOn ? ThingsColor.accent : nil, interactive: true)
+                    if configuration.isOn {
+                        Image(systemName: "checkmark")
+                            .font(.werk(size: 9, weight: .bold))
+                            .foregroundStyle(ThingsColor.onAccent)
+                    }
+                }
+                .frame(width: 17, height: 17)
+                configuration.label
+                    .foregroundStyle(ThingsColor.textPrimary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(GlasPressStyle())
+        .accessibilityAddTraits(configuration.isOn ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private func themed(_ configuration: Configuration) -> some View {
         let etiket = ThemeStore.shared.look == .etiket
         let shape = RoundedRectangle(cornerRadius: etiket ? 0 : min(4, ThingsMetrics.cardRadius), style: .continuous)
         return Button { configuration.isOn.toggle() } label: {
@@ -115,14 +142,17 @@ private struct SheetFrame<Content: View, Buttons: View>: View {
             }
             .padding(.top, 4)
         }
-        .padding(22)
+        .padding(glas ? 24 : 22)
         .frame(width: width)
-        .background(RoundedRectangle(cornerRadius: max(4, MailModeMetrics.radius + 4), style: .continuous)
+        .background(RoundedRectangle(cornerRadius: radius, style: .continuous)
             .fill(ThingsColor.backgroundContent)
-            .shadow(color: .black.opacity(0.25), radius: 30, y: 12))
-        .overlay(RoundedRectangle(cornerRadius: max(4, MailModeMetrics.radius + 4), style: .continuous)
-            .strokeBorder(ThingsColor.separator))
+            .shadow(color: .black.opacity(glas ? 0.16 : 0.25), radius: glas ? 40 : 30, y: glas ? 16 : 12))
+        .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .strokeBorder(glas ? Color.white.opacity(ThemeStore.shared.isDark ? 0.1 : 0.7) : ThingsColor.separator))
     }
+
+    private var glas: Bool { ThemeStore.shared.look == .glas }
+    private var radius: CGFloat { glas ? 22 : max(4, MailModeMetrics.radius + 4) }
 }
 
 /// De knoppen onder een blad: de handeling als donker vlak, Annuleren als tekst, andere keuzes met een rand.
@@ -150,9 +180,8 @@ struct SheetButtonStyle: ButtonStyle {
             .padding(.horizontal, kind == .plain ? 10 : 16)
             .frame(height: 34)
             .background {
-                if kind != .plain || isOn {
-                    GlasSheen(shape: Capsule(), raised: tinted, tint: tinted ? ThingsColor.accent : nil, interactive: true)
-                }
+                GlasSheen(shape: Capsule(), raised: tinted && kind != .plain, tint: tinted ? ThingsColor.accent : nil,
+                          interactive: true)
             }
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
@@ -219,9 +248,13 @@ extension View {
             .padding(.horizontal, 10)
             .padding(.vertical, height == nil ? 8 : 0)
             .frame(height: height)
-            .background(RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous).fill(ThingsColor.cardBackground))
-            .overlay(RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous).strokeBorder(ThingsColor.separator))
+            .background(RoundedRectangle(cornerRadius: sheetInputRadius, style: .continuous).fill(ThingsColor.cardBackground))
+            .overlay(RoundedRectangle(cornerRadius: sheetInputRadius, style: .continuous)
+                .strokeBorder(ThemeStore.shared.look == .glas ? Color.black.opacity(0.07) : ThingsColor.separator))
     }
+
+    /// Glas: zachtere, rondere velden.
+    private var sheetInputRadius: CGFloat { ThemeStore.shared.look == .glas ? 10 : MailModeMetrics.radius }
 }
 
 private func plainSubject(_ subject: String) -> String {

@@ -73,7 +73,6 @@ final class MailModeStore {
     /// Gesprekken waar een kaart bij hoort (voor "Zonder taak" en het label in de lijst).
     private(set) var taskThreadIDs: Set<String> = []
     /// Telt op bij `/`: het zoekveld krijgt dan de focus.
-    private(set) var searchFocusRequest = 0
     /// Het gesprek rechts opent een antwoord (toets R, of het Claude-concept).
     let replyTrigger = MailReplyTrigger()
     /// Het blad dat open staat (taak, tijd, inplannen, opvolgen, concept).
@@ -461,7 +460,7 @@ final class MailModeStore {
         }
     }
 
-    func requestSearchFocus() { searchFocusRequest += 1 }
+    func requestSearchFocus() { openSheet(.search) }
 
     func toggle(_ filter: Filter) {
         if filters.contains(filter) { filters.remove(filter) } else { filters.insert(filter) }
