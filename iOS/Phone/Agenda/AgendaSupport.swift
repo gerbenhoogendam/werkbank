@@ -165,6 +165,13 @@ enum AgendaDates {
 
     /// Het uur om bij openen naartoe te scrollen: een uur voor nu (niet voor 07:00), maar nooit voorbij de eerste
     /// afspraak met een tijd, zodat een vroege afspraak in beeld is.
+    /// Waar het uur bij openen komt te staan: 12 pt onder de bovenkant, zodat het uurlabel (dat iets boven zijn lijn
+    /// staat) niet half onder de rand valt. Een anker op (0,5; a) legt dat punt van de rij op hetzelfde punt van het beeld.
+    static func anchor(rowHeight: CGFloat, in viewHeight: CGFloat) -> UnitPoint {
+        guard viewHeight > rowHeight + 12 else { return .top }
+        return UnitPoint(x: 0.5, y: 12 / (viewHeight - rowHeight))
+    }
+
     static func scrollHour(events: [AgendaEvent]) -> Int {
         let now = calendar.component(.hour, from: .now)
         var target = max(now - 1, dayStartHour)
@@ -291,8 +298,10 @@ struct AgendaBlock: View {
                     .monospacedDigit()
                     .foregroundStyle(Ph.ink2)
                     .lineLimit(1)
+                // Glas: Geist is breder; kleiner en strakker, anders breken woorden in smalle kolommen af.
                 Text(event.title)
-                    .font(Ph.text(9.5, .semibold))
+                    .font(Ph.isGlas ? .geist(9.5, .semibold) : Ph.text(9.5, .semibold))
+                    .tracking(Ph.isGlas ? -0.2 : 0)
                     .foregroundStyle(Ph.ink)
                     .lineLimit(max(1, Int((height - 14) / 11)))
             }

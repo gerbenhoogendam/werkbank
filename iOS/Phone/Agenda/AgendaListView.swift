@@ -38,7 +38,8 @@ struct AgendaListView: View {
                     .phCard()
                     .padding(.horizontal, 16)
             } else {
-                LazyVStack(spacing: 0, pinnedViews: [.sectionHeaders]) {
+                // Glas: koppen niet vastgezet, dan kunnen ze doorzichtig boven de kaarten staan.
+                LazyVStack(spacing: 0, pinnedViews: Ph.isGlas ? [] : [.sectionHeaders]) {
                     ForEach(groups) { group in
                         Section {
                             rows(group)
@@ -71,7 +72,32 @@ struct AgendaListView: View {
         return DutchDate.short(day).phCaps
     }
 
-    private func header(_ group: DayGroup) -> some View {
+    @ViewBuilder private func header(_ group: DayGroup) -> some View {
+        if Ph.isGlas { glasHeader(group) } else { etiketHeader(group) }
+    }
+
+    /// Glas: een kop boven de kaart, zonder band; vandaag oranje.
+    private func glasHeader(_ group: DayGroup) -> some View {
+        let today = AgendaDates.isToday(group.day)
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(label(group.day).phCaps)
+                .font(.geist(20, .semibold))
+                .tracking(-0.5)
+                .foregroundStyle(today ? Ph.lime : Ph.ink)
+            Text(sub(group.day).phCaps)
+                .font(.geist(13, .medium))
+                .foregroundStyle(Ph.ink2)
+            Spacer(minLength: 8)
+            Text("\(group.events.count)")
+                .font(.geist(13, .medium))
+                .foregroundStyle(Ph.ink3)
+        }
+        .padding(.horizontal, 6)
+        .padding(.top, 8)
+        .frame(minHeight: 34, alignment: .bottom)
+    }
+
+    private func etiketHeader(_ group: DayGroup) -> some View {
         let today = AgendaDates.isToday(group.day)
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(label(group.day))
@@ -123,11 +149,12 @@ struct AgendaListView: View {
             Text(DutchDate.time(now))
                 .font(Ph.text(10, .semibold))
                 .monospacedDigit()
-                .foregroundStyle(Ph.ink)
+                .foregroundStyle(Ph.isGlas ? Ph.lime : Ph.ink)
                 .padding(.leading, 10)
                 .frame(width: 54, alignment: .leading)
-            PhRect().fill(Ph.ink).frame(width: 7, height: 7)
-            PhRect().fill(Ph.ink).frame(height: 2)
+            // Glas: oranje, met een rondje (zoals de nu-lijn in het raster).
+            PhRect(radius: 99).fill(Ph.isGlas ? Ph.lime : Ph.ink).frame(width: 7, height: 7)
+            PhRect().fill(Ph.isGlas ? Ph.lime : Ph.ink).frame(height: Ph.isGlas ? 1.5 : 2)
         }
         .frame(height: 14)
         .accessibilityLabel("Nu \(DutchDate.time(now))")

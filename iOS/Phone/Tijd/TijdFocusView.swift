@@ -111,11 +111,11 @@ struct TijdFocusView: View {
             Text(entry.client.phCaps)
                 .font(Ph.text(11.5, .semibold))
                 .phTracking(1.6)
-                .foregroundStyle(Ph.lime)
+                .foregroundStyle(Ph.isGlas ? .white : Ph.lime)
                 .lineLimit(1)
                 .padding(.horizontal, 12)
                 .frame(height: 30)
-                .background(Ph.bar)
+                .background(PhRect(radius: 99).fill(Ph.isGlas ? Ph.action : Ph.bar))
             if !entry.title.isEmpty {
                 Text(entry.title)
                     .font(Ph.text(16, .medium))
@@ -138,7 +138,7 @@ struct TijdFocusView: View {
 
     private func buttons(running: Bool) -> some View {
         HStack(spacing: 8) {
-            Button(running ? "PAUZE" : "HERVAT") {
+            Button(Ph.caps(running ? "PAUZE" : "HERVAT")) {
                 if running {
                     TimerService.pause(entry, in: context)
                 } else {

@@ -16,6 +16,8 @@ struct AgendaWeekGrid: View {
     let onSelectDay: (Date) -> Void
 
     private let labelWidth: CGFloat = 24
+    /// De hoogte van het zichtbare raster (voor het anker bij openen).
+    @State private var viewHeight: CGFloat = 0
     private let gap: CGFloat = 4
     private let columnGap: CGFloat = 1
 
@@ -28,9 +30,10 @@ struct AgendaWeekGrid: View {
                         .padding(.top, 8)
                         .padding(.bottom, 80)
                 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewHeight = $0 }
                 .onAppear {
                     let target = AgendaDates.scrollHour(events: events)
-                    Task { @MainActor in proxy.scrollTo(target, anchor: .top) }
+                    Task { @MainActor in proxy.scrollTo(target, anchor: AgendaDates.anchor(rowHeight: hourHeight, in: viewHeight)) }
                 }
             }
         }
@@ -182,8 +185,8 @@ struct AgendaWeekGrid: View {
                 let hours = now.timeIntervalSince(AgendaDates.startOfDay(now)) / 3600
                 if hours >= Double(AgendaDates.startHour) && hours <= Double(AgendaDates.endHour) {
                     HStack(spacing: 0) {
-                        PhRect().fill(Ph.ink).frame(width: 6, height: 6)
-                        PhRect().fill(Ph.isGlas ? Ph.lime : Ph.ink).frame(height: 2)
+                        PhRect(radius: 99).fill(Ph.isGlas ? Ph.lime : Ph.ink).frame(width: 6, height: 6)
+                        PhRect().fill(Ph.isGlas ? Ph.lime : Ph.ink).frame(height: Ph.isGlas ? 1.5 : 2)
                     }
                     .frame(height: 6)
                     .padding(.leading, labelWidth - 2)

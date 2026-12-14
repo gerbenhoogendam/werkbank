@@ -135,18 +135,20 @@ struct BoardDoneView: View {
                     row(card, seconds: seconds[card.id] ?? 0)
                 }
                 HStack {
-                    Text("TOTAAL · \(list.count) \(list.count == 1 ? "TAAK" : "TAKEN")")
+                    Text(Ph.caps("TOTAAL · \(list.count) \(list.count == 1 ? "TAAK" : "TAKEN")"))
                         .font(Ph.text(11, .semibold))
                         .phTracking(1.8)
-                        .foregroundStyle(Ph.onBar)
+                        .foregroundStyle(Ph.isGlas ? Ph.ink2 : Ph.onBar)
                     Spacer(minLength: 8)
                     Text(Billing.formatHM(total))
                         .font(Ph.poster(30))
-                        .foregroundStyle(Ph.lime)
+                        .foregroundStyle(Ph.isGlas ? Ph.ink : Ph.lime)
                 }
                 .padding(.horizontal, 12)
                 .frame(height: 48)
-                .background(Ph.bar)
+                // Glas: geen zwarte balk, een haarlijn erboven.
+                .background(Ph.isGlas ? Color.clear : Ph.bar)
+                .overlay(alignment: .top) { if Ph.isGlas { Rectangle().fill(Ph.hair).frame(height: 1) } }
             }
         }
         .phCard()

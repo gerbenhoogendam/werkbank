@@ -172,7 +172,7 @@ struct PhoneComposeView: View {
         }
         .font(Ph.text(15))
         .foregroundStyle(Ph.ink)
-        .phCard()
+        .phFieldCard()
     }
 
     private var bodyCard: some View {

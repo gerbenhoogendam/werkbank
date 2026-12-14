@@ -121,7 +121,7 @@ struct PhoneOutboxBar: View {
                             .font(.system(size: 13, weight: .bold))
                             .foregroundStyle(Ph.onAccent)
                             .frame(width: 40, height: 40)
-                            .background(Ph.lime)
+                            .background(PhRect(radius: 99).fill(Ph.lime))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Verstuurd, melding sluiten")
@@ -141,8 +141,9 @@ struct PhoneOutboxBar: View {
                 PhCountdownLine(deadline: pending.deadline, total: PhoneOutbox.delay).id(pending.id)
             }
             // Schaduw op het vlak, niet op de inhoud: anders staat alle tekst er 2 pt lager nog eens.
-            .background(PhRect().fill(Ph.bar)
-                .shadow(color: .black.opacity(0.5), radius: 0, y: 2)
+            .clipShape(PhRect(radius: 22))
+            .background(PhRect(radius: 22).fill(Ph.isGlas ? Color(hex: 0x1C1D21) : Ph.bar)
+                .shadow(color: .black.opacity(Ph.isGlas ? 0 : 0.5), radius: 0, y: 2)
                 .shadow(color: Ph.shade.opacity(0.32), radius: 12, y: 10))
         }
     }
@@ -163,15 +164,17 @@ struct PhBarButtonLabel: View {
         .font(Ph.text(10.5, .semibold))
         .lineLimit(1)
         .minimumScaleFactor(0.75)
-        .foregroundStyle(filled ? Ph.onAccent : Ph.onBar)
+        .foregroundStyle(filled ? (Ph.isGlas ? Color(hex: 0x141416) : Ph.onAccent) : Ph.onBar)
         .padding(.horizontal, 8)
         .frame(maxWidth: .infinity, minHeight: 40)
         .background {
-            if filled {
+            if filled && Ph.isGlas {
+                Capsule().fill(.white)
+            } else if filled {
                 PhRect().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
                     .shadow(color: .black.opacity(0.6), radius: 0, y: 2)
             } else {
-                PhRect().strokeBorder(Ph.onBar.opacity(0.5), lineWidth: 1)
+                PhRect(radius: 99).strokeBorder(Ph.onBar.opacity(0.5), lineWidth: 1)
             }
         }
         .contentShape(PhRect())

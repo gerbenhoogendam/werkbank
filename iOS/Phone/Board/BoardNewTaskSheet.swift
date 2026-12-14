@@ -126,9 +126,9 @@ struct BoardNewTaskSheet: View {
                 .monospacedDigit()
                 .foregroundStyle(Ph.onBar)
         }
-        .padding(.horizontal, 9)
+        .padding(.horizontal, Ph.isGlas ? 11 : 9)
         .frame(height: 26)
-        .background(Ph.bar)
+        .background(PhRect(radius: 99).fill(Ph.bar))
     }
 
     /// Het geluid van de laatste seconden als staafjes in een putje.

@@ -60,16 +60,23 @@ struct BoardKanban<MenuContent: View>: View {
         let total = cards.reduce(0) { $0 + (minutes[$1.id] ?? 0) }
         return HStack(spacing: 8) {
             Text(column.title.phCaps)
-                .font(Ph.text(11.5, .semibold))
+                .font(Ph.isGlas ? .geist(17, .semibold) : Ph.text(11.5, .semibold))
                 .phTracking(1.6)
                 .foregroundStyle(Ph.ink)
                 .lineLimit(1)
-            Text("\(cards.count)")
-                .font(Ph.poster(16))
-                .foregroundStyle(Ph.onBar)
-                .padding(.horizontal, 5)
-                .frame(minWidth: 22, minHeight: 20)
-                .background(Ph.bar)
+            if Ph.isGlas {
+                // Glas: het aantal klein en grijs naast de kop, zoals op de Mac.
+                Text("\(cards.count)")
+                    .font(.geist(13, .medium))
+                    .foregroundStyle(Ph.ink2)
+            } else {
+                Text("\(cards.count)")
+                    .font(Ph.poster(16))
+                    .foregroundStyle(Ph.onBar)
+                    .padding(.horizontal, 5)
+                    .frame(minWidth: 22, minHeight: 20)
+                    .background(Ph.bar)
+            }
             Spacer(minLength: 4)
             if total > 0 {
                 Text(Billing.formatHM(TimeInterval(total * 60)))
@@ -151,7 +158,11 @@ struct BoardKanbanCard: View {
         .padding(EdgeInsets(top: 9, leading: 10, bottom: 9, trailing: 10))
         .frame(maxWidth: .infinity, alignment: .leading)
         .phCard()
-        .overlay(alignment: .leading) { PhRect().fill(edge).frame(width: 3) }
+        .overlay(alignment: .leading) {
+            // Glas: de kleur als staafje binnen de ronde hoeken (zoals in de lijst).
+            PhRect(radius: 99).fill(edge).frame(width: 3)
+                .padding(.vertical, Ph.isGlas ? 12 : 0).padding(.leading, Ph.isGlas ? 5 : 0)
+        }
         .contentShape(PhRect())
     }
 }

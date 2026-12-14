@@ -57,7 +57,7 @@ struct PhoneUndoBar: View {
                         .font(.system(size: 13, weight: .bold))
                         .foregroundStyle(Ph.onAccent)
                         .frame(width: 30, height: 30)
-                        .background(Ph.lime)
+                        .background(PhRect(radius: 99).fill(Ph.lime))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(item.title).font(Ph.text(14, .semibold)).foregroundStyle(Ph.onBar)
@@ -74,14 +74,16 @@ struct PhoneUndoBar: View {
                             Text("\(Int(left.rounded(.up)))").monospacedDigit()
                         }
                         .font(Ph.text(11, .semibold))
-                        .foregroundStyle(Ph.onAccent)
+                        .foregroundStyle(Ph.isGlas ? Color(hex: 0x141416) : Ph.onAccent)
                         .lineLimit(1)
                         .fixedSize()
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, Ph.isGlas ? 14 : 12)
                         .frame(height: 40)
                         // De schaduw op het vlak, niet op de tekst (anders staat de tekst er dubbel).
-                        .background(PhRect().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
-                            .shadow(color: .black.opacity(0.6), radius: 0, y: 2))
+                        // Glas: een witte capsule op de donkere pil.
+                        .background(PhRect(radius: 99).fill(Ph.isGlas ? AnyShapeStyle(Color.white)
+                                                                      : AnyShapeStyle(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1))))
+                            .shadow(color: .black.opacity(Ph.isGlas ? 0 : 0.6), radius: 0, y: 2))
                     }
                     .buttonStyle(.plain)
                 }
@@ -91,8 +93,9 @@ struct PhoneUndoBar: View {
                 PhCountdownLine(deadline: item.deadline, total: PhoneUndo.delay).id(item.id)
             }
             // Schaduw op het vlak, niet op de inhoud: anders staat alle tekst er 2 pt lager nog eens.
-            .background(PhRect().fill(Ph.bar)
-                .shadow(color: .black.opacity(0.5), radius: 0, y: 2)
+            .clipShape(PhRect(radius: 22))
+            .background(PhRect(radius: 22).fill(Ph.isGlas ? Color(hex: 0x1C1D21) : Ph.bar)
+                .shadow(color: .black.opacity(Ph.isGlas ? 0 : 0.5), radius: 0, y: 2)
                 .shadow(color: Ph.shade.opacity(0.32), radius: 12, y: 10))
         }
     }

@@ -303,10 +303,10 @@ extension SupportEntryView {
             }
             HStack(spacing: 8) {
                 Button { submit(startTimer: true) } label: {
-                    Label("START TIMER", systemImage: "play.fill")
+                    Label(Ph.caps("START TIMER"), systemImage: "play.fill")
                 }
                 .buttonStyle(PhSecondaryStyle(height: 52))
-                Button("LOG \(minutes) MIN") { submit(startTimer: false) }
+                Button(Ph.caps("LOG \(minutes) MIN")) { submit(startTimer: false) }
                     .buttonStyle(PhPrimaryStyle())
             }
             .padding(.top, 4)
@@ -341,8 +341,10 @@ extension SupportEntryView {
         .padding(.horizontal, 10)
         .frame(height: 40)
         .phWell()
-        .overlay(Rectangle().strokeBorder(usesCustom || minutesFocused ? Ph.bar : Ph.line,
-                                          lineWidth: usesCustom || minutesFocused ? 2 : 1))
+        // Glas: een capsule zoals de keuzes ernaast, blauw omrand als hij telt.
+        .overlay(PhRect(radius: 99).strokeBorder(usesCustom || minutesFocused ? (Ph.isGlas ? Ph.action : Ph.bar) : Ph.line,
+                                                  lineWidth: usesCustom || minutesFocused ? 2 : 1))
+        .clipShape(PhRect(radius: 99))
         .accessibilityLabel("Eigen aantal minuten")
     }
 }

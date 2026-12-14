@@ -89,6 +89,43 @@ struct AgendaHome: View {
                 slideEdge = AgendaDates.startOfDay(.now) > selected ? .trailing : .leading
                 withAnimation(.easeOut(duration: 0.2)) { selected = AgendaDates.startOfDay(.now) }
             } label: {
+                if Ph.isGlas { glasTitle } else { etiketTitle }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Naar vandaag")
+            Spacer(minLength: 6)
+            if landscape && mode != .lijst {
+                arrowButton("chevron.left", label: "Vorige") { shift(-1) }
+                arrowButton("chevron.right", label: "Volgende") { shift(1) }
+            }
+            modeMenu
+        }
+        .padding(.leading, Ph.isGlas ? 20 : 16)
+        .padding(.trailing, Ph.isGlas ? 16 : 12)
+        .frame(height: Ph.isGlas ? 62 : 44)
+        .padding(.top, landscape ? 0 : 4)
+    }
+
+    /// Glas (canvas, pagina Glas): de datums klein en grijs boven een grote "Week 51".
+    private var glasTitle: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if mode != .lijst {
+                Text(mode == .dag ? title : AgendaDates.range(shownDays))
+                    .font(.geist(13, .medium))
+                    .foregroundStyle(Ph.ink2)
+                    .lineLimit(1)
+            }
+            Text(mode == .lijst ? "Agenda" : "Week \(AgendaDates.week(selected))")
+                .font(.geist(34, .semibold))
+                .tracking(-1.2)
+                .foregroundStyle(Ph.ink)
+                .lineLimit(1)
+                .contentTransition(.numericText())
+        }
+        .animation(.snappy, value: selected)
+    }
+
+    private var etiketTitle: some View {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(title)
                         .font(Ph.poster(30))
@@ -102,20 +139,6 @@ struct AgendaHome: View {
                             .foregroundStyle(Ph.olive)
                     }
                 }
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint("Naar vandaag")
-            Spacer(minLength: 6)
-            if landscape && mode != .lijst {
-                arrowButton("chevron.left", label: "Vorige") { shift(-1) }
-                arrowButton("chevron.right", label: "Volgende") { shift(1) }
-            }
-            modeMenu
-        }
-        .padding(.leading, 16)
-        .padding(.trailing, 12)
-        .frame(height: 44)
-        .padding(.top, landscape ? 0 : 4)
     }
 
     private func arrowButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
@@ -153,11 +176,13 @@ struct AgendaHome: View {
                     .font(.system(size: 9, weight: .bold))
             }
             .foregroundStyle(Ph.ink)
-            .padding(.leading, 11)
-            .padding(.trailing, 9)
-            .frame(height: 32)
-            .background(PhRect().fill(Ph.card).shadow(color: Ph.shade.opacity(0.1), radius: 0, y: 1))
-            .overlay(PhRect().strokeBorder(Ph.edge, lineWidth: 1))
+            .padding(.leading, Ph.isGlas ? 14 : 11)
+            .padding(.trailing, Ph.isGlas ? 12 : 9)
+            .frame(height: Ph.isGlas ? 38 : 32)
+            .background {
+                if Ph.isGlas { PhGlass() } else { PhRect().fill(Ph.card).shadow(color: Ph.shade.opacity(0.1), radius: 0, y: 1) }
+            }
+            .overlay(PhRect().strokeBorder(Ph.isGlas ? .clear : Ph.edge, lineWidth: 1))
             .background(PhRect().fill(Ph.rule).offset(y: 2))
             .contentShape(PhRect())
         }

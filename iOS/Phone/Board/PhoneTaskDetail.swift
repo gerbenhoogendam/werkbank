@@ -200,9 +200,28 @@ struct PhoneTaskDetailView: View {
         .padding(.bottom, 10)
         .background(Ph.paper)
         .overlay(alignment: .top) { PhRect().fill(Ph.rule).frame(height: 2) }
+        // Glas: de inhoud loopt zacht weg onder de knoppen in plaats van hard afgekapt.
+        .background(alignment: .top) {
+            if Ph.isGlas {
+                LinearGradient(colors: [Ph.paper.opacity(0), Ph.paper], startPoint: .top, endPoint: .bottom)
+                    .frame(height: 28).offset(y: -28).allowsHitTesting(false)
+            }
+        }
     }
 
-    private func iconFace(_ symbol: String, primary: Bool) -> some View {
+    @ViewBuilder private func iconFace(_ symbol: String, primary: Bool) -> some View {
+        if Ph.isGlas {
+            Image(systemName: symbol)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(primary ? .white : Ph.ink)
+                .frame(width: 58, height: 50)
+                .background { if primary { PhDeepBlue() } else { PhGlass() } }
+        } else {
+            etiketFace(symbol, primary: primary)
+        }
+    }
+
+    private func etiketFace(_ symbol: String, primary: Bool) -> some View {
         Image(systemName: symbol)
             .font(.system(size: 18, weight: .semibold))
             .foregroundStyle(primary ? Ph.onAccent : Ph.ink)

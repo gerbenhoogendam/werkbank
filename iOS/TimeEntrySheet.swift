@@ -84,7 +84,7 @@ struct TimeEntrySheet: View {
     /// Sluit links, de titel in het midden (zoals Nieuwe mail).
     private var header: some View {
         ZStack {
-            Text("TIJD SCHRIJVEN")
+            Text(Ph.caps("TIJD SCHRIJVEN"))
                 .font(Ph.poster(30))
                 .foregroundStyle(Ph.ink)
             HStack {
@@ -121,7 +121,7 @@ struct TimeEntrySheet: View {
     private func choice(_ title: String, symbol: String, filled: Bool, action: @escaping () -> Void) -> some View {
         let label = VStack(spacing: 14) {
             Image(systemName: symbol).font(.system(size: 30, weight: .medium))
-            Text(title.uppercased())
+            Text(title.phCaps)
         }
         if filled {
             Button(action: action) { label }.buttonStyle(PhPrimaryStyle(height: 150))
@@ -172,7 +172,7 @@ struct TimeEntrySheet: View {
                         ProgressView().tint(Ph.onAccent)
                     } else {
                         HStack(spacing: 8) {
-                            Text(step.next.title.uppercased())
+                            Text(step.next.title.phCaps)
                             Image(systemName: step == .performed ? "checkmark" : "arrow.right")
                         }
                     }
@@ -212,7 +212,7 @@ struct TimeEntrySheet: View {
         let active = field == step
         let listening = active && dictation.isRecording
         let value = values[field] ?? ""
-        let shape = Rectangle()
+        let shape = PhRect(radius: 18)
         let bodyHeight: CGFloat = field == .performed ? 76 : 32
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
@@ -252,7 +252,7 @@ struct TimeEntrySheet: View {
                 VoiceGlow(level: { dictation.level }, motion: voiceMotion, shape: shape)
                     .transition(.opacity)
             } else {
-                shape.strokeBorder(active ? Ph.bar : Ph.line, lineWidth: active ? 2 : 1)
+                shape.strokeBorder(active ? (Ph.isGlas ? Ph.action : Ph.bar) : Ph.line, lineWidth: active ? 2 : 1)
             }
         }
         .animation(ThingsMotion.enter, value: listening)

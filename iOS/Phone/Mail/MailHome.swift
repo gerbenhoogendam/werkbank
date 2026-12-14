@@ -254,19 +254,29 @@ struct MailHome: View {
             Toggle("Met bijlage", isOn: $filterAttachment.animation(.easeOut(duration: 0.15)))
             Toggle("Vandaag", isOn: $filterToday.animation(.easeOut(duration: 0.15)))
         } label: {
-            Image(systemName: "line.3.horizontal.decrease")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(filtersOn ? Ph.onAccent : Ph.ink2)
-                .frame(width: 38, height: 38)
-                .background {
-                    if filtersOn {
-                        PhRect().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
-                            .shadow(color: Ph.shade.opacity(0.18), radius: 0, y: 1)
+            if Ph.isGlas {
+                // Glas: rond en van glas, zoals de knoppen in de kop; diepblauw als er een filter aan staat.
+                Image(systemName: "line.3.horizontal.decrease")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(filtersOn ? .white : Ph.ink)
+                    .frame(width: 44, height: 44)
+                    .background { if filtersOn { PhDeepBlue() } else { PhGlass() } }
+                    .contentShape(Circle())
+            } else {
+                Image(systemName: "line.3.horizontal.decrease")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(filtersOn ? Ph.onAccent : Ph.ink2)
+                    .frame(width: 38, height: 38)
+                    .background {
+                        if filtersOn {
+                            PhRect().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
+                                .shadow(color: Ph.shade.opacity(0.18), radius: 0, y: 1)
+                        }
                     }
-                }
-                .padding(3)
-                .phWell()
-                .contentShape(PhRect())
+                    .padding(3)
+                    .phWell()
+                    .contentShape(PhRect())
+            }
         }
         .accessibilityLabel(filtersOn ? "Filter, aan" : "Filter")
     }
@@ -522,7 +532,7 @@ struct MailHome: View {
                 .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.5 : 0.10), radius: 4, y: 4)
             HStack(spacing: 10) {
                 PhRect().fill(Ph.olive).frame(width: 24, height: 1)
-                Text(filtersOn ? "GEEN MAILS" : "INBOX LEEG")
+                Text(Ph.caps(filtersOn ? "GEEN MAILS" : "INBOX LEEG"))
                 PhRect().fill(Ph.olive).frame(width: 24, height: 1)
             }
             .font(Ph.text(12, .semibold))
@@ -557,7 +567,7 @@ struct MailHome: View {
         return HStack(spacing: 6) {
             Button(Ph.caps("ARCHIVEER")) { archive(picked) }
                 .buttonStyle(PhPrimaryStyle(height: 50))
-            Button(anyUnread ? "GELEZEN" : "ONGELEZEN") {
+            Button(Ph.caps(anyUnread ? "GELEZEN" : "ONGELEZEN")) {
                 let threads = picked.map { (threadID: $0.item.threadID, account: $0.account) }
                 Task { await gmail.setUnread(!anyUnread, threads) }
                 endSelection()

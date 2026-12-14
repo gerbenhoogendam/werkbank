@@ -188,7 +188,7 @@ struct AgendaEventSheet: View {
                 }
             }
         }
-        .phCard()
+        .phFieldCard()
     }
 
     private func notesCard(_ notes: String) -> some View {

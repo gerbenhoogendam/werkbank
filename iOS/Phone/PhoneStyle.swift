@@ -11,6 +11,8 @@ enum Ph {
     static var isDark: Bool { PhThemeStore.shared.accent.isDark }
     /// Het thema Glas (licht of donker): grijs met een raster, witte kaarten met ronde hoeken, Geist, glazen knoppen.
     static var isGlas: Bool { PhThemeStore.shared.accent.isGlas }
+    /// Glas: knoppen zijn capsules, behalve hoge vlakken (een capsule van 120 hoog is een ovaal).
+    static func buttonRadius(_ height: CGFloat) -> CGFloat { height > 64 ? 28 : 999 }
     private static func pick(_ light: UInt32, _ dark: UInt32, glas: UInt32? = nil, glasDark: UInt32? = nil) -> Color {
         if isGlas { return Color(hex: isDark ? (glasDark ?? dark) : (glas ?? light)) }
         return Color(hex: isDark ? dark : light)
@@ -36,6 +38,8 @@ enum Ph {
     static let shade = Color.black
     /// De rand van een witte knop of vinkje (in Donker een lijn, geen crème).
     static var edge: Color { pick(0x0B0B0B, 0x4A443A, glas: 0xD9D9DE, glasDark: 0x2E2F35) }
+    /// Tekst op wat gekozen is (`PhChosen`): inkt op limoen, inkt op de witte lens.
+    static var onChosen: Color { isGlas ? ink : onAccent }
     /// Glas: diepblauw voor de handeling (Archiveer, Bewaar, wat aan staat).
     static var action: Color { Color(hex: isDark ? 0x4F80F7 : 0x2A57DB) }
     /// De accentkleur van het thema (Limoen of Blauw, Voorkeuren › Weergave); de naam blijft `lime`.
@@ -183,6 +187,27 @@ struct PhGlass: View {
     }
 }
 
+/// Wat in een spoor gekozen is: limoen (Etiket) of een witte lens (Glas). Tekst erop: `Ph.onChosen`.
+struct PhChosen: View {
+    var body: some View {
+        if Ph.isGlas {
+            Capsule().fill(Ph.isDark ? Color(hex: 0x3A3B41) : .white)
+                .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.5 : 0.14), radius: 4, y: 2)
+        } else {
+            PhRect().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
+                .shadow(color: Ph.shade.opacity(0.18), radius: 0, y: 1)
+                .shadow(color: Ph.shade.opacity(0.12), radius: 2, y: 2)
+        }
+    }
+}
+
+/// Een spoor onder keuzeknoppen: een putje (Etiket) of een glazen capsule (Glas).
+struct PhTrack: ViewModifier {
+    func body(content: Content) -> some View {
+        if Ph.isGlas { content.background(PhGlass(lifted: false)) } else { content.phWell() }
+    }
+}
+
 /// Glas: het diepblauwe vlak van een handeling.
 struct PhDeepBlue: View {
     var radius: CGFloat = 999
@@ -214,6 +239,21 @@ extension View {
 
 extension View {
     /// Een witte kaart met haarlijn die iets boven het papier ligt.
+    /// De lijn onder een rij in een kaart. Glas: ingesprongen en net onder de rij, zodat `phFieldCard` de laatste
+    /// wegknipt (anders staat er een losse lijn onder de kaart).
+    func phRowLine() -> some View {
+        overlay(alignment: .bottom) {
+            Rectangle().fill(Ph.hair).frame(height: 1)
+                .padding(.leading, Ph.isGlas ? 14 : 0)
+                .offset(y: Ph.isGlas ? 1 : 0)
+        }
+    }
+
+    /// Een kaart met `PhFieldRow`s: in Glas geknipt op de ronde hoeken, zonder lijn onder de laatste rij.
+    func phFieldCard() -> some View {
+        clipShape(PhRect(radius: Ph.isGlas ? 18 : 0)).phCard()
+    }
+
     func phCard(border: Color? = nil) -> some View {
         Group {
             if Ph.isGlas {
@@ -336,10 +376,10 @@ struct PhPrimaryStyle: ButtonStyle {
                 .font(Ph.text(15, .semibold))
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, minHeight: height)
-                .background(PhDeepBlue())
+                .background(PhDeepBlue(radius: Ph.buttonRadius(height)))
                 .scaleEffect(pressed ? 0.97 : 1)
                 .animation(.spring(response: 0.25, dampingFraction: 0.7), value: pressed)
-                .contentShape(Capsule())
+                .contentShape(PhRect(radius: Ph.buttonRadius(height)))
         } else {
             etiket(configuration.label, pressed: pressed)
         }
@@ -373,9 +413,9 @@ struct PhSecondaryStyle: ButtonStyle {
                 .font(Ph.text(14, .semibold))
                 .foregroundStyle(tint ?? Ph.ink)
                 .frame(maxWidth: .infinity, minHeight: height)
-                .background(PhGlass())
+                .background(PhGlass(radius: Ph.buttonRadius(height)))
                 .scaleEffect(configuration.isPressed ? 0.97 : 1)
-                .contentShape(Capsule())
+                .contentShape(PhRect(radius: Ph.buttonRadius(height)))
         } else {
             etiket(configuration)
         }
@@ -744,7 +784,7 @@ struct PhFieldRow<Content: View>: View {
         }
         .padding(.horizontal, 14)
         .frame(minHeight: 46)
-        .overlay(alignment: .bottom) { Rectangle().fill(Ph.hair).frame(height: 1) }
+        .phRowLine()
     }
 }
 

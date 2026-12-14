@@ -71,7 +71,9 @@ struct RootView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
 
+            // Boven de tabbalk, net als Ongedaan maken (anders ligt de pil op de tabbalk).
             ToastOverlay(message: appState.toast)
+                .padding(.bottom, landscape ? 0 : 72)
 
             PhBuildStamp()
 
@@ -122,6 +124,11 @@ struct RootView: View {
         }
         .task {
             if lock.isLocked { Task { await lock.unlock() } }
+            // Na het eerste beeld (niet ervoor): het webproces opwarmen, zodat de eerste mail niet op WebKit wacht.
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(1))
+                PhoneMailWebView.warmUp()
+            }
             PhoneDictation.shared.refresh()
             await PhonePreferencesSync.shared.pull()
             PhoneStars.shared.reload()
@@ -301,8 +308,10 @@ struct PhTabBar: View {
                 let on = item == tab
                 Button { pick(item) } label: {
                     VStack(spacing: 3) {
+                        // Vaste hoogte: anders staat "Tijd" (een hogere klok) lager dan de rest.
                         Image(systemName: item.symbol)
                             .font(.system(size: 18, weight: .medium))
+                            .frame(height: 22)
                         Text(item.title)
                             .font(.geist(10.5, .semibold))
                     }
@@ -403,13 +412,9 @@ struct PhTabRail: View {
                 } label: {
                     Image(systemName: item.symbol)
                         .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(on ? Ph.onAccent : Ph.ink2)
+                        .foregroundStyle(on ? Ph.onChosen : Ph.ink2)
                         .frame(width: 44, height: 44)
-                        .background {
-                            if on {
-                                PhRect().fill(Ph.lime.shadow(.inner(color: Ph.shade.opacity(0.22), radius: 1.5, y: 2)))
-                            }
-                        }
+                        .background { if on { PhChosen() } }
                         .overlay(alignment: .topTrailing) {
                             if item == .tijd && timerRunning {
                                 Circle().fill(Ph.isDark ? Ph.lime : Ph.late).frame(width: 7, height: 7)
@@ -425,10 +430,15 @@ struct PhTabRail: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .frame(width: 58)
+        // Glas: een zwevende glazen kolom, zoals de tabbalk staand.
+        .padding(.vertical, Ph.isGlas ? 6 : 0)
+        .frame(width: Ph.isGlas ? 56 : 58)
+        .background { if Ph.isGlas { PhGlass(radius: 28) } }
+        .padding(.horizontal, Ph.isGlas ? 6 : 0)
         .frame(maxHeight: .infinity)
-        .background(Ph.paper.ignoresSafeArea())
+        .background(Ph.isGlas ? Color.clear : Ph.paper, ignoresSafeAreaEdges: .all)
         .overlay(alignment: .trailing) { PhRect().fill(Ph.rule).frame(width: 2).ignoresSafeArea() }
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: tab)
         // Liggend klapt het hele scherm weg (er is geen tabbalk onderin).
         .onAppear { PhFold.tabBarTop = nil }
     }

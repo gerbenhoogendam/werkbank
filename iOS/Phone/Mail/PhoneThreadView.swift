@@ -207,7 +207,8 @@ struct PhoneThreadView: View {
             .buttonStyle(.plain)
             PhRect().fill(Ph.hair).frame(height: 1)
             if let content {
-                PhoneMailWebView(html: content.displayHTML, remoteImages: allowsImages(from: message.from))
+                PhoneMailWebView(html: content.displayHTML, remoteImages: allowsImages(from: message.from),
+                                 placeholder: content.quotableText)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 6)
                 if !content.files.isEmpty {
@@ -401,22 +402,50 @@ struct PhoneMailWebView: View {
     let html: String
     /// Afbeeldingen van internet laden; zonder alleen ingesloten afbeeldingen (`data:` en `cid:`).
     var remoteImages = true
-    @State private var height: CGFloat = 120
+    /// De tekst zonder opmaak: staat er meteen, tot de webweergave klaar is (die kost bij openen een paar tellen).
+    var placeholder = ""
+    @State private var height: CGFloat?
 
     var body: some View {
-        PhoneMailWebRepresentable(html: html, remoteImages: remoteImages, height: $height)
-            .frame(height: height)
+        ZStack(alignment: .topLeading) {
+            PhoneMailWebRepresentable(html: html, remoteImages: remoteImages) { measured in
+                withAnimation(.smooth(duration: 0.3)) { height = measured }
+            }
+            .opacity(height == nil ? 0 : 1)
+            if height == nil {
+                Text(placeholder.isEmpty ? " " : placeholder)
+                    .font(Ph.mail(15))
+                    .lineSpacing(4)
+                    .foregroundStyle(Color(hex: 0x0B0B0B))
+                    .lineLimit(14)
+                    .padding(.horizontal, Ph.isDark ? 12 : 6)
+                    .padding(.vertical, Ph.isDark ? 10 : 6)
+                    .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
+                    .background(Ph.isDark ? Color(hex: 0xF6F6F1) : .clear)
+                    .transition(.opacity)
+            }
+        }
+        .frame(height: height)
     }
+
+    /// Eén keer bij het starten: het webproces opwarmen, zodat de eerste mail niet op WebKit wacht.
+    @MainActor static func warmUp() {
+        guard warm == nil else { return }
+        let view = WKWebView(frame: .zero)
+        view.loadHTMLString("<html><body></body></html>", baseURL: nil)
+        warm = view
+    }
+    @MainActor private static var warm: WKWebView?
 }
 
 private struct PhoneMailWebRepresentable: UIViewRepresentable {
     let html: String
     let remoteImages: Bool
-    @Binding var height: CGFloat
+    let onHeight: (CGFloat) -> Void
     /// Donker: de mail zelf blijft op licht papier (mails hebben hun eigen, meestal donkere, tekstkleuren).
     var dark: Bool = Ph.isDark
 
-    func makeCoordinator() -> Coordinator { Coordinator(height: $height) }
+    func makeCoordinator() -> Coordinator { Coordinator(onHeight: onHeight) }
 
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
@@ -448,17 +477,17 @@ private struct PhoneMailWebRepresentable: UIViewRepresentable {
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
-        var height: Binding<CGFloat>
+        let onHeight: (CGFloat) -> Void
         var loaded: String?
 
-        init(height: Binding<CGFloat>) { self.height = height }
+        init(onHeight: @escaping (CGFloat) -> Void) { self.onHeight = onHeight }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             webView.evaluateJavaScript("document.body.scrollHeight") { value, _ in
                 if let number = value as? CGFloat {
-                    DispatchQueue.main.async { self.height.wrappedValue = number + 16 }
+                    DispatchQueue.main.async { self.onHeight(number + 16) }
                 } else if let number = value as? Double {
-                    DispatchQueue.main.async { self.height.wrappedValue = CGFloat(number) + 16 }
+                    DispatchQueue.main.async { self.onHeight(CGFloat(number) + 16) }
                 }
             }
         }

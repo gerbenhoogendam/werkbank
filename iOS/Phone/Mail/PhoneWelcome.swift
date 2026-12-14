@@ -100,7 +100,7 @@ struct PhoneWelcomeView: View {
                 } label: {
                     HStack(spacing: 10) {
                         Image(systemName: "plus").font(.system(size: 11, weight: .bold))
-                        Text(gmail.accounts.isEmpty ? "GMAIL TOEVOEGEN" : "ANDER ACCOUNT")
+                        Text(Ph.caps(gmail.accounts.isEmpty ? "GMAIL TOEVOEGEN" : "ANDER ACCOUNT"))
                             .font(Ph.text(11.5, .semibold))
                             .phTracking(1.4)
                         Spacer()

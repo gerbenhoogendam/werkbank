@@ -111,7 +111,7 @@ struct PhonePreferencesView: View {
                         .padding(.horizontal, 14)
                         .frame(minHeight: 56)
                         .contentShape(PhRect())
-                        .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
+                        .phRowLine()
                     }
                     .buttonStyle(.plain)
                 }
@@ -131,7 +131,7 @@ struct PhonePreferencesView: View {
                 }
                 .buttonStyle(.plain)
             }
-            .phCard()
+            .phFieldCard()
             if let error = gmail.lastError {
                 Text(error).font(Ph.text(13)).foregroundStyle(Ph.danger)
             }
@@ -156,7 +156,7 @@ struct PhonePreferencesView: View {
                 stepper("Oranje na dagen", value: $lateDays, range: 1...30)
                 stepper("Rood na dagen", value: $urgentDays, range: 2...60)
             }
-            .phCard()
+            .phFieldCard()
         }
     }
 
@@ -187,7 +187,7 @@ struct PhonePreferencesView: View {
                 }
                 toggle("Ontgrendelen met Face ID", isOn: $faceID)
             }
-            .phCard()
+            .phFieldCard()
         }
     }
 
@@ -201,7 +201,7 @@ struct PhonePreferencesView: View {
                 }
                 toggle("Timer bij openen klantmail", isOn: $clientTimer)
             }
-            .phCard()
+            .phFieldCard()
         }
     }
 
@@ -214,7 +214,7 @@ struct PhonePreferencesView: View {
                     sync.set(value, forKey: PhoneNavigationApp.key)
                 }), options: PhoneNavigationApp.allCases.map { ($0.rawValue, $0.title) })
             }
-            .phCard()
+            .phFieldCard()
         }
     }
 
@@ -248,7 +248,7 @@ struct PhonePreferencesView: View {
                        color: hasKey ? Ph.olive : Ph.danger)
             }
             .padding(14)
-            .phCard()
+            .phFieldCard()
         }
     }
 
@@ -288,7 +288,7 @@ struct PhonePreferencesView: View {
         }
         .padding(.horizontal, 14)
         .frame(minHeight: 50)
-        .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
+        .phRowLine()
     }
 
     /// Kleur (via iCloud) en het app-icoon (alleen deze telefoon: iOS meldt de wissel zelf). Het is de keuze voor
@@ -312,7 +312,7 @@ struct PhonePreferencesView: View {
                         .padding(.vertical, 10)
                 }
             }
-            .phCard()
+            .phFieldCard()
         }
     }
 
@@ -337,7 +337,7 @@ struct PhonePreferencesView: View {
             .toggleStyle(PhToggleStyle())
             .padding(.horizontal, 14)
             .frame(minHeight: 50)
-            .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
+            .phRowLine()
     }
 
     /// Een keuze uit een paar waarden: de naam erboven, het spoor eronder.
@@ -349,7 +349,7 @@ struct PhonePreferencesView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
+        .phRowLine()
     }
 
     private func stepper(_ title: String, value: Binding<Int>, range: ClosedRange<Int>, suffix: String = "") -> some View {
@@ -425,14 +425,14 @@ struct PhoneMailboxPreferences: View {
                     }
                     .font(Ph.text(15))
                     .foregroundStyle(Ph.ink)
-                    .phCard()
+                    .phFieldCard()
 
                     PhEyebrow(text: "Gedrag").padding(.top, 6)
                     Toggle(isOn: inAll) { Text("Tonen in Alle").font(Ph.text(15)).foregroundStyle(Ph.ink) }
                         .toggleStyle(PhToggleStyle())
                         .padding(.horizontal, 14)
                         .frame(minHeight: 50)
-                        .phCard()
+                        .phFieldCard()
 
                     Button {
                         confirmRemove = true

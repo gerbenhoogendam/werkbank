@@ -112,9 +112,10 @@ struct TijdHome: View {
         VStack(alignment: .leading, spacing: 12) {
             PhCaps(text: "Geen timer", size: 10, color: Ph.ink3)
             Text("0:00:00")
-                .font(Ph.poster(56))
+                .font(Ph.isGlas ? .geist(45, .semibold) : Ph.poster(56))
+                .tracking(Ph.isGlas ? -2 : 0)
                 .foregroundStyle(Ph.ink3)
-                .padding(.bottom, -6)
+                .padding(.bottom, Ph.isGlas ? 0 : -6)
             Button(Ph.caps("START")) { appState.timeEntry = .choose }
                 .buttonStyle(PhPrimaryStyle())
         }
@@ -223,11 +224,23 @@ struct TijdTimerCard: View {
                 }
             }
             TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                Text(Billing.formatHMS(entry.elapsed(at: timeline.date)))
-                    .font(Ph.poster(large ? 56 : 36))
-                    .monospacedDigit()
-                    .foregroundStyle(running ? Ph.ink : Ph.ink2)
-                    .padding(.bottom, large ? -6 : -3)
+                let hms = Billing.formatHMS(entry.elapsed(at: timeline.date))
+                Group {
+                    if Ph.isGlas {
+                        // Canvas Glas: 45 pt, de seconden grijs.
+                        (Text(hms.dropLast(3)).foregroundStyle(running ? Ph.ink : Ph.ink2)
+                            + Text(hms.suffix(3)).foregroundStyle(Ph.ink3))
+                            .font(.geist(large ? 45 : 30, .semibold))
+                            .tracking(large ? -2 : -1)
+                            .contentTransition(.numericText())
+                    } else {
+                        Text(hms)
+                            .font(Ph.poster(large ? 56 : 36))
+                            .foregroundStyle(running ? Ph.ink : Ph.ink2)
+                            .padding(.bottom, large ? -6 : -3)
+                    }
+                }
+                .monospacedDigit()
             }
             VStack(alignment: .leading, spacing: 3) {
                 PhCaps(text: entry.client, size: 10.5, color: Ph.olive)
@@ -245,7 +258,7 @@ struct TijdTimerCard: View {
                 }
             }
             HStack(spacing: 8) {
-                Button(running ? "PAUZE" : "HERVAT") {
+                Button(Ph.caps(running ? "PAUZE" : "HERVAT")) {
                     if running {
                         TimerService.pause(entry, in: context)
                     } else {

@@ -17,7 +17,7 @@ struct AgendaDayStrip: View {
             arrow("chevron.right", label: "Volgende week") { onShiftWeek(1) }
         }
         .padding(2)
-        .phWell()
+        .modifier(PhTrack())
     }
 
     private func arrow(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
@@ -40,6 +40,39 @@ struct AgendaDayStrip: View {
         return Button {
             onSelect(day)
         } label: {
+            if Ph.isGlas {
+                glasChip(day, on: on, inView: inView, today: today, weekend: weekend)
+            } else {
+                etiketChip(day, on: on, inView: inView, today: today, weekend: weekend)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(AgendaDates.dayAndMonth(day))
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// Glas: vandaag een oranje rondje om het getal, de gekozen dag (of de dagen in beeld) een witte lens.
+    private func glasChip(_ day: Date, on: Bool, inView: Bool, today: Bool, weekend: Bool) -> some View {
+        VStack(spacing: 2) {
+            Text(AgendaDates.weekdayShort(day))
+                .font(.geist(11, .medium))
+                .foregroundStyle(weekend ? Ph.ink3 : Ph.ink2)
+            Text("\(AgendaDates.dayNumber(day))")
+                .font(.geist(17, .semibold))
+                .foregroundStyle(today ? .white : weekend ? Ph.ink2 : Ph.ink)
+                .frame(width: 30, height: 30)
+                .background { if today { Circle().fill(Ph.lime) } }
+        }
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, minHeight: 54)
+        .background {
+            if on { PhChosen() } else if inView { Capsule().fill(Ph.isDark ? Color.white.opacity(0.06) : Color.white.opacity(0.55)) }
+        }
+        .animation(.snappy(duration: 0.25), value: on)
+        .contentShape(Capsule())
+    }
+
+    private func etiketChip(_ day: Date, on: Bool, inView: Bool, today: Bool, weekend: Bool) -> some View {
             VStack(spacing: 1) {
                 Text(AgendaDates.weekdayShort(day))
                     .font(Ph.text(10, .semibold))
@@ -66,10 +99,6 @@ struct AgendaDayStrip: View {
                 }
             }
             .contentShape(PhRect())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(AgendaDates.dayAndMonth(day))
-        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }
 
@@ -83,12 +112,15 @@ struct AgendaDayGrid: View {
     /// Een tijd aangetikt (en eventueel versleept): een nieuwe afspraak vanaf dat begin.
     var onCreate: ((Date) -> Void)? = nil
 
-    private let labelWidth: CGFloat = 24
+    /// In Glas breder: Geist is breder en het label van de nu-lijn is een pil.
+    private var labelWidth: CGFloat { Ph.isGlas ? 30 : 24 }
     private let gap: CGFloat = 4
     /// Het halfdoorzichtige blokje van een nieuwe afspraak (een uur), zolang je tikt of vasthoudt.
     @State private var draft: Date?
     /// Waar in het blokje je het vastpakte: slepen houdt die plek onder je vinger.
     @State private var grab: CGFloat = 0
+    /// De hoogte van het zichtbare raster (voor het anker bij openen).
+    @State private var viewHeight: CGFloat = 0
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -98,9 +130,10 @@ struct AgendaDayGrid: View {
                     .padding(.trailing, 2)
                     .padding(.bottom, 80)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewHeight = $0 }
             .onAppear {
                 let target = AgendaDates.scrollHour(events: events)
-                Task { @MainActor in proxy.scrollTo(target, anchor: .top) }
+                Task { @MainActor in proxy.scrollTo(target, anchor: AgendaDates.anchor(rowHeight: hourHeight, in: viewHeight)) }
             }
         }
     }
@@ -110,6 +143,7 @@ struct AgendaDayGrid: View {
             ForEach(AgendaDates.startHour..<AgendaDates.endHour, id: \.self) { hour in
                 hourRow(hour)
                     .frame(height: hourHeight, alignment: .top)
+                    // Het anker iets boven het uur: dan valt het label bij openen niet onder de dagstrook.
                     .id(hour)
             }
             hourRow(AgendaDates.endHour)
@@ -226,7 +260,7 @@ struct AgendaDayGrid: View {
                             .font(Ph.text(8.5, .bold))
                             .monospacedDigit()
                             .foregroundStyle(Ph.isGlas ? .white : Ph.paper)
-                            .padding(.horizontal, Ph.isGlas ? 4 : 1)
+                            .padding(.horizontal, Ph.isGlas ? 3 : 1)
                             .padding(.vertical, 1)
                             .background(PhRect(radius: 99).fill(nowColor))
                             .fixedSize()

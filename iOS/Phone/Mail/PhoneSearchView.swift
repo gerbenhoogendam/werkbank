@@ -130,7 +130,7 @@ struct PhoneSearchView: View {
             }
             .font(Ph.text(15))
             .foregroundStyle(Ph.ink)
-            .phCard()
+            .phFieldCard()
             HStack(spacing: 6) {
                 PhChip(title: "Ongelezen", isOn: unread) { unread.toggle() }
                 PhChip(title: "Bijlage", isOn: attachment) { attachment.toggle() }

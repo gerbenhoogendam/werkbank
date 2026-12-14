@@ -98,13 +98,19 @@ struct BoardHome: View {
                         .font(Ph.poster(20))
                 }
                 .foregroundStyle(Ph.ink)
-                .padding(.horizontal, 11)
+                .padding(.horizontal, Ph.isGlas ? 15 : 11)
                 .frame(height: 44)
-                .background(PhRect().fill(Ph.card)
-                    .shadow(color: Ph.shade.opacity(0.08), radius: 0, y: 1)
-                    .shadow(color: Ph.shade.opacity(0.06), radius: 3, y: 2))
-                .overlay(PhRect().strokeBorder(Ph.edge, lineWidth: 1))
-                .contentShape(PhRect())
+                .background {
+                    if Ph.isGlas {
+                        PhGlass()
+                    } else {
+                        PhRect().fill(Ph.card)
+                            .shadow(color: Ph.shade.opacity(0.08), radius: 0, y: 1)
+                            .shadow(color: Ph.shade.opacity(0.06), radius: 3, y: 2)
+                    }
+                }
+                .overlay(PhRect().strokeBorder(Ph.isGlas ? .clear : Ph.edge, lineWidth: 1))
+                .contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Gedaan vandaag, \(doneToday)")
@@ -113,7 +119,7 @@ struct BoardHome: View {
                 layoutButton(showsColumns: true, symbol: "rectangle.split.3x1", label: "Kolommen")
             }
             .padding(3)
-            .phWell()
+            .modifier(PhTrack())
         }
     }
 
@@ -124,15 +130,9 @@ struct BoardHome: View {
         } label: {
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(on ? Ph.onAccent : Ph.ink2)
-                .frame(width: 36, height: 32)
-                .background {
-                    if on {
-                        PhRect().fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
-                            .shadow(color: Ph.shade.opacity(0.18), radius: 0, y: 1)
-                            .shadow(color: Ph.shade.opacity(0.12), radius: 2, y: 2)
-                    }
-                }
+                .foregroundStyle(on ? Ph.onChosen : Ph.ink2)
+                .frame(width: Ph.isGlas ? 40 : 36, height: Ph.isGlas ? 36 : 32)
+                .background { if on { PhChosen() } }
                 .contentShape(PhRect())
         }
         .buttonStyle(.plain)

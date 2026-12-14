@@ -117,7 +117,7 @@ struct AgendaEventEditor: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(alignment: .lastTextBaseline) {
-                        Text(heading)
+                        Text(heading.phCaps)
                             .font(Ph.poster(36))
                             .foregroundStyle(Ph.ink)
                             .lineLimit(1)
@@ -248,7 +248,7 @@ struct AgendaEventEditor: View {
                     .foregroundStyle(Ph.ink)
             }
         }
-        .phCard()
+        .phFieldCard()
     }
 
     /// Klanten bij het woord dat je in de titel typt, als knopjes onder de titel; tikken zet de naam erin.

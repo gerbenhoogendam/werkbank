@@ -83,9 +83,15 @@ struct PhSwipeRow<Content: View>: View {
         } label: {
             Image(systemName: action.symbol)
                 .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(action.primary ? Ph.onAccent : Ph.ink)
                 .frame(width: size, height: size - 4)
-                .background(action.primary ? Ph.lime : Ph.card)
+                .foregroundStyle(Ph.isGlas ? (action.primary ? .white : Ph.ink) : (action.primary ? Ph.onAccent : Ph.ink))
+                .background {
+                    if Ph.isGlas {
+                        if action.primary { PhDeepBlue(radius: 16) } else { PhGlass(radius: 16) }
+                    } else {
+                        Rectangle().fill(action.primary ? Ph.lime : Ph.card)
+                    }
+                }
                 .overlay(PhRect().strokeBorder(Ph.rule, lineWidth: 2))
                 .background(PhRect().fill(Ph.rule).offset(y: 3))
         }

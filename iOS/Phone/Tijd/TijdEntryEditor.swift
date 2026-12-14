@@ -105,7 +105,7 @@ struct TijdEntryEditor: View {
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .phCard()
+        .phFieldCard()
     }
 
     private var duration: some View {
