@@ -573,17 +573,15 @@ extension StopSheet {
                 if Ph.isGlas {
                     // Glas: begin en einde met de wielen.
                     VStack(spacing: 0) {
-                        HStack(spacing: 10) {
+                        HStack(spacing: 6) {
                             reelChip("Van", text: startText)
                             Image(systemName: "arrow.right")
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(Ph.ink3)
                                 .accessibilityHidden(true)
                             reelChip("Tot", text: endText)
-                            Spacer(minLength: 0)
                         }
-                        .padding(.horizontal, 20)
-                        .frame(minHeight: PhSize.row)
+                        .padding(6)
                         if openReel == "Van" {
                             PhDateReel(selection: reelTime($startText, fallback: firstStart), mode: .time)
                                 .padding(.bottom, 8).transition(.opacity)
@@ -657,8 +655,8 @@ extension StopSheet {
                     .foregroundStyle(isOpen ? Ph.lime : Ph.ink)
                     .contentTransition(.numericText())
             }
-            .padding(.horizontal, 14)
-            .frame(height: 36)
+            .frame(maxWidth: .infinity)
+            .frame(height: 44)
             .background(Capsule().fill(isOpen ? Ph.lime.opacity(0.14) : Ph.well))
             .contentShape(Capsule())
         }

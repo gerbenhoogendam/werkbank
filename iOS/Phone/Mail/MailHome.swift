@@ -35,6 +35,9 @@ struct MailHome: View {
     @State private var starsOpen = false
     /// Glas: in de lijst omlaag gescrold. De kop wordt dan één rij knoppen en de sterren tonen alleen het onderwerp.
     @State private var compact = false
+    @State private var showBoxes = false
+    /// Waar de lijst staat, ook als de kop even niet mee mag bewegen.
+    @State private var scrolledDown = false
     @State private var action: PhoneMailAction?
     /// De rij die openstaat na vegen (er staat er één tegelijk open).
     @State private var swipedOpen: String?
@@ -207,15 +210,7 @@ struct MailHome: View {
     /// de knoppen van de kop en het filter, alles in één rij van 40 hoog.
     private var compactHeader: some View {
         HStack(spacing: PhSize.gap) {
-            Menu {
-                // Vinkjes: meer mailboxen tegelijk aanvinken voegt ze samen; niets aangevinkt is alle mailboxen.
-                let set = chosenBoxes.intersection(gmail.accounts)
-                ForEach(boxItems, id: \.value) { item in
-                    Toggle(item.count.map { $0 > 0 ? "\(item.title) (\($0))" : item.title } ?? item.title,
-                           isOn: Binding(get: { item.value.isEmpty ? set.isEmpty : set.contains(item.value) },
-                                         set: { _ in toggleBox(item.value) }))
-                }
-            } label: {
+            Button { showBoxes = true } label: {
                 let picked = boxItems.filter { chosenBoxes.contains($0.value) }
                 let current = picked.count == 1 ? picked.first : nil
                 HStack(spacing: 6) {
@@ -233,8 +228,11 @@ struct MailHome: View {
                     .shadow(color: Ph.lime.opacity(0.35), radius: 6, y: 3))
                 .contentShape(Capsule())
             }
-            .menuActionDismissBehavior(.disabled)
-            .accessibilityLabel("Mailbox")
+            .buttonStyle(PhSwellStyle())
+            .accessibilityLabel("Mailboxen")
+            .popover(isPresented: $showBoxes, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+                boxPicker.presentationCompactAdaptation(.popover)
+            }
             Spacer(minLength: 4)
             Button { showSearch = true } label: { Image(systemName: "magnifyingglass") }
                 .buttonStyle(PhIconButtonStyle(size: PhSize.rowSmall))
@@ -253,6 +251,38 @@ struct MailHome: View {
         .padding(.horizontal, 16)
         .padding(.top, 6)
         .padding(.bottom, 8)
+    }
+
+    /// De mailboxen met achter elke naam een glazen vinkje; de hele regel is de knop. Meer aanvinken voegt ze samen,
+    /// niets aangevinkt is alle mailboxen.
+    private var boxPicker: some View {
+        let set = chosenBoxes.intersection(gmail.accounts)
+        return VStack(spacing: 0) {
+            ForEach(boxItems, id: \.value) { item in
+                let on = item.value.isEmpty ? set.isEmpty : set.contains(item.value)
+                Button {
+                    withAnimation(PhMotion.press) { toggleBox(item.value) }
+                } label: {
+                    HStack(spacing: 10) {
+                        Text(item.value.isEmpty ? "Alle mailboxen" : item.title)
+                            .font(.geist(PhSize.title, on ? .semibold : .regular))
+                            .foregroundStyle(Ph.ink)
+                        if let count = item.count, count > 0, !item.value.isEmpty {
+                            Text("\(count)").font(.geist(PhSize.label, .medium)).foregroundStyle(Ph.ink3)
+                        }
+                        Spacer(minLength: 24)
+                        PhCheck(isOn: on, size: 28)
+                    }
+                    .padding(.horizontal, 20)
+                    .frame(height: PhSize.row + 4)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(.vertical, 8)
+        .frame(minWidth: 250)
     }
 
     private func fullHeader(unread: Int) -> some View {
@@ -510,9 +540,14 @@ struct MailHome: View {
         .padding(.top, 10)
         .onScrollGeometryChange(for: Bool.self) { geometry in
             // Met wat speling, zodat de kop niet heen en weer springt rond de grens.
-            geometry.contentOffset.y + geometry.contentInsets.top > (compact ? 8 : 40)
+            geometry.contentOffset.y + geometry.contentInsets.top > (scrolledDown ? 8 : 40)
         } action: { _, down in
-            if Ph.isGlas, down != compact { compact = down }
+            scrolledDown = down
+            // Met het mailboxpaneel open blijft de kop staan: kiezen maakt de lijst korter en zou het paneel sluiten.
+            if Ph.isGlas, !showBoxes, down != compact { compact = down }
+        }
+        .onChange(of: showBoxes) { _, open in
+            if !open, compact != scrolledDown { compact = scrolledDown }
         }
         .refreshable { await gmail.reloadAll() }
         .overlay {

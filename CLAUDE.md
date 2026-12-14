@@ -111,6 +111,8 @@ groen zijn. Lokaal bouwen en testen gaat voor: push pas als het lokaal bouwt.
     een scherm; oranje is het accent (wat aan staat, gekozen is of loopt).
   - Datum en tijd kies je met de wielen (`PhReelRow`), niet met de kiezer van iOS.
   - Geen veld voor iets dat vanzelf gevonden wordt (zoals het logo van een domein).
+  - Een vinkje is van glas (`PhCheck`), staat altijd achter de naam (rechts), en de hele regel is de knop. Geen
+    systeemmenu met vinkjes ervoor.
 - In Glas klapt er niets: bewegingen komen uit `PhMotion` (veren en tijden van liquidglass.onemorethink.dev). Wisselen
   laat de lens in de tabbalk glijden, het vorige scherm vervaagt en het nieuwe zakt op zijn plek; iets nieuws maken
   groeit uit de knop waarop getikt is (zelfde `phFlipCover`).
