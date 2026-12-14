@@ -25,19 +25,19 @@ final class PhoneUndo {
               undo: @escaping @MainActor () async -> Void) {
         let item = Item(title: title, detail: detail, icon: icon, deadline: Date().addingTimeInterval(Self.delay),
                         undo: undo)
-        withAnimation(.easeOut(duration: 0.2)) { pending = item }
+        withAnimation(PhMotion.show) { pending = item }
         timer?.cancel()
         timer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(Self.delay))
             guard !Task.isCancelled, self?.pending?.id == item.id else { return }
-            withAnimation(.easeOut(duration: 0.2)) { self?.pending = nil }
+            withAnimation(PhMotion.hide) { self?.pending = nil }
         }
     }
 
     func undo() {
         guard let item = pending else { return }
         timer?.cancel()
-        withAnimation(.easeOut(duration: 0.2)) { pending = nil }
+        withAnimation(PhMotion.hide) { pending = nil }
         Task { await item.undo() }
     }
 }

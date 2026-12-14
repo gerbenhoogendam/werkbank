@@ -64,12 +64,17 @@ struct PhFoldOverlay: View {
 }
 
 /// Zoals in het filmpje: rotateX 0 → 88° om de onderrand, perspectief 1100 punten, 0,3 s versnellend (x³), en de
-/// foto wordt donkerder (0 → 0,55).
+/// foto wordt donkerder (0 → 0,55). In Glas klapt er niets: het vorige scherm vervaagt terwijl het iets groeit
+/// (`PhLeavingImage`).
 private struct PhFoldingImage: View {
     let fold: PhFoldState.Fold
     @State private var progress = 0.0
 
     var body: some View {
+        if Ph.isGlas { PhLeavingImage(fold: fold) } else { folding }
+    }
+
+    private var folding: some View {
         Image(uiImage: fold.image)
             .resizable()
             .frame(width: fold.size.width, height: fold.size.height)
@@ -87,6 +92,58 @@ private struct PhFoldingImage: View {
                     progress = 1
                 } completion: {
                     if PhFoldState.shared.fold?.id == fold.id { PhFoldState.shared.fold = nil }
+                }
+            }
+    }
+}
+
+/// Glas: het vorige scherm gaat zoals een vlak van glas gaat (liquidglass.onemorethink.dev, Toast en Dialog): in een
+/// zevende seconde vervaagt het, onscherp en iets groter; het nieuwe scherm staat er al onder.
+private struct PhLeavingImage: View {
+    let fold: PhFoldState.Fold
+    @State private var gone = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Image(uiImage: fold.image)
+            .resizable()
+            .frame(width: fold.size.width, height: fold.size.height)
+            .frame(width: fold.size.width, height: fold.height, alignment: .top)
+            .clipped()
+            .scaleEffect(gone && !reduceMotion ? 1.03 : 1)
+            .blur(radius: gone && !reduceMotion ? 10 : 0)
+            .opacity(gone ? 0 : 1)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .onAppear {
+                withAnimation(PhMotion.leave) {
+                    gone = true
+                } completion: {
+                    if PhFoldState.shared.fold?.id == fold.id { PhFoldState.shared.fold = nil }
+                }
+            }
+    }
+}
+
+/// Glas: het scherm waar je naartoe wisselt komt iets groter binnen en zakt op zijn plek (zoals wat er op een vlak
+/// van glas verschijnt). Buiten Glas doet dit niets: daar klapt het vorige scherm weg.
+struct PhArriving<Value: Equatable>: ViewModifier {
+    let value: Value
+    @State private var settle = 1.0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(1 + 0.03 * (1 - settle))
+            .onChange(of: value) { _, _ in
+                guard Ph.isGlas, !reduceMotion else { return }
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) { settle = 0 }
+                Task { @MainActor in
+                    withAnimation(PhMotion.arrive) { settle = 1 }
                 }
             }
     }
@@ -166,6 +223,8 @@ struct PhFlipIn<Content: View>: View {
     /// vlotter): 0 → 1, met een veer die iets voorbij schiet; de hoeken komen als laatste.
     @State private var grow = 0.0
     @State private var corners = 0.0
+    /// De inhoud: komt op als het vlak er bijna is, en is bij sluiten als eerste weg.
+    @State private var shown = 0.0
     @State private var origin: CGPoint?
     @State private var card: CGRect = .zero
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -177,16 +236,19 @@ struct PhFlipIn<Content: View>: View {
                 Ph.shade.opacity(glas ? 0.35 * min(grow, 1) : (up ? 0.35 : 0)).ignoresSafeArea()
                 sheet
                     .modifier(PhFlipStyle(glas: glas, up: up, size: proxy.size))
-                    .modifier(PhGrowStyle(glas: glas, grow: grow, corners: corners, origin: localOrigin))
+                    .modifier(PhGrowStyle(glas: glas, grow: grow, corners: corners, shown: shown, origin: localOrigin,
+                                          size: card.size))
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { card = $0 }
             }
         }
         .onAppear {
             if glas {
                 origin = PhTouchProbe.lastTouch
-                if reduceMotion { grow = 1; corners = 1; return }
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.72)) { grow = 1 }
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.9).delay(0.06)) { corners = 1 }
+                if reduceMotion { grow = 1; corners = 1; shown = 1; return }
+                withAnimation(PhMotion.open) { grow = 1 }
+                // De hoeken blijven rond tot het vlak ruim halverwege is; de inhoud komt op tussen 0,3 en 0,7 van de weg.
+                withAnimation(.easeOut(duration: 0.16).delay(0.16)) { corners = 1 }
+                withAnimation(.easeOut(duration: 0.2).delay(0.09)) { shown = 1 }
             } else {
                 // Van achter naar voren met een klein naveren ("back", 0,34 s).
                 withAnimation(.timingCurve(0.34, 1.4, 0.64, 1, duration: 0.34)) { up = true }
@@ -196,8 +258,9 @@ struct PhFlipIn<Content: View>: View {
             guard isClosing else { return }
             if glas {
                 if reduceMotion { closed(); return }
-                // Rustiger dicht: de inhoud gaat eerst, de kaart glijdt terug in de knop en remt af.
-                withAnimation(.timingCurve(0.4, 0, 0.2, 1, duration: 0.22)) {
+                // Rustiger dicht: de inhoud gaat eerst, de kaart krimpt terug in de knop en remt af.
+                withAnimation(PhMotion.contentOut) { shown = 0 }
+                withAnimation(PhMotion.close) {
                     grow = 0
                     corners = 0
                 } completion: {
@@ -271,13 +334,21 @@ private struct PhGrowStyle: ViewModifier {
     let glas: Bool
     let grow: Double
     let corners: Double
+    let shown: Double
     let origin: CGPoint
+    let size: CGSize
+
+    /// De kant van de knop: van daaruit komt de inhoud iets groter binnen (MENU.contentZoom).
+    private var anchor: UnitPoint {
+        guard size.width > 0, size.height > 0 else { return .bottom }
+        return UnitPoint(x: min(max(origin.x / size.width, 0), 1), y: min(max(origin.y / size.height, 0), 1))
+    }
 
     func body(content: Content) -> some View {
         if glas {
             content
-                .opacity(min(max((grow - 0.35) / 0.5, 0), 1))
-                .scaleEffect(0.9 + 0.1 * grow, anchor: UnitPoint(x: 0.5, y: 1))
+                .opacity(shown)
+                .scaleEffect(1 + 0.06 * (1 - min(grow, 1)), anchor: anchor)
                 // De vormen negeren de veilige rand, net als de kaart zelf: anders houdt het vlak boven de thuisbalk op.
                 .background { PhGrowShape(origin: origin, grow: grow, corners: corners).fill(Ph.sheet).ignoresSafeArea(edges: .bottom) }
                 .mask { PhGrowShape(origin: origin, grow: grow, corners: corners).ignoresSafeArea(edges: .bottom) }

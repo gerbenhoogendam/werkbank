@@ -47,6 +47,7 @@ struct RootView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .modifier(PhArriving(value: navigation.tab))
                 if !landscape {
                     PhTabBar(tab: $navigation.tab, timerRunning: !running.isEmpty)
                 }
@@ -68,11 +69,11 @@ struct RootView: View {
                 }
                 .padding(.horizontal, 12)
                 .padding(.bottom, 72)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .transition(.phArrive)
             }
 
             // Boven de tabbalk, net als Ongedaan maken (anders ligt de pil op de tabbalk).
-            ToastOverlay(message: appState.toast)
+            PhToastOverlay(message: appState.toast)
                 .padding(.bottom, landscape ? 0 : 72)
 
             PhBuildStamp()
@@ -278,10 +279,47 @@ enum PhTab: String, CaseIterable {
     }
 }
 
+/// De melding na een handeling. Glas: een vlak van berijpt glas dat opgroeit vanaf 80% en vervagend weggaat (Toast van
+/// liquidglass.onemorethink.dev); anders de zwarte pil van de app.
+struct PhToastOverlay: View {
+    let message: String?
+
+    var body: some View {
+        if Ph.isGlas {
+            VStack {
+                Spacer()
+                if let message {
+                    Text(message)
+                        .font(Ph.text(14, .semibold))
+                        .foregroundStyle(Ph.ink)
+                        .padding(.horizontal, 18)
+                        .frame(minHeight: 44)
+                        .background(Capsule().fill(Ph.card.opacity(0.6)))
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .overlay(Capsule().strokeBorder(.white.opacity(Ph.isDark ? 0.12 : 0.7), lineWidth: 1))
+                        .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.5 : 0.16), radius: 14, y: 6)
+                        .padding(.bottom, 24)
+                        .transition(.phArrive)
+                        .id(message)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(message == nil ? PhMotion.leave : PhMotion.arrive, value: message)
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .combine)
+        } else {
+            ToastOverlay(message: message)
+        }
+    }
+}
+
 /// De tabbalk: inktlijn erboven, het gekozen onderdeel limoen en verzonken; een oranje stip als er tijd loopt.
 struct PhTabBar: View {
     @Binding var tab: PhTab
     let timerRunning: Bool
+    @Namespace private var lens
+    /// Glas: de lens is onderweg naar het nieuwe onderdeel (dan is hij helderder en iets uitgerekt).
+    @State private var travelling = false
 
     var body: some View {
         Group {
@@ -299,6 +337,9 @@ struct PhTabBar: View {
         guard item != tab else { return }
         PhFold.foldAway(above: PhFold.tabBarTop)
         tab = item
+        // Onderweg is de lens helder glas dat iets uitrekt; aangekomen wordt hij weer het witte vlak (Tabs).
+        withAnimation(.easeOut(duration: 0.1)) { travelling = true }
+        withAnimation(PhMotion.press.delay(0.16)) { travelling = false }
     }
 
     /// Glas: een zwevende glazen capsule, het gekozen onderdeel wit erin; een oranje stip als er tijd loopt.
@@ -317,12 +358,7 @@ struct PhTabBar: View {
                     }
                     .foregroundStyle(on ? Ph.ink : Ph.ink2)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background {
-                        if on {
-                            Capsule().fill(Ph.isDark ? Color(hex: 0x3A3B41) : .white)
-                                .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.5 : 0.14), radius: 5, y: 2)
-                        }
-                    }
+                    .matchedGeometryEffect(id: item, in: lens, isSource: true)
                     .overlay(alignment: .topTrailing) {
                         if item == .tijd && timerRunning {
                             Circle().fill(Ph.lime).frame(width: 7, height: 7)
@@ -337,6 +373,13 @@ struct PhTabBar: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
+        // Eén lens die naar het gekozen onderdeel glijdt, achter de iconen.
+        .background {
+            Capsule().fill((Ph.isDark ? Color(hex: 0x3A3B41) : .white).opacity(travelling ? 0.6 : 1))
+                .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.5 : 0.14), radius: travelling ? 9 : 5, y: 2)
+                .scaleEffect(x: travelling ? 1.08 : 1, y: travelling ? 0.92 : 1)
+                .matchedGeometryEffect(id: tab, in: lens, isSource: false)
+        }
         .padding(5)
         .frame(height: 64)
         .background(PhGlass())
@@ -344,7 +387,7 @@ struct PhTabBar: View {
         .padding(.top, 6)
         .padding(.bottom, 2)
         .background(PhPaper().ignoresSafeArea(edges: .bottom))
-        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: tab)
+        .animation(PhMotion.slide, value: tab)
     }
 
     private var etiket: some View {

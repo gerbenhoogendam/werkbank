@@ -716,8 +716,8 @@ struct PhFabStyle: ButtonStyle {
                 .foregroundStyle(.white)
                 .frame(width: 58, height: 58)
                 .background(PhDeepBlue())
-                .scaleEffect(configuration.isPressed ? 0.94 : 1)
-                .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+                .scaleEffect(configuration.isPressed ? 1.08 : 1)
+                .animation(PhMotion.press, value: configuration.isPressed)
         } else {
             etiket(configuration)
         }

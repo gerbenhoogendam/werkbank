@@ -96,3 +96,6 @@ groen zijn. Lokaal bouwen en testen gaat voor: push pas als het lokaal bouwt.
 - Ontwerpen staan op het Claude Design-canvas "Werkbank iOS"; bouw na akkoord van de eigenaar op een ontwerp.
 - Klapanimaties: wisselen van onderdeel klapt het scherm weg (`PhFold`, een SwiftUI-laag in `RootView`); iets nieuws
   maken opent met `phFlipCover` en sluit met `phClose` (niet `dismiss`).
+- In Glas klapt er niets: bewegingen komen uit `PhMotion` (veren en tijden van liquidglass.onemorethink.dev). Wisselen
+  laat de lens in de tabbalk glijden, het vorige scherm vervaagt en het nieuwe zakt op zijn plek; iets nieuws maken
+  groeit uit de knop waarop getikt is (zelfde `phFlipCover`).

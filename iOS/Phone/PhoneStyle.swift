@@ -87,6 +87,55 @@ enum Ph {
     static func mail(_ size: CGFloat) -> Font { .custom("Helvetica", size: size) }
 }
 
+// MARK: - Beweging
+
+/// Glas: hoe de glazen onderdelen bewegen, naar de veren en tijden van liquidglass.onemorethink.dev (MIT, `engine.ts`:
+/// SPRINGS, MENU en QUICK), iets vlotter waar de eigenaar dat vroeg. Etiket gebruikt deze niet.
+enum PhMotion {
+    /// Een druk: het glas zwelt onder de vinger en veert terug (ω 16, ζ 0,6).
+    static let press = Animation.spring(response: 0.39, dampingFraction: 0.6)
+    /// Hoeveel een knop zwelt onder een druk.
+    static let swell: CGFloat = 1.05
+    /// Een lens die naar de nieuwe keuze glijdt (ω 14, ζ 0,75; hier iets korter).
+    static let slide = Animation.spring(response: 0.36, dampingFraction: 0.75)
+    /// Een vlak dat uit zijn knop groeit (Menu op tempo vlot: 0,4 s, iets voorbij en terug) en er weer in krimpt (0,27 s).
+    static let open = Animation.spring(duration: 0.4, bounce: 0.2)
+    static let close = Animation.spring(duration: 0.27, bounce: 0)
+    /// Wat op het glas ligt is bij sluiten in 0,12 s weg (MENU.closeFade).
+    static let contentOut = Animation.easeOut(duration: 0.12)
+    /// Iets dat verschijnt (een melding, het volgende scherm): het komt op terwijl het groeit, iets voorbij en terug.
+    static let arrive = Animation.spring(duration: 0.34, bounce: 0.22)
+    /// Iets dat gaat: in een zevende seconde vervaagt het terwijl het iets groeit (Toast).
+    static let leave = Animation.easeOut(duration: 0.15)
+
+    /// Een balk of melding tonen en weghalen: in Glas als hierboven, anders zoals het was.
+    static var show: Animation { Ph.isGlas ? arrive : .easeOut(duration: 0.2) }
+    static var hide: Animation { Ph.isGlas ? leave : .easeOut(duration: 0.2) }
+}
+
+/// Glas: opkomen vanaf 80% (iets voorbij en terug), weggaan door te vervagen en iets te groeien.
+private struct PhArriveEffect: ViewModifier {
+    let scale: CGFloat
+    let opacity: Double
+    let blur: CGFloat
+
+    func body(content: Content) -> some View {
+        content.scaleEffect(scale).opacity(opacity).blur(radius: blur)
+    }
+}
+
+extension AnyTransition {
+    /// Een melding of balk: in Glas groeit hij op en vervaagt hij weg; anders schuift hij van onderen in.
+    static var phArrive: AnyTransition {
+        guard Ph.isGlas else { return .move(edge: .bottom).combined(with: .opacity) }
+        return .asymmetric(
+            insertion: .modifier(active: PhArriveEffect(scale: 0.8, opacity: 0, blur: 0),
+                                 identity: PhArriveEffect(scale: 1, opacity: 1, blur: 0)),
+            removal: .modifier(active: PhArriveEffect(scale: 1.05, opacity: 0, blur: 6),
+                               identity: PhArriveEffect(scale: 1, opacity: 1, blur: 0)))
+    }
+}
+
 // MARK: - Tekst
 
 /// "—— 12 ONGELEZEN": streepje en kleine kapitalen in olijf.
@@ -385,8 +434,8 @@ struct PhPrimaryStyle: ButtonStyle {
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, minHeight: height)
                 .background(PhDeepBlue(radius: Ph.buttonRadius(height)))
-                .scaleEffect(pressed ? 0.97 : 1)
-                .animation(.spring(response: 0.25, dampingFraction: 0.7), value: pressed)
+                .scaleEffect(pressed ? 1.03 : 1)
+                .animation(PhMotion.press, value: pressed)
                 .contentShape(PhRect(radius: Ph.buttonRadius(height)))
         } else {
             etiket(configuration.label, pressed: pressed)
@@ -422,7 +471,8 @@ struct PhSecondaryStyle: ButtonStyle {
                 .foregroundStyle(tint ?? Ph.ink)
                 .frame(maxWidth: .infinity, minHeight: height)
                 .background(PhGlass(radius: Ph.buttonRadius(height)))
-                .scaleEffect(configuration.isPressed ? 0.97 : 1)
+                .scaleEffect(configuration.isPressed ? 1.03 : 1)
+                .animation(PhMotion.press, value: configuration.isPressed)
                 .contentShape(PhRect(radius: Ph.buttonRadius(height)))
         } else {
             etiket(configuration)
@@ -453,7 +503,8 @@ struct PhInkStyle: ButtonStyle {
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, minHeight: height)
                 .background(PhDeepBlue())
-                .scaleEffect(configuration.isPressed ? 0.97 : 1)
+                .scaleEffect(configuration.isPressed ? 1.03 : 1)
+                .animation(PhMotion.press, value: configuration.isPressed)
                 .contentShape(Capsule())
         } else {
             etiket(configuration)
@@ -483,7 +534,8 @@ struct PhIconButtonStyle: ButtonStyle {
                 .foregroundStyle(Ph.ink)
                 .frame(width: size, height: size)
                 .background(PhGlass())
-                .scaleEffect(configuration.isPressed ? 0.94 : 1)
+                .scaleEffect(configuration.isPressed ? 1.1 : 1)
+                .animation(PhMotion.press, value: configuration.isPressed)
                 .contentShape(Circle())
         } else {
             etiket(configuration)
@@ -527,8 +579,8 @@ struct PhActionCircleStyle: ButtonStyle {
                     PhDeepBlue()
                 }
             }
-            .scaleEffect(configuration.isPressed ? 0.92 : 1)
-            .animation(.spring(response: 0.25, dampingFraction: 0.7), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 1.1 : 1)
+            .animation(PhMotion.press, value: configuration.isPressed)
             .animation(.easeOut(duration: 0.2), value: enabled)
             .contentShape(Circle())
     }
@@ -620,6 +672,10 @@ struct PhSegmented<Value: Hashable>: View {
     var height: CGFloat = 38
     var isOn: ((Value) -> Bool)? = nil
     var onLongPress: ((Value) -> Void)? = nil
+    @Namespace private var lens
+
+    /// Glas met één keuze: één lens die naar de nieuwe keuze glijdt (met meer tegelijk aan heeft elk vak zijn eigen).
+    private var travels: Bool { Ph.isGlas && isOn == nil }
 
     var body: some View {
         // Elk vak zo breed als zijn tekst, de rest van de ruimte eerlijk verdeeld; een icoon (Alle) blijft smal.
@@ -648,13 +704,21 @@ struct PhSegmented<Value: Hashable>: View {
                 .layoutValue(key: PhSegmentFixed.self, value: item.icon != nil)
             }
         }
+        .background {
+            if travels {
+                Capsule().fill(Ph.isDark ? Color(hex: 0x3A3B41) : .white)
+                    .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.5 : 0.14), radius: 4, y: 2)
+                    .matchedGeometryEffect(id: selection, in: lens, isSource: false)
+            }
+        }
         .padding(3)
         .background { if Ph.isGlas { PhGlass(lifted: false) } }
         .modifier(PhEtiketWell())
+        .animation(travels ? PhMotion.slide : nil, value: selection)
     }
 
     private func choose(_ value: Value) {
-        withAnimation(.easeOut(duration: 0.15)) { selection = value }
+        withAnimation(travels ? PhMotion.slide : .easeOut(duration: 0.15)) { selection = value }
     }
 
     private func cell(_ item: Item, on: Bool) -> some View {
@@ -679,8 +743,11 @@ struct PhSegmented<Value: Hashable>: View {
         }
         .foregroundStyle(Ph.isGlas ? (on ? Ph.ink : Ph.ink2) : (on ? Ph.onAccent : Ph.ink2))
         .frame(maxWidth: .infinity, minHeight: height)
+        .matchedGeometryEffect(id: item.value, in: lens, isSource: true)
         .background {
-            if on && Ph.isGlas {
+            if travels {
+                EmptyView()
+            } else if on && Ph.isGlas {
                 Capsule().fill(Ph.isDark ? Color(hex: 0x3A3B41) : .white)
                     .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.5 : 0.14), radius: 4, y: 2)
             } else if on {
@@ -729,6 +796,14 @@ struct PhCheck: View {
 /// Een schakelaar in de stijl: rechthoekig, limoen als hij aan staat.
 struct PhToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
+        if Ph.isGlas {
+            PhGlasSwitch(configuration: configuration)
+        } else {
+            etiket(configuration)
+        }
+    }
+
+    private func etiket(_ configuration: Configuration) -> some View {
         Button {
             withAnimation(.easeOut(duration: 0.15)) { configuration.isOn.toggle() }
         } label: {
@@ -744,6 +819,37 @@ struct PhToggleStyle: ToggleStyle {
                         .padding(3)
                 }
                 .frame(width: 46, height: 26)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(configuration.isOn ? "Aan" : "Uit")
+    }
+}
+
+/// Glas: de schakelaar. De knop zwelt onderweg op tot een brede lens en krimpt weer als hij aankomt (Switch).
+private struct PhGlasSwitch: View {
+    let configuration: ToggleStyleConfiguration
+    @State private var crossing = false
+
+    var body: some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.1)) { crossing = true }
+            withAnimation(PhMotion.slide) { configuration.isOn.toggle() }
+            withAnimation(PhMotion.press.delay(0.14)) { crossing = false }
+        } label: {
+            HStack {
+                configuration.label
+                Spacer(minLength: 8)
+                ZStack(alignment: configuration.isOn ? .trailing : .leading) {
+                    Capsule().fill((configuration.isOn ? Ph.lime : Ph.line)
+                        .shadow(.inner(color: Ph.ink.opacity(0.2), radius: 1.5, y: 1)))
+                    Capsule().fill(.white.opacity(crossing ? 0.82 : 1))
+                        .frame(width: crossing ? 30 : 22, height: crossing ? 26 : 22)
+                        .shadow(color: .black.opacity(0.25), radius: crossing ? 4 : 1.5, y: 1)
+                        .padding(crossing ? 1 : 3)
+                }
+                .frame(width: 48, height: 28)
             }
             .contentShape(Rectangle())
         }

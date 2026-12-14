@@ -38,7 +38,7 @@ final class PhoneOutbox {
         if pending != nil { flush() }
         let item = Pending(raw: raw, threadID: threadID, account: account, request: request, label: label,
                            deadline: Date().addingTimeInterval(Self.delay))
-        withAnimation(.easeOut(duration: 0.2)) { pending = item }
+        withAnimation(PhMotion.show) { pending = item }
         timer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(Self.delay))
             guard !Task.isCancelled else { return }
@@ -50,7 +50,7 @@ final class PhoneOutbox {
         guard let item = pending else { return }
         timer?.cancel()
         timer = nil
-        withAnimation(.easeOut(duration: 0.2)) { pending = nil }
+        withAnimation(PhMotion.hide) { pending = nil }
         reopen = item.request
     }
 
@@ -88,7 +88,7 @@ final class PhoneOutbox {
 
     private func deliver(_ item: Pending) async {
         if pending?.id == item.id {
-            withAnimation(.easeOut(duration: 0.2)) { pending = nil }
+            withAnimation(PhMotion.hide) { pending = nil }
         }
         let raw = MailComposer.replacingDate(in: item.raw, with: Date())
         do {
