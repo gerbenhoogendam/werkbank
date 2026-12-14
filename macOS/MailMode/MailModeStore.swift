@@ -539,7 +539,9 @@ final class MailModeStore {
                 if self.selectedID == nil { self.selectedID = self.listed.first?.id }
             }
         }
+        // Afgebroken (een nieuwe zoekopdracht of lijst): geen fout, de nieuwe laadbeurt neemt het over.
         guard token == loadToken else { return }
+        if Task.isCancelled { isLoading = false; return }
         if let error = result.error, result.items.isEmpty, !items.isEmpty {
             // Gmail niet bereikbaar: de lijst die er staat (ook die van de vorige keer) laten staan en het één keer melden.
             isLoading = false
