@@ -311,7 +311,8 @@ struct BoardView: View {
                     Button("Kolom verwijderen…", role: .destructive) { columnRequest = .delete(column.id) }
                         .disabled(columnRecords.count <= 1)
                 } label: {
-                    menuLabel
+                    // Het label ook op de inhoud: op het menu zelf viel het na een herteken terug op "More".
+                    menuLabel.accessibilityLabel("Kolomopties voor \(column.title)")
                 }
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
