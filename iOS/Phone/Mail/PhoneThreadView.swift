@@ -42,7 +42,8 @@ struct PhoneThreadView: View {
                             .foregroundStyle(Ph.ink)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(.horizontal, 4)
+                    // Glas: de titel lijnt met de kaart eronder.
+                    .padding(.horizontal, Ph.isGlas ? 0 : 4)
                     .padding(.bottom, 4)
                     if let loadError {
                         Text(loadError).font(Ph.text(13)).foregroundStyle(Ph.danger)
@@ -55,7 +56,7 @@ struct PhoneThreadView: View {
                         }
                     }
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, Ph.isGlas ? PhSize.pad : 14)
                 .padding(.bottom, 16)
             }
             bottomBar
@@ -218,7 +219,7 @@ struct PhoneThreadView: View {
         }
         .frame(height: 53)
         .disabled(newest == nil)
-        .padding(.horizontal, 14)
+        .padding(.horizontal, Ph.isGlas ? PhSize.pad : 14)
         .padding(.top, 10)
         .padding(.bottom, 8)
         .background(Ph.paper)
@@ -245,8 +246,8 @@ struct PhoneThreadView: View {
                 }
             }
             .foregroundStyle(Ph.ink)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
+            .padding(.horizontal, Ph.isGlas ? 14 : 12)
+            .padding(.vertical, Ph.isGlas ? 14 : 9)
             .phCard()
         }
         .buttonStyle(.plain)
@@ -274,7 +275,7 @@ struct PhoneThreadView: View {
                 }
                 .foregroundStyle(Ph.ink)
                 .padding(.horizontal, 14)
-                .padding(.vertical, 12)
+                .padding(.vertical, Ph.isGlas ? 14 : 12)
             }
             .buttonStyle(.plain)
             PhRect().fill(Ph.hair).frame(height: 1)
@@ -325,8 +326,8 @@ struct PhoneThreadView: View {
                                          mail: mail)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 12)
+        .padding(.horizontal, Ph.isGlas ? 14 : 12)
+        .padding(.vertical, Ph.isGlas ? 14 : 12)
     }
 
     private func tool(_ title: String, symbol: String, tint: Color = Ph.ink, action: @escaping () -> Void) -> some View {
