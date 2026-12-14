@@ -60,13 +60,8 @@ struct BoardNewTaskSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if Ph.isGlas {
-                PhSheetBar(title: "Nieuwe taak", actionIcon: "checkmark", actionLabel: "Maak taak", enabled: canCreate,
-                           close: dismiss, action: create) {
-                    if canDictate { micButton }
-                }
-            }
-            ScrollView {
+            if Ph.isGlas { PhSheetTitle(title: "Nieuwe taak") }
+            PhSheetBody {
                 VStack(alignment: .leading, spacing: Ph.isGlas ? 16 : 12) {
                     if Ph.isGlas {
                         if recordingSince != nil || transcribing { status.frame(maxWidth: .infinity) }
@@ -93,8 +88,16 @@ struct BoardNewTaskSheet: View {
                 .padding(.top, Ph.isGlas ? 8 : 20)
                 .padding(.bottom, 16)
             }
-            if !Ph.isGlas { buttons }
+            if Ph.isGlas {
+                PhSheetBar(actionIcon: "checkmark", actionLabel: "Maak taak", enabled: canCreate,
+                           close: dismiss, action: create) {
+                    if canDictate { micButton }
+                }
+            } else {
+                buttons
+            }
         }
+        .phSheetFrame()
         .background(Ph.sheet.ignoresSafeArea())
         .tint(Ph.isGlas ? Ph.lime : Ph.ink)
         .task {

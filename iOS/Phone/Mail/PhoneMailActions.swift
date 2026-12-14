@@ -197,6 +197,8 @@ private struct PhonePlanSheet: View {
     @State private var start = Date()
     @State private var minutes = 30
     @State private var error: String?
+    /// Glas: staan de wielen van Begin open.
+    @State private var openReel: String?
 
     private var days: [Date] {
         var result: [Date] = []
@@ -214,16 +216,21 @@ private struct PhonePlanSheet: View {
             VStack(alignment: .leading, spacing: 14) {
                 PhInputField(label: "Titel", text: $title)
                 PhSegmented(items: days.map { .init(value: $0, title: Self.dayTitle($0)) }, selection: $day, height: 44)
-                HStack {
-                    PhCaps(text: "Begin")
-                    Spacer()
-                    DatePicker("", selection: $start, displayedComponents: .hourAndMinute)
-                        .labelsHidden()
-                        .tint(Ph.ink)
+                if Ph.isGlas {
+                    PhReelRow(label: "Begin", selection: $start, mode: .time, open: $openReel)
+                        .phFieldCard()
+                } else {
+                    HStack {
+                        PhCaps(text: "Begin")
+                        Spacer()
+                        DatePicker("", selection: $start, displayedComponents: .hourAndMinute)
+                            .labelsHidden()
+                            .tint(Ph.ink)
+                    }
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 50)
+                    .phCard()
                 }
-                .padding(.horizontal, 14)
-                .frame(minHeight: 50)
-                .phCard()
                 PhSegmented(items: [15, 30, 60, 90, 120].map { .init(value: $0, title: "\($0) min") },
                             selection: $minutes, height: 38)
                 if let error { Text(error).font(Ph.text(13)).foregroundStyle(Ph.danger) }

@@ -56,7 +56,7 @@ struct TimeEntrySheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if Ph.isGlas { PhSheetBar(title: "Tijd schrijven", closeLabel: "Sluit", close: close) } else { header }
+            if Ph.isGlas { PhSheetTitle(title: "Tijd schrijven") } else { header }
             Group {
                 if choosing {
                     chooser
@@ -67,6 +67,7 @@ struct TimeEntrySheet: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            if Ph.isGlas { PhSheetBar(closeLabel: "Sluit", close: close) }
         }
         .background(Ph.sheet.ignoresSafeArea())
         .tint(Ph.isGlas ? Ph.lime : Ph.ink)

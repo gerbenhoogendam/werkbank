@@ -28,7 +28,7 @@ struct TijdAddSheet: View {
     /// Glas: kruisje en naam in de kop, daaronder de twee manieren als lage vlakken.
     private var glasChooser: some View {
         VStack(spacing: 0) {
-            PhSheetBar(title: "Tijd schrijven", close: { if let phClose { phClose() } else { systemDismiss() } })
+            PhSheetTitle(title: "Tijd schrijven")
             HStack(spacing: 10) {
                 Button(action: onVoice) {
                     HStack(spacing: 8) {
@@ -49,8 +49,11 @@ struct TijdAddSheet: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
+            .padding(.bottom, 8)
+            PhSheetBar(close: { if let phClose { phClose() } else { systemDismiss() } })
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity)
+        .phSheetFrame()
         .background(Ph.sheet.ignoresSafeArea())
     }
 
@@ -165,11 +168,9 @@ struct TijdManualEntry: View {
     var body: some View {
         VStack(spacing: 0) {
             if Ph.isGlas {
-                PhSheetBar(title: "Tijd invoeren", detail: Billing.formatHM(TimeInterval(billedMinutes * 60)),
-                           actionIcon: "checkmark", actionLabel: "Bewaar", enabled: measured > 0,
-                           close: dismiss, action: save)
+                PhSheetTitle(title: "Tijd invoeren", detail: Billing.formatHM(TimeInterval(billedMinutes * 60)))
             }
-            ScrollView {
+            PhSheetBody {
                 VStack(alignment: .leading, spacing: 14) {
                     if !Ph.isGlas {
                         HStack(alignment: .lastTextBaseline) {
@@ -216,8 +217,14 @@ struct TijdManualEntry: View {
                 .padding(.top, Ph.isGlas ? 8 : 20)
                 .padding(.bottom, 16)
             }
-            if !Ph.isGlas { buttons }
+            if Ph.isGlas {
+                PhSheetBar(actionIcon: "checkmark", actionLabel: "Bewaar", enabled: measured > 0,
+                           close: dismiss, action: save)
+            } else {
+                buttons
+            }
         }
+        .phSheetFrame()
         .background(Ph.sheet.ignoresSafeArea())
         .environment(\.locale, Locale(identifier: "nl_NL"))
         .tint(Ph.isGlas ? Ph.lime : Ph.ink)
@@ -234,6 +241,9 @@ struct TijdManualEntry: View {
     }
 
     // MARK: Glas
+
+    /// De regel waarvan de wielen open staan (Begin of Einde).
+    @State private var openReel: String?
 
     /// Glas: dezelfde velden als regels in kaarten (naam links, waarde ernaast), de dagen als spoor met een lens.
     @ViewBuilder private var glasForm: some View {
@@ -271,14 +281,8 @@ struct TijdManualEntry: View {
         }
         glasDayStrip
         VStack(spacing: 0) {
-            PhFieldRow(label: "Begin") {
-                DatePicker("Begin", selection: $start, displayedComponents: .hourAndMinute).labelsHidden()
-                Spacer(minLength: 0)
-            }
-            PhFieldRow(label: "Einde") {
-                DatePicker("Einde", selection: $end, displayedComponents: .hourAndMinute).labelsHidden()
-                Spacer(minLength: 0)
-            }
+            PhReelRow(label: "Begin", selection: $start, mode: .time, open: $openReel)
+            PhReelRow(label: "Einde", selection: $end, mode: .time, open: $openReel)
             PhFieldRow(label: "Duur") {
                 let changed = Int(measured.rounded()) != billedMinutes * 60
                 if changed {

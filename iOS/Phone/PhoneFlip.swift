@@ -234,11 +234,23 @@ struct PhFlipIn<Content: View>: View {
         GeometryReader { proxy in
             ZStack(alignment: .top) {
                 Ph.shade.opacity(glas ? 0.35 * min(grow, 1) : (up ? 0.35 : 0)).ignoresSafeArea()
-                sheet
-                    .modifier(PhFlipStyle(glas: glas, up: up, size: proxy.size))
-                    .modifier(PhGrowStyle(glas: glas, grow: grow, corners: corners, shown: shown, origin: localOrigin,
-                                          size: card.size))
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { card = $0 }
+                if glas {
+                    // De kaart is zo hoog als zijn inhoud en ligt onderaan, bij de duim; hij groeit uit de knop.
+                    VStack(spacing: 0) {
+                        Spacer(minLength: 8)
+                        card(tall: false)
+                            .modifier(PhGrowStyle(glas: true, grow: grow, corners: corners, shown: shown,
+                                                  origin: localOrigin, size: card.size))
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { card = $0 }
+                    }
+                    // Alleen de rand onderaan: het toetsenbord duwt de inhoud nog wel omhoog.
+                    .ignoresSafeArea(.container, edges: .bottom)
+                } else {
+                    card(tall: true)
+                        .padding(.top, 8)
+                        .ignoresSafeArea(.container, edges: .bottom)
+                        .modifier(PhFlipStyle(glas: false, up: up, size: proxy.size))
+                }
             }
         }
         .onAppear {
@@ -276,16 +288,15 @@ struct PhFlipIn<Content: View>: View {
         }
     }
 
-    private var sheet: some View {
+    private func card(tall: Bool) -> some View {
         content()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Glas: zo hoog als de inhoud (onderaan, bij de duim); anders het hele scherm.
+            .environment(\.phInCover, true)
+            .frame(maxWidth: .infinity, maxHeight: tall ? .infinity : nil)
             .background { if glas { Ph.sheet } else { PhPaper() } }
             .clipShape(UnevenRoundedRectangle(topLeadingRadius: glas ? 30 : 14, topTrailingRadius: glas ? 30 : 14,
                                               style: .continuous))
             .overlay(alignment: .top) { grabber }
-            .padding(.top, 8)
-            // Alleen de rand onderaan: het toetsenbord duwt de inhoud nog wel omhoog.
-            .ignoresSafeArea(.container, edges: .bottom)
     }
 
     /// De plek van de tik binnen de kaart; zonder tik midden onderaan.
@@ -349,9 +360,8 @@ private struct PhGrowStyle: ViewModifier {
             content
                 .opacity(shown)
                 .scaleEffect(1 + 0.06 * (1 - min(grow, 1)), anchor: anchor)
-                // De vormen negeren de veilige rand, net als de kaart zelf: anders houdt het vlak boven de thuisbalk op.
-                .background { PhGrowShape(origin: origin, grow: grow, corners: corners).fill(Ph.sheet).ignoresSafeArea(edges: .bottom) }
-                .mask { PhGrowShape(origin: origin, grow: grow, corners: corners).ignoresSafeArea(edges: .bottom) }
+                .background { PhGrowShape(origin: origin, grow: grow, corners: corners).fill(Ph.sheet) }
+                .mask { PhGrowShape(origin: origin, grow: grow, corners: corners) }
                 .shadow(color: Ph.shade.opacity(0.18 * min(grow, 1)), radius: 24, y: 8)
         } else {
             content

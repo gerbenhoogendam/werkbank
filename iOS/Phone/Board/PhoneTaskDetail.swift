@@ -28,22 +28,8 @@ struct PhoneTaskDetailView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if Ph.isGlas {
-                // Sluiten bewaart (pijl omlaag, geen kruisje); afvinken is het oranje rondje uit de lijst.
-                PhSheetBar(title: "Taak", closeIcon: "chevron.down", closeLabel: "Klaar", actionIcon: "checkmark",
-                           actionLabel: "Afvinken", accent: true,
-                           close: { commitHeader(); dismiss() }, action: { complete(archivingMail: false) }) {
-                    if hasMail {
-                        Button { complete(archivingMail: true) } label: {
-                            Image(systemName: "archivebox").font(.system(size: 15, weight: .medium))
-                        }
-                        .buttonStyle(PhIconButtonStyle(size: 40))
-                        .accessibilityLabel("Afvinken en mail archiveren")
-                        .padding(.trailing, 4)
-                    }
-                }
-            }
-            ScrollView {
+            if Ph.isGlas { PhSheetTitle(title: "Taak") }
+            PhSheetBody {
                 VStack(alignment: .leading, spacing: 14) {
                     if !Ph.isGlas {
                         Text(Ph.caps("TAAK"))
@@ -103,8 +89,25 @@ struct PhoneTaskDetailView: View {
                 .padding(.bottom, 16)
             }
             .scrollDismissesKeyboard(.interactively)
-            if !Ph.isGlas { buttons }
+            if Ph.isGlas {
+                // Sluiten bewaart (pijl omlaag, geen kruisje); afvinken is het oranje rondje uit de lijst.
+                PhSheetBar(closeIcon: "chevron.down", closeLabel: "Klaar", actionIcon: "checkmark",
+                           actionLabel: "Afvinken", accent: true,
+                           close: { commitHeader(); dismiss() }, action: { complete(archivingMail: false) }) {
+                    if hasMail {
+                        Button { complete(archivingMail: true) } label: {
+                            Image(systemName: "archivebox").font(.system(size: 16, weight: .medium))
+                        }
+                        .buttonStyle(PhIconButtonStyle(size: 48))
+                        .accessibilityLabel("Afvinken en mail archiveren")
+                        .padding(.trailing, 4)
+                    }
+                }
+            } else {
+                buttons
+            }
         }
+        .phSheetFrame()
         .background(Ph.sheet.ignoresSafeArea())
         .tint(Ph.isGlas ? Ph.lime : Ph.ink)
         .onAppear {

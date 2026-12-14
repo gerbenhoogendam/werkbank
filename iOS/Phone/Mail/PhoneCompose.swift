@@ -71,12 +71,7 @@ struct PhoneComposeView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if Ph.isGlas {
-                PhSheetBar(title: title, actionIcon: "arrow.up", actionLabel: "Verstuur",
-                           enabled: !MailAddress.parse(to).valid.isEmpty, close: dismiss, action: send)
-            } else {
-                header
-            }
+            if Ph.isGlas { PhSheetTitle(title: title) } else { header }
             ScrollView {
                 VStack(spacing: 10) {
                     fields
@@ -91,6 +86,10 @@ struct PhoneComposeView: View {
                 .padding(.bottom, 20)
             }
             .safeAreaInset(edge: .bottom) { snippetResults }
+            if Ph.isGlas {
+                PhSheetBar(actionIcon: "arrow.up", actionLabel: "Verstuur",
+                           enabled: !MailAddress.parse(to).valid.isEmpty, close: dismiss, action: send)
+            }
         }
         .phSheet()
         .tint(Ph.isGlas ? Ph.lime : nil)

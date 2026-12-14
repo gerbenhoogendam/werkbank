@@ -34,6 +34,8 @@ struct AgendaEventEditor: View {
     @State private var start: Date
     @State private var end: Date
     @State private var isAllDay = false
+    /// Glas: de regel waarvan de wielen open staan (Dag, Begin of Einde).
+    @State private var openReel: String?
     @State private var location = ""
     @State private var calendarID = ""
     @State private var alert: EventAlert = .none
@@ -115,11 +117,9 @@ struct AgendaEventEditor: View {
     var body: some View {
         VStack(spacing: 0) {
             if Ph.isGlas {
-                PhSheetBar(title: heading.phCaps, detail: isAllDay ? nil : Billing.formatHM(duration),
-                           actionIcon: "checkmark", actionLabel: "Bewaar", enabled: canSave,
-                           close: dismiss, action: save)
+                PhSheetTitle(title: heading.phCaps, detail: isAllDay ? nil : Billing.formatHM(duration))
             }
-            ScrollView {
+            PhSheetBody {
                 VStack(alignment: .leading, spacing: 16) {
                     if !Ph.isGlas {
                         HStack(alignment: .lastTextBaseline) {
@@ -148,8 +148,13 @@ struct AgendaEventEditor: View {
                 .padding(.top, Ph.isGlas ? 8 : 24)
                 .padding(.bottom, 16)
             }
-            if !Ph.isGlas { buttons }
+            if Ph.isGlas {
+                PhSheetBar(actionIcon: "checkmark", actionLabel: "Bewaar", enabled: canSave, close: dismiss, action: save)
+            } else {
+                buttons
+            }
         }
+        .phSheetFrame()
         .background(Ph.sheet.ignoresSafeArea())
         .environment(\.locale, Locale(identifier: "nl_NL"))
         .tint(Ph.isGlas ? Ph.lime : Ph.ink)
@@ -225,10 +230,14 @@ struct AgendaEventEditor: View {
                     .contentShape(PhRect())
                 }
             }
-            PhFieldRow(label: "Dag") {
-                DatePicker("Dag", selection: $day, displayedComponents: .date)
-                    .labelsHidden()
-                Spacer(minLength: 0)
+            if Ph.isGlas {
+                PhReelRow(label: "Dag", selection: $day, mode: .date, open: $openReel)
+            } else {
+                PhFieldRow(label: "Dag") {
+                    DatePicker("Dag", selection: $day, displayedComponents: .date)
+                        .labelsHidden()
+                    Spacer(minLength: 0)
+                }
             }
             Toggle(isOn: $isAllDay) {
                 PhCaps(text: "Hele dag", size: 11)
@@ -237,7 +246,10 @@ struct AgendaEventEditor: View {
             .padding(.horizontal, 14)
             .frame(minHeight: 46)
             .phRowLine()
-            if !isAllDay {
+            if !isAllDay, Ph.isGlas {
+                PhReelRow(label: "Begin", selection: $start, mode: .time, open: $openReel)
+                PhReelRow(label: "Einde", selection: $end, mode: .time, open: $openReel)
+            } else if !isAllDay {
                 PhFieldRow(label: "Begin") {
                     DatePicker("Begin", selection: $start, displayedComponents: .hourAndMinute)
                         .labelsHidden()

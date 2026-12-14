@@ -586,12 +586,38 @@ struct PhActionCircleStyle: ButtonStyle {
     }
 }
 
-/// Glas: de kop van een opstelscherm. Links een klein kruisje, in het midden de naam (met eventueel een getal
-/// eronder), rechts de ene handeling als ronde blauwe knop (zonder `actionIcon` geen knop); `extra` staat daar links
-/// van (de microfoon).
-struct PhSheetBar<Extra: View>: View {
+/// Glas: de naam van een opstelscherm, bovenaan in het midden (met eventueel een getal eronder, zoals de duur).
+struct PhSheetTitle: View {
     let title: String
     var detail: String? = nil
+
+    var body: some View {
+        VStack(spacing: 1) {
+            Text(title)
+                .font(Ph.text(17, .semibold))
+                .foregroundStyle(Ph.ink)
+            if let detail {
+                Text(detail)
+                    .font(Ph.text(12, .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(Ph.ink2)
+                    .contentTransition(.numericText())
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 20)
+        .padding(.top, 24)
+        .padding(.bottom, 12)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Glas: de knoppen van een opstelscherm, onderaan bij de duim. Links een klein kruisje, rechts de ene handeling als
+/// ronde blauwe knop (zonder `actionIcon` geen knop); `extra` staat daar links van (de microfoon).
+struct PhSheetBar<Extra: View>: View {
     var closeIcon = "xmark"
     var closeLabel = "Annuleer"
     var actionIcon: String? = nil
@@ -601,57 +627,89 @@ struct PhSheetBar<Extra: View>: View {
     let close: () -> Void
     var action: () -> Void = {}
     @ViewBuilder var extra: () -> Extra
+    @Environment(\.phInCover) private var inCover
 
     var body: some View {
         HStack(spacing: 8) {
             Button(action: close) {
-                Image(systemName: closeIcon).font(.system(size: 14, weight: .semibold))
+                Image(systemName: closeIcon).font(.system(size: 15, weight: .semibold))
             }
-            .buttonStyle(PhIconButtonStyle(size: 40))
+            .buttonStyle(PhIconButtonStyle(size: 48))
             .accessibilityLabel(closeLabel)
             Spacer(minLength: 8)
             extra()
             if let actionIcon {
                 Button(action: action) { Image(systemName: actionIcon) }
-                    .buttonStyle(PhActionCircleStyle(enabled: enabled, accent: accent))
+                    .buttonStyle(PhActionCircleStyle(enabled: enabled, size: 52, accent: accent))
                     .disabled(!enabled)
                     .accessibilityLabel(actionLabel)
             }
         }
-        .frame(height: 44)
-        .overlay {
-            VStack(spacing: 1) {
-                Text(title)
-                    .font(Ph.text(17, .semibold))
-                    .foregroundStyle(Ph.ink)
-                if let detail {
-                    Text(detail)
-                        .font(Ph.text(12, .medium))
-                        .monospacedDigit()
-                        .foregroundStyle(Ph.ink2)
-                        .contentTransition(.numericText())
-                }
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            .padding(.horizontal, 104)
-            .allowsHitTesting(false)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 22)
-        .padding(.bottom, 10)
+        .padding(.horizontal, 20)
+        .padding(.top, 10)
+        // In een opstelscherm van de app loopt de kaart door tot de onderrand: zelf ruimte houden boven de thuisbalk.
+        .padding(.bottom, inCover ? 22 : 8)
     }
 }
 
 extension PhSheetBar where Extra == EmptyView {
-    init(title: String, detail: String? = nil, closeIcon: String = "xmark", closeLabel: String = "Annuleer",
-         actionIcon: String? = nil, actionLabel: String = "", enabled: Bool = true,
+    init(closeIcon: String = "xmark", closeLabel: String = "Annuleer", actionIcon: String? = nil,
+         actionLabel: String = "", enabled: Bool = true, accent: Bool = false,
          close: @escaping () -> Void, action: @escaping () -> Void = {}) {
-        self.init(title: title, detail: detail, closeIcon: closeIcon, closeLabel: closeLabel, actionIcon: actionIcon,
-                  actionLabel: actionLabel, enabled: enabled, close: close, action: action) { EmptyView() }
+        self.init(closeIcon: closeIcon, closeLabel: closeLabel, actionIcon: actionIcon, actionLabel: actionLabel,
+                  enabled: enabled, accent: accent, close: close, action: action) { EmptyView() }
     }
+}
+
+/// De inhoud van een opstelscherm. Glas: zo hoog als hij is, zodat het scherm onderaan ligt, bij de duim; past hij
+/// niet, dan schuift hij. Met `fills` (een schrijfvlak, zoals een mail) en buiten Glas vult hij de ruimte.
+struct PhSheetBody<Content: View>: View {
+    var fills = false
+    @ViewBuilder var content: () -> Content
+    @State private var height: CGFloat = 0
+
+    var body: some View {
+        if Ph.isGlas && !fills {
+            ScrollView {
+                content().onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: height > 0 ? height : nil)
+        } else {
+            ScrollView { content() }
+        }
+    }
+}
+
+private struct PhInCoverKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Het scherm staat in een opstelscherm van de app (`phFlipCover`), niet in een blad van iOS.
+    var phInCover: Bool {
+        get { self[PhInCoverKey.self] }
+        set { self[PhInCoverKey.self] = newValue }
+    }
+}
+
+private struct PhSheetFrame: ViewModifier {
+    @Environment(\.phInCover) private var inCover
+
+    func body(content: Content) -> some View {
+        // In een blad van iOS (vaste hoogte) ligt de inhoud onderaan; in een opstelscherm van de app is de kaart zelf
+        // zo hoog als de inhoud.
+        if Ph.isGlas && !inCover {
+            content.frame(maxHeight: .infinity, alignment: .bottom)
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// Glas: de inhoud van een blad onderaan, bij de duim.
+    func phSheetFrame() -> some View { modifier(PhSheetFrame()) }
 }
 
 // MARK: - Keuzes

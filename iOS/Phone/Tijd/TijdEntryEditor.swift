@@ -40,18 +40,8 @@ struct TijdEntryEditor: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if Ph.isGlas {
-                PhSheetBar(title: "Tijdregel", actionIcon: "checkmark", actionLabel: "Bewaar",
-                           close: { dismiss() }, action: save) {
-                    Button { confirmDelete = true } label: {
-                        Image(systemName: "trash").font(.system(size: 15, weight: .medium)).foregroundStyle(Ph.danger)
-                    }
-                    .buttonStyle(PhIconButtonStyle(size: 40))
-                    .accessibilityLabel("Verwijder")
-                    .padding(.trailing, 4)
-                }
-            }
-            ScrollView {
+            if Ph.isGlas { PhSheetTitle(title: "Tijdregel") }
+            PhSheetBody {
                 VStack(alignment: .leading, spacing: 16) {
                     if !Ph.isGlas {
                         Text(Ph.caps("TIJDREGEL"))
@@ -83,8 +73,20 @@ struct TijdEntryEditor: View {
                 .padding(.top, Ph.isGlas ? 8 : 24)
                 .padding(.bottom, 16)
             }
-            if !Ph.isGlas { buttons }
+            if Ph.isGlas {
+                PhSheetBar(actionIcon: "checkmark", actionLabel: "Bewaar", close: { dismiss() }, action: save) {
+                    Button { confirmDelete = true } label: {
+                        Image(systemName: "trash").font(.system(size: 16, weight: .medium)).foregroundStyle(Ph.danger)
+                    }
+                    .buttonStyle(PhIconButtonStyle(size: 48))
+                    .accessibilityLabel("Verwijder")
+                    .padding(.trailing, 4)
+                }
+            } else {
+                buttons
+            }
         }
+        .phSheetFrame()
         .background(Ph.sheet.ignoresSafeArea())
         .presentationDetents([.large])
         .presentationBackground { if Ph.isGlas { Ph.sheet } else { PhPaper() } }
