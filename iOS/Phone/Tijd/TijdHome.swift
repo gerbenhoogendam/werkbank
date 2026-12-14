@@ -21,6 +21,11 @@ struct TijdHome: View {
     @State private var stopAfterFocus: TimeEntry?
     /// "+ TIJD": kiezen tussen inspreken en typen.
     @State private var adding = false
+    /// Glas: klant en case op de startkaart.
+    @State private var startClient = ""
+    @State private var startCase = ""
+    @FocusState private var startFocus: StartField?
+    private enum StartField { case client, caseTitle }
     /// Inspreken gekozen: na het sluiten van het keuzeblad de tijdinvoer openen.
     @State private var voiceAfterAdd = false
 
@@ -108,7 +113,45 @@ struct TijdHome: View {
 
     // MARK: Niets loopt
 
-    private var idleCard: some View {
+    @ViewBuilder private var idleCard: some View {
+        if Ph.isGlas { glasStartCard } else { etiketIdleCard }
+    }
+
+    /// Glas: tijd starten in drie stappen op één kaart: klant, case, en dan schuiven om te starten.
+    private var glasStartCard: some View {
+        let ready = !startClient.trimmingCharacters(in: .whitespaces).isEmpty
+            || !startCase.trimmingCharacters(in: .whitespaces).isEmpty
+        return VStack(spacing: PhSize.rowGap) {
+            VStack(spacing: 0) {
+                PhFieldRow(label: "Klant") {
+                    TextField("", text: $startClient)
+                        .font(Ph.text(PhSize.body))
+                        .foregroundStyle(Ph.ink)
+                        .textInputAutocapitalization(.words)
+                        .autocorrectionDisabled()
+                        .submitLabel(.next)
+                        .focused($startFocus, equals: .client)
+                        .onSubmit { startFocus = .caseTitle }
+                }
+                PhFieldRow(label: "Case") {
+                    TextField("", text: $startCase)
+                        .font(Ph.text(PhSize.body))
+                        .foregroundStyle(Ph.ink)
+                        .submitLabel(.done)
+                        .focused($startFocus, equals: .caseTitle)
+                }
+            }
+            .phFieldCard()
+            PhSlideToConfirm(label: "Start", enabled: ready) {
+                startFocus = nil
+                TimerService.startSupport(client: startClient, caseTitle: startCase, in: context)
+                startClient = ""
+                startCase = ""
+            }
+        }
+    }
+
+    private var etiketIdleCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             PhCaps(text: "Geen timer", size: 10, color: Ph.ink3)
             Text("0:00:00")

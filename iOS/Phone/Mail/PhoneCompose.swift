@@ -71,7 +71,7 @@ struct PhoneComposeView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if Ph.isGlas { PhSheetTitle(title: title) } else { header }
+            if Ph.isGlas { glasHeader } else { header }
             ScrollView {
                 VStack(spacing: 10) {
                     fields
@@ -86,10 +86,6 @@ struct PhoneComposeView: View {
                 .padding(.bottom, 20)
             }
             .safeAreaInset(edge: .bottom) { snippetResults }
-            if Ph.isGlas {
-                PhSheetBar(actionIcon: "arrow.up", actionLabel: "Verstuur",
-                           enabled: !MailAddress.parse(to).valid.isEmpty, close: dismiss, action: send)
-            }
         }
         .phSheet()
         .tint(Ph.isGlas ? Ph.lime : nil)
@@ -105,6 +101,28 @@ struct PhoneComposeView: View {
         case .reply, .replyAll: "Antwoord"
         case .forward: "Doorsturen"
         }
+    }
+
+    /// Glas: kruisje links en versturen rechts in de kop, zodat de tekst alle ruimte eronder heeft.
+    private var glasHeader: some View {
+        let ready = !MailAddress.parse(to).valid.isEmpty
+        return HStack(spacing: PhSize.gap) {
+            Button(action: dismiss) { Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)) }
+                .buttonStyle(PhIconButtonStyle(size: PhSize.rowSmall))
+                .accessibilityLabel("Annuleer")
+            Spacer(minLength: 8)
+            Button(action: send) { Image(systemName: "arrow.up") }
+                .buttonStyle(PhActionCircleStyle(enabled: ready, size: PhSize.rowSmall))
+                .disabled(!ready)
+                .accessibilityLabel("Verstuur")
+        }
+        .overlay {
+            Text(title).font(Ph.text(PhSize.title, .semibold)).foregroundStyle(Ph.ink)
+                .lineLimit(1).allowsHitTesting(false).accessibilityAddTraits(.isHeader)
+        }
+        .padding(.horizontal, PhSize.pad)
+        .padding(.top, 22)
+        .padding(.bottom, 10)
     }
 
     private var header: some View {
@@ -153,7 +171,8 @@ struct PhoneComposeView: View {
                     .keyboardType(.emailAddress)
                     .autocorrectionDisabled()
                     .focused($focus, equals: .to)
-                if !showCc {
+                // Cc is pas te kiezen als je in Aan staat (Glas); anders altijd.
+                if !showCc, !Ph.isGlas || focus == .to {
                     Button(Ph.caps("CC")) { showCc = true }
                         .font(Ph.text(11, .semibold))
                         .foregroundStyle(Ph.ink2)

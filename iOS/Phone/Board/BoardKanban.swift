@@ -13,6 +13,8 @@ struct BoardKanban<MenuContent: View>: View {
     let onOpen: (TodoCard) -> Void
     /// "+" in de kop van een kolom: nieuwe taak in die kolom.
     let onAdd: (BoardColumn) -> Void
+    /// De kolom die in beeld staat (voor de titel van het scherm en de plus).
+    var current: Binding<String?> = .constant(nil)
     @ViewBuilder let menu: (TodoCard) -> MenuContent
 
     /// Hoeveel van de kolom links en rechts te zien blijft: genoeg om te weten dat hij er is.
@@ -36,13 +38,15 @@ struct BoardKanban<MenuContent: View>: View {
             .padding(.bottom, 12)
         }
         .contentMargins(.horizontal, Self.peek + Self.gap, for: .scrollContent)
+        .scrollPosition(id: current)
         .scrollTargetBehavior(.viewAligned)
         .scrollIndicators(.never)
     }
 
     private func columnView(_ column: BoardColumn, cards: [TodoCard]) -> some View {
         VStack(spacing: Ph.isGlas ? 8 : 6) {
-            header(column, cards: cards)
+            // Glas: de naam van de kolom staat al groot boven het bord.
+            if Ph.isGlas { Color.clear.frame(height: 4) } else { header(column, cards: cards) }
             ScrollView {
                 LazyVStack(spacing: Ph.isGlas ? 8 : 6) {
                     if cards.isEmpty {
@@ -93,7 +97,8 @@ struct BoardKanban<MenuContent: View>: View {
                     .monospacedDigit()
                     .foregroundStyle(Ph.ink2)
             }
-            Button {
+            // Glas: toevoegen gaat met de grote plus rechtsonder.
+            if !Ph.isGlas { Button {
                 onAdd(column)
             } label: {
                 Image(systemName: "plus")
@@ -104,7 +109,7 @@ struct BoardKanban<MenuContent: View>: View {
                     .contentShape(PhRect(radius: 99))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Taak toevoegen aan \(column.title)")
+            .accessibilityLabel("Taak toevoegen aan \(column.title)") }
         }
         .frame(height: Ph.isGlas ? 52 : 40)
         .padding(.horizontal, Ph.isGlas ? 4 : 0)

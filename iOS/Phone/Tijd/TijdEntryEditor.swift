@@ -23,6 +23,12 @@ struct TijdEntryEditor: View {
     @State private var failure: String?
     @State private var confirmDelete = false
     @FocusState private var durationFocused: Bool
+    /// Begin en einde aanpassen (Glas, een afgeronde regel): de regels met wielen staan open.
+    @State private var editsTimes = false
+    @State private var timesChanged = false
+    @State private var begin: Date
+    @State private var end: Date
+    @State private var openReel: String?
 
     init(entry: TimeEntry, onDelete: @escaping () -> Void) {
         self.entry = entry
@@ -36,6 +42,26 @@ struct TijdEntryEditor: View {
         _minutes = State(initialValue: minutes)
         _durationText = State(initialValue: Self.format(minutes))
         _written = State(initialValue: entry.isWritten)
+        let start = entry.firstStart ?? Date().addingTimeInterval(-entry.accumulated)
+        _begin = State(initialValue: start)
+        _end = State(initialValue: entry.finishedAt ?? start.addingTimeInterval(entry.accumulated))
+    }
+
+    /// Glas: begin en einde met de wielen; de duur volgt.
+    private var times: some View {
+        VStack(spacing: 0) {
+            PhReelRow(label: "Begin", selection: $begin, mode: .time, open: $openReel)
+            PhReelRow(label: "Einde", selection: $end, mode: .time, open: $openReel)
+        }
+        .phFieldCard()
+        .onChange(of: begin) { _, _ in timesMoved() }
+        .onChange(of: end) { _, _ in timesMoved() }
+    }
+
+    private func timesMoved() {
+        timesChanged = true
+        let length = Int((end.timeIntervalSince(begin) / 60).rounded())
+        if length > 0 { setMinutes(length) }
     }
 
     var body: some View {
@@ -49,6 +75,7 @@ struct TijdEntryEditor: View {
                             .foregroundStyle(Ph.ink)
                     }
                     fields
+                    if isFinished, Ph.isGlas, editsTimes { times.transition(.opacity) }
                     if isFinished { duration }
                     if isFinished {
                         Toggle(isOn: $written) {
@@ -75,6 +102,19 @@ struct TijdEntryEditor: View {
             }
             if Ph.isGlas {
                 PhSheetBar(actionIcon: "checkmark", actionLabel: "Bewaar", close: { dismiss() }, action: save) {
+                    if isFinished {
+                        Button {
+                            withAnimation(PhMotion.open) {
+                                editsTimes.toggle()
+                                openReel = editsTimes ? "Begin" : nil
+                            }
+                        } label: {
+                            Image(systemName: "clock").font(.system(size: 17, weight: .medium))
+                                .foregroundStyle(editsTimes ? Ph.lime : Ph.ink)
+                        }
+                        .buttonStyle(PhIconButtonStyle(size: 48))
+                        .accessibilityLabel("Begin en einde wijzigen")
+                    }
                     Button { confirmDelete = true } label: {
                         Image(systemName: "trash").font(.system(size: 16, weight: .medium)).foregroundStyle(Ph.danger)
                     }
@@ -236,7 +276,11 @@ struct TijdEntryEditor: View {
             entry.workDescription = newPerformed
             entry.dictatedFields.remove(.performed)
         }
-        if isFinished, minutes != originalMinutes {
+        if isFinished, timesChanged, end > begin {
+            entry.firstStart = begin
+            entry.finishedAt = end
+            entry.accumulated = Double(minutes) * 60
+        } else if isFinished, minutes != originalMinutes {
             entry.accumulated = Double(minutes) * 60
             if let start = entry.firstStart { entry.finishedAt = start.addingTimeInterval(entry.accumulated) }
         }

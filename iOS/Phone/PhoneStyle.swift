@@ -195,6 +195,8 @@ struct PhHeader<Trailing: View>: View {
     let eyebrow: String?
     let title: String
     var size: CGFloat = 52
+    /// Een eigen kleur voor de titel (het accent, voor de naam van waar je in zit).
+    var tint: Color? = nil
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
@@ -204,7 +206,8 @@ struct PhHeader<Trailing: View>: View {
                 Text(title.phCaps)
                     .font(Ph.poster(size))
                     .tracking(Ph.isGlas ? -size * 0.032 : 0)
-                    .foregroundStyle(Ph.ink)
+                    .foregroundStyle(tint ?? Ph.ink)
+                    .contentTransition(.opacity)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .padding(.bottom, Ph.isGlas ? 0 : -size * 0.12)
@@ -581,6 +584,83 @@ struct PhIconButtonStyle: ButtonStyle {
     }
 }
 
+/// Glas: een knop met een eigen vlak die onder de vinger zwelt en terugveert.
+struct PhSwellStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 1.08 : 1)
+            .animation(PhMotion.press, value: configuration.isPressed)
+    }
+}
+
+/// Glas: schuiven om iets bewust te starten (Slide to Confirm van liquidglass.onemorethink.dev, compact: 48 hoog). De
+/// glazen duim trekt het accent achter zich aan; laat je eerder los, dan veert hij terug.
+struct PhSlideToConfirm: View {
+    let label: String
+    var enabled = true
+    let confirm: () -> Void
+
+    @State private var offset: CGFloat = 0
+    @State private var held = false
+    @State private var done = false
+    private let height: CGFloat = PhSize.row
+    private let inset: CGFloat = 4
+
+    var body: some View {
+        GeometryReader { proxy in
+            let thumb = height - inset * 2
+            let travel = max(proxy.size.width - thumb - inset * 2, 1)
+            let progress = min(max(offset / travel, 0), 1)
+            ZStack(alignment: .leading) {
+                Capsule().fill(Ph.well.shadow(.inner(color: Ph.shade.opacity(0.1), radius: 1.5, y: 1)))
+                Capsule().fill(Ph.lime)
+                    .frame(width: offset + thumb + inset * 2)
+                    .opacity(progress > 0.01 || done ? 1 : 0)
+                Text(label)
+                    .font(.geist(PhSize.body, .semibold))
+                    .foregroundStyle(enabled ? Ph.ink2 : Ph.ink3)
+                    .opacity(1 - Double(progress) * 1.6)
+                    .frame(maxWidth: .infinity)
+                Image(systemName: done ? "checkmark" : "arrow.right")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(held || done ? Ph.lime : Ph.ink)
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: held ? thumb + 10 : thumb, height: thumb)
+                    .background(Capsule().fill(.white.opacity(held ? 0.86 : 1))
+                        .shadow(color: Ph.shade.opacity(0.22), radius: held ? 6 : 2, y: held ? 3 : 1))
+                    .offset(x: inset + offset - (held ? 5 : 0))
+                    .gesture(DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            guard enabled, !done else { return }
+                            if !held { withAnimation(PhMotion.press) { held = true } }
+                            // Voorbij het eind rekt hij nog een klein stukje mee.
+                            let raw = value.translation.width
+                            offset = raw < 0 ? 0 : (raw > travel ? travel + min((raw - travel) * 0.15, 8) : raw)
+                        }
+                        .onEnded { _ in
+                            guard enabled, !done else { return }
+                            if offset >= travel * 0.85 {
+                                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                                withAnimation(PhMotion.press) { offset = travel; held = false; done = true }
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                                    confirm()
+                                    withAnimation(PhMotion.close) { offset = 0; done = false }
+                                }
+                            } else {
+                                withAnimation(PhMotion.press) { offset = 0; held = false }
+                            }
+                        })
+            }
+        }
+        .frame(height: height)
+        .opacity(enabled ? 1 : 0.6)
+        .accessibilityElement()
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { if enabled { confirm() } }
+    }
+}
+
 /// Glas: de ene handeling van een scherm als ronde blauwe knop met een icoon. Kan hij nog niet, dan is hij een
 /// grijs putje (niet de blauwe knop doorzichtig gemaakt).
 struct PhActionCircleStyle: ButtonStyle {
@@ -701,7 +781,8 @@ struct PhSheetBody<Content: View>: View {
             ScrollView {
                 content().onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
             }
-            .scrollBounceBehavior(.basedOnSize)
+            // Altijd een stuitertje: zo voel je dat er niets meer onder zit.
+            .scrollBounceBehavior(.always)
             .frame(maxHeight: height > 0 ? height : nil)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
             .preference(key: PhSheetOverflowKey.self, value: viewport > 0 ? max(0, height - viewport) : 0)

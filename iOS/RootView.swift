@@ -115,6 +115,8 @@ struct RootView: View {
             takeWidgetRequest()
         }
         .onChange(of: running.count) { _, _ in WidgetBridge.update(in: context) }
+        // Zolang er tijd loopt blijft het scherm aan (de app staat dan open om de tijd te zien lopen).
+        .onChange(of: running.isEmpty, initial: true) { _, none in UIApplication.shared.isIdleTimerDisabled = !none }
         .onOpenURL { url in
             if lock.isLocked { pendingLink = url } else { open(url) }
         }

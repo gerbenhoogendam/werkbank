@@ -33,6 +33,8 @@ struct MailHome: View {
     @State private var showSearch = false
     @State private var showSettings = false
     @State private var starsOpen = false
+    /// Glas: in de lijst omlaag gescrold. De kop wordt dan één rij knoppen en de sterren tonen alleen het onderwerp.
+    @State private var compact = false
     @State private var action: PhoneMailAction?
     /// De rij die openstaat na vegen (er staat er één tegelijk open).
     @State private var swipedOpen: String?
@@ -130,6 +132,8 @@ struct MailHome: View {
                     list(current)
                 }
             }
+            // Een rustige zwiep: de titel gaat naar links weg, de knoppen schuiven tot één rij.
+            .animation(.timingCurve(0.3, 0, 0.15, 1, duration: 0.38), value: compact)
             .phScreen()
             .toolbar(.hidden, for: .navigationBar)
             .background(PhSwipeBack())
@@ -189,7 +193,64 @@ struct MailHome: View {
 
     // MARK: Kop
 
-    private func header(unread: Int) -> some View {
+    @ViewBuilder private func header(unread: Int) -> some View {
+        if Ph.isGlas && compact && !selecting {
+            compactHeader
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+        } else {
+            fullHeader(unread: unread)
+                .transition(.move(edge: .leading).combined(with: .opacity))
+        }
+    }
+
+    /// Glas, omlaag gescrold: de gekozen mailbox als oranje glazen knop (met de andere mailboxen erachter), daarnaast
+    /// de knoppen van de kop en het filter, alles in één rij van 40 hoog.
+    private var compactHeader: some View {
+        HStack(spacing: PhSize.gap) {
+            Menu {
+                ForEach(boxItems, id: \.value) { item in
+                    Button(item.count.map { $0 > 0 ? "\(item.title) (\($0))" : item.title } ?? item.title) {
+                        box = item.value
+                    }
+                }
+            } label: {
+                let current = boxItems.first { $0.value == box }
+                HStack(spacing: 6) {
+                    Text(current?.title ?? "Alle").font(.geist(PhSize.label, .semibold))
+                    if let count = current?.count, count > 0 {
+                        Text("\(count)").font(.geist(PhSize.caption, .semibold)).opacity(0.85)
+                    }
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .frame(height: PhSize.rowSmall)
+                .background(Capsule().fill(Ph.lime)
+                    .overlay(Capsule().strokeBorder(.white.opacity(0.35), lineWidth: 1))
+                    .shadow(color: Ph.lime.opacity(0.35), radius: 6, y: 3))
+                .contentShape(Capsule())
+            }
+            .accessibilityLabel("Mailbox")
+            Spacer(minLength: 4)
+            Button { showSearch = true } label: { Image(systemName: "magnifyingglass") }
+                .buttonStyle(PhIconButtonStyle(size: PhSize.rowSmall))
+                .accessibilityLabel("Zoeken")
+            Button { path.append(.folders(folderAccount)) } label: { Image(systemName: "folder") }
+                .buttonStyle(PhIconButtonStyle(size: PhSize.rowSmall))
+                .accessibilityLabel("Mappen")
+            Button { selecting = true } label: { Image(systemName: "checkmark.square") }
+                .buttonStyle(PhIconButtonStyle(size: PhSize.rowSmall))
+                .accessibilityLabel("Kiezen")
+            Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                .buttonStyle(PhIconButtonStyle(size: PhSize.rowSmall))
+                .accessibilityLabel("Voorkeuren")
+            filterMenu
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
+        .padding(.bottom, 8)
+    }
+
+    private func fullHeader(unread: Int) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             PhHeader(eyebrow: selecting ? "\(chosen.count) gekozen" : eyebrow(unread: unread),
                      title: selecting ? "Kiezen" : "Mail") {
@@ -259,7 +320,7 @@ struct MailHome: View {
                 Image(systemName: "line.3.horizontal.decrease")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(filtersOn ? .white : Ph.ink)
-                    .frame(width: 44, height: 44)
+                    .frame(width: compact ? PhSize.rowSmall : 44, height: compact ? PhSize.rowSmall : 44)
                     .background { if filtersOn { PhDeepBlue() } else { PhGlass() } }
                     .contentShape(Circle())
             } else {
@@ -328,7 +389,8 @@ struct MailHome: View {
     // MARK: Ster
 
     private func starBand(_ starred: [PhoneMail]) -> some View {
-        let rowHeight: CGFloat = 46
+        // Omlaag gescrold (Glas): alleen het onderwerp, zodat de lijst meer ruimte krijgt.
+        let rowHeight: CGFloat = Ph.isGlas && compact ? 32 : 46
         let visible = max(1, starRows)
         let hidden = max(0, starred.count - visible)
         let urgent = starred.filter { mail in
@@ -394,10 +456,12 @@ struct MailHome: View {
                         .layoutPriority(1)
                     Text(mail.item.subject).font(Ph.text(14)).lineLimit(1)
                 }
-                Text(StarredMail.oneLine(mail.item.snippet))
-                    .font(Ph.text(12))
-                    .foregroundStyle(Ph.ink3)
-                    .lineLimit(1)
+                if !(Ph.isGlas && compact) {
+                    Text(StarredMail.oneLine(mail.item.snippet))
+                        .font(Ph.text(12))
+                        .foregroundStyle(Ph.ink3)
+                        .lineLimit(1)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -439,6 +503,12 @@ struct MailHome: View {
             .allowsHitTesting(false))
         .padding(.horizontal, 16)
         .padding(.top, 10)
+        .onScrollGeometryChange(for: Bool.self) { geometry in
+            // Met wat speling, zodat de kop niet heen en weer springt rond de grens.
+            geometry.contentOffset.y + geometry.contentInsets.top > (compact ? 8 : 40)
+        } action: { _, down in
+            if Ph.isGlas, down != compact { compact = down }
+        }
         .refreshable { await gmail.reloadAll() }
         .overlay {
             if current.all.isEmpty && !gmail.loading.isEmpty {

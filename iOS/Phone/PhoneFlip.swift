@@ -242,6 +242,9 @@ struct PhFlipIn<Content: View>: View {
                             .modifier(PhGrowStyle(glas: true, grow: grow, corners: corners, shown: shown,
                                                   origin: localOrigin, size: card.size))
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { card = $0 }
+                        // Onder het toetsenbord loopt het blad door (anders schemert het donkere scherm erachter
+                        // door de toetsen).
+                        Ph.sheet.ignoresSafeArea(.keyboard, edges: .bottom).frame(height: 0).opacity(shown)
                     }
                     // Alleen de rand onderaan: het toetsenbord duwt de inhoud nog wel omhoog.
                     .ignoresSafeArea(.container, edges: .bottom)

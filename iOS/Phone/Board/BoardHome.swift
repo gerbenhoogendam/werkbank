@@ -21,6 +21,8 @@ struct BoardHome: View {
     /// Alle kolommen naast elkaar in plaats van één kolom, per apparaat.
     @AppStorage("phone.board.kanban") private var kanban = false
     @State private var showsDone = false
+    /// Glas: de kolom die in beeld staat; zijn naam is de titel van het scherm.
+    @State private var shownColumn: String?
     @State private var newTask: BoardNewTaskStart?
     @State private var draft = ""
     @State private var editing: TodoCard?
@@ -40,14 +42,20 @@ struct BoardHome: View {
         let minutes = minutesByCard()
         let running = Set(cardEntries.filter { $0.status == .running }.compactMap(\.todoID))
 
+        // Glas: altijd de kolommen; de titel is de naam van de kolom waar je in zit, in het accent.
+        let glas = Ph.isGlas
+        let shown = columns.first { $0.id == shownColumn } ?? selected
         VStack(alignment: .leading, spacing: 12) {
-            PhHeader(eyebrow: "\(cards.count) OPEN", title: "Board") {
+            PhHeader(eyebrow: glas ? "\(grouped[shown.id]?.count ?? 0) van \(cards.count) open" : "\(cards.count) OPEN",
+                     title: glas ? shown.title : "Board", tint: glas ? Ph.lime : nil) {
                 headerButtons
             }
-            if kanban {
+            .animation(.easeOut(duration: 0.18), value: shown.id)
+            if kanban || glas {
                 BoardKanban(columns: columns, grouped: grouped, minutes: minutes, running: running,
                             onOpen: { editing = $0 },
-                            onAdd: { newTask = BoardNewTaskStart(column: $0, dictate: false) }) { card in
+                            onAdd: { newTask = BoardNewTaskStart(column: $0, dictate: false) },
+                            current: $shownColumn) { card in
                     menu(for: card, columns: columns)
                 }
             } else {
@@ -60,7 +68,31 @@ struct BoardHome: View {
         .padding(.top, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .phScreen()
-        .onAppear { BoardService.ensureColumns(in: context) }
+        .overlay(alignment: .bottomTrailing) {
+            if glas {
+                // Toevoegen aan de kolom in beeld: een grote oranje glazen knop bij de duim.
+                Button { newTask = BoardNewTaskStart(column: shown, dictate: false) } label: {
+                    Image(systemName: "plus").font(.system(size: 24, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 76, height: 60)
+                        .background(Capsule().fill(Ph.lime)
+                            .overlay(Capsule().fill(LinearGradient(colors: [.white.opacity(0.28), .clear],
+                                                                   startPoint: .top, endPoint: .center)))
+                            .overlay(Capsule().strokeBorder(.white.opacity(0.4), lineWidth: 1))
+                            .shadow(color: Ph.lime.opacity(0.4), radius: 10, y: 5))
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(PhSwellStyle())
+                .accessibilityLabel("Taak toevoegen aan \(shown.title)")
+                .padding(.trailing, 22)
+                .padding(.bottom, 18)
+            }
+        }
+        .onChange(of: shownColumn) { _, id in if let id { selectedID = id } }
+        .onAppear {
+            if shownColumn == nil { shownColumn = selectedID }
+            BoardService.ensureColumns(in: context)
+        }
         // Ook na wijzigingen van buiten (iCloud): dubbele kolommen opruimen.
         .onChange(of: columnRecords.count) { BoardService.ensureColumns(in: context) }
         .phPanel(item: $editing) { card in
@@ -115,12 +147,12 @@ struct BoardHome: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Gedaan vandaag, \(doneToday)")
-            HStack(spacing: 3) {
+            if !Ph.isGlas { HStack(spacing: 3) {
                 layoutButton(showsColumns: false, symbol: "list.bullet", label: "Lijst")
                 layoutButton(showsColumns: true, symbol: "rectangle.split.3x1", label: "Kolommen")
             }
             .padding(3)
-            .modifier(PhTrack())
+            .modifier(PhTrack()) }
         }
     }
 
