@@ -548,7 +548,7 @@ struct ComposeView: View {
             HStack(spacing: 12) {
                 Button { importing = true } label: { Label("Bijlage", systemImage: "paperclip") }
                 Toggle("Handtekening", isOn: $useSignature)
-                    .toggleStyle(.checkbox)
+                    .toggleStyle(ThemedCheckboxStyle())
                     .disabled(signaturePreview == nil)
                 Button {
                     reviewer.run(draft: bodyText, subject: subject, original: original)

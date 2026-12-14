@@ -473,7 +473,7 @@ private struct MailPlanSheet: View {
                     }
                     if let guest {
                         Toggle("Uitnodiging in een antwoord aan \(guest.name ?? guest.address)", isOn: $invite)
-                            .toggleStyle(.checkbox)
+                            .toggleStyle(ThemedCheckboxStyle())
                             .font(.werk(size: 12.5))
                     }
                     if let error {
@@ -766,7 +766,7 @@ private struct MailFollowSheet: View {
                 }
             }
             Toggle("Kaart in Wacht op klant", isOn: $card)
-                .toggleStyle(.checkbox)
+                .toggleStyle(ThemedCheckboxStyle())
                 .font(.werk(size: 12.5))
                 .disabled(snooze != nil)
             Rectangle().fill(ThingsColor.separator).frame(height: 1)
@@ -1008,7 +1008,7 @@ private struct MailBulkSheet: View {
         let kind = store.kind(of: group.first)
         return HStack(alignment: .center, spacing: 12) {
             Toggle("", isOn: Binding(get: { isOn }, set: { _ in toggle(group.id) }))
-                .toggleStyle(.checkbox)
+                .toggleStyle(ThemedCheckboxStyle())
                 .labelsHidden()
             Initials(text: group.first.senderDisplay)
             VStack(alignment: .leading, spacing: 2) {

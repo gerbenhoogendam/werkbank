@@ -184,6 +184,8 @@ final class GmailSession {
 
     /// De mailbox waar een bericht (of gesprek) bij hoort; zonder bekend adres de actieve.
     func account(for id: String) -> String? { messageAccount[id] ?? activeAccount }
+    /// De mailbox van een bericht als die bekend is (zonder terug te vallen op de actieve).
+    func knownAccount(for id: String) -> String? { messageAccount[id] }
 
     /// Onthoudt de mailbox van een bericht dat niet uit de lijst komt (bijvoorbeeld een mailpaneel).
     func note(account: String?, forMessageID id: String) {

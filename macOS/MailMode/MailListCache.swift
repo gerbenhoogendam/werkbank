@@ -17,9 +17,13 @@ final class MailListCache {
         var lists: [String: [GmailMailItem]]
         /// Ontbreekt in een bestand van voor de splitsing.
         var searches: [String]?
+        /// De mailbox per mail en gesprek. Zonder die gok viel een mail uit een andere mailbox na het starten op de
+        /// actieve mailbox terug, en gaf Gmail 404. Ontbreekt in oudere bestanden.
+        var accounts: [String: String]?
     }
 
     private var lists: [String: [GmailMailItem]] = [:]
+    private var accounts: [String: String] = [:]
     /// De gewone lijsten, oudste eerst.
     private var order: [String] = []
     /// De zoeklijsten, oudste eerst.
@@ -31,13 +35,25 @@ final class MailListCache {
 
     func items(for key: String) -> [GmailMailItem]? {
         loadIfNeeded()
-        return lists[key]
+        guard let items = lists[key] else { return nil }
+        let gmail = GmailSession.shared
+        for item in items {
+            gmail.note(account: accounts[item.id], forMessageID: item.id)
+            gmail.note(account: accounts[item.threadID], forMessageID: item.threadID)
+        }
+        return items
     }
 
     /// `isSearch`: een lijst met zoektekst, filter, klant of eigen keuze van mailboxen.
     func store(_ items: [GmailMailItem], for key: String, isSearch: Bool) {
         loadIfNeeded()
         lists[key] = items
+        for item in items {
+            if let account = GmailSession.shared.knownAccount(for: item.id) {
+                accounts[item.id] = account
+                accounts[item.threadID] = account
+            }
+        }
         order.removeAll { $0 == key }
         searches.removeAll { $0 == key }
         if isSearch { searches.append(key) } else { order.append(key) }
@@ -82,13 +98,17 @@ final class MailListCache {
         loaded = true
         guard let stored else { return }
         lists = stored.lists
+        accounts = stored.accounts ?? [:]
         searches = (stored.searches ?? []).filter { stored.lists[$0] != nil }
         order = stored.order.filter { stored.lists[$0] != nil && !searches.contains($0) }
     }
 
     private func scheduleSave() {
         saveTask?.cancel()
-        let stored = Stored(order: order, lists: lists, searches: searches)
+        // Alleen de mailboxen van wat nog bewaard wordt.
+        let kept = Set(lists.values.flatMap { $0.flatMap { [$0.id, $0.threadID] } })
+        accounts = accounts.filter { kept.contains($0.key) }
+        let stored = Stored(order: order, lists: lists, searches: searches, accounts: accounts)
         saveTask = Task.detached(priority: .utility) {
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled, let file = MailListCache.file,
