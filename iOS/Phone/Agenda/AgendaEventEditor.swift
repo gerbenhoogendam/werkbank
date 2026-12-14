@@ -239,16 +239,20 @@ struct AgendaEventEditor: View {
                     Spacer(minLength: 0)
                 }
             }
+            if Ph.isGlas {
+                // Glas: de hele dag is een vinkje achter Van → Tot, geen eigen regel.
+                PhTimeSpan(begin: $start, end: $end, open: $openReel, allDay: $isAllDay).padding(.horizontal, 8).phRowLine()
+            } else {
             Toggle(isOn: $isAllDay) {
-                // Dezelfde letter en dezelfde lijn als de andere veldnamen.
-                if Ph.isGlas { PhFieldLabel(text: "Hele dag") } else { PhCaps(text: "Hele dag", size: 11) }
+                    // Dezelfde letter en dezelfde lijn als de andere veldnamen.
+                    if Ph.isGlas { PhFieldLabel(text: "Hele dag") } else { PhCaps(text: "Hele dag", size: 11) }
+                }
+                .toggleStyle(PhToggleStyle())
+                .padding(.horizontal, Ph.isGlas ? 20 : 14)
+                .frame(minHeight: Ph.isGlas ? 50 : 46)
+                .phRowLine()
             }
-            .toggleStyle(PhToggleStyle())
-            .padding(.horizontal, Ph.isGlas ? 20 : 14)
-            .frame(minHeight: Ph.isGlas ? 50 : 46)
-            .phRowLine()
-            if !isAllDay, Ph.isGlas {
-                PhTimeSpan(begin: $start, end: $end, open: $openReel).phRowLine()
+            if Ph.isGlas {
             } else if !isAllDay {
                 PhFieldRow(label: "Begin") {
                     DatePicker("Begin", selection: $start, displayedComponents: .hourAndMinute)

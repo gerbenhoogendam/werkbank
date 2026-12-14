@@ -316,6 +316,8 @@ struct PhTimeSpan: View {
     @Binding var end: Date
     /// Welk wiel open staat ("Van" of "Tot").
     @Binding var open: String?
+    /// Een afspraak kan de hele dag duren: dan staat er een vinkje achter de tijden en doen die niet mee.
+    var allDay: Binding<Bool>? = nil
 
     private static let time: DateFormatter = {
         let formatter = DateFormatter()
@@ -333,6 +335,26 @@ struct PhTimeSpan: View {
                     .foregroundStyle(Ph.ink3)
                     .accessibilityHidden(true)
                 chip("Tot", date: end)
+                if let allDay {
+                    Button {
+                        withAnimation(PhMotion.press) {
+                            allDay.wrappedValue.toggle()
+                            if allDay.wrappedValue { open = nil }
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text("Dag").font(Ph.text(PhSize.label)).foregroundStyle(Ph.ink2)
+                            PhCheck(isOn: allDay.wrappedValue, size: 26)
+                        }
+                        .padding(.leading, 8)
+                        .padding(.trailing, 9)
+                        .frame(height: 44)
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Hele dag")
+                    .accessibilityAddTraits(allDay.wrappedValue ? .isSelected : [])
+                }
             }
             .padding(6)
             if open == "Van" {
@@ -346,6 +368,7 @@ struct PhTimeSpan: View {
     private func chip(_ label: String, date: Date) -> some View {
         let isOpen = open == label
         let text = Self.time.string(from: date)
+        let off = allDay?.wrappedValue ?? false
         return Button {
             withAnimation(PhMotion.open) { open = isOpen ? nil : label }
         } label: {
@@ -363,6 +386,8 @@ struct PhTimeSpan: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .disabled(off)
+        .opacity(off ? 0.4 : 1)
         .accessibilityLabel("\(label): \(text)")
         .accessibilityAddTraits(isOpen ? .isSelected : [])
     }

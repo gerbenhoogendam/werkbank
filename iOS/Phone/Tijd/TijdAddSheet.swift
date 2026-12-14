@@ -265,7 +265,7 @@ struct TijdManualEntry: View {
         }
         glasDayStrip
         VStack(spacing: 0) {
-            PhTimeSpan(begin: $start, end: $end, open: $openReel).phRowLine()
+            PhTimeSpan(begin: $start, end: $end, open: $openReel).padding(.horizontal, 8).phRowLine()
             PhFieldRow(label: "Duur") {
                 let changed = Int(measured.rounded()) != billedMinutes * 60
                 if changed {
