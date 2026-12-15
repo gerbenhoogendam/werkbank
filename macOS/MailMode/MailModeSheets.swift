@@ -1182,8 +1182,27 @@ private struct MailSearchSheet: View {
             SheetField(label: "Periode") {
                 HStack(spacing: 6) {
                     ForEach(MailSearchForm.Period.allCases) { period in
-                        Button(period.title) { form.period = period }
-                            .buttonStyle(MailFilterChipStyle(isOn: form.period == period))
+                        Button(period.title) {
+                            // Een eigen reeks begint bij de laatste maand.
+                            if period == .range, form.rangeStart == nil {
+                                form.rangeEnd = Date()
+                                form.rangeStart = Calendar.current.date(byAdding: .month, value: -1, to: Date())
+                            }
+                            form.period = period
+                        }
+                        .buttonStyle(MailFilterChipStyle(isOn: form.period == period))
+                    }
+                }
+            }
+            if form.period == .range {
+                HStack(alignment: .top, spacing: 16) {
+                    SheetField(label: "Van") {
+                        DateReel(date: Binding(get: { form.rangeStart ?? Date() }, set: { form.rangeStart = $0 }),
+                                 parts: .date, through: Date())
+                    }
+                    SheetField(label: "Tot en met") {
+                        DateReel(date: Binding(get: { form.rangeEnd ?? Date() }, set: { form.rangeEnd = $0 }),
+                                 parts: .date, through: Date())
                     }
                 }
             }
@@ -1226,6 +1245,8 @@ private struct MailSearchSheet: View {
             refresh()
         }
         .onChange(of: form.period) { _, _ in refresh() }
+        .onChange(of: form.rangeStart) { _, _ in refresh() }
+        .onChange(of: form.rangeEnd) { _, _ in refresh() }
         .onChange(of: form.hasAttachment) { _, _ in refresh() }
         .onChange(of: form.unread) { _, _ in refresh() }
         .onChange(of: form.starred) { _, _ in refresh() }

@@ -77,6 +77,14 @@ final class MailFoldersTests: XCTestCase {
                        + "{to:planning@vandijk.nl cc:planning@vandijk.nl} subject:(voorraad) has:attachment filename:pdf "
                        + "is:unread after:2026/10/02 in:anywhere")
         XCTAssertFalse(form.isEmpty)
+        // Een eigen reeks: beide dagen tellen mee; omgekeerd ingevuld wordt gewisseld.
+        var ranged = MailSearchForm()
+        ranged.period = .range
+        ranged.rangeStart = calendar.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 9))
+        ranged.rangeEnd = calendar.date(from: DateComponents(year: 2026, month: 3, day: 1, hour: 9))
+        XCTAssertEqual(ranged.query(now: now, calendar: calendar), "after:2026/03/01 before:2027/01/01")
+        ranged.rangeEnd = nil
+        XCTAssertEqual(ranged.query(now: now, calendar: calendar), "after:2026/12/31")
         // Ook spam en prullenbak: Gmail moet ze meenemen.
         XCTAssertTrue(MailSearch.request(text: "factuur in:anywhere", folder: .inbox).includeSpamTrash)
         XCTAssertFalse(MailSearch.request(text: "factuur", folder: .inbox).includeSpamTrash)

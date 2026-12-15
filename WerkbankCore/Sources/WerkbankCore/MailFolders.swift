@@ -137,6 +137,8 @@ public enum MailFolders {
 public struct MailSearchForm: Codable, Equatable {
     public enum Period: String, Codable, CaseIterable, Identifiable {
         case any, week, month, quarter, year
+        /// Een eigen reeks: `rangeStart` tot en met `rangeEnd`.
+        case range
 
         public var id: String { rawValue }
 
@@ -147,12 +149,13 @@ public struct MailSearchForm: Codable, Equatable {
             case .month: "30 dagen"
             case .quarter: "3 maanden"
             case .year: "1 jaar"
+            case .range: "Van–tot"
             }
         }
 
         var days: Int? {
             switch self {
-            case .any: nil
+            case .any, .range: nil
             case .week: 7
             case .month: 30
             case .quarter: 91
@@ -176,12 +179,33 @@ public struct MailSearchForm: Codable, Equatable {
     public var unread = false
     public var starred = false
     public var period: Period = .any
+    /// Bij `Period.range`: de eerste en de laatste dag (allebei inbegrepen); nil laat die kant open.
+    public var rangeStart: Date?
+    public var rangeEnd: Date?
     /// Ook spam en prullenbak.
     public var includeSpamTrash = false
 
     public init() {}
 
     public var isEmpty: Bool { self == MailSearchForm() }
+
+    /// Gmail-termen voor een reeks dagen, eerste en laatste dag inbegrepen ("before:" telt de dag zelf niet mee,
+    /// vandaar een dag later). Staan ze omgekeerd, dan worden ze gewisseld.
+    public static func rangeTerms(from: Date?, through: Date?, calendar: Calendar = .current) -> [String] {
+        var first = from, last = through
+        if let a = first, let b = last, a > b { (first, last) = (b, a) }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = "yyyy/MM/dd"
+        var terms: [String] = []
+        if let first { terms.append("after:" + formatter.string(from: first)) }
+        if let last, let next = calendar.date(byAdding: .day, value: 1, to: last) {
+            terms.append("before:" + formatter.string(from: next))
+        }
+        return terms
+    }
 
     public func query(now: Date = Date(), calendar: Calendar = .current) -> String {
         var parts: [String] = []
@@ -202,14 +226,15 @@ public struct MailSearchForm: Codable, Equatable {
         if !file.isEmpty { parts.append("filename:" + Self.quoted(file)) }
         if unread { parts.append("is:unread") }
         if starred { parts.append("is:starred") }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.dateFormat = "yyyy/MM/dd"
         if let days = period.days, let start = calendar.date(byAdding: .day, value: -days, to: now) {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.calendar = calendar
-            formatter.timeZone = calendar.timeZone
-            formatter.dateFormat = "yyyy/MM/dd"
             parts.append("after:" + formatter.string(from: start))
         }
+        if period == .range { parts += Self.rangeTerms(from: rangeStart, through: rangeEnd, calendar: calendar) }
         if includeSpamTrash { parts.append("in:anywhere") }
         return parts.joined(separator: " ")
     }

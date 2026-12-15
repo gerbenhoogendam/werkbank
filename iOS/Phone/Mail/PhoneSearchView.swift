@@ -8,7 +8,7 @@ struct PhoneSearchView: View {
     private let gmail = PhoneGmail.shared
     private let stars = PhoneStars.shared
 
-    enum Period: String, CaseIterable { case week, month, year, all }
+    enum Period: String, CaseIterable { case week, month, year, all, range }
 
     @State private var words = ""
     @State private var boxes: Set<String> = []
@@ -17,6 +17,10 @@ struct PhoneSearchView: View {
     @State private var subjectText = ""
     @State private var notText = ""
     @State private var period: Period = .month
+    /// Bij een eigen reeks: de eerste en de laatste dag.
+    @State private var rangeStart = Calendar.current.date(byAdding: .month, value: -1, to: Date()) ?? Date()
+    @State private var rangeEnd = Date()
+    @State private var openReel: String?
     @State private var unread = false
     @State private var attachment = false
     @State private var starred = false
@@ -168,11 +172,16 @@ struct PhoneSearchView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     if Ph.isGlas { PhFieldLabel(text: "Periode") } else { PhCaps(text: "Periode") }
                     PhSegmented(items: [.init(value: Period.week, title: "7 dgn"), .init(value: .month, title: "30 dgn"),
-                                        .init(value: .year, title: "Jaar"), .init(value: .all, title: "Alles")],
+                                        .init(value: .year, title: "Jaar"), .init(value: .all, title: "Alles"),
+                                        .init(value: .range, title: "Van–tot")],
                                 selection: $period, height: Ph.isGlas ? 40 : 34)
                 }
                 .padding(.vertical, 14)
                 .padding(.horizontal, Ph.isGlas ? 20 : 14)
+                if period == .range {
+                    PhReelRow(label: "Van", selection: $rangeStart, mode: .date, open: $openReel)
+                    PhReelRow(label: "Tot", selection: $rangeEnd, mode: .date, open: $openReel)
+                }
             }
             .font(Ph.text(15))
             .foregroundStyle(Ph.ink)
@@ -293,6 +302,7 @@ struct PhoneSearchView: View {
         case .month: parts.append("newer_than:30d")
         case .year: parts.append("newer_than:1y")
         case .all: break
+        case .range: parts += MailSearchForm.rangeTerms(from: rangeStart, through: rangeEnd)
         }
         if unread { parts.append("is:unread") }
         if attachment { parts.append("has:attachment") }
