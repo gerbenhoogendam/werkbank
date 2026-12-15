@@ -49,8 +49,10 @@ extension View {
     @ViewBuilder func glasButtons() -> some View {
         #if os(macOS)
         if ThemeStore.shared.look == .glas {
+            // Ook wat van macOS blijft (schuiven, keuzelijsten, gekozen regels) krijgt het accent in plaats van blauw.
             buttonStyle(SheetButtonStyle(kind: .secondary))
                 .toggleStyle(GlasSwitchToggleStyle())
+                .tint(ThingsColor.running)
         } else {
             self
         }
