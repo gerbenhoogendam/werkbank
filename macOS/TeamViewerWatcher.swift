@@ -17,13 +17,15 @@ final class TeamViewerWatcher {
         task = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
-                self?.tick()
+                await self?.tick()
             }
         }
     }
 
-    private func tick() {
-        let open = Self.sessionWindows()
+    private func tick() async {
+        // De vensterlijst van het hele systeem kost tientallen milliseconden: buiten de hoofddraad, anders hapert het
+        // beeld elke drie seconden.
+        let open = await Task.detached { Self.sessionWindows() }.value
         for (id, name) in open where sessions[id] == nil { sessions[id] = (.now, name) }
         for (id, session) in sessions where open[id] == nil {
             sessions[id] = nil
@@ -36,7 +38,7 @@ final class TeamViewerWatcher {
     /// Vensters van TeamViewer met een eigen titel: de hoofd- en klembordvensters heten "TeamViewer…", de rest is naamloos.
     /// shortcut: vensternamen van andere apps zijn alleen leesbaar met toestemming voor schermopname (die de
     /// feedback-screenshots al vragen); zonder die toestemming ziet dit niets.
-    private static func sessionWindows() -> [Int: String] {
+    private nonisolated static func sessionWindows() -> [Int: String] {
         let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         var result: [Int: String] = [:]
         for window in list {

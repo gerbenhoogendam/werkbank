@@ -73,7 +73,12 @@ struct EventLocationView: View {
             // Het vertrekpunt tegelijk alvast opzoeken (komt in het geheugen), zodat de reistijd niet daarop wacht.
             let originText = originAddress
             Task { await Self.warm(originText) }
-            destination = await Self.mapItem(for: location)
+            let found = await Self.mapItem(for: location)
+            // De kaart pas na het openen van de editor: Kaarten tekent zijn eerste beeld op de hoofddraad, en dat
+            // hield het openen een kwart seconde op.
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            destination = found
             if let destination {
                 position = .region(MKCoordinateRegion(center: destination.placemark.coordinate,
                                                       latitudinalMeters: 2500, longitudinalMeters: 2500))

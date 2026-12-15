@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        FrameMeter.shared.startIfAsked()
         AppearanceSetting.applyStored()
         AppearanceSetting.follow()
         DockIcon.applyStored()
