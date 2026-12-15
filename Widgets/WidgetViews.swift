@@ -289,6 +289,8 @@ struct TodayView: View {
                 ForEach(rows, id: \.self) { event in row(event) }
                 Spacer(minLength: 0)
             }
+            // De lijst vult de rest van de breedte: anders staat de hele inhoud gecentreerd met links een leeg stuk.
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .widgetURL(W.agendaURL)
     }

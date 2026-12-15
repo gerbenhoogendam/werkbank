@@ -366,6 +366,9 @@ private struct PhGrowStyle: ViewModifier {
                 .background { PhGrowShape(origin: origin, grow: grow, corners: corners).fill(Ph.sheet) }
                 .mask { PhGrowShape(origin: origin, grow: grow, corners: corners) }
                 .shadow(color: Ph.shade.opacity(0.18 * min(grow, 1)), radius: 24, y: 8)
+                // Het laatste stuk vervaagt het vlak: anders blijft er bij sluiten een los bolletje over dat nog naar de
+                // knop vliegt (en bij een open toetsenbord op de verkeerde plek begint).
+                .opacity(min(1, max(0, grow) * 2.5))
         } else {
             content
         }

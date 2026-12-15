@@ -143,6 +143,7 @@ final class PhoneDictation {
                 Task { @MainActor in PhoneDictation.shared.follow(level: value) }
             }
             isRecording = true
+            RecordDot.show()
             return nil
         } catch {
             return "Opnemen mislukt: \(error.localizedDescription)"
@@ -164,6 +165,7 @@ final class PhoneDictation {
     func stopRecording() -> [Float] {
         guard isRecording else { return [] }
         isRecording = false
+        RecordDot.hide()
         level = 0
         return recorder.stop()
     }

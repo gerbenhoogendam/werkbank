@@ -52,6 +52,9 @@ struct RootView: View {
                     PhTabBar(tab: $navigation.tab, timerRunning: !running.isEmpty)
                 }
             }
+            // Het toetsenbord van een opstelscherm duwt de pagina erachter niet omhoog (dat zag je bij het sluiten: de
+            // lijst en de tabbalk sprongen even boven het toetsenbord).
+            .ignoresSafeArea(.keyboard, edges: .bottom)
 
             // Wisselen van onderdeel: het vorige scherm klapt hierboven naar achter.
             PhFoldOverlay()

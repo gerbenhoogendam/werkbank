@@ -78,6 +78,7 @@ final class FeedbackRound: NSObject, UIGestureRecognizerDelegate {
         let spy = TouchSpy { [weak self] point in self?.tapped(at: point) }
         window.addGestureRecognizer(spy)
         taps = spy
+        RecordDot.hide()
         showPill(in: window)
     }
 
@@ -154,7 +155,8 @@ final class FeedbackRound: NSObject, UIGestureRecognizerDelegate {
         let label = UILabel()
         label.font = UIFont(name: "Geist-SemiBold", size: 13) ?? .boldSystemFont(ofSize: 13)
         label.textColor = .white
-        label.backgroundColor = UIColor(red: 1, green: 0.41, blue: 0, alpha: 1)
+        // Rood: er wordt opgenomen.
+        label.backgroundColor = UIColor.systemRed
         label.textAlignment = .center
         label.layer.cornerRadius = 13
         label.layer.masksToBounds = true
@@ -171,6 +173,36 @@ final class FeedbackRound: NSObject, UIGestureRecognizerDelegate {
                 if let pill = self.pill { self.window?.bringSubviewToFront(pill) }
             }
         }
+    }
+}
+
+/// Het rode puntje bovenaan zolang de microfoon opneemt (inspreken van tijd, een taak of een verbetering). Het hangt aan
+/// het venster, zodat het ook boven een opstelscherm of blad te zien is.
+@MainActor
+enum RecordDot {
+    private static weak var dot: UIView?
+
+    static func show() {
+        guard dot == nil else { return }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let scene = scenes.first { $0.activationState == .foregroundActive } ?? scenes.first
+        guard let window = scene?.windows.first(where: \.isKeyWindow) ?? scene?.windows.first else { return }
+        let view = UIView(frame: CGRect(x: window.bounds.midX - 6, y: max(window.safeAreaInsets.top, 44) + 4,
+                                        width: 12, height: 12))
+        view.backgroundColor = .systemRed
+        view.layer.cornerRadius = 6
+        view.isUserInteractionEnabled = false
+        view.isAccessibilityElement = true
+        view.accessibilityLabel = "Opname loopt"
+        window.addSubview(view)
+        dot = view
+        guard !UIAccessibility.isReduceMotionEnabled else { return }
+        UIView.animate(withDuration: 0.8, delay: 0, options: [.repeat, .autoreverse, .curveEaseInOut]) { view.alpha = 0.35 }
+    }
+
+    static func hide() {
+        dot?.removeFromSuperview()
+        dot = nil
     }
 }
 

@@ -133,7 +133,8 @@ enum PhMotion {
     static let slide = Animation.spring(response: 0.28, dampingFraction: 0.75)
     /// Een vlak dat uit zijn knop groeit (Menu op tempo vlot: 0,4 s, iets voorbij en terug) en er weer in krimpt (0,27 s).
     static let open = Animation.spring(duration: 0.32, bounce: 0.2)
-    static let close = Animation.spring(duration: 0.2, bounce: 0)
+    // Geen veer: die is pas "klaar" als hij helemaal stilstaat, waardoor het scherm na het sluiten nog even bleef hangen.
+    static let close = Animation.easeOut(duration: 0.18)
     /// Wat op het glas ligt is bij sluiten in 0,12 s weg (MENU.closeFade).
     static let contentOut = Animation.easeOut(duration: 0.08)
     /// Iets dat verschijnt (een melding, het volgende scherm): het komt op terwijl het groeit, iets voorbij en terug.
