@@ -332,7 +332,9 @@ struct ReelBox<Content: View>: View {
                                  startPoint: .top, endPoint: .bottom))
             .frame(height: ReelStyle.height)
             .background(shape.fill(look == .glas ? GlassPalette(dark: ThemeStore.shared.isDark).well : ThingsColor.cardBackground))
-            .overlay(shape.strokeBorder(focused ? ThingsColor.textPrimary : ThingsColor.separator, lineWidth: focused ? 1.5 : 1))
+            // Glas: het actieve wiel heeft een rand in het accent (oranje), niet in zwart.
+            .overlay(shape.strokeBorder(focused ? (look == .glas ? ThingsColor.running : ThingsColor.textPrimary)
+                                                : ThingsColor.separator, lineWidth: focused ? 1.5 : 1))
     }
 
     @ViewBuilder private var lens: some View {

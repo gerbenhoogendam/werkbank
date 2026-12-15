@@ -150,9 +150,9 @@ struct TaskDetailView: View {
                     .accessibilityLabel(name)
                     .textFieldStyle(.plain)
                     .font(.werk(size: 13))
-                    .padding(.horizontal, 10)
+                    .padding(.horizontal, 14)
                     .frame(height: 32)
-                    .background(glasField)
+                    .background(glasField(radius: 16))
             } else {
                 TextField(name, text: text)
                     .labelsHidden()
@@ -162,8 +162,9 @@ struct TaskDetailView: View {
     }
 
     /// Glas: een wit vlak met een rand van 8 %, zoals de velden van het afspraakvenster.
-    private var glasField: some View {
-        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+    /// Een veld van één regel heeft ronde einden (straal = halve hoogte); een groter vak een ruime ronding.
+    private func glasField(radius: CGFloat = 14) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return shape.fill(ThingsColor.cardBackground).overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
     }
 
@@ -175,11 +176,13 @@ struct TaskDetailView: View {
             TextEditor(text: $card.notes)
                 .font(.werk(size: 13))
                 .scrollContentBackground(.hidden)
-                .padding(6)
+                // Glas: de tekst begint op de lijn van het veld Klant erboven (14, waarvan 5 van het tekstvak zelf).
+                .padding(.horizontal, glas ? 9 : 6)
+                .padding(.vertical, glas ? 8 : 6)
                 .frame(minHeight: 110)
                 .background {
                     if glas {
-                        glasField
+                        glasField()
                     } else {
                         RoundedRectangle(cornerRadius: ThingsMetrics.selectionRadius, style: .continuous)
                             .fill(ThingsColor.backgroundSidebar)
@@ -209,7 +212,8 @@ struct TaskDetailView: View {
                     .font(.werk(size: 11, weight: .semibold))
                     .foregroundStyle(ThingsColor.accent)
                     .frame(width: 22, height: 22)
-                TextField("Nieuwe subtaak", text: $newSubtask)
+                TextField(glas ? "" : "Nieuwe subtaak", text: $newSubtask)
+                    .accessibilityLabel("Nieuwe subtaak")
                     .textFieldStyle(.plain)
                     .thingsFont(.notes)
                     .focused($newSubtaskFocused)

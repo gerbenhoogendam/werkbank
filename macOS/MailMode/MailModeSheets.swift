@@ -245,7 +245,7 @@ extension View {
     func sheetInput(height: CGFloat? = 32) -> some View {
         textFieldStyle(.plain)
             .font(.werk(size: 13))
-            .padding(.horizontal, 10)
+            .padding(.horizontal, ThemeStore.shared.look == .glas ? 14 : 10)
             .padding(.vertical, height == nil ? 8 : 0)
             .frame(height: height)
             .background(RoundedRectangle(cornerRadius: sheetInputRadius, style: .continuous).fill(ThingsColor.cardBackground))
@@ -253,8 +253,8 @@ extension View {
                 .strokeBorder(ThemeStore.shared.look == .glas ? Color.black.opacity(0.07) : ThingsColor.separator))
     }
 
-    /// Glas: zachtere, rondere velden.
-    private var sheetInputRadius: CGFloat { ThemeStore.shared.look == .glas ? 10 : MailModeMetrics.radius }
+    /// Glas: een veld van één regel heeft ronde einden (straal 16 bij 32 hoog); een hoger veld wordt ruim rond.
+    private var sheetInputRadius: CGFloat { ThemeStore.shared.look == .glas ? 16 : MailModeMetrics.radius }
 }
 
 private func plainSubject(_ subject: String) -> String {

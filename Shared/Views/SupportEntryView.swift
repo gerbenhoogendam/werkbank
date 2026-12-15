@@ -386,10 +386,11 @@ extension View {
         #else
         if ThemeStore.shared.look == .glas {
             // Glas: een wit vlak met een rand van 8 %, zoals de velden van het kaart- en afspraakvenster.
-            let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+            // Eén regel: ronde einden (een capsule), zoals elk veld van één regel in Glas.
+            let shape = Capsule(style: .continuous)
             self.textFieldStyle(.plain)
                 .font(.werk(size: 13))
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 14)
                 .padding(.vertical, 8)
                 .background(shape.fill(ThingsColor.cardBackground))
                 .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))

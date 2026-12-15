@@ -1012,7 +1012,11 @@ private struct ColumnResizer: View {
 
 enum MailModeMetrics {
     /// Afronding van velden, knoppen en rijen: volgt het thema (Karmijn recht), hooguit 8.
-    static var radius: CGFloat { ThemeStore.shared.look == .etiket ? 0 : min(8, max(2, ThingsMetrics.cardRadius)) }
+    /// Glas: ruim rond (vakken, wielen, notities); de andere thema's volgen de kaartstraal tot 8.
+    static var radius: CGFloat {
+        if ThemeStore.shared.look == .glas { return 14 }
+        return ThemeStore.shared.look == .etiket ? 0 : min(8, max(2, ThingsMetrics.cardRadius))
+    }
 }
 
 /// Een handeling op de gekozen mail: icoon en naam (de toets staat alleen in de tooltip). Archiveren is de volle knop.

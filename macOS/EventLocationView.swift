@@ -100,7 +100,7 @@ struct EventLocationView: View {
     }
 
     @ViewBuilder private var map: some View {
-        let radius: CGFloat = ThemeStore.shared.look == .etiket ? 0 : 8
+        let radius: CGFloat = ThemeStore.shared.look == .etiket ? 0 : (ThemeStore.shared.look == .glas ? 14 : 8)
         if let destination {
             Map(position: $position) {
                 Marker(location, coordinate: destination.placemark.coordinate)
