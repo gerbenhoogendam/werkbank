@@ -131,7 +131,10 @@ final class PanelStore {
         engagedIDs.subtract(closing.map(\.id))
         var ghosted: Set<String> = []
         for panel in closing where snapshot && panel.foldsLikeDuo {
-            if DuoWindowFold.shared.foldAway(panelID: panel.id, part: part) { ghosted.insert(panel.id) }
+            // Glas: de mail is al als vlucht vertrokken (`SendFlight`); het paneel is meteen weg, zonder vouw.
+            if part == .send, SendFlight.isFresh {
+                ghosted.insert(panel.id)
+            } else if DuoWindowFold.shared.foldAway(panelID: panel.id, part: part) { ghosted.insert(panel.id) }
         }
         let live = closing.filter { !ghosted.contains($0.id) }
         if !live.isEmpty {

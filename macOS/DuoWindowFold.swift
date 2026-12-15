@@ -164,7 +164,8 @@ final class DuoWindowFold {
         }
         let part: FoldSpeed = nextCloseIsSend ? .send : .windowClose
         nextCloseIsSend = false
-        guard !isQuitting, canFold(window), let image = Self.windowImage(window) else { return }
+        // Glas: de mail is al als vlucht vertrokken (`SendFlight`), dan geen vouw eronder.
+        guard !isQuitting, !SendFlight.isFresh, canFold(window), let image = Self.windowImage(window) else { return }
         play(image, frame: window.frame, cornerRadius: nil, shadow: .window, opening: false, part: part) {}
     }
 
@@ -258,6 +259,19 @@ final class DuoWindowFold {
         guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else { return nil }
         return unsafeBitCast(symbol, to: CreateWindowImage.self)
     }()
+
+    /// Een stuk van het venster (`screenRect` in schermcoördinaten, y omhoog) zoals het nu getekend is; vensters
+    /// erboven tellen niet mee.
+    static func image(of window: NSWindow, screenRect: CGRect) -> CGImage? {
+        let options: CGWindowImageOption = [.boundsIgnoreFraming, .bestResolution]
+        guard let createWindowImage, window.windowNumber > 0, let primary = NSScreen.screens.first else { return nil }
+        let bounds = CGRect(x: screenRect.minX, y: primary.frame.maxY - screenRect.maxY, width: screenRect.width,
+                            height: screenRect.height)
+        guard let raw = createWindowImage(bounds, CGWindowListOption.optionIncludingWindow.rawValue,
+                                          CGWindowID(window.windowNumber), options.rawValue) else { return nil }
+        let image = Unmanaged<CGImage>.fromOpaque(raw).takeRetainedValue()
+        return image.width > 1 && image.height > 1 ? image : nil
+    }
 
     /// Het venster zoals het nu getekend is, zonder schaduw, op schermresolutie.
     private static func windowImage(_ window: NSWindow) -> CGImage? {

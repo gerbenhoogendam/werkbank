@@ -241,7 +241,11 @@ struct PhFlipIn<Content: View>: View {
                         card(tall: false)
                             .modifier(PhGrowStyle(glas: true, grow: grow, corners: corners, shown: shown,
                                                   origin: localOrigin, size: card.size))
-                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { card = $0 }
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                                card = $0
+                                PhSendFlight.card = $0
+                            }
+                            .onDisappear { PhSendFlight.card = .zero }
                         // Onder het toetsenbord loopt het blad door (anders schemert het donkere scherm erachter
                         // door de toetsen).
                         Ph.sheet.ignoresSafeArea(.keyboard, edges: .bottom).frame(height: 0).opacity(shown)
@@ -272,7 +276,8 @@ struct PhFlipIn<Content: View>: View {
         .onChange(of: closing) { _, isClosing in
             guard isClosing else { return }
             if glas {
-                if reduceMotion { closed(); return }
+                // Verstuurd: de kaart is al als vlucht vertrokken (`PhSendFlight`).
+                if reduceMotion || PhSendFlight.isFresh { closed(); return }
                 // Rustiger dicht: de inhoud gaat eerst, de kaart krimpt terug in de knop en remt af.
                 withAnimation(PhMotion.contentOut) { shown = 0 }
                 withAnimation(PhMotion.close) {

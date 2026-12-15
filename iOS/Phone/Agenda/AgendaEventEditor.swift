@@ -380,6 +380,7 @@ struct AgendaEventEditor: View {
             case .new, .duplicate, .invite:
                 try service.createEvent(edit: edit)
                 appState.showToast("Afspraak gemaakt")
+                PhSendFlight.start()
             }
             onSaved()
             dismiss()

@@ -518,6 +518,7 @@ struct PhoneComposeView: View {
             return address.address
         } ?? ""
         PhoneOutbox.shared.enqueue(raw: raw, threadID: threadID, account: from, request: snapshot, label: label)
+        PhSendFlight.start()
         dismiss()
     }
 

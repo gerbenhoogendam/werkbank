@@ -70,6 +70,7 @@ struct ComposeView: View {
     private enum Field { case to, cc, bcc, body }
     @FocusState private var focus: Field?
 
+    @State private var flightSource = FlightSource()
     @State private var fromAccount = ""
     @State private var toText = ""
     @State private var ccText = ""
@@ -121,6 +122,7 @@ struct ComposeView: View {
         Group {
             if embedded { embeddedLayout } else { framedLayout }
         }
+        .background(FlightProbe(source: flightSource))
         .preference(key: ComposeFooterKey.self, value: pinsFooter ? ComposeFooterBox(view: AnyView(footer)) : nil)
         .task { await prepare() }
         // Wat je typt en (nog) niet verstuurt, staat als concept in Gmail: een paar seconden na de laatste wijziging.
@@ -916,10 +918,13 @@ struct ComposeView: View {
         discardDraft()
         followUpDays = nil
         appState.announce("Mail gepland: \(SendLater.label(date, now: Date()))")
-        closeAfterSend()
+        closeAfterSend(flies: false)
     }
 
-    private func closeAfterSend() {
+    /// `flies`: echt verstuurd (niet gepland); in Glas vertrekt het opstelvlak dan als vlucht, vastgelegd voor het
+    /// leeg of weg is.
+    private func closeAfterSend(flies: Bool) {
+        if flies { SendFlight.start(from: flightSource.view, cornerRadius: embedded ? 18 : detached ? 10 : 22) }
         if embedded {
             bodyBinding.wrappedValue = ""
             attachments = []
@@ -1024,7 +1029,7 @@ struct ComposeView: View {
             } else {
                 appState.announce(message)
             }
-            closeAfterSend()
+            closeAfterSend(flies: true)
         } catch {
             errorText = "Versturen mislukt: \(error.localizedDescription)"
         }

@@ -31,6 +31,7 @@ struct EventDetailView: View {
                            calendarTitle: "", color: .accentColor, eventIdentifier: "", isRecurring: false,
                            location: nil, notes: nil, url: nil, organizer: nil, attendees: [])
     }
+    @State private var flightSource = FlightSource()
     @State private var original: EventEdit?
     @State private var draft: EventEdit?
     @State private var isEditing = false
@@ -67,7 +68,7 @@ struct EventDetailView: View {
     var body: some View {
         // Glas: de knoppen en vinkjes zijn glas, en glas moet weten op welk vlak het ligt.
         if ThemeStore.shared.look == .glas {
-            panel.glassSurface(ThemeStore.shared.rgb(.surface))
+            panel.glassSurface(ThemeStore.shared.rgb(.surface)).background(FlightProbe(source: flightSource))
         } else {
             panel
         }
@@ -968,6 +969,8 @@ struct EventDetailView: View {
                 return
             }
             appState.showToast("Afspraak opgeslagen")
+            // Glas: een nieuwe afspraak vertrekt zoals een verstuurde mail.
+            if existing == nil { SendFlight.start(from: flightSource.view, cornerRadius: 12) }
             onClose()
         } catch {
             errorText = error.localizedDescription

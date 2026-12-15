@@ -62,7 +62,9 @@ struct PhoneThreadView: View {
                 .padding(.horizontal, Ph.isGlas ? PhSize.pad : 14)
                 .padding(.bottom, 16)
             }
-            bottomBar
+            // Glas: de knoppen zweven boven de mail; die loopt eronder door in plaats van er recht op af te breken.
+            .safeAreaInset(edge: .bottom, spacing: 0) { if Ph.isGlas { bottomBar } }
+            if !Ph.isGlas { bottomBar }
         }
         .phScreen()
         .toolbar(.hidden, for: .navigationBar)
