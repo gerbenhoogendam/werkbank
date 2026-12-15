@@ -513,6 +513,8 @@ struct MailHome: View {
         .clipShape(PhRect(radius: 22))
         .phWell(Ph.band)
         .padding(.horizontal, 16)
+        // Even breed als de lijst eronder (liggend staat de knop ernaast).
+        .phFabClearance()
     }
 
     private func starRow(_ mail: PhoneMail) -> some View {
@@ -581,6 +583,7 @@ struct MailHome: View {
         .overlay(PhRect(radius: PhSize.card).strokeBorder(Ph.isGlas ? Ph.shade.opacity(0.06) : Ph.line, lineWidth: Ph.isGlas ? 0.5 : 1)
             .allowsHitTesting(false))
         .padding(.horizontal, 16)
+        .phFabClearance()
         .padding(.top, 10)
         .onScrollGeometryChange(for: Bool.self) { geometry in
             // Met wat speling, zodat de kop niet heen en weer springt rond de grens.

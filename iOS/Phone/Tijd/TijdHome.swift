@@ -67,6 +67,7 @@ struct TijdHome: View {
                     }
                 }
                 .padding(.horizontal, 16)
+                .phFabClearance()
                 .padding(.top, 4)
                 .padding(.bottom, 16)
             }

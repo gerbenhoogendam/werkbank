@@ -45,14 +45,19 @@ struct AgendaHome: View {
                     // Glas: het rooster is een ronde kaart op het raster van het scherm, niets steekt eruit.
                     // Links staan de uren al ingesprongen; rechts krijgt evenveel lucht.
                     content
+                        // Links zes erbij: het labeltje van "nu" is breder dan de uren en viel anders buiten de kaart.
+                        .padding(.leading, 6)
                         .padding(.trailing, 12)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .background(Ph.card)
                         .clipShape(PhRect(radius: PhSize.card))
                         .shadow(color: Ph.shade.opacity(0.06), radius: 6, y: 4)
                         .padding(.horizontal, PhSize.pad)
+                        .phFabClearance()
                 } else {
                 content
+                    // Het labeltje van "nu" is breder dan de uren en viel links van het scherm.
+                    .padding(.leading, mode == .lijst ? 0 : 6)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .background(Ph.card.ignoresSafeArea(edges: .bottom))
                     .overlay(alignment: .top) { PhRect().fill(Ph.line).frame(height: 1) }
@@ -160,15 +165,23 @@ struct AgendaHome: View {
     }
 
     private func arrowButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Ph.ink2)
-                .frame(width: 32, height: 30)
-                .phWell()
-                .contentShape(PhRect())
+        Group {
+            if Ph.isGlas {
+                // Glas: dezelfde ronde glazen knop als overal.
+                Button(action: action) { Image(systemName: symbol) }
+                    .buttonStyle(PhIconButtonStyle(size: PhSize.rowSmall))
+            } else {
+                Button(action: action) {
+                    Image(systemName: symbol)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Ph.ink2)
+                        .frame(width: 32, height: 30)
+                        .phWell()
+                        .contentShape(PhRect())
+                }
+                .buttonStyle(.plain)
+            }
         }
-        .buttonStyle(.plain)
         .accessibilityLabel(label)
     }
 

@@ -598,6 +598,20 @@ struct PhIconButtonStyle: ButtonStyle {
     }
 }
 
+/// Glas, liggend: ruimte rechts naast de inhoud voor de ronde knop rechtsonder, zodat die geen gegevens afdekt.
+/// (Staand is daar de hoogte voor: de knop zweeft onder de laatste regels.)
+struct PhFabClearance: ViewModifier {
+    @Environment(\.verticalSizeClass) private var verticalSize
+
+    func body(content: Content) -> some View {
+        content.padding(.trailing, Ph.isGlas && verticalSize == .compact ? 76 : 0)
+    }
+}
+
+extension View {
+    func phFabClearance() -> some View { modifier(PhFabClearance()) }
+}
+
 /// Een keuze in een keuzepaneel: de naam, of hij gekozen is, en wat een tik doet.
 struct PhChoice: Identifiable {
     let id = UUID()
