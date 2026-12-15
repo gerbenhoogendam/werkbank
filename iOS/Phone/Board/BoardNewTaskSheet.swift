@@ -172,6 +172,7 @@ struct BoardNewTaskSheet: View {
             .padding(.horizontal, Ph.isGlas ? 20 : 14)
             .padding(.vertical, Ph.isGlas ? 16 : 12)
             .frame(minHeight: 96, alignment: .topLeading)
+            .phTapFocus()
             .phCard(radius: 28)
     }
 

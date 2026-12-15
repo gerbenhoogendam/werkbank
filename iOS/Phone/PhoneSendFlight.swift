@@ -70,6 +70,7 @@ enum PhSendFlight {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         guard Ph.isGlas, let scene = scenes.first(where: { $0.activationState == .foregroundActive }),
               let window = scene.windows.first(where: \.isKeyWindow) else { return false }
+        EventLanding.shared.arrive(start)
         let rect = card.intersection(window.bounds).integral
         guard rect.width > 1, rect.height > 1, let piece = image(of: window, rect: rect) else { return false }
         let calm = UIAccessibility.isReduceMotionEnabled
@@ -94,9 +95,9 @@ enum PhSendFlight {
         overlays.append(overlay)
 
         Task { @MainActor in
-            // Het blok staat er zodra de agenda de nieuwe afspraak getekend heeft; de kaart vertrekt na 0,3 s.
-            while !calm, target.rect == nil, CACurrentMediaTime() - began < 0.3 {
-                target.rect = EventLanding.shared.frames[key]
+            // Het blok staat er zodra de agenda de nieuwe afspraak getekend heeft, en schuift nog mee met de agenda.
+            while !calm, CACurrentMediaTime() - began < EventLanding.duur {
+                if let block = EventLanding.shared.frames[key] { target.rect = block }
                 try? await Task.sleep(for: .milliseconds(16))
             }
             let total = calm ? Verzendvlucht.rustigeDuur : EventLanding.duur

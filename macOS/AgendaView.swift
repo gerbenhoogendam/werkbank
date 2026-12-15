@@ -273,8 +273,16 @@ struct AgendaView: View {
                     }
                     .scrollIndicators(.never)
                     .onAppear {
-                        scrollHour = min(max(calendar.component(.hour, from: .now) - 1, startHour), max(startHour, endHour - 1))
+                        // Net een afspraak bewaard: begin bij zijn uur, zodat hij in beeld landt.
+                        let hour = EventLanding.shared.arrivalHour ?? calendar.component(.hour, from: .now) - 1
+                        scrollHour = min(max(hour, startHour), max(startHour, endHour - 1))
                         proxy.scrollTo("hour-\(scrollHour)", anchor: .top)
+                    }
+                    .onChange(of: EventLanding.shared.arrivals) {
+                        // Een nieuwe afspraak landt in beeld: schuif alleen als zijn uur buiten beeld staat (geen anker).
+                        guard let hour = EventLanding.shared.arrivalHour else { return }
+                        scrollHour = min(max(hour, startHour), max(startHour, endHour - 1))
+                        withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo("hour-\(scrollHour)") }
                     }
                     .task(id: (drag.isDragging && drag.region == .agenda) || eventDrag.isDragging) {
                         await autoScroll(proxy)

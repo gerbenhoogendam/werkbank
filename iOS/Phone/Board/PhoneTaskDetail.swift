@@ -43,6 +43,7 @@ struct PhoneTaskDetailView: View {
                         .lineLimit(1...5)
                         .padding(.horizontal, Ph.isGlas ? 20 : 14)
                         .padding(.vertical, Ph.isGlas ? 17 : 12)
+                        .phTapFocus()
                         // Glas: zo hoog dat de einden rond zijn (een capsule bij één regel).
                         .phCard(border: Ph.isGlas ? nil : Ph.edge, radius: 30)
                     if Ph.isGlas {
@@ -169,6 +170,7 @@ struct PhoneTaskDetailView: View {
                 }
                 .padding(.horizontal, Ph.isGlas ? 20 : 12)
                 .frame(minHeight: Ph.isGlas ? PhSize.row : 46)
+                .phTapFocus()
             }
             .phCard()
         }
@@ -326,6 +328,7 @@ private struct PhoneSubtaskRow: View {
         .padding(.leading, Ph.isGlas ? 20 : 12)
         .padding(.trailing, Ph.isGlas ? 12 : 12)
         .frame(minHeight: Ph.isGlas ? PhSize.row : 46)
+        .phTapFocus()
         .overlay(alignment: .bottom) {
             PhRect().fill(Ph.hair).frame(height: 1).padding(.leading, Ph.isGlas ? 20 : 0)
         }

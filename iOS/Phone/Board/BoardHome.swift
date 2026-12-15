@@ -227,6 +227,7 @@ struct BoardHome: View {
                 .submitLabel(.done)
                 .onSubmit { add(to: column) }
                 .frame(minHeight: 40)
+                .phTapFocus()
             // Leeg: inspreken of uitgebreid invoeren (blad Nieuwe taak); met tekst: toevoegen.
             Button {
                 if empty {

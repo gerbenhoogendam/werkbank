@@ -29,6 +29,7 @@ struct AgendaHome: View {
         let _ = service.revision   // live meebewegen met EKEventStoreChanged
         VStack(alignment: .leading, spacing: 0) {
             topLine
+                .onChange(of: EventLanding.shared.arrivals) { showArrival() }
             if service.hasAccess {
                 if mode != .lijst && !(landscape && mode != .dag) {
                     AgendaDayStrip(days: AgendaDates.weekDays(of: selected), selected: selected, shown: shownDays,
@@ -288,6 +289,13 @@ struct AgendaHome: View {
 
     /// Een dag kiezen (strook of kop boven de kolommen): zaterdag of zondag opent 3 dagen (za, zo, ma); in de
     /// werkweek opent een werkdag die dag; anders wordt het de gekozen dag in dezelfde weergave.
+    /// Een nieuwe afspraak op een andere dag: de agenda gaat naar die dag, zodat hij in beeld landt.
+    private func showArrival() {
+        guard let start = EventLanding.shared.arrival else { return }
+        let day = AgendaDates.startOfDay(start)
+        if !shownDays.contains(day) { selected = day }
+    }
+
     private func select(_ day: Date) {
         slideEdge = day > selected ? .trailing : .leading
         withAnimation(.easeOut(duration: 0.2)) {

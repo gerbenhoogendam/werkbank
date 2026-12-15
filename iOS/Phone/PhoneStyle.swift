@@ -1360,8 +1360,57 @@ struct PhFieldRow<Content: View>: View {
         }
         .padding(.horizontal, Ph.isGlas ? 20 : 14)
         .frame(minHeight: Ph.isGlas ? PhSize.row : 46)
+        .phTapFocus()
         .phRowLine()
     }
+}
+
+/// Tikken waar dan ook in de regel (veldnaam, rand, lege ruimte) zet de cursor in het tekstveld van die regel.
+private struct PhTapFocus: ViewModifier {
+    @State private var probe = Probe()
+
+    final class Probe {
+        weak var view: UIView?
+
+        @MainActor func focus() {
+            guard let view, let window = view.window else { return }
+            let row = view.convert(view.bounds, to: window)
+            func field(in parent: UIView) -> UIView? {
+                for child in parent.subviews where !child.isHidden {
+                    if child is UITextField || (child as? UITextView)?.isEditable == true,
+                       row.contains(child.convert(CGPoint(x: child.bounds.midX, y: child.bounds.midY), to: window)) {
+                        return child
+                    }
+                    if let found = field(in: child) { return found }
+                }
+                return nil
+            }
+            field(in: window)?.becomeFirstResponder()
+        }
+    }
+
+    struct Marker: UIViewRepresentable {
+        let probe: Probe
+        func makeUIView(context: Context) -> UIView {
+            let view = UIView()
+            view.isUserInteractionEnabled = false
+            probe.view = view
+            return view
+        }
+        func updateUIView(_ view: UIView, context: Context) {}
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .contentShape(Rectangle())
+            .background(Marker(probe: probe))
+            .onTapGesture { probe.focus() }
+    }
+}
+
+extension View {
+    /// Zet dit op de regel of het vak rond een tekstveld, ná de opvulling: het hele vlak zet de cursor.
+    func phTapFocus() -> some View { modifier(PhTapFocus()) }
 }
 
 /// De naam van een veld, links in de regel. Glas: 14 punts medium (het opschrift van een veld op de site).

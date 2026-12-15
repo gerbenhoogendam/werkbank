@@ -30,6 +30,7 @@ struct PhClientField: View {
             }
             .padding(.horizontal, Ph.isGlas ? 20 : 12)
             .frame(minHeight: Ph.isGlas ? 56 : 46)
+            .phTapFocus()
             .phCard(border: Ph.edge)
             let list = suggestions
             if !list.isEmpty {

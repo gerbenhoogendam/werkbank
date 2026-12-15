@@ -163,6 +163,7 @@ struct PhoneClaudeSheet: View {
                     .font(Ph.text(15))
                     .padding(.horizontal, Ph.isGlas ? 20 : 12)
                     .frame(height: Ph.isGlas ? PhSize.row : 46)
+                    .phTapFocus()
                     .background { if Ph.isGlas { Capsule().fill(Ph.card) } }
                     .modifier(PhEtiketWell())
                     .overlay(PhRect().strokeBorder(Ph.isGlas ? .clear : Ph.edge, lineWidth: 1))

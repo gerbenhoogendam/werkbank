@@ -112,6 +112,7 @@ enum SendFlight {
         guard ThemeStore.shared.look == .glas, let view, let source = view.window, source.isVisible,
               let main = DuoWindowFold.shared.mainWindow, main.isVisible, !main.isMiniaturized,
               let content = main.contentView else { return false }
+        EventLanding.shared.arrive(start)
         let rect = source.convertToScreen(view.convert(view.visibleRect, to: nil)).integral
         guard rect.width > 1, rect.height > 1,
               let piece = DuoWindowFold.image(of: source, screenRect: rect) else { return false }
@@ -136,8 +137,8 @@ enum SendFlight {
         overlays.append(overlay)
 
         Task { @MainActor in
-            // Het blok staat er zodra de agenda de nieuwe afspraak getekend heeft; de kaart vertrekt na 0,3 s.
-            while !calm, target.rect == nil, CACurrentMediaTime() - began < 0.3 {
+            // Het blok staat er zodra de agenda de nieuwe afspraak getekend heeft, en schuift nog mee met de agenda.
+            while !calm, CACurrentMediaTime() - began < EventLanding.duur {
                 if let block = EventLanding.shared.frames[key] {
                     // `.global` is het inhoudsvlak van het hoofdvenster, oorsprong linksboven.
                     let inContent = content.isFlipped ? block

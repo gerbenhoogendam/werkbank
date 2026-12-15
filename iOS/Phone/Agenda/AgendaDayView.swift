@@ -149,8 +149,13 @@ struct AgendaDayGrid: View {
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewHeight = $0 }
             .onAppear {
-                let target = AgendaDates.scrollHour(events: events)
+                let target = EventLanding.shared.arrivalHour ?? AgendaDates.scrollHour(events: events)
                 Task { @MainActor in proxy.scrollTo(target, anchor: AgendaDates.anchor(rowHeight: hourHeight, in: viewHeight)) }
+            }
+            .onChange(of: EventLanding.shared.arrivals) {
+                // Een nieuwe afspraak landt in beeld: schuif alleen als zijn uur buiten beeld staat (geen anker).
+                guard let hour = EventLanding.shared.arrivalHour else { return }
+                withAnimation(.easeOut(duration: 0.3)) { proxy.scrollTo(hour) }
             }
         }
     }

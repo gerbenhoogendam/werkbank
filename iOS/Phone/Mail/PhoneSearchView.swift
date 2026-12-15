@@ -131,6 +131,7 @@ struct PhoneSearchView: View {
             }
         }
         .overlay(PhRect().strokeBorder(Ph.isGlas ? .clear : Ph.rule, lineWidth: 2))
+        .phTapFocus()
     }
 
     // MARK: Criteria

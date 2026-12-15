@@ -12,6 +12,11 @@ final class EventLanding {
     var flyingKey: String?
     /// Net geland: zijn blok heeft kort een rand.
     var landedKey: String?
+    /// De nieuwe afspraak waar de agenda naartoe schuift; `arrivals` telt, zodat twee keer hetzelfde begin ook twee
+    /// keer schuift.
+    private(set) var arrival: Date?
+    private(set) var arrivals = 0
+    @ObservationIgnored private var arrivedAt: CFTimeInterval = 0
     /// Waar de blokken staan (`.global`), per sleutel.
     @ObservationIgnored var frames: [String: CGRect] = [:]
 
@@ -27,6 +32,19 @@ final class EventLanding {
         formatter.locale = Locale(identifier: "nl_NL")
         formatter.dateFormat = "HH:mm"
         return "\(formatter.string(from: start)) – \(formatter.string(from: end))"
+    }
+
+    /// De agenda schuift naar dit begin, zodat de afspraak in beeld landt.
+    func arrive(_ start: Date) {
+        arrival = start
+        arrivedAt = CACurrentMediaTime()
+        arrivals += 1
+    }
+
+    /// Het uur om naartoe te schuiven; alleen kort na het bewaren (ook voor een raster dat dan net verschijnt).
+    var arrivalHour: Int? {
+        guard let arrival, CACurrentMediaTime() - arrivedAt < 1 else { return nil }
+        return Calendar.current.component(.hour, from: arrival)
     }
 
     /// Zet de afspraak op "onderweg" en na de landing kort op "geland".
