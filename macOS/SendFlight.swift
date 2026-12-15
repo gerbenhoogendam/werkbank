@@ -64,14 +64,7 @@ enum SendFlight {
         let start = CACurrentMediaTime()
         startedAt = start
 
-        let overlay = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
-        overlay.isOpaque = false
-        overlay.backgroundColor = .clear
-        overlay.hasShadow = false
-        overlay.ignoresMouseEvents = true
-        overlay.isReleasedWhenClosed = false
-        overlay.animationBehavior = .none
-        overlay.collectionBehavior = [.transient, .ignoresCycle, .fullScreenAuxiliary]
+        let overlay = layer(frame)
         overlay.contentView = NSHostingView(rootView: Verzendvlucht(
             beelden: images, paneel: local(rect), plek: local(patch),
             centrum: CGPoint(x: centre.x - frame.minX, y: frame.maxY - centre.y), straal: target.straal,
@@ -92,6 +85,70 @@ enum SendFlight {
                     try? await Task.sleep(for: .milliseconds(100))
                 }
             }
+            overlay.orderOut(nil)
+            overlays.removeAll { $0 === overlay }
+        }
+        return true
+    }
+
+    /// Een doorzichtig venster zonder invoer over `frame` (schermcoördinaten).
+    private static func layer(_ frame: CGRect) -> NSWindow {
+        let overlay = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+        overlay.isOpaque = false
+        overlay.backgroundColor = .clear
+        overlay.hasShadow = false
+        overlay.ignoresMouseEvents = true
+        overlay.isReleasedWhenClosed = false
+        overlay.animationBehavior = .none
+        overlay.collectionBehavior = [.transient, .ignoresCycle, .fullScreenAuxiliary]
+        return overlay
+    }
+
+    /// Een nieuwe afspraak: de kaart van de editor landt op zijn plek in de agenda (`Afspraaklanding`). Leg hem vast
+    /// vóór de editor sluit. `false`: geen landing; de editor sluit dan zoals altijd.
+    @discardableResult
+    static func land(from view: NSView?, title: String, start: Date, end: Date, color: Color,
+                     cornerRadius: CGFloat) -> Bool {
+        guard ThemeStore.shared.look == .glas, let view, let source = view.window, source.isVisible,
+              let main = DuoWindowFold.shared.mainWindow, main.isVisible, !main.isMiniaturized,
+              let content = main.contentView else { return false }
+        let rect = source.convertToScreen(view.convert(view.visibleRect, to: nil)).integral
+        guard rect.width > 1, rect.height > 1,
+              let piece = DuoWindowFold.image(of: source, screenRect: rect) else { return false }
+        let frame = main.frame.union(rect).insetBy(dx: -60, dy: -60)
+        func local(_ r: CGRect) -> CGRect {
+            CGRect(x: r.minX - frame.minX, y: frame.maxY - r.maxY, width: r.width, height: r.height)
+        }
+        let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let key = EventLanding.key(title: title, start: start)
+        let target = Landingsdoel()
+        let began = CACurrentMediaTime()
+        startedAt = began
+        if !calm { EventLanding.shared.track(key) }
+
+        let overlay = layer(frame)
+        overlay.contentView = NSHostingView(rootView: Afspraaklanding(
+            stuk: piece, doel: target, paneel: local(rect), title: title, tijd: EventLanding.tijd(start, end),
+            kleur: color, vlak: ThingsColor.backgroundContent, inkt: ThingsColor.textPrimary,
+            hoekstraal: cornerRadius, font: { .werk(size: $0, weight: $1) }, start: began, rustig: calm))
+        overlay.orderFrontRegardless()
+        overlay.displayIfNeeded()
+        overlays.append(overlay)
+
+        Task { @MainActor in
+            // Het blok staat er zodra de agenda de nieuwe afspraak getekend heeft; de kaart vertrekt na 0,3 s.
+            while !calm, target.rect == nil, CACurrentMediaTime() - began < 0.3 {
+                if let block = EventLanding.shared.frames[key] {
+                    // `.global` is het inhoudsvlak van het hoofdvenster, oorsprong linksboven.
+                    let inContent = content.isFlipped ? block
+                        : CGRect(x: block.minX, y: content.bounds.height - block.maxY, width: block.width,
+                                 height: block.height)
+                    target.rect = local(main.convertToScreen(content.convert(inContent, to: nil)))
+                }
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+            let total = calm ? Verzendvlucht.rustigeDuur : EventLanding.duur
+            try? await Task.sleep(for: .seconds(max(0, total + 0.03 - (CACurrentMediaTime() - began))))
             overlay.orderOut(nil)
             overlays.removeAll { $0 === overlay }
         }

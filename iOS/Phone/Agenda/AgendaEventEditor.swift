@@ -380,7 +380,9 @@ struct AgendaEventEditor: View {
             case .new, .duplicate, .invite:
                 try service.createEvent(edit: edit)
                 appState.showToast("Afspraak gemaakt")
-                PhSendFlight.start()
+                // Glas: de kaart landt op zijn plek in de agenda.
+                let color = service.writableCalendars.first { $0.id == edit.calendarID }?.color ?? Ph.lime
+                PhSendFlight.land(title: edit.title, start: edit.start, end: edit.end, color: color)
             }
             onSaved()
             dismiss()

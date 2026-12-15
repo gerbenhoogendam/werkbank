@@ -969,8 +969,12 @@ struct EventDetailView: View {
                 return
             }
             appState.showToast("Afspraak opgeslagen")
-            // Glas: een nieuwe afspraak vertrekt zoals een verstuurde mail.
-            if existing == nil { SendFlight.start(from: flightSource.view, cornerRadius: 12) }
+            // Glas: een nieuwe afspraak landt op zijn plek in de agenda.
+            if existing == nil {
+                let color = service.calendars.first { $0.id == draft.calendarID }?.color ?? ThingsColor.running
+                SendFlight.land(from: flightSource.view, title: draft.title, start: draft.start, end: draft.end,
+                                color: color, cornerRadius: 12)
+            }
             onClose()
         } catch {
             errorText = error.localizedDescription

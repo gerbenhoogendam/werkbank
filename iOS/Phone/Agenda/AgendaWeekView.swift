@@ -170,6 +170,7 @@ struct AgendaWeekGrid: View {
                         }
                     } else {
                         AgendaBlock(event: event, height: blockHeight, small: width < 110)
+                            .eventLanding(title: event.title, start: event.start, accent: Ph.lime, radius: 6)
                     }
                 }
                 // Een tik opent de afspraak; een veeg niet.

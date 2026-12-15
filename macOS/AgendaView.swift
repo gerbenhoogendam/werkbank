@@ -1102,6 +1102,8 @@ struct DayColumn: View {
                         let height = max(18, bottom - top - 1)
                         EventBlock(event: event)
                             .frame(width: max(0, laneWidth * CGFloat(slot.span) - 3), height: height)
+                            .eventLanding(title: event.title, start: event.start, accent: ThingsColor.running,
+                                          radius: AgendaLook.eventRadius)
                             .weekSlide(column: (calendar.component(.weekday, from: day) + 5) % 7, seed: event.id.hashValue)
                             .eventHoverCard(event, enabled: eventDrag?.preview == nil && !isOpened(event))
                             .overlay { if isOpened(event) { openedRing } }

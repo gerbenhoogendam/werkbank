@@ -63,6 +63,50 @@ enum PhSendFlight {
         return true
     }
 
+    /// Een nieuwe afspraak: de kaart van de editor landt op zijn plek in de agenda (`Afspraaklanding`). Leg hem vast
+    /// vóór het scherm sluit. `false`: geen landing; het sluit dan zoals altijd.
+    @discardableResult
+    static func land(title: String, start: Date, end: Date, color: Color) -> Bool {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard Ph.isGlas, let scene = scenes.first(where: { $0.activationState == .foregroundActive }),
+              let window = scene.windows.first(where: \.isKeyWindow) else { return false }
+        let rect = card.intersection(window.bounds).integral
+        guard rect.width > 1, rect.height > 1, let piece = image(of: window, rect: rect) else { return false }
+        let calm = UIAccessibility.isReduceMotionEnabled
+        let key = EventLanding.key(title: title, start: start)
+        let target = Landingsdoel()
+        let began = CACurrentMediaTime()
+        startedAt = began
+        if !calm { EventLanding.shared.track(key) }
+
+        let overlay = UIWindow(windowScene: scene)
+        overlay.frame = window.frame
+        overlay.windowLevel = .statusBar
+        overlay.backgroundColor = .clear
+        overlay.isUserInteractionEnabled = false
+        let host = UIHostingController(rootView: Afspraaklanding(
+            stuk: piece, doel: target, paneel: rect, title: title, tijd: EventLanding.tijd(start, end), kleur: color,
+            vlak: Ph.card, inkt: Ph.ink, hoekstraal: PhSize.pane, font: { .geist($0, $1) }, start: began,
+            rustig: calm).ignoresSafeArea())
+        host.view.backgroundColor = .clear
+        overlay.rootViewController = host
+        overlay.isHidden = false
+        overlays.append(overlay)
+
+        Task { @MainActor in
+            // Het blok staat er zodra de agenda de nieuwe afspraak getekend heeft; de kaart vertrekt na 0,3 s.
+            while !calm, target.rect == nil, CACurrentMediaTime() - began < 0.3 {
+                target.rect = EventLanding.shared.frames[key]
+                try? await Task.sleep(for: .milliseconds(16))
+            }
+            let total = calm ? Verzendvlucht.rustigeDuur : EventLanding.duur
+            try? await Task.sleep(for: .seconds(max(0, total + 0.03 - (CACurrentMediaTime() - began))))
+            overlay.isHidden = true
+            overlays.removeAll { $0 === overlay }
+        }
+        return true
+    }
+
     /// Een stuk van het venster zoals het nu getekend is; de vlucht zelf staat in een ander venster.
     private static func image(of window: UIWindow, rect: CGRect) -> CGImage? {
         UIGraphicsImageRenderer(bounds: rect).image { _ in

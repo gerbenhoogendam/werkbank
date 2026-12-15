@@ -213,6 +213,7 @@ struct AgendaDayGrid: View {
         let laneWidth = width / CGFloat(placed.lanes)
         // Een tik opent de afspraak; een veeg die op de afspraak begint niet (dan gaat de agenda een dag verder).
         return AgendaBlock(event: event, height: height)
+            .eventLanding(title: event.title, start: event.start, accent: Ph.lime, radius: min(12, height / 2))
             .contentShape(PhRect())
             .onTapGesture { onOpen(event) }
             .accessibilityAddTraits(.isButton)
