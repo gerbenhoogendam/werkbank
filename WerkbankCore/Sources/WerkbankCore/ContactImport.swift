@@ -128,6 +128,12 @@ public enum ContactImport {
                 case .note: contact.note = value
                 }
             }
+            // Een bedrijfsregel (zoals in het VoIP-telefoonboek: voor- en achternaam zijn het bedrijf) is geen persoon.
+            if !contact.organization.isEmpty, contact.givenName == contact.organization,
+               contact.familyName == contact.organization {
+                contact.givenName = ""
+                contact.familyName = ""
+            }
             if !prefix.isEmpty { contact.familyName = [prefix, contact.familyName].filter { !$0.isEmpty }.joined(separator: " ") }
             if !street.isEmpty { contact.addresses = [street] }
             let empty = contact.displayName.isEmpty && contact.emails.isEmpty && contact.phones.isEmpty

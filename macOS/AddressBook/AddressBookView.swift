@@ -23,6 +23,9 @@ final class AddressBookNavigation {
     var group: String?
     /// Bewerken of nieuw (`ContactEditor`): nil dicht, `.some(nil)` nieuw.
     var editing: ABContact??
+    /// Contacten als raster (`ContactsGrid`), met de nog niet bewaarde wijzigingen per contact.
+    var grid = false
+    var gridDrafts: [String: ContactCard] = [:]
 }
 
 // MARK: - Venster (⌘4)
@@ -142,22 +145,32 @@ private struct ContactsTab: View {
             .frame(minWidth: 140, maxWidth: 280)
             .frame(height: 38)
             .abGlass(Capsule())
+            ABRoundButton(systemImage: "phone.arrow.up.right", help: "VoIP-telefoonboek naar Downloads") {
+                VoIPExportAction.run(list)
+            }
+            ABRoundButton(systemImage: nav.grid ? "list.bullet" : "tablecells", help: nav.grid ? "Lijst" : "Raster") {
+                nav.grid.toggle()
+            }
             ABRoundButton(systemImage: "plus", help: "Nieuw contact") { nav.editing = .some(nil) }
         }
         HStack(spacing: 12) {
             AccountsList()
                 .frame(width: 250)
-            ContactsList(contacts: list)
-                .frame(width: 400)
-            Group {
-                if let contact = store.contacts.first(where: { $0.id == nav.selectedID }) ?? list.first {
-                    ContactDetail(contact: contact)
-                } else {
-                    Color.clear
+            if nav.grid {
+                ContactsGrid(contacts: list)
+            } else {
+                ContactsList(contacts: list)
+                    .frame(width: 400)
+                Group {
+                    if let contact = store.contacts.first(where: { $0.id == nav.selectedID }) ?? list.first {
+                        ContactDetail(contact: contact)
+                    } else {
+                        Color.clear
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .abPanel(white: true)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .abPanel(white: true)
         }
     }
 }
@@ -196,6 +209,7 @@ private struct AccountsList: View {
                 }
             }
             Spacer(minLength: 0)
+            ABDropZone().padding(.bottom, 6)
             ABGlassButton(title: "Account toevoegen", leading: "plus", fullWidth: true, action: ABActions.addAccount)
         }
         .padding(16)

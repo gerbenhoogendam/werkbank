@@ -453,7 +453,8 @@ struct MailColumnsView: View {
                 Image(systemName: "arrow.clockwise")
             }
             .buttonStyle(.borderless)
-            .help("Verversen")
+            .keyboardShortcut("r", modifiers: .command)
+            .help("Verversen (⌘R)")
             Button {
                 DefaultMailApp.composeNew()
             } label: {

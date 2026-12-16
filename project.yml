@@ -135,6 +135,7 @@ targets:
         # Afzender van een mail in Contacten zetten.
         com.apple.security.personal-information.addressbook: true
         com.apple.security.files.user-selected.read-write: true
+        com.apple.security.files.downloads.read-write: true
         # Het aangewezen klantenbestand na herstarten weer kunnen lezen.
         com.apple.security.files.bookmarks.app-scope: true
         com.apple.developer.icloud-container-identifiers:

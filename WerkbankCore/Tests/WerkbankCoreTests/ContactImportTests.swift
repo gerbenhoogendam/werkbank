@@ -13,6 +13,14 @@ final class ContactImportTests: XCTestCase {
         XCTAssertEqual(contacts[0].phones, [.init(label: "mobiel", value: "0612345678")])
     }
 
+    func testVoIPCompanyRowIsNoPerson() {
+        let csv = VoIPExport.header + "\n;Voorbeeld BV;;Voorbeeld BV;Voorbeeld BV;;;;;;0201234567;;;;;;;;;;;;;;;;;\n"
+        let contact = ContactImport.contacts(table: ContactImport.table(csv: csv))[0]
+        XCTAssertEqual(contact.fullName, "")
+        XCTAssertEqual(contact.displayName, "Voorbeeld BV")
+        XCTAssertEqual(contact.phones, [.init(label: "werk", value: "0201234567")])
+    }
+
     func testQuotedCommaCSVAndEnglishHeaders() {
         let csv = "First Name,Last Name,Company,E-mail Address,Business Phone\r\n\"Piet\",\"Vos\",\"Vos, Zn\",piet@voorbeeld.nl,\"020 123 4567\"\r\n"
         let contact = ContactImport.contacts(table: ContactImport.table(csv: csv))[0]

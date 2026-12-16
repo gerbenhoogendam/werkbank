@@ -140,6 +140,7 @@ private struct ContactDetail: View {
     var body: some View {
         let card = person.shown
         let plan = self.plan
+        let removals = PhoneContacts.removals(plan.update, from: person.cards)
         VStack(spacing: 0) {
             PhSheetTitle(title: person.name, detail: card.organization.isEmpty ? nil : card.organization)
             PhSheetBody {
@@ -174,7 +175,22 @@ private struct ContactDetail: View {
                             }
                         }
                     }
-                    if !additions.isEmpty || person.cards.count > 1 {
+                    if !removals.isEmpty {
+                        section("Gaat weg") {
+                            ForEach(removals, id: \.self) { text in
+                                HStack(spacing: 10) {
+                                    Image(systemName: "minus").font(.system(size: 12, weight: .bold)).foregroundStyle(Ph.ink3)
+                                    Text(text).font(Ph.text(PhSize.body)).foregroundStyle(Ph.ink3)
+                                        .strikethrough().lineLimit(1).truncationMode(.middle)
+                                    Spacer(minLength: 0)
+                                }
+                                .padding(.horizontal, 20)
+                                .frame(minHeight: PhSize.row)
+                                .phRowLine()
+                            }
+                        }
+                    }
+                    if !additions.isEmpty || !removals.isEmpty || person.cards.count > 1 {
                         section("Adresboeken") {
                             ForEach(person.books, id: \.id) { book in
                                 Button { toggle(book.id) } label: {

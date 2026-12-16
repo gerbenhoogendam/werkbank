@@ -104,6 +104,24 @@ final class PhoneContacts {
         return true
     }
 
+    /// Wat er bij bijwerken uit de kaarten verdwijnt (zoals Outlook-links), als regels ("Website: …").
+    nonisolated static func removals(_ update: [ABContact], from cards: [ABContact]) -> [String] {
+        var lines: [String] = []
+        for new in update {
+            guard let old = cards.first(where: { $0.id == new.id }) else { continue }
+            func gone(_ before: [ABContact.Labeled], _ after: [ABContact.Labeled], _ label: String) {
+                for item in before where !after.contains(where: { $0.value == item.value }) {
+                    let line = "\(label): \(item.value)"
+                    if !lines.contains(line) { lines.append(line) }
+                }
+            }
+            gone(old.emails, new.emails, "Mail")
+            gone(old.phones, new.phones, "Telefoon")
+            gone(old.urls, new.urls, "Website")
+        }
+        return lines
+    }
+
     /// Wat de kaart uit de mail toevoegt aan wat er al staat, als regels ("Functie: …").
     nonisolated static func additions(_ card: ABContact, to shown: ABContact) -> [String] {
         let after = ABMerge.merge(shown, with: card)
