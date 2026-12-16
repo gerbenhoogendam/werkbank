@@ -1077,7 +1077,6 @@ struct ComposeView: View {
         defer { isSending = false }
         do {
             let sentThread = try await gmail.send(raw: MailComposer.build(mail), threadID: threadID, account: fromAccount)
-            SendSound.play()
             sent = true
             discardDraft()
             // Een antwoord in het gesprek van een kaart: die wacht nu op de klant.
@@ -1101,25 +1100,6 @@ struct ComposeView: View {
         } catch {
             errorText = "Versturen mislukt: \(error.localizedDescription)"
         }
-    }
-}
-
-/// Het verzendgeluid van Mail; is dat niet te vinden, dan een systeemgeluid.
-enum SendSound {
-    private static var current: NSSound?   // vasthouden zolang hij speelt
-
-    static func play() {
-        let candidates = ["/System/Applications/Mail.app/Contents/Resources/Mail Sent.aiff",
-                          "/Applications/Mail.app/Contents/Resources/Mail Sent.aiff"]
-        for path in candidates where FileManager.default.fileExists(atPath: path) {
-            if let sound = NSSound(contentsOfFile: path, byReference: true) {
-                current = sound
-                sound.play()
-                return
-            }
-        }
-        current = NSSound(named: "Pop")
-        current?.play()
     }
 }
 
