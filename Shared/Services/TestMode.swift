@@ -1,6 +1,7 @@
 import Foundation
 import SwiftData
 import SwiftUI
+import WerkbankCore
 
 /// Testmodus: start de app met het argument `-memoryStore` (simulator, of Xcode › Scheme › Arguments). Dan komt de app
 /// nergens aan echte gegevens:
@@ -150,6 +151,7 @@ enum TestData {
         return AgendaEvent(id: "\(identifier)|\(start.timeIntervalSince1970)", title: title, start: start, end: end,
                            isAllDay: allDay, calendarID: calendar.id, calendarTitle: calendar.title,
                            color: calendar.color, eventIdentifier: identifier, isRecurring: false, location: place,
-                           notes: notes, url: nil, organizer: nil, attendees: [])
+                           notes: notes, url: nil, organizer: nil, attendees: [],
+                           googleLink: GoogleCalendarLink.event(uid: identifier, calendarID: "gh@voorbeeld.nl"))
     }
 }

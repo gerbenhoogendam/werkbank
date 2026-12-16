@@ -1,4 +1,5 @@
 import EventKit
+import WerkbankCore
 import Foundation
 import SwiftUI
 #if os(macOS)
@@ -35,6 +36,8 @@ struct AgendaEvent: Identifiable, Hashable {
     let url: URL?
     let organizer: String?
     let attendees: [String]
+    /// De afspraak in Google Agenda (of de dag); nil als de agenda niet van Google is.
+    var googleLink: URL? = nil
 
     /// Een afspraak in de agenda "Vrije dagen" die vóór 7 uur begint (notities voor 's nachts en vroeg): de agenda
     /// laat die weg, de rest van de dag staat er gewoon.
@@ -288,10 +291,24 @@ final class CalendarService {
                     notes: event.notes?.trimmingCharacters(in: .whitespacesAndNewlines).nonEmpty,
                     url: event.url,
                     organizer: event.organizer?.name,
-                    attendees: (event.attendees ?? []).compactMap { $0.name }
+                    attendees: (event.attendees ?? []).compactMap { $0.name },
+                    googleLink: googleLink(for: event)
                 )
             }
             .sorted { $0.start < $1.start }
+    }
+
+    /// De afspraak in Google Agenda, of de dag als er geen UID is; nil als de agenda niet via Google loopt.
+    nonisolated private static func googleLink(for event: EKEvent) -> URL? {
+        // shortcut: het CalDAV-pad van een agenda is niet openbaar (`externalID`); valt het weg, dan is er geen knop.
+        let key = "externalID"
+        guard let calendar = event.calendar, calendar.responds(to: NSSelectorFromString(key)),
+              let path = calendar.value(forKey: key) as? String,
+              let calendarID = GoogleCalendarLink.calendarID(fromPath: path) else { return nil }
+        let repeating = event.hasRecurrenceRules || event.isDetached
+        return GoogleCalendarLink.event(uid: event.calendarItemExternalIdentifier ?? "", calendarID: calendarID,
+                                        occurrence: repeating ? event.occurrenceDate : nil, allDay: event.isAllDay)
+            ?? GoogleCalendarLink.day(event.startDate)
     }
 
     // MARK: Schrijven

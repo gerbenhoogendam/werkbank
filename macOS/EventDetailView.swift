@@ -378,6 +378,12 @@ struct EventDetailView: View {
             Button(action: addToTimesheet) {
                 Label("Toevoegen aan Tijd schrijven", systemImage: "clock.badge.checkmark")
             }
+            if let link = event.googleLink {
+                Button { NSWorkspace.shared.open(link) } label: {
+                    Label("Google Agenda", systemImage: "arrow.up.right.square")
+                }
+                .help("Openen in Google Agenda")
+            }
             Spacer()
             if canDelete {
                 Button(role: .destructive, action: requestDelete) {
