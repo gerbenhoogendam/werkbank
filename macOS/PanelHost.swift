@@ -7,18 +7,22 @@ enum PanelKind: Hashable, Identifiable {
     case mail(MailRef)
     case claude
     case event(AgendaEvent)
+    /// Een nieuwe afspraak (uit de maandagenda, die zelf geen editor in een dagkolom heeft).
+    case newEvent(start: Date, end: Date)
     case compose(ComposeRef)
 
     var isEvent: Bool {
-        if case .event = self { return true }
-        return false
+        switch self {
+        case .event, .newEvent: true
+        default: false
+        }
     }
 
     /// Mail en opstellen openen en sluiten met de Duo-vouw (`DuoFold`); de rest vervaagt.
     var foldsLikeDuo: Bool {
         switch self {
         case .mail, .compose: true
-        case .claude, .event: false
+        case .claude, .event, .newEvent: false
         }
     }
 
@@ -26,6 +30,7 @@ enum PanelKind: Hashable, Identifiable {
         switch self {
         case .compose(let ref): "compose-\(ref.id)"
         case .event(let event): "event-\(event.id)"
+        case .newEvent(let start, _): "new-event-\(start.timeIntervalSince1970)"
         case .mail(let ref): "mail-\(ref.messageID)"
         case .claude: "claude"
         }
@@ -291,6 +296,8 @@ private struct PanelChrome: View {
                     }
             case .event(let event):
                 EventDetailView(target: .existing(event)) { PanelStore.shared.close(panel) }
+            case .newEvent(let start, let end):
+                EventDetailView(target: .new(start: start, end: end)) { PanelStore.shared.close(panel) }
             }
         }
         .background(PanelProbe(panelID: panel.id))

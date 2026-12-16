@@ -313,7 +313,8 @@ private struct WeekPage: View {
                                   endHour: endHour,
                                   hourHeight: hourHeight,
                                   dayEnd: dayEnd(day),
-                                  onTapEvent: onTapEvent)
+                                  onTapEvent: onTapEvent,
+                                  onCreate: { start, end in PanelStore.shared.open(.newEvent(start: start, end: end)) })
                     }
                 }
                 .padding(.trailing, 2)
