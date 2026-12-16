@@ -44,6 +44,7 @@ struct RootView: View {
                     case .agenda: AgendaHome()
                     case .tijd: TijdHome()
                     case .board: BoardHome()
+                    case .contacten: ContactenHome()
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -266,7 +267,7 @@ final class PhoneNavigation {
 }
 
 enum PhTab: String, CaseIterable {
-    case mail, agenda, tijd, board
+    case mail, agenda, tijd, board, contacten
 
     var title: String {
         switch self {
@@ -274,6 +275,7 @@ enum PhTab: String, CaseIterable {
         case .agenda: "Agenda"
         case .tijd: "Tijd"
         case .board: "Board"
+        case .contacten: "Contacten"
         }
     }
 
@@ -283,6 +285,7 @@ enum PhTab: String, CaseIterable {
         case .agenda: "calendar"
         case .tijd: "clock"
         case .board: "rectangle.split.3x1"
+        case .contacten: "person.crop.circle"
         }
     }
 }
@@ -410,6 +413,8 @@ struct PhTabBar: View {
                         Text(item.title.phCaps)
                             .font(Ph.text(10, .semibold))
                             .phTracking(1.6)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
                     }
                     .foregroundStyle(on ? Ph.onAccent : Ph.ink2)
                     .frame(maxWidth: .infinity, minHeight: 49)

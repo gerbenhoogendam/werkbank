@@ -591,7 +591,7 @@ private struct MailColumn: View {
             if !starred.isEmpty { starredBand }
             ScrollView {
                 LazyVStack(spacing: MailLook.cardRows ? 2 : 0) {
-                    ForEach(others) { item in
+                    PoofForEach(others) { item in
                         GmailRow(message: item.summary,
                                  isBusy: gmail.busyMessageIDs.contains(item.id),
                                  isSelected: store.chosenIDs.contains(item.id),

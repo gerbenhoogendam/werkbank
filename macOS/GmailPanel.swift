@@ -566,7 +566,7 @@ struct GmailPanel: View {
                 // trackpad: links archiveert, rechts maakt een taak) staan los in `TrackpadSwipe`.
                 ScrollView {
                     LazyVStack(spacing: MailLook.cardRows ? 2 : 0) {
-                        ForEach(gmail.messages) { message in
+                        PoofForEach(gmail.messages) { message in
                             GmailRow(message: message,
                                      isBusy: gmail.busyMessageIDs.contains(message.id),
                                      isSelected: selection.selectedIDs.contains(message.id),

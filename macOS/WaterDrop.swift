@@ -179,3 +179,50 @@ private struct PoofCloud: View {
         .onAppear { withAnimation(.easeOut(duration: 0.34)) { open = true } }
     }
 }
+
+/// Een `ForEach` waarin een regel die verdwijnt eerst op zijn plek poeft en de rest daarna veerkrachtig opschuift (het
+/// Mail-paneel en Mail in kolommen; de mailmodus doet het in zijn store). Verdwijnen er meer dan drie tegelijk (een
+/// andere mailbox, verversen), dan gewoon meteen.
+struct PoofForEach<Item: Identifiable & Equatable, Row: View>: View {
+    let items: [Item]
+    @ViewBuilder let row: (Item) -> Row
+    @State private var shown: [Item]?
+    @State private var poofing: Set<Item.ID> = []
+    @State private var generation = 0
+
+    init(_ items: [Item], @ViewBuilder row: @escaping (Item) -> Row) {
+        self.items = items
+        self.row = row
+    }
+
+    var body: some View {
+        ForEach(shown ?? items) { item in
+            row(item).modifier(PoofEffect(active: poofing.contains(item.id)))
+        }
+        .onChange(of: items) { old, new in
+            let ids = Set(new.map(\.id))
+            let current = shown ?? old
+            let gone = current.enumerated().filter { !ids.contains($0.element.id) }
+            guard WaterDrop.isOn, !gone.isEmpty, gone.count <= 3 else {
+                shown = nil
+                poofing = []
+                return
+            }
+            // De verdwenen regels blijven even op hun oude plek staan.
+            var merged = new
+            for (index, item) in gone { merged.insert(item, at: min(index, merged.count)) }
+            shown = merged
+            poofing.formUnion(gone.map(\.element.id))
+            generation += 1
+            let mine = generation
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(260))
+                guard mine == generation else { return }
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.58)) {
+                    shown = nil
+                    poofing = []
+                }
+            }
+        }
+    }
+}
