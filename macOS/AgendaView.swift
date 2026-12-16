@@ -453,8 +453,10 @@ struct AgendaView: View {
                 // Glas: de tijdlijn als dunne strook onderin, alleen daar aan te wijzen (onder het afspraakvenster).
                 .overlay(alignment: .bottom) {
                     if ThemeStore.shared.look == .glas {
+                        // Onder de dagen, niet over de uurlabels.
                         AgendaTimeline(hiddenIDs: hiddenIDs, shown: days, onPick: jump(to:))
-                            .padding(.horizontal, 14)
+                            .padding(.leading, gutterWidth)
+                            .padding(.trailing, 14)
                             .padding(.bottom, 6)
                     }
                 }

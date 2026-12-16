@@ -40,7 +40,7 @@ enum NewItem: Int, CaseIterable, Identifiable {
             nav.editing = .some(nil)
             if WindowViews.shared.addressBook != WindowViews.shared.here { WindowRouter.showAddressBook() }
         case .task:
-            QuickEntryController.shared.show()
+            QuickEntryController.shared.show(task: true)
         }
     }
 }

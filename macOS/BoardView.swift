@@ -322,6 +322,8 @@ struct BoardView: View {
                             GlassButton(icon: .add, material: .tinted(GlassPalette.blueRGB), size: .md, width: 40) {
                                 addCard(to: column)
                             }
+                            // Glas heeft een vlak nodig (`GlassPointer`); zonder crashte de app bij de muis op een kolom.
+                            .glassSurface(ThemeStore.shared.rgb(.column))
                             .accessibilityLabel("Nieuwe kaart in \(column.title)")
                             .transition(.scale(scale: 0.3).combined(with: .opacity))
                         }

@@ -42,13 +42,13 @@ final class QuickEntryController {
 
     func hide() { panel?.orderOut(nil) }
 
-    /// `dictation`: ingesproken (F17); Tijd schrijven staat dan al ingevuld.
-    func show(dictation: DictatedTimeEntry? = nil) {
+    /// `dictation`: ingesproken (F17); Tijd schrijven staat dan al ingevuld. `task`: meteen op Taak (plusmenu).
+    func show(dictation: DictatedTimeEntry? = nil, task: Bool = false) {
         let panel = self.panel ?? makePanel()
         self.panel = panel
 
         // Verse weergave bij elke keer, zodat de velden leeg zijn en direct focus krijgen.
-        let root = QuickEntryView(dictation: dictation,
+        let root = QuickEntryView(dictation: dictation, startWithTask: task,
                                   onClose: { [weak self] in self?.hide() },
                                   onResize: { [weak self] height in self?.resize(to: height) })
             .environment(AppState.shared)
@@ -103,6 +103,7 @@ private struct QuickEntryHeightKey: PreferenceKey {
 /// Snelle invoer (⌥⌘T): standaard tijd schrijven (klant, case, uitgevoerd, tijd); als tweede een nieuwe taak in de Inbox.
 struct QuickEntryView: View {
     var dictation: DictatedTimeEntry?
+    var startWithTask = false
     let onClose: () -> Void
     let onResize: (CGFloat) -> Void
 
@@ -160,6 +161,7 @@ struct QuickEntryView: View {
         })
         .onPreferenceChange(QuickEntryHeightKey.self) { onResize($0) }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .onAppear { if startWithTask { mode = .task } }
         .onChange(of: mode) { _, new in
             if new == .task {
                 Task {
