@@ -60,6 +60,8 @@ struct AgendaView: View {
     @State private var agendaSize: CGSize = .zero
     @State private var eventDrag = EventDrag()
     @State private var weekSlide = WeekSlide()
+    /// De muis staat boven de agenda: dan gaan ⌘← en ⌘→ per week.
+    @State private var hovering = false
     /// Een afspraak van de hele dag die na een vraag weg moet (rechtermuisknop › Verwijderen).
     @State private var pendingDelete: AgendaEvent?
     /// Breedte van alle agenda-knoppen samen (boven de agenda).
@@ -107,6 +109,10 @@ struct AgendaView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             service.refreshStatus()
         }
+        .onHover { hovering = $0 }
+        .modifier(WeekArrowKeys(active: {
+            !EventLanding.shared.monthOpen && (hovering || EventDetailStore.shared.isExpanded)
+        }) { go($0) })
     }
 
     // MARK: Dagen
@@ -2151,5 +2157,32 @@ private struct AgendaTimeline: View {
         guard let hover else { return 1 }
         let d = abs(i - hover)
         return d < 4 ? [1.8, 1.5, 1.25, 1.1][d] : 1
+    }
+}
+
+/// ⌘← en ⌘→: een week terug of verder zolang `active` waar is, behalve terwijl je in een tekstveld typt.
+// shortcut: de grote weergave telt in elk venster; per venster scheiden als er twee hoofdvensters open staan.
+struct WeekArrowKeys: ViewModifier {
+    let active: () -> Bool
+    let step: (Int) -> Void
+    @State private var monitor: Any?
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                guard monitor == nil else { return }
+                monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                    let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+                        .subtracting([.function, .numericPad])
+                    guard flags == .command, event.keyCode == 123 || event.keyCode == 124,
+                          !(NSApp.keyWindow?.firstResponder is NSText), active() else { return event }
+                    step(event.keyCode == 123 ? -1 : 1)
+                    return nil
+                }
+            }
+            .onDisappear {
+                if let monitor { NSEvent.removeMonitor(monitor) }
+                monitor = nil
+            }
     }
 }

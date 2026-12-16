@@ -28,7 +28,6 @@ struct MainView: View {
     @State private var boardDragStart: Double?
     @State private var agendaDragStart: Double?
     @State private var gmailDragStart: Double?
-    @State private var showArchive = false
     // Maandagenda: `monthShown` houdt de weergave in beeld, `monthOpen` stuurt het open- en dichtvouwen.
     @State private var monthShown = false
     @State private var monthOpen = false
@@ -360,7 +359,8 @@ struct MainView: View {
         .toolbar {
             // Etiket: zonder het glas van macOS eromheen (het thema tekent zijn eigen rand).
             if #available(macOS 26.0, *) {
-                navigationItems.sharedBackgroundVisibility(ThemeStore.shared.look == .etiket ? .hidden : .automatic)
+                navigationItems.sharedBackgroundVisibility(ThemeStore.shared.look == .etiket || ThemeStore.shared.look == .glas
+                                                           ? .hidden : .automatic)
             } else {
                 navigationItems
             }
@@ -400,8 +400,8 @@ struct MainView: View {
                 } label: {
                     Label("Maandagenda", systemImage: "calendar")
                 }
-                .keyboardShortcut("a", modifiers: [.command, .option])
-                .help("Maandagenda: vier werkweken tegelijk (⌥⌘A)")
+                .keyboardShortcut("5", modifiers: .command)
+                .help("Maandagenda: vier werkweken tegelijk (⌘5)")
             }
             ToolbarItem(placement: .primaryAction) {
                 // Verbetering inspreken en aanwijzen; regelt zo nodig spraakmodel, microfoon en schermopname.
@@ -438,18 +438,6 @@ struct MainView: View {
                 .help("Thema wisselen")
             }
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    showArchive.toggle()
-                } label: {
-                    Label("Archief", systemImage: "archivebox")
-                }
-                .help("Archief: afgeronde taken")
-                .popover(isPresented: $showArchive, arrowEdge: .bottom) {
-                    ArchiveView()
-                        .frame(width: 400, height: 460)
-                }
-            }
-            ToolbarItem(placement: .primaryAction) {
                 SettingsLink {
                     Label("Voorkeuren", systemImage: "gearshape")
                 }
@@ -478,7 +466,6 @@ struct MainView: View {
                     } label: {
                         Image(systemName: "sidebar.left")
                     }
-                    .buttonStyle(ToolbarSwitchStyle())
                     .accessibilityLabel("Mailpaneel")
                     .keyboardShortcut("l", modifiers: [.command, .shift])
                     .help("Mailpaneel tonen of verbergen (⇧⌘L)")
@@ -685,7 +672,7 @@ private struct ModeSwitch: View {
                     Image(systemName: Self.modes[index].1)
                         .font(.werk(size: 13, weight: .semibold))
                         .foregroundStyle(on ? Color.white : Color.primary)
-                        .frame(width: 38, height: 26)
+                        .frame(width: 42, height: 30)
                         .background { if on { Capsule().fill(ThingsColor.accent) } }
                         .contentShape(Capsule())
                 }
@@ -695,7 +682,7 @@ private struct ModeSwitch: View {
             }
         }
         .padding(3)
-        .background(Capsule(style: .continuous).fill(Puls.glass))
+        .modeGlass()
     }
 
     private func go(_ index: Int) {
@@ -705,6 +692,17 @@ private struct ModeSwitch: View {
         case 1: WindowRouter.show(mail: true)
         case 2: WindowRouter.showColumns()
         default: WindowRouter.showAddressBook()
+        }
+    }
+}
+
+private extension View {
+    /// Hetzelfde glas als de knoppen rechts in de balk (macOS 26); daarvoor het glas van de wisselknoppen.
+    @ViewBuilder func modeGlass() -> some View {
+        if #available(macOS 26.0, *) {
+            glassEffect(.regular, in: Capsule(style: .continuous))
+        } else {
+            background(Capsule(style: .continuous).fill(Puls.glass))
         }
     }
 }

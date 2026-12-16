@@ -48,6 +48,7 @@ struct MonthAgendaView: View {
             }
         }
         .environment(\.inMonthAgenda, true)
+        .modifier(WeekArrowKeys(active: { true }) { shift($0) })
         .onDisappear { EventLanding.shared.monthOpen = false }
         .onAppear {
             EventLanding.shared.monthOpen = true
