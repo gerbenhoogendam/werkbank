@@ -139,14 +139,15 @@ struct WaterDropOverlay: View {
 
 // MARK: - Poef in de lijst
 
-/// Een `ForEach` waarin een regel die verdwijnt eerst op zijn plek poeft en de rest daarna veerkrachtig opschuift (het
-/// Mail-paneel en Mail in kolommen; de mailmodus doet het in zijn store). Verdwijnen er meer dan drie tegelijk (een
+/// Een `ForEach` waarin van een regel die verdwijnt eerst de letters wegzakken, waarna de rest omhoog schiet en de regel
+/// erboven indeukt (`ListRemoval`; het Mail-paneel en Mail in kolommen; de mailmodus doet het in zijn store). Verdwijnen er meer dan drie tegelijk (een
 /// andere mailbox, verversen), dan gewoon meteen.
 struct PoofForEach<Item: Identifiable & Equatable, Row: View>: View {
     let items: [Item]
     @ViewBuilder let row: (Item) -> Row
     @State private var shown: [Item]?
-    @State private var poofing: Set<Item.ID> = []
+    @State private var sinking: Set<Item.ID> = []
+    @State private var dented: Item.ID?
     @State private var generation = 0
 
     init(_ items: [Item], @ViewBuilder row: @escaping (Item) -> Row) {
@@ -156,7 +157,9 @@ struct PoofForEach<Item: Identifiable & Equatable, Row: View>: View {
 
     var body: some View {
         ForEach(shown ?? items) { item in
-            row(item).modifier(PoofEffect(active: poofing.contains(item.id)))
+            row(item)
+                .modifier(SinkAwayEffect(active: sinking.contains(item.id)))
+                .modifier(DentEffect(active: dented == item.id))
         }
         .onChange(of: items) { old, new in
             let ids = Set(new.map(\.id))
@@ -164,25 +167,24 @@ struct PoofForEach<Item: Identifiable & Equatable, Row: View>: View {
             let gone = current.enumerated().filter { !ids.contains($0.element.id) }
             guard WaterDrop.isOn, !gone.isEmpty, gone.count <= 3 else {
                 shown = nil
-                poofing = []
+                sinking = []
                 return
             }
-            // De verdwenen regels blijven even op hun oude plek staan.
+            // De verdwenen regels blijven staan tot hun letters weggezakt zijn.
             var merged = new
             for (index, item) in gone { merged.insert(item, at: min(index, merged.count)) }
             shown = merged
-            poofing.formUnion(gone.map(\.element.id))
+            let above = gone[0].offset > 0 ? current[gone[0].offset - 1].id : nil
             // Zakt de open mail al in het water, dan klinkt alleen de plons.
-            if WaterDrop.shared.drop == nil { MailSounds.play(MailSounds.poof) }
+            let audible = WaterDrop.shared.drop == nil
             generation += 1
             let mine = generation
             Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(260))
-                guard mine == generation else { return }
-                withAnimation(.spring(response: 0.5, dampingFraction: 0.58)) {
-                    shown = nil
-                    poofing = []
-                }
+                await ListRemoval.run(plop: { if audible { MailSounds.play(MailSounds.poof) } },
+                                      start: { sinking.formUnion(gone.map(\.element.id)) },
+                                      remove: { if mine == generation { shown = nil } },
+                                      dent: { dented = $0 ? above : nil })
+                if mine == generation { sinking = [] }
             }
         }
     }

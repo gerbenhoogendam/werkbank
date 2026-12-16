@@ -437,7 +437,8 @@ private struct MailModeList: View {
                                 .padding(.bottom, 4)
                             ForEach(section.items) { item in
                                 row(item, following: following)
-                                    .modifier(PoofEffect(active: store.poofing.contains(item.threadID)))
+                                    .modifier(SinkAwayEffect(active: store.sinking.contains(item.threadID)))
+                                    .modifier(DentEffect(active: store.dented == item.threadID))
                                     .id(item.id)
                             }
                         }

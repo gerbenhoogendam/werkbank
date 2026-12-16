@@ -80,7 +80,9 @@ final class MailModeStore {
     private(set) var client: String?
     private(set) var items: [GmailMailItem] = []
     /// Gesprekken die net uit de lijst gaan: even een poef op hun plek (`remove`).
-    private(set) var poofing: Set<String> = []
+    /// Mails waarvan de letters wegzakken, en de mail erboven die even indeukt (`ListRemoval`).
+    private(set) var sinking: Set<String> = []
+    private(set) var dented: String?
     /// De plek van het leesvlak voor de waterlanding (`WaterDrop`).
     var waterKey: String { "reader-\(ObjectIdentifier(self).hashValue)" }
     private(set) var isLoading = false
@@ -1187,19 +1189,17 @@ final class MailModeStore {
         let order = listed
         let index = order.firstIndex { $0.threadID == threadID }
         if !markedIDs.isEmpty { keepMarks(in: items.filter { $0.threadID != threadID }) }
-        // Glas: eerst een poef op de plek van de mail, daarna schuift de rest veerkrachtig op.
-        let poof = WaterDrop.isOn && isPresented && index != nil
-        if poof {
-            poofing.insert(threadID)
-            // De open mail plonst al in het water; alleen een mail die niet open stond poeft hoorbaar.
-            if selected?.threadID != threadID { MailSounds.play(MailSounds.poof) }
+        // Glas: de letters zakken weg, plopje, de rest schiet omhoog en de regel erboven deukt in.
+        if WaterDrop.isOn && isPresented, let index {
+            // De open mail plonst al in het water; alleen een mail die niet open stond klinkt.
+            let audible = selected?.threadID != threadID
+            let above = index > 0 ? order[index - 1].threadID : nil
             Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .milliseconds(260))
-                guard let self else { return }
-                withAnimation(.spring(response: 0.5, dampingFraction: 0.58)) {
-                    items.removeAll { $0.threadID == threadID }
-                    poofing.remove(threadID)
-                }
+                await ListRemoval.run(plop: { if audible { MailSounds.play(MailSounds.poof) } },
+                                      start: { self?.sinking.insert(threadID) },
+                                      remove: { self?.items.removeAll { $0.threadID == threadID } },
+                                      dent: { self?.dented = $0 ? above : nil })
+                self?.sinking.remove(threadID)
             }
         } else {
             items.removeAll { $0.threadID == threadID }

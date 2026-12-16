@@ -29,8 +29,10 @@ struct MailHome: View {
     @State private var path: [PhoneMailRoute] = []
     @State private var selecting = false
     @State private var chosen: Set<String> = []
-    /// Mails die net uit de lijst gaan: eerst een poef op hun plek (`archive`).
-    @State private var poofing: Set<String> = []
+    /// Mails die net uit de lijst gaan: hun letters zakken weg (`archive`, `ListRemoval`).
+    @State private var sinking: Set<String> = []
+    /// De mail boven de verdwenen mail, even ingedeukt.
+    @State private var dented: String?
     @State private var compose: PhoneComposeRequest?
     @State private var showSearch = false
     @State private var showSettings = false
@@ -618,7 +620,8 @@ struct MailHome: View {
                        trailing: left.prefix(3).enumerated().map { swipeAction($1, mail, primary: $0 == 0) },
                        onTap: { open(mail) }) {
                 row(mail)
-                    .modifier(PoofEffect(active: poofing.contains(mail.id), cloud: Ph.ink3))
+                    .modifier(SinkAwayEffect(active: sinking.contains(mail.id)))
+                    .modifier(DentEffect(active: dented == mail.id))
             }
             .listRowInsets(EdgeInsets())
             .listRowSeparator(.hidden)
@@ -827,15 +830,16 @@ struct MailHome: View {
                                       : "\(mails.count) mails"
         endSelection()
         Task {
-            // Glas: eerst een poef op de plek van de mail, daarna schuift de rest veerkrachtig op.
+            // Glas: de letters zakken weg, plopje, de rest schiet omhoog en de regel erboven deukt in.
             if PhoneWaterDrop.isOn, mails.count <= 3 {
-                withAnimation(.easeOut(duration: 0.1)) { poofing.formUnion(mails.map(\.id)) }
-                PhSounds.play(PhSounds.poof)
-                try? await Task.sleep(for: .milliseconds(260))
-                withAnimation(.spring(response: 0.5, dampingFraction: 0.58)) {
-                    threads.forEach { gmail.dropFromInbox($0.threadID) }
-                }
-                poofing.subtract(mails.map(\.id))
+                let ids = Set(mails.map(\.id))
+                let list = lists.visible
+                let above = list.firstIndex { ids.contains($0.id) }.flatMap { $0 > 0 ? list[$0 - 1].id : nil }
+                await ListRemoval.run(plop: { PhSounds.play(PhSounds.poof) },
+                                      start: { sinking.formUnion(ids) },
+                                      remove: { threads.forEach { gmail.dropFromInbox($0.threadID) } },
+                                      dent: { dented = $0 ? above : nil })
+                sinking.subtract(ids)
             }
             let done = await gmail.archive(threads)
             guard done > 0 else { return appState.showToast("Archiveren mislukt") }
