@@ -395,7 +395,7 @@ struct MainView: View {
     @ToolbarContentBuilder private var actionItems: some ToolbarContent {
             // Alleen als er mails gepland staan.
             if !ScheduledSend.shared.items.isEmpty {
-                ToolbarItem(placement: .primaryAction) { ScheduledSendButton() }
+                ToolbarItem(placement: .primaryAction) { ScheduledSendButton().toolbarGap() }
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -405,6 +405,7 @@ struct MainView: View {
                 }
                 .keyboardShortcut("5", modifiers: .command)
                 .help("Maandagenda: vier werkweken tegelijk (⌘5)")
+                .toolbarGap()
             }
             ToolbarItem(placement: .primaryAction) {
                 // Verbetering inspreken en aanwijzen; regelt zo nodig spraakmodel, microfoon en schermopname.
@@ -414,6 +415,7 @@ struct MainView: View {
                     Label("Verbetering", systemImage: Dictation.shared.isFeedbackActive ? "lightbulb.fill" : "lightbulb")
                 }
                 .help("Verbetering inspreken en aanwijzen (F18)")
+                .toolbarGap()
             }
             ToolbarItem(placement: .primaryAction) {
                 // Licht of donker voor de hele app (ook in het menu Weergave).
@@ -423,6 +425,7 @@ struct MainView: View {
                     Label("Licht of donker", systemImage: colorScheme == .dark ? "sun.max" : "moon")
                 }
                 .help("Licht of donker (⌃⌘L)")
+                .toolbarGap()
             }
             ToolbarItem(placement: .primaryAction) {
                 // Snel wisselen van thema; eigen kleuren per thema blijven bewaard.
@@ -439,12 +442,14 @@ struct MainView: View {
                     Label("Thema", systemImage: "paintpalette")
                 }
                 .help("Thema wisselen")
+                .toolbarGap()
             }
             ToolbarItem(placement: .primaryAction) {
                 SettingsLink {
                     Label("Voorkeuren", systemImage: "gearshape")
                 }
                 .help("Voorkeuren (⌘,)")
+                .toolbarGap()
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -453,6 +458,7 @@ struct MainView: View {
                     Label("Snelle invoer ⌥⌘T", systemImage: "plus.circle.fill")
                 }
                 .help("Nieuwe kaart in de Inbox (werkt ook vanuit andere apps met de sneltoets)")
+                .toolbarGap()
             }
     }
 
@@ -472,6 +478,7 @@ struct MainView: View {
                     .accessibilityLabel("Mailpaneel")
                     .keyboardShortcut("l", modifiers: [.command, .shift])
                     .help("Mailpaneel tonen of verbergen (⇧⌘L)")
+                    .toolbarGap()
                 }
             }
     }
@@ -669,6 +676,11 @@ struct SplitDivider: View {
 }
 
 /// Een van de vier modi, als ⌘1–⌘4 in het menu Weergave: zwoegbank, mail, kolommen, adresboek. De gekozen oranje.
+private extension View {
+    /// Ruimte buiten het glas van een knop in de balk: zonder gedeeld vlak zet macOS de knoppen tegen elkaar aan.
+    func toolbarGap() -> some View { padding(.horizontal, 3) }
+}
+
 private struct ModeButton: View {
     let index: Int
     let current: Int
@@ -680,15 +692,18 @@ private struct ModeButton: View {
         let button = Button { go(index) } label: { Image(systemName: mode.1) }
             .accessibilityLabel(mode.0)
             .help("\(mode.0) (⌘\(index + 1))")
-        if index == current {
-            if #available(macOS 26.0, *) {
-                button.buttonStyle(.glassProminent).tint(ThingsColor.accent)
+        Group {
+            if index == current {
+                if #available(macOS 26.0, *) {
+                    button.buttonStyle(.glassProminent).tint(ThingsColor.accent)
+                } else {
+                    button.foregroundStyle(ThingsColor.accent)
+                }
             } else {
-                button.foregroundStyle(ThingsColor.accent)
+                button
             }
-        } else {
-            button
         }
+        .toolbarGap()
     }
 
     private func go(_ index: Int) {
