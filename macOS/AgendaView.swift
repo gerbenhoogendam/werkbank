@@ -255,14 +255,10 @@ struct AgendaView: View {
                     .padding(.trailing, 14)
                     .padding(.bottom, 37)
             }
-            if ThemeStore.shared.look == .glas {
-                AgendaWheels(onDays: stepDays, onToday: goToday, onFit: { goToday(); fitRequest += 1 }, zoom: $zoom)
-                    .padding(.leading, 14)
-                    .padding(.bottom, 2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            dayHeaderRow(days)
-            if !allDay.isEmpty { allDayRow(days, allDay) }
+            // Glas: de hele-dagafspraken staan op de regel met de dagen (meer ruimte voor de uren).
+            let glas = ThemeStore.shared.look == .glas
+            dayHeaderRow(days, allDay: glas ? allDay : [])
+            if !allDay.isEmpty && !glas { allDayRow(days, allDay) }
             Rectangle().fill(ThingsColor.separator).frame(height: 1)
 
             GeometryReader { geo in
@@ -306,6 +302,16 @@ struct AgendaView: View {
                         .padding(.bottom, 48)
                     }
                     .scrollIndicators(.never)
+                    // Glas: het raster loopt door tot onderaan en vervaagt daar boven de tijdlijn.
+                    .mask {
+                        VStack(spacing: 0) {
+                            Rectangle()
+                            if ThemeStore.shared.look == .glas {
+                                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                                    .frame(height: 44)
+                            }
+                        }
+                    }
                     .onAppear {
                         // Net een afspraak bewaard: begin bij zijn uur, zodat hij in beeld landt.
                         let hour = EventLanding.shared.arrivalHour ?? calendar.component(.hour, from: .now) - 1
@@ -335,6 +341,14 @@ struct AgendaView: View {
                         }
                     }
                 }
+                // Glas: de tijdlijn als dunne strook onderin, alleen daar aan te wijzen (onder het afspraakvenster).
+                .overlay(alignment: .bottom) {
+                    if ThemeStore.shared.look == .glas {
+                        AgendaTimeline(hiddenIDs: hiddenIDs, shown: days, onPick: jump(to:))
+                            .padding(.horizontal, 14)
+                            .padding(.bottom, 6)
+                    }
+                }
                 .overlay(alignment: .topLeading) {
                     if gridHeight >= Self.roomyGrid { eventDetail(in: geo.size, days: days) }
                 }
@@ -348,13 +362,8 @@ struct AgendaView: View {
                     gridHeight = new.height
                 }
             }
-            if ThemeStore.shared.look == .glas {
-                AgendaTimeline(hiddenIDs: hiddenIDs, shown: days, onPick: jump(to:))
-                    .padding(.horizontal, 14)
-                    .padding(.top, 4)
-                    .padding(.bottom, 10)
-            }
         }
+        .eventDeletionDialog($pendingDelete)
         // Laag raster (agenda als strook onder het board): de editor over het hele agendavlak, kop en dagen inbegrepen.
         .overlay {
             if gridHeight < Self.roomyGrid, let presented = EventDetailStore.shared.presented {
@@ -715,6 +724,10 @@ struct AgendaView: View {
                 }
                 if look == .spark { sparkTabs }
                 if !buttonsFirst { navigation(look) }
+                if look == .glas {
+                    AgendaWheels(onDays: stepDays, onToday: goToday, onFit: { goToday(); fitRequest += 1 }, zoom: $zoom)
+                        .padding(.leading, 4)
+                }
 
                 Spacer(minLength: 8)
 
@@ -811,7 +824,8 @@ struct AgendaView: View {
         .accessibilityValue(hidden ? "verborgen" : "zichtbaar")
     }
 
-    private func dayHeaderRow(_ days: [Date]) -> some View {
+    /// `allDay`: Glas zet de hele-dagafspraken naast de dag op deze regel.
+    private func dayHeaderRow(_ days: [Date], allDay: [AgendaEvent] = []) -> some View {
         // Tischsuper: "UUR" onderaan de rij (geen oneindige hoogte, anders neemt de rij de helft van de agenda in).
         HStack(alignment: ThemeStore.shared.look == .tischsuper ? .bottom : .center, spacing: 0) {
             if ThemeStore.shared.look == .tischsuper {
@@ -836,7 +850,7 @@ struct AgendaView: View {
                 return start..<(start + 3)
             } ?? 0..<0
             ForEach(Array(days.enumerated()), id: \.element) { index, day in
-                dayHeader(day)
+                dayHeader(day, allDay: allDay)
                     .weekSlide(column: index)
                     .opacity(covered.contains(index) && index != opened ? 0.35 : 1)
                     .overlay(alignment: .bottom) {
@@ -850,9 +864,20 @@ struct AgendaView: View {
         }
     }
 
-    @ViewBuilder private func dayHeader(_ day: Date) -> some View {
+    @ViewBuilder private func dayHeader(_ day: Date, allDay: [AgendaEvent] = []) -> some View {
         let isToday = calendar.isDateInToday(day)
-        if ThemeStore.shared.look == .standaard {
+        if ThemeStore.shared.look == .glas {
+            HStack(spacing: 6) {
+                AgendaDayHeader(weekday: DutchDate.weekdayShort(day), number: "\(calendar.component(.day, from: day))",
+                                isToday: isToday)
+                    .fixedSize()
+                allDayChips(on: day, allDay)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 6)
+        } else if ThemeStore.shared.look == .standaard {
             HStack(spacing: 6) {
                 Text(DutchDate.weekdayShort(day))
                     .thingsFont(.upcomingWeekday)
@@ -877,27 +902,29 @@ struct AgendaView: View {
         HStack(alignment: .top, spacing: 0) {
             Color.clear.frame(width: gutterWidth, height: 1)
             ForEach(days, id: \.self) { day in
-                VStack(spacing: 2) {
-                    ForEach(allDay.filter { $0.start < dayEnd(day) && $0.end > calendar.startOfDay(for: day) }) { event in
-                        AllDayChip(title: event.title, color: event.color)
-                            .contentShape(Rectangle())
-                            .onTapGesture { PanelStore.shared.open(.event(event)) }
-                            .contextMenu {
-                                if EventDeletion.canDelete(event) {
-                                    Button("Verwijderen", role: .destructive) {
-                                        EventDeletion.request(event, pending: $pendingDelete, appState: appState)
-                                    }
-                                }
-                            }
-                    }
-                }
-                .padding(.horizontal, 2)
-                .frame(maxWidth: .infinity)
+                VStack(spacing: 2) { allDayChips(on: day, allDay) }
+                    .padding(.horizontal, 2)
+                    .frame(maxWidth: .infinity)
             }
             Color.clear.frame(width: 4, height: 1)
         }
         .padding(.bottom, 4)
-        .eventDeletionDialog($pendingDelete)
+    }
+
+    /// De hele-dagafspraken van `day`; klikken opent ze, rechtermuisknop › Verwijderen.
+    private func allDayChips(on day: Date, _ allDay: [AgendaEvent]) -> some View {
+        ForEach(allDay.filter { $0.start < dayEnd(day) && $0.end > calendar.startOfDay(for: day) }) { event in
+            AllDayChip(title: event.title, color: event.color)
+                .contentShape(Rectangle())
+                .onTapGesture { PanelStore.shared.open(.event(event)) }
+                .contextMenu {
+                    if EventDeletion.canDelete(event) {
+                        Button("Verwijderen", role: .destructive) {
+                            EventDeletion.request(event, pending: $pendingDelete, appState: appState)
+                        }
+                    }
+                }
+        }
     }
 
     private func hourGutter(_ hourHeight: CGFloat, showsNow: Bool = false) -> some View {
@@ -2206,7 +2233,7 @@ private struct AgendaTimeline: View {
                                 .background(Capsule().fill(ThingsColor.cardBackground)
                                     .shadow(color: .black.opacity(0.12), radius: 6, y: 4))
                                 .overlay(Capsule().strokeBorder(ThingsColor.separator, lineWidth: 0.5))
-                                .offset(y: -36)
+                                .offset(y: -30)
                                 .transition(.opacity.combined(with: .offset(y: 4)))
                                 .zIndex(1)
                         }
@@ -2218,7 +2245,7 @@ private struct AgendaTimeline: View {
                     .accessibilityAddTraits(.isButton)
             }
         }
-        .frame(height: 30)
+        .frame(height: 15)
         .animation(.spring(response: 0.25, dampingFraction: 0.8), value: hover)
     }
 
@@ -2226,14 +2253,15 @@ private struct AgendaTimeline: View {
         let lit = hover == index || inView
         // Werkdagen oranje (wat in beeld is voller), het weekend een grijs bolletje.
         let color = ThingsColor.running.opacity(lit ? 1 : 0.6)
+        // Half zo hoog als eerst: een dunne tijdlijn onderin (een volle dag 13 pt).
         if index == 0 {
-            Circle().strokeBorder(ThingsColor.running, lineWidth: 1.5).frame(width: 7, height: 7)
+            Circle().strokeBorder(ThingsColor.running, lineWidth: 1.5).frame(width: 6, height: 6)
         } else if calendar.isDateInWeekend(day) {
-            Circle().fill(ThingsColor.textTertiary.opacity(0.3)).frame(width: 3, height: 3)
+            Circle().fill(ThingsColor.textTertiary.opacity(0.3)).frame(width: 2.5, height: 2.5)
         } else if count <= 1 {
-            Circle().fill(color).frame(width: 4, height: 4).opacity(count == 0 ? 0.45 : 1)
+            Circle().fill(color).frame(width: 3, height: 3).opacity(count == 0 ? 0.45 : 1)
         } else {
-            Capsule().fill(color).frame(width: 3, height: min(26, 6 + CGFloat(count - 2) * 3.6))
+            Capsule().fill(color).frame(width: 2.5, height: min(13, 4 + CGFloat(count - 2) * 1.8))
         }
     }
 

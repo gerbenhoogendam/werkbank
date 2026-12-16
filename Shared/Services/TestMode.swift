@@ -126,7 +126,7 @@ enum TestData {
         AgendaCalendar(id: "test-prive", title: "Privé", color: Color(red: 0.6, green: 0.35, blue: 0.85), allowsModifications: true),
     ]
 
-    /// Afspraken in de week van vandaag, de week ervoor en erna (op werkdagen), plus één op zaterdag.
+    /// Afspraken in de week van vandaag, de week ervoor en erna (op werkdagen), plus één op zaterdag en een paar hele dagen.
     static func events() -> [AgendaEvent] {
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: .now)
@@ -149,6 +149,16 @@ enum TestData {
                 let start = day.addingTimeInterval(item.start * 3600)
                 let end = day.addingTimeInterval(item.end * 3600)
                 events.append(event(title: item.title, start: start, end: end, place: item.place,
+                                    calendar: calendars[item.calendar]))
+            }
+            // Hele dagen: twee dagen achter elkaar (di en wo) en twee op vrijdag.
+            let allDay: [(from: Int, to: Int, title: String, calendar: Int)] = [
+                (1, 3, "Projectweek Bakkerij Zon", 0), (4, 5, "Vrij", 1), (4, 5, "Kerstborrel", 0),
+            ]
+            for item in allDay {
+                guard let from = calendar.date(byAdding: .day, value: week + item.from, to: monday),
+                      let to = calendar.date(byAdding: .day, value: week + item.to, to: monday) else { continue }
+                events.append(event(title: item.title, start: from, end: to, allDay: true, place: nil,
                                     calendar: calendars[item.calendar]))
             }
         }
