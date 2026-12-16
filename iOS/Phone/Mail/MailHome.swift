@@ -29,6 +29,8 @@ struct MailHome: View {
     @State private var path: [PhoneMailRoute] = []
     @State private var selecting = false
     @State private var chosen: Set<String> = []
+    /// Mails die net uit de lijst gaan: eerst een poef op hun plek (`archive`).
+    @State private var poofing: Set<String> = []
     @State private var compose: PhoneComposeRequest?
     @State private var showSearch = false
     @State private var showSettings = false
@@ -616,6 +618,7 @@ struct MailHome: View {
                        trailing: left.prefix(3).enumerated().map { swipeAction($1, mail, primary: $0 == 0) },
                        onTap: { open(mail) }) {
                 row(mail)
+                    .modifier(PoofEffect(active: poofing.contains(mail.id), cloud: Ph.ink3))
             }
             .listRowInsets(EdgeInsets())
             .listRowSeparator(.hidden)
@@ -824,6 +827,16 @@ struct MailHome: View {
                                       : "\(mails.count) mails"
         endSelection()
         Task {
+            // Glas: eerst een poef op de plek van de mail, daarna schuift de rest veerkrachtig op.
+            if PhoneWaterDrop.isOn, mails.count <= 3 {
+                withAnimation(.easeOut(duration: 0.1)) { poofing.formUnion(mails.map(\.id)) }
+                PhSounds.play(PhSounds.poof)
+                try? await Task.sleep(for: .milliseconds(260))
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.58)) {
+                    threads.forEach { gmail.dropFromInbox($0.threadID) }
+                }
+                poofing.subtract(mails.map(\.id))
+            }
             let done = await gmail.archive(threads)
             guard done > 0 else { return appState.showToast("Archiveren mislukt") }
             PhoneUndo.shared.show("Gearchiveerd", detail: detail) {

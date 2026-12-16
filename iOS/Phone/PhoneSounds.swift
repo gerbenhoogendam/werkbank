@@ -10,6 +10,14 @@ enum PhSounds {
     /// Zo lang na het begin valt de plof (zelfde waarden als `MailSounds` op de Mac).
     static let sentThump = 0.2
     static let addedThump = 0.16
+    /// Archiveren in Glas: in het water (Plons) en uit de lijst (Poef); `splashHit` zoals `MailSounds`.
+    static let splash = "Plons"
+    static let poof = "Poef"
+    static let splashHit = 0.12
+
+    static func play(_ name: String, hittingWaterAfter contact: Double) {
+        play(name, after: max(0, contact - splashHit))
+    }
     private static var ids: [String: SystemSoundID] = [:]
 
     static func play(_ name: String, after delay: Double = 0) {

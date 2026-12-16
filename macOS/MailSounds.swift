@@ -17,6 +17,20 @@ enum MailSounds {
     /// in Glas op het moment dat de afspraak in de agenda landt (`SendFlight.land`).
     static let added = "Plof"
     static let addedThump = 0.16
+    /// Archiveren in Glas: de mail zakt in het water (Plons), een contact bewaard (Kaart: plons en een belletje), een
+    /// mail uit de lijst (Poef). `splashHit`: zo lang na het begin raakt het water (`Scripts/maak-watergeluiden.py`).
+    static let splash = "Plons"
+    static let cardSaved = "Kaart"
+    static let poof = "Poef"
+    static let splashHit = 0.12
+
+    /// Speelt `name` zo dat de klap op het water valt op `contact` seconden na nu.
+    static func play(_ name: String, hittingWaterAfter contact: Double) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(max(0, contact - splashHit)))
+            play(name)
+        }
+    }
     static let mailDefault = "Kwart"
     static let starDefault = "Lampje"
     /// Per mailbox het geluid ([adres: naam]), het geluid bij ster en of verplaatsen klinkt; gaan mee naar je andere Macs.

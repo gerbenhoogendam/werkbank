@@ -476,7 +476,7 @@ final class PhoneGmail {
         return (try? await api("threads/\(threadID)/modify", method: "POST", body: body, account: account)) != nil
     }
 
-    private func dropFromInbox(_ threadID: String) {
+    func dropFromInbox(_ threadID: String) {
         for key in Array(inbox.keys) { inbox[key]?.removeAll { $0.threadID == threadID } }
         PhoneStars.shared.remove(threadID)
     }

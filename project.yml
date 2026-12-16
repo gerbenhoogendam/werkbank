@@ -161,6 +161,11 @@ targets:
         buildPhase: resources
       - path: macOS/Sounds/Plof.wav
         buildPhase: resources
+      # Archiveren: Plons (in het water) en Poef (uit de lijst).
+      - path: macOS/Sounds/Plons.wav
+        buildPhase: resources
+      - path: macOS/Sounds/Poef.wav
+        buildPhase: resources
     dependencies:
       - package: WerkbankCore
       - package: ArgmaxOSS

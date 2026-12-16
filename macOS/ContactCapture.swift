@@ -288,6 +288,7 @@ struct ContactCardOverlay: View {
         guard let landing = Waterlanding(kaart: cardFrame, in: size, start: CACurrentMediaTime(),
                                          opname: { WaterProbe.image($0, from: view) }) else { return false }
         water = (id, landing)
+        MailSounds.play(MailSounds.cardSaved, hittingWaterAfter: landing.contact)
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(landing.einde))
             if water?.id == id { endWater() }

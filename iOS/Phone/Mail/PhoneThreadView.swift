@@ -27,6 +27,10 @@ struct PhoneThreadView: View {
     @State private var action: PhoneMailAction?
     @State private var preview: URL?
     @State private var showActions = false
+    /// Waar de mail staat (in het venster), om bij archiveren in het water te laten zakken (`PhoneWaterDrop`).
+    @State private var mailFrame: CGRect = .zero
+    /// De titel en de mail zelf (zonder de lege ruimte eronder).
+    @State private var contentFrame: CGRect = .zero
 
     private var newest: GmailThreadMessage? { messages.last }
 
@@ -61,7 +65,9 @@ struct PhoneThreadView: View {
                 }
                 .padding(.horizontal, Ph.isGlas ? PhSize.pad : 14)
                 .padding(.bottom, 16)
+                .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { contentFrame = $0 }
             }
+            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { mailFrame = $0 }
             // Glas: de knoppen zweven boven de mail; die loopt eronder door in plaats van er recht op af te breken.
             .safeAreaInset(edge: .bottom, spacing: 0) { if Ph.isGlas { bottomBar } }
             if !Ph.isGlas { bottomBar }
@@ -444,10 +450,13 @@ struct PhoneThreadView: View {
 
     private func archive() {
         let thread = (threadID: mail.item.threadID, account: mail.account)
-        if afterArchive == "volgende", let onArchived {
-            onArchived(mail)
-        } else {
-            dismiss()
+        // Glas: de mail zakt in het water; eronder staat dan al de lijst of de volgende mail.
+        PhoneWaterDrop.sink(contentFrame.intersection(mailFrame)) {
+            if afterArchive == "volgende", let onArchived {
+                onArchived(mail)
+            } else {
+                dismiss()
+            }
         }
         let starred: Set<String> = PhoneStars.shared.contains(thread.threadID) ? [thread.threadID] : []
         let detail = mail.item.subject.isEmpty ? mail.item.senderDisplay : mail.item.subject

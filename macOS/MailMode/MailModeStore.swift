@@ -1191,6 +1191,8 @@ final class MailModeStore {
         let poof = WaterDrop.isOn && isPresented && index != nil
         if poof {
             poofing.insert(threadID)
+            // De open mail plonst al in het water; alleen een mail die niet open stond poeft hoorbaar.
+            if selected?.threadID != threadID { MailSounds.play(MailSounds.poof) }
             Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .milliseconds(260))
                 guard let self else { return }
