@@ -467,6 +467,8 @@ private struct SuggestionsTab: View {
     /// Net met het plusje toegevoegd: een golf vanuit het plusje over de kaart (`ABSweep`), daarna gaat de kaart weg
     /// en schuiven de andere op. ⌘Z zet hem terug.
     @State private var sweeping: [String: Date] = [:]
+    /// Afgewezen en nog bezig met imploderen.
+    @State private var rejecting: [String: Date] = [:]
     @State private var gone: Set<String> = []
 
     enum Filter: Hashable { case all, new, merge, skipped }
@@ -516,12 +518,20 @@ private struct SuggestionsTab: View {
                                     }
                                 }
                                 .allowsHitTesting(false)
+                        } else if let start = rejecting[suggestion.address] {
+                            SuggestionCard(suggestion: suggestion, busy: false) {}
+                                .opacity(0)
+                                .overlay {
+                                    ABSweep(start: start, inward: true) { SuggestionCard(suggestion: suggestion, busy: false) {} }
+                                }
+                                .allowsHitTesting(false)
                         } else if let done = added[suggestion.address] {
                             AddedCard(suggestion: suggestion, book: "Toegevoegd aan \(done.book)") { undo(suggestion) }
                         } else if let text = updated[suggestion.address] {
                             AddedCard(suggestion: suggestion, book: text)
                         } else {
-                            SuggestionCard(suggestion: suggestion, busy: busy.contains(suggestion.address)) {
+                            SuggestionCard(suggestion: suggestion, busy: busy.contains(suggestion.address),
+                                           reject: skipped.contains(suggestion.address) ? nil : { reject(suggestion) }) {
                                 Task { await add(suggestion) }
                             }
                             .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -626,6 +636,27 @@ private struct SuggestionsTab: View {
         skippedRaw = set.sorted().joined(separator: ",")
     }
 
+    /// Afwijzen onthoudt dat je deze suggestie niet wilt (als Overslaan); de kaart implodeert naar het kruisje en de
+    /// rest schuift op.
+    private func reject(_ suggestion: ABSuggestion) {
+        let address = suggestion.address
+        UndoCenter.shared.record("Suggestie afwijzen", undo: {
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.78)) { self.setSkipped(address, false) }
+        })
+        guard WaterDrop.isOn else {
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.78)) { setSkipped(address, true) }
+            return
+        }
+        rejecting[address] = Date()
+        Task {
+            try? await Task.sleep(for: .seconds(ABSweep<EmptyView>.inwardDuration))
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.78)) {
+                setSkipped(address, true)
+                rejecting[address] = nil
+            }
+        }
+    }
+
     private func add(_ suggestion: ABSuggestion) async {
         busy.insert(suggestion.address)
         defer { busy.remove(suggestion.address) }
@@ -713,6 +744,7 @@ private struct SuggestionsTab: View {
 private struct SuggestionCard: View {
     let suggestion: ABSuggestion
     let busy: Bool
+    var reject: (() -> Void)?
     let add: () -> Void
     @State private var card: ABContact?
 
@@ -731,6 +763,10 @@ private struct SuggestionCard: View {
                 }
                 .lineLimit(1)
                 Spacer(minLength: 0)
+                if let reject {
+                    ABRoundButton(systemImage: "xmark", color: ThingsColor.textSecondary, help: "Afwijzen", action: reject)
+                        .disabled(busy)
+                }
                 ABRoundButton(systemImage: busy ? "hourglass" : (existing == nil ? "plus" : "arrow.triangle.merge"),
                               color: ThingsColor.accent, help: existing == nil ? "Toevoegen" : "Samenvoegen", action: add)
                     .disabled(busy)
@@ -837,7 +873,11 @@ private struct AddedCard: View {
 /// buigt even naar het plusje, een ring van vier blauwen gaat vanuit het plusje open en achter de ring staat `success`.
 private struct ABSweep<Success: View>: View {
     static var duration: Double { 0.95 }
+    static var inwardDuration: Double { 0.62 }
     let start: Date
+    /// Afwijzen: andersom, een implosie. De kaart zelf (`success`) trekt zich in ringen terug in het kruisje links van
+    /// het plusje.
+    var inward = false
     @ViewBuilder let success: Success
     private static var colors: [Color] {
         [Color(glassHex: 0x8EC5FF), Color(glassHex: 0x3D8BFF), Color(glassHex: 0x1A5FE0), Color(glassHex: 0x0B3D9C)]
@@ -846,14 +886,16 @@ private struct ABSweep<Success: View>: View {
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
-            // Het plusje: rechtsboven in de kaart (padding 16, knop 38).
-            let origin = CGPoint(x: size.width - 35, y: 37)
+            // Het plusje: rechtsboven in de kaart (padding 16, knop 38); het kruisje staat 8 links daarvan.
+            let origin = CGPoint(x: size.width - (inward ? 81 : 35), y: 37)
             let reach = hypot(origin.x, size.height - origin.y) + 60
             TimelineView(.animation) { context in
                 let t = context.date.timeIntervalSince(start)
-                let u = min(1, max(0, (t - 0.1) / 0.62))
-                let r = (1 - pow(1 - u, 3)) * reach
+                let u = inward ? min(1, max(0, t / Self.inwardDuration)) : min(1, max(0, (t - 0.1) / 0.62))
                 let band: CGFloat = 9
+                // Naar buiten remt af; naar binnen versnelt, als iets dat wordt opgezogen (begint met de hele kaart
+                // binnen de ringen).
+                let r = inward ? (1 - pow(u, 2.4)) * (reach + 4 * band) : (1 - pow(1 - u, 3)) * reach
                 ZStack {
                     success
                         .frame(width: size.width, height: size.height)
@@ -872,8 +914,9 @@ private struct ABSweep<Success: View>: View {
                 }
                 .frame(width: size.width, height: size.height)
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-                // De kaart buigt eerst even naar het plusje toe.
-                .scaleEffect(1 - 0.02 * sin(min(1, t / 0.3) * .pi), anchor: UnitPoint(x: origin.x / size.width, y: origin.y / size.height))
+                // De kaart buigt eerst even naar het plusje toe; bij afwijzen krimpt hij mee naar het kruisje.
+                .scaleEffect(inward ? 1 - 0.06 * u : 1 - 0.02 * sin(min(1, t / 0.3) * .pi),
+                             anchor: UnitPoint(x: origin.x / size.width, y: origin.y / size.height))
             }
         }
         .allowsHitTesting(false)
@@ -893,6 +936,8 @@ struct SuggestionDetail: View {
     @State private var saving = false
     /// Een nieuwe: meteen alle velden om aan te vullen (plakken uit een ander systeem).
     @State private var fields = ContactCard()
+    /// Een bestaande: wat je in de velden veranderde of met het kruisje leegmaakte (leeg = weg).
+    @State private var edits: [ABFieldEdit.Key: String] = [:]
 
     private var existing: [ABContact] { card.map { store.cards(of: $0) } ?? [] }
 
@@ -1014,17 +1059,21 @@ struct SuggestionDetail: View {
                 ForEach(changes) { change in
                     VStack(alignment: .leading, spacing: 2) {
                         ABLabel(change.label, size: 11.5)
-                        HStack(spacing: 6) {
-                            Text(change.value)
-                                .font(.werk(size: 13.5, weight: change.state == .added ? .semibold : .regular))
-                                .foregroundStyle(change.state == .kept ? ThingsColor.textSecondary
-                                                 : change.state == .removed ? ThingsColor.textTertiary : ThingsColor.textPrimary)
-                                .strikethrough(change.state == .removed)
-                                .lineLimit(change.state == .removed ? 1 : nil)
-                                .truncationMode(.middle)
-                                .textSelection(.enabled)
-                            if change.state == .added { ABBadge(text: "erbij") }
-                            if change.state == .removed { ABBadge(text: "weg", white: true) }
+                        if change.state != .removed, let kind = Self.kind(of: change.label) {
+                            editable(change, kind: kind)
+                        } else {
+                            HStack(spacing: 6) {
+                                Text(change.value)
+                                    .font(.werk(size: 13.5, weight: change.state == .added ? .semibold : .regular))
+                                    .foregroundStyle(change.state == .kept ? ThingsColor.textSecondary
+                                                     : change.state == .removed ? ThingsColor.textTertiary : ThingsColor.textPrimary)
+                                    .strikethrough(change.state == .removed)
+                                    .lineLimit(change.state == .removed ? 1 : nil)
+                                    .truncationMode(.middle)
+                                    .textSelection(.enabled)
+                                if change.state == .added { ABBadge(text: "erbij") }
+                                if change.state == .removed { ABBadge(text: "weg", white: true) }
+                            }
                         }
                     }
                 }
@@ -1033,6 +1082,43 @@ struct SuggestionDetail: View {
         .padding(14)
         .background(ThingsColor.backgroundSidebar, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .opacity(selected.contains(contact.id) ? 1 : 0.55)
+    }
+
+    /// Een veld van de kaart zoals hij wordt: erin klikken om te veranderen, het kruisje maakt hem leeg (dan gaat hij weg).
+    private func editable(_ change: Change, kind: ABFieldEdit.Kind) -> some View {
+        let key = ABFieldEdit.Key(kind, change.value)
+        let text = Binding(get: { edits[key] ?? change.value },
+                           set: { edits[key] = $0 == change.value ? nil : $0 })
+        return HStack(spacing: 6) {
+            TextField("", text: text)
+                .textFieldStyle(.plain)
+                .font(.werk(size: 13.5, weight: change.state == .added ? .semibold : .regular))
+                .foregroundStyle(change.state == .kept && edits[key] == nil ? ThingsColor.textSecondary : ThingsColor.textPrimary)
+            if change.state == .added, !text.wrappedValue.isEmpty { ABBadge(text: "erbij") }
+            if !text.wrappedValue.isEmpty {
+                Button { text.wrappedValue = "" } label: {
+                    Image(systemName: "xmark.circle.fill").font(.werk(size: 13))
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(ThingsColor.textTertiary)
+                .help("Leegmaken")
+            }
+        }
+        .padding(.leading, 10)
+        .padding(.trailing, 6)
+        .frame(height: 28)
+        .background(ThingsColor.textPrimary.opacity(0.05), in: Capsule())
+    }
+
+    /// Welk soort veld bij een titel uit `fields` hoort; de notitie is niet te bewerken.
+    static func kind(of label: String) -> ABFieldEdit.Kind? {
+        if label.hasPrefix("Notitie") { return nil }
+        if label.hasPrefix("Bedrijf") { return .organization }
+        if label.hasPrefix("Functie") { return .jobTitle }
+        if label.hasPrefix("E-mail") { return .email }
+        if label.hasPrefix("Website") { return .url }
+        if label.hasPrefix("Adres") { return .address }
+        return .phone
     }
 
     struct Change: Identifiable {
@@ -1093,8 +1179,9 @@ struct SuggestionDetail: View {
                 close("Toegevoegd aan \(store.book(book).map { $0.isICloud ? "iCloud" : $0.name } ?? "")")
                 return
             }
-            let plan = ABUpdatePlan.make(card: card, existing: existing, selected: selected,
+            var plan = ABUpdatePlan.make(card: card, existing: existing, selected: selected,
                                          notesWritable: store.notesAvailable)
+            plan.update = plan.update.map { ABFieldEdit.apply(edits, to: $0) }
             for contact in plan.update {
                 let before = existing.first { $0.id == contact.id } ?? contact
                 store.noteFromMail(UpdateFromMailTab.fieldNames(from: before, to: contact), contactID: contact.id)

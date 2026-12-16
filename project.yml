@@ -98,6 +98,7 @@ targets:
         GoogleClientID: $(GOOGLE_CLIENT_ID)
         NSMicrophoneUsageDescription: Zwoegbank zet wat je inspreekt (F17) om naar een tijdregel, op deze Mac.
         NSContactsUsageDescription: Zwoegbank zet de afzender van een mail, met de gegevens uit de handtekening, in Contacten, en vult bij het opstellen adressen aan uit Contacten.
+        NSAppleEventsUsageDescription: Zwoegbank werkt kaarten met een notitie bij via Contacten; macOS staat dat een app zelf niet toe.
         # De map Werkbank in iCloud Drive (voorkeuren voor andere Macs, Claude-geheugen, klantenlijst).
         NSUbiquitousContainers:
           iCloud.$(PRODUCT_BUNDLE_IDENTIFIER):
@@ -134,6 +135,10 @@ targets:
         com.apple.security.device.audio-input: true
         # Afzender van een mail in Contacten zetten.
         com.apple.security.personal-information.addressbook: true
+        # Kaarten met een notitie bijwerken via Contacten zelf (`ContactsScript`): macOS 26 staat dat de app niet toe.
+        com.apple.security.automation.apple-events: true
+        com.apple.security.temporary-exception.apple-events:
+          - com.apple.AddressBook
         com.apple.security.files.user-selected.read-write: true
         com.apple.security.files.downloads.read-write: true
         # Het aangewezen klantenbestand na herstarten weer kunnen lezen.

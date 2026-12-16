@@ -66,7 +66,8 @@ final class MailActivityStore {
     private func apply(_ stored: Stored?) {
         guard !loaded else { return }
         loaded = true
-        guard let stored else { return }
+        // Testmodus: verzonnen mail (voor de suggesties in het adresboek), nooit het echte bestand.
+        guard let stored = TestMode.isOn ? Self.testStored : stored else { return }
         names = stored.names ?? [:]
         // Van vóór de mailbox per mail werd bewaard: opnieuw ophalen, zodat de klanten per mailbox kloppen.
         guard !stored.records.contains(where: { $0.account == nil }) else { return }
@@ -76,8 +77,22 @@ final class MailActivityStore {
         ids = Set(records.map(\.id))
     }
 
+    /// Verzonden mail aan verzonnen mensen: twee nieuwe, twee die op een kaart uit de testgegevens lijken.
+    private static var testStored: Stored {
+        let people = ["noor@studio.voorbeeld.nl": "Noor Bakker", "info@tuinhuis.voorbeeld.nl": "Tuinhuis Hasselt",
+                      "lotte.devries@voorbeeld.nl": "Lotte de Vries", "eva.kok@voorbeeld.nl": "Eva Kok"]
+        let records = people.keys.sorted().enumerated().flatMap { index, address in
+            (0...index).map { day in
+                MailActivityRecord(id: "test-\(address)-\(day)", date: Date().addingTimeInterval(-Double(day + index) * 86_400),
+                                   addresses: [address], isSent: true, account: "gh@voorbeeld.nl")
+            }
+        }
+        return Stored(records: records, lastSync: [:], names: people, coveredFrom: nil)
+    }
+
     /// Bewaren gebeurt even later en buiten de hoofdthread: het bestand is groot en `add` komt per mailbox langs.
     private func save(after delay: Duration = .seconds(2)) {
+        guard !TestMode.isOn else { return }
         saveTask?.cancel()
         let stored = Stored(records: records, lastSync: lastSync, names: names, coveredFrom: coveredFrom)
         saveTask = Task.detached(priority: .utility) {

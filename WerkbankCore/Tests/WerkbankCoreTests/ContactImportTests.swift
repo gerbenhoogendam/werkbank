@@ -104,4 +104,25 @@ final class ContactImportTests: XCTestCase {
         u32(0x0605_4B50); u16(0); u16(0); u16(1); u16(1); u32(size); u32(central); u16(0)
         XCTAssertEqual(XLSXReader.unzip(zip)["a.txt"], Data(body))
     }
+
+    func testFieldEdits() {
+        let address = ABContact.Address(label: "werk", street: "Tuinpad 1", postalCode: "1234 AB", city: "Hasselt", country: "België")
+        XCTAssertEqual(ABContact.Address.parse(address.oneLine, label: "werk"), address)
+        XCTAssertEqual(ABContact.Address.parse("Amsterdam Area, Netherlands").city, "Netherlands")
+        let contact = ABContact(container: "a", givenName: "Jan", organization: "Vos BV",
+                                emails: [.init(label: "werk", value: "jan@voorbeeld.nl"), .init(value: "oud@voorbeeld.nl")],
+                                phones: [.init(label: "mobiel", value: "06 12 34 56 78")], addresses: [address])
+        let edits: [ABFieldEdit.Key: String] = [
+            ABFieldEdit.Key(.email, "oud@voorbeeld.nl"): "",
+            ABFieldEdit.Key(.phone, "0612345678"): " 06 99 ",
+            ABFieldEdit.Key(.organization, "Vos BV"): "Vos Hoveniers",
+            ABFieldEdit.Key(.address, address.oneLine): "Dorpsstraat 2, 4321 CD Zonhoven",
+        ]
+        let result = ABFieldEdit.apply(edits, to: contact)
+        XCTAssertEqual(result.emails.map(\.value), ["jan@voorbeeld.nl"])
+        XCTAssertEqual(result.phones, [.init(label: "mobiel", value: "06 99")])
+        XCTAssertEqual(result.organization, "Vos Hoveniers")
+        XCTAssertEqual(result.addresses, [.init(label: "werk", street: "Dorpsstraat 2", postalCode: "4321 CD", city: "Zonhoven")])
+        XCTAssertEqual(ABFieldEdit.apply([:], to: contact), contact)
+    }
 }

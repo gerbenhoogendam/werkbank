@@ -88,24 +88,55 @@ enum ContactsIO {
         // Per honderd kaarten één opslag: een fout houdt dan niet alles tegen.
         for chunk in stride(from: 0, to: changes.count, by: 100).map({ Array(changes[$0..<min($0 + 100, changes.count)]) }) {
             let request = CNSaveRequest()
-            for change in chunk {
-                switch change {
-                case .create(let contact):
-                    let new = CNMutableContact()
-                    fill(new, from: contact, notes: notes)
-                    request.add(new, toContainerWithIdentifier: contact.container)
-                case .update(let contact):
-                    guard let existing = card(contact.id, store: store, notes: notes),
-                          let mutable = existing.mutableCopy() as? CNMutableContact else { continue }
-                    fill(mutable, from: contact, notes: notes)
-                    request.update(mutable)
-                case .remove(let contact):
-                    guard let existing = card(contact.id, store: store, notes: notes),
-                          let mutable = existing.mutableCopy() as? CNMutableContact else { continue }
-                    request.delete(mutable)
+            for change in chunk { _ = add(change, to: request, store: store, notes: notes) }
+            do {
+                try store.execute(request)
+            } catch {
+                #if os(macOS)
+                // macOS 26 weigert kaarten met een notitie (zie `ContactsScript`): dan per kaart, en wat geweigerd
+                // wordt via Contacten zelf. shortcut: neemt aan dat een geweigerde opslag niets half bewaart.
+                guard ContactsScript.isNoteRefusal(error) else { throw error }
+                for change in chunk {
+                    let single = CNSaveRequest()
+                    let existing = add(change, to: single, store: store, notes: notes)
+                    do {
+                        try store.execute(single)
+                    } catch where ContactsScript.isNoteRefusal(error) {
+                        switch change {
+                        case .create: throw error
+                        case .update(let contact):
+                            guard let existing else { continue }
+                            try ContactsScript.update(existing, to: contact)
+                        case .remove(let contact): try ContactsScript.remove(contact.id)
+                        }
+                    }
                 }
+                #else
+                throw error
+                #endif
             }
-            try store.execute(request)
+        }
+    }
+
+    /// Zet één wijziging in de opslagvraag; geeft de kaart zoals die nu is (bij bijwerken en weghalen).
+    private nonisolated static func add(_ change: Change, to request: CNSaveRequest, store: CNContactStore, notes: Bool) -> CNContact? {
+        switch change {
+        case .create(let contact):
+            let new = CNMutableContact()
+            fill(new, from: contact, notes: notes)
+            request.add(new, toContainerWithIdentifier: contact.container)
+            return nil
+        case .update(let contact):
+            guard let existing = card(contact.id, store: store, notes: notes),
+                  let mutable = existing.mutableCopy() as? CNMutableContact else { return nil }
+            fill(mutable, from: contact, notes: notes)
+            request.update(mutable)
+            return existing
+        case .remove(let contact):
+            guard let existing = card(contact.id, store: store, notes: notes),
+                  let mutable = existing.mutableCopy() as? CNMutableContact else { return nil }
+            request.delete(mutable)
+            return existing
         }
     }
 

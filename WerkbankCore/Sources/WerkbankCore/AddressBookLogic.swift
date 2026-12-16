@@ -33,6 +33,22 @@ public struct ABContact: Equatable, Sendable, Identifiable, Codable {
             [street, [postalCode, city].filter { !$0.isEmpty }.joined(separator: " "), country]
                 .filter { !$0.isEmpty }.joined(separator: ", ")
         }
+
+        /// Terug uit één regel zoals `oneLine` hem schrijft: "Straat 1, 1234 AB Plaats, Land".
+        public static func parse(_ line: String, label: String = "") -> Address {
+            let parts = line.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+            var address = Address(label: label, street: parts.first ?? "")
+            guard parts.count > 1 else { return address }
+            let place = parts[1]
+            if let match = place.firstMatch(of: #/^(\d{4}\s?[A-Za-z]{2}|\d{4,5})\s+(.+)$/#) {
+                address.postalCode = String(match.1)
+                address.city = String(match.2)
+            } else {
+                address.city = place
+            }
+            address.country = parts.dropFirst(2).joined(separator: ", ")
+            return address
+        }
     }
 
     public var id: String
@@ -186,6 +202,45 @@ public struct ABIndex: Sendable {
 
 /// Een kaart uit de mail in gekozen adresboeken verwerken: per adresboek de kaarten van die persoon eerst tot één
 /// samenvoegen (de eerste blijft, de rest gaat weg), daarna aanvullen met wat de mail zegt.
+/// Wat je in een geopende suggestie aan een bestaande kaart veranderde: per soort veld en oude waarde de nieuwe tekst;
+/// leeg betekent dat het veld weggaat.
+public enum ABFieldEdit {
+    public enum Kind: Hashable, Sendable { case organization, jobTitle, email, phone, url, address }
+
+    public struct Key: Hashable, Sendable {
+        public let kind: Kind
+        public let value: String
+        public init(_ kind: Kind, _ value: String) {
+            self.kind = kind
+            self.value = value.lowercased().filter { $0.isLetter || $0.isNumber }
+        }
+    }
+
+    public static func apply(_ edits: [Key: String], to contact: ABContact) -> ABContact {
+        guard !edits.isEmpty else { return contact }
+        var result = contact
+        func edited(_ kind: Kind, _ value: String) -> String? {
+            edits[Key(kind, value)].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        }
+        if let new = edited(.organization, result.organization) { result.organization = new }
+        if let new = edited(.jobTitle, result.jobTitle) { result.jobTitle = new }
+        func list(_ items: [ABContact.Labeled], _ kind: Kind) -> [ABContact.Labeled] {
+            items.compactMap { item in
+                guard let new = edited(kind, item.value) else { return item }
+                return new.isEmpty ? nil : ABContact.Labeled(label: item.label, value: new)
+            }
+        }
+        result.emails = list(result.emails, .email)
+        result.phones = list(result.phones, .phone)
+        result.urls = list(result.urls, .url)
+        result.addresses = result.addresses.compactMap { address in
+            guard let new = edited(.address, address.oneLine) else { return address }
+            return new.isEmpty ? nil : ABContact.Address.parse(new, label: address.label)
+        }
+        return result
+    }
+}
+
 public enum ABUpdatePlan {
     /// Zonder schrijfbare notitie (`notesWritable` false) gaat twijfel niet weg: dan worden kaarten met verschillende
     /// gegevens niet samengevoegd en alleen elk aangevuld.
