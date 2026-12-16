@@ -66,9 +66,10 @@ public enum ContactImport {
     static func column(_ header: String) -> Column? {
         let h = header.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
         func has(_ words: String...) -> Bool { words.contains { h.contains($0) } }
-        if h.isEmpty || has("snelkeuze", "omschrijving", "initia", "type", "label", "gender", "geslacht") { return nil }
+        if h.isEmpty || h == "titel" || has("snelkeuze", "omschrijving", "initia", "type", "label", "gender", "geslacht",
+                                             "aanhef", "salutation") { return nil }
         if has("voorvoegsel", "tussenvoegsel") { return .prefix }
-        if has("voornaam", "first name", "firstname", "given name") { return .given }
+        if has("voornaam", "roepnaam", "first name", "firstname", "given name") { return .given }
         if has("achternaam", "last name", "lastname", "family name", "surname") { return .family }
         if has("mail") { return .email }
         if has("straat", "street", "adres", "address") { return .street }
@@ -82,6 +83,8 @@ public enum ContactImport {
         if phone && has("thuis", "home", "privé", "prive") { return .home }
         if phone && has("werk", "work", "business", "zakelijk") { return .work }
         if has("telefoon", "phone", "tel") { return .phone }
+        // Een relatiegroep (directie, administratie) zegt wat iemand is, niet bij welk bedrijf.
+        if has("relatiegroep", "afdeling", "department") { return .title }
         if has("bedrijf", "company", "organi", "relatie", "firma") { return .org }
         if has("functie", "job title", "jobtitle") { return .title }
         if has("website", "web", "url", "homepage", "site") { return .website }
@@ -100,6 +103,7 @@ public enum ContactImport {
         return rows.dropFirst().compactMap { row in
             var contact = ABContact()
             var prefix = ""
+            var isPrivate = false
             var street = ABContact.Address(label: "werk")
             for (index, raw) in row.enumerated() where index < columns.count {
                 let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -113,6 +117,8 @@ public enum ContactImport {
                         (contact.givenName, contact.familyName) = ContactCard.splitName(value)
                     }
                 case .org: contact.organization = value
+                // "Privé" als relatiegroep is geen functie: de nummers op die regel zijn dan thuisnummers.
+                case .title where ["prive", "privé"].contains(value.lowercased()): isPrivate = true
                 case .title: contact.jobTitle = value
                 case .email:
                     contact.emails += value.split(whereSeparator: { $0 == "," || $0 == ";" || $0.isWhitespace })
@@ -136,8 +142,40 @@ public enum ContactImport {
             }
             if !prefix.isEmpty { contact.familyName = [prefix, contact.familyName].filter { !$0.isEmpty }.joined(separator: " ") }
             if !street.isEmpty { contact.addresses = [street] }
+            if isPrivate { contact.phones = contact.phones.map { .init(label: "thuis", value: $0.value) } }
             let empty = contact.displayName.isEmpty && contact.emails.isEmpty && contact.phones.isEmpty
             return empty ? nil : contact
+        }
+    }
+
+    /// Een stuk tekst uit tekstherkenning met zijn plek van links naar rechts (0 tot 1).
+    public struct Cell: Sendable {
+        public var minX: Double
+        public var maxX: Double
+        public var text: String
+        public init(minX: Double, maxX: Double, text: String) {
+            self.minX = minX
+            self.maxX = maxX
+            self.text = text
+        }
+    }
+
+    /// Een tabel uit tekstherkenning, regel voor regel: vanaf de eerste regel die een kop is, krijgt elke cel de kolom
+    /// waaronder hij staat (de laatste kolom die links van zijn midden begint), zodat een lege cel de rest niet
+    /// opschuift. Nil als er geen kop is.
+    public static func aligned(_ rows: [[Cell]]) -> [[String]]? {
+        guard let start = rows.firstIndex(where: { isHeader($0.map(\.text)) }) else { return nil }
+        let header = rows[start].sorted { $0.minX < $1.minX }
+        // Een cel die iets links van zijn kop begint (rechts uitgelijnd of gecentreerd) hoort er nog bij.
+        let slack = 0.005
+        return [header.map(\.text)] + rows[(start + 1)...].map { row in
+            var cells = Array(repeating: "", count: header.count)
+            for cell in row {
+                let mid = (cell.minX + cell.maxX) / 2
+                let index = header.lastIndex { $0.minX - slack <= mid } ?? 0
+                cells[index] = [cells[index], cell.text].filter { !$0.isEmpty }.joined(separator: " ")
+            }
+            return cells
         }
     }
 
@@ -152,7 +190,10 @@ public enum ContactImport {
     /// als handtekening, alleen blokken met een mailadres of nummer.
     public static func contacts(text: String) -> [ABContact] {
         let rows = table(csv: text)
-        if rows.count > 1, isHeader(rows[0]) { return contacts(table: rows) }
+        // De kop hoeft niet bovenaan te staan (een schermafbeelding met tabbladen of een kopje erboven).
+        if let header = rows.prefix(6).firstIndex(where: isHeader), header < rows.count - 1 {
+            return contacts(table: Array(rows[header...]))
+        }
         var blocks: [[String]] = [[]]
         for line in text.components(separatedBy: .newlines) {
             if line.trimmingCharacters(in: .whitespaces).isEmpty { blocks.append([]) } else { blocks[blocks.count - 1].append(line) }

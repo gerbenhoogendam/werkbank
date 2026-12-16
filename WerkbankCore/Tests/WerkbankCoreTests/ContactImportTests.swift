@@ -126,3 +126,46 @@ final class ContactImportTests: XCTestCase {
         XCTAssertEqual(ABFieldEdit.apply([:], to: contact), contact)
     }
 }
+
+final class ContactImportScreenshotTests: XCTestCase {
+    private func cell(_ x: Double, _ text: String, width: Double = 0.05) -> ContactImport.Cell {
+        .init(minX: x, maxX: x + width, text: text)
+    }
+
+    /// Een schermafbeelding van een tabel: tabbladen en een kopje boven de kop, lege cellen, rechts uitgelijnde namen.
+    func testScreenshotTableKeepsColumns() {
+        let rows: [[ContactImport.Cell]] = [
+            [cell(0.30, "Agenda"), cell(0.45, "Taken")],
+            [cell(0.01, "CP")],
+            [cell(0.01, "1e"), cell(0.05, "Titel"), cell(0.18, "Voorletters"), cell(0.26, "Roepnaam"),
+             cell(0.31, "Tussenvoegsel"), cell(0.38, "Achternaam"), cell(0.56, "Telefoonnr."), cell(0.66, "E-mail"),
+             cell(0.85, "Relatiegroep")],
+            [cell(0.044, "Dhr.", width: 0.02), cell(0.27, "Jan", width: 0.03), cell(0.38, "Smit"),
+             cell(0.56, "06-123 45 678"), cell(0.66, "jan@voorbeeld.nl", width: 0.1), cell(0.85, "Directie")],
+            [cell(0.044, "Mevr.", width: 0.02), cell(0.27, "Mila", width: 0.03), cell(0.56, "06-234 56 789"),
+             cell(0.66, "mila@voorbeeld.nl", width: 0.1)],
+            [cell(0.27, "Robin", width: 0.03), cell(0.335, "van", width: 0.015), cell(0.38, "Dijk"),
+             cell(0.66, "robin@voorbeeld.nl", width: 0.1)],
+        ]
+        guard let table = ContactImport.aligned(rows) else { return XCTFail("geen kop gevonden") }
+        let text = table.map { $0.joined(separator: "\t") }.joined(separator: "\n")
+        let contacts = ContactImport.contacts(text: "Agenda\tTaken\nCP\n" + text)
+        XCTAssertEqual(contacts.count, 3)
+        XCTAssertEqual(contacts[0].givenName, "Jan")
+        XCTAssertEqual(contacts[0].familyName, "Smit")
+        XCTAssertEqual(contacts[0].jobTitle, "Directie")
+        XCTAssertEqual(contacts[0].organization, "")
+        XCTAssertEqual(contacts[0].phones.map(\.value), ["06-123 45 678"])
+        XCTAssertEqual(contacts[1].givenName, "Mila")
+        XCTAssertEqual(contacts[1].familyName, "")
+        XCTAssertEqual(contacts[1].emails.map(\.value), ["mila@voorbeeld.nl"])
+        XCTAssertEqual(contacts[2].familyName, "van Dijk")
+        XCTAssertTrue(contacts[2].phones.isEmpty)
+    }
+
+    func testPrivateRelationGroupIsHomeNumber() {
+        let contacts = ContactImport.contacts(text: "Roepnaam\tAchternaam\tTelefoonnr.\tRelatiegroep\nJan\tSmit\t030-123 45 67\tPRIVE")
+        XCTAssertEqual(contacts.first?.jobTitle, "")
+        XCTAssertEqual(contacts.first?.phones.map(\.label), ["thuis"])
+    }
+}

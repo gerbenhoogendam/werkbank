@@ -53,9 +53,10 @@ enum ContactFileReader {
             .cgImage(forProposedRect: nil, context: nil, hints: nil)
     }
 
-    /// De tekst in een afbeelding, regel voor regel van boven naar onder. Wat op één hoogte staat komt met tabs op één
-    /// regel (zo wordt een schermafbeelding van een tabel weer een tabel); een grote sprong omlaag is een lege regel
-    /// (een nieuw blok, zoals het volgende visitekaartje).
+    /// De tekst in een afbeelding, regel voor regel van boven naar onder. Staat er een tabel met een kop in (een
+    /// schermafbeelding uit een ander systeem), dan komt elke cel onder zijn kolom, ook als er cellen leeg zijn
+    /// (`ContactImport.aligned`). Anders komt wat op één hoogte staat met tabs op één regel en is een grote sprong omlaag
+    /// een lege regel (een nieuw blok, zoals het volgende visitekaartje).
     /// shortcut: kolommen naast elkaar (twee kaartjes naast elkaar) lopen door elkaar; apart lezen als dat nodig blijkt.
     nonisolated static func recognize(_ image: CGImage) -> String {
         let request = VNRecognizeTextRequest()
@@ -63,8 +64,9 @@ enum ContactFileReader {
         request.recognitionLanguages = ["nl-NL", "en-US"]
         request.usesLanguageCorrection = false
         try? VNImageRequestHandler(cgImage: image).perform([request])
-        let found = (request.results ?? []).compactMap { observation -> (box: CGRect, text: String)? in
-            observation.topCandidates(1).first.map { (observation.boundingBox, $0.string) }
+        let aspect = Double(image.height) / Double(max(image.width, 1))
+        let found = (request.results ?? []).flatMap { observation -> [(box: CGRect, text: String)] in
+            observation.topCandidates(1).first.map { pieces($0, box: observation.boundingBox, aspect: aspect) } ?? []
         }
         // Vision telt van onder naar boven.
         var rows: [[(box: CGRect, text: String)]] = []
@@ -75,6 +77,12 @@ enum ContactFileReader {
                 rows.append([item])
             }
         }
+        let cells = rows.map { row in
+            row.map { ContactImport.Cell(minX: $0.box.minX, maxX: $0.box.maxX, text: $0.text) }
+        }
+        if let table = ContactImport.aligned(cells) {
+            return table.map { $0.joined(separator: "\t") }.joined(separator: "\n")
+        }
         var text = ""
         var previous: CGRect?
         for row in rows {
@@ -84,6 +92,31 @@ enum ContactFileReader {
             previous = box
         }
         return text
+    }
+
+    /// Eén regel van Vision in stukken: woorden met een gat groter dan een letterhoogte ertussen zijn twee cellen (twee
+    /// kolommen die Vision als één regel las). `aspect`: hoogte gedeeld door breedte van de afbeelding.
+    private nonisolated static func pieces(_ candidate: VNRecognizedText, box: CGRect,
+                                           aspect: Double) -> [(box: CGRect, text: String)] {
+        let text = candidate.string
+        let words = text.split(separator: " ").compactMap { word -> (range: Range<String.Index>, box: CGRect)? in
+            let range = word.startIndex..<word.endIndex
+            return (try? candidate.boundingBox(for: range))?.map { (range, $0.boundingBox) }
+        }
+        guard words.count > 1 else { return [(box, text)] }
+        let gap = box.height * aspect * 0.8
+        var result: [(box: CGRect, text: String)] = []
+        var group = words[0]
+        for word in words.dropFirst() {
+            if word.box.minX - group.box.maxX > gap {
+                result.append((group.box, String(text[group.range])))
+                group = word
+            } else {
+                group = (group.range.lowerBound..<word.range.upperBound, group.box.union(word.box))
+            }
+        }
+        result.append((group.box, String(text[group.range])))
+        return result
     }
 }
 
@@ -97,20 +130,65 @@ struct ImportCandidate: Identifiable {
     let existing: ABContact?
     let kind: Kind
     let summary: String
+    /// Zonder bedrijf in het bestand: het domein waarvan het voorgestelde bedrijf komt (aan te passen bij het nakijken).
+    var domain: String?
 
     /// Dezelfde persoon twee keer in het bestand gaat samen; daarna per persoon: nieuw, vult aan, of staat er al.
-    @MainActor static func analyse(_ contacts: [ABContact]) -> [ImportCandidate] {
+    /// Zonder bedrijf krijgt iemand het voorstel bij het domein van zijn mailadres (`companies`).
+    @MainActor static func analyse(_ contacts: [ABContact], companies: [String: String]) -> [ImportCandidate] {
         let store = AddressBookStore.shared
-        return ABMatch.groups(contacts).compactMap(ABMerge.merge).map { card in
+        return ABMatch.groups(contacts).compactMap(ABMerge.merge).map { raw in
+            let domain = raw.organization.isEmpty ? companyDomain(raw) : nil
+            var card = raw
+            if let domain, let name = companies[domain] { card.organization = name }
+            // Koppelen met het voorstel: op naam alleen bij hetzelfde bedrijf (twee mensen samenvoegen is erger dan
+            // een dubbele kaart).
             guard let existing = store.match(card) else {
-                let parts = [card.fullName.isEmpty ? "" : card.organization, card.emails.first?.value ?? "",
+                let parts = [raw.fullName.isEmpty ? "" : raw.organization, card.emails.first?.value ?? "",
                              card.phones.first?.value ?? ""].filter { !$0.isEmpty }
-                return ImportCandidate(card: card, existing: nil, kind: .new, summary: parts.joined(separator: " · "))
+                return ImportCandidate(card: card, existing: nil, kind: .new, summary: parts.joined(separator: " · "),
+                                       domain: domain)
             }
             let merged = merge(existing, card)
             let adds = SuggestionDetail.diff(existing, merged).contains { $0.state == .added }
             return ImportCandidate(card: card, existing: existing, kind: adds ? .fills : .present,
-                                   summary: adds ? SuggestionDetail.summary(existing, merged) : existing.displayName)
+                                   summary: adds ? SuggestionDetail.summary(existing, merged) : existing.displayName,
+                                   domain: domain)
+        }
+    }
+
+    /// Het domein van het eerste zakelijke mailadres (geen gmail en dergelijke).
+    nonisolated static func companyDomain(_ contact: ABContact) -> String? {
+        contact.emails.lazy.compactMap { ClientNaming.domain(ofAddress: $0.value) }
+            .map(ClientNaming.registrableDomain(of:))
+            .first { !ClientNaming.freemailDomains.contains($0) }
+    }
+
+    /// Per domein (zonder bedrijf in het bestand) een bedrijfsnaam, het vaakst voorkomende domein eerst: een klant of
+    /// bedrijf uit het adresboek met dat domein of dezelfde letters, anders het domein in losse woorden.
+    @MainActor static func companySuggestions(_ contacts: [ABContact]) -> [(domain: String, name: String, count: Int)] {
+        var counts: [String: Int] = [:]
+        for contact in ABMatch.groups(contacts).compactMap(ABMerge.merge) where contact.organization.isEmpty {
+            if let domain = companyDomain(contact) { counts[domain, default: 0] += 1 }
+        }
+        let directory = ClientDirectory.shared
+        let known = directory.records.map(\.name) + directory.companies
+        let byLetters = Dictionary(known.map { (letters($0), $0) }, uniquingKeysWith: { first, _ in first })
+        return counts.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.map { domain, count in
+            let label = String(domain.split(separator: ".").first ?? "")
+            let name = directory.domainMap[domain] ?? byLetters[letters(label)]
+                ?? ClientNaming.companyName(fromDomain: domain, isWord: isWord)
+            return (domain, name, count)
+        }
+    }
+
+    private static func letters(_ text: String) -> String { text.lowercased().filter { $0.isLetter || $0.isNumber } }
+
+    /// Een woord dat de Nederlandse of Engelse woordenlijst van macOS kent.
+    @MainActor private static func isWord(_ word: String) -> Bool {
+        ["nl", "en"].contains { language in
+            NSSpellChecker.shared.checkSpelling(of: word, startingAt: 0, language: language, wrap: false,
+                                                inSpellDocumentWithTag: 0, wordCount: nil).location == NSNotFound
         }
     }
 
@@ -125,6 +203,8 @@ struct ImportBatch: Identifiable {
     let id = UUID()
     let name: String
     let candidates: [ImportCandidate]
+    /// Voorgestelde bedrijven per domein, het vaakst voorkomende eerst.
+    var companies: [(domain: String, name: String, count: Int)] = []
 }
 
 // MARK: - Dropzone
@@ -193,7 +273,11 @@ struct ABDropZone: View {
                     AppState.shared.announce("Geen contacten gevonden in \(name)", seconds: 4)
                     return
                 }
-                batch = ImportBatch(name: name, candidates: ImportCandidate.analyse(contacts))
+                await ClientDirectory.shared.refresh()
+                let companies = ImportCandidate.companySuggestions(contacts)
+                let names = Dictionary(companies.map { ($0.domain, $0.name) }, uniquingKeysWith: { first, _ in first })
+                batch = ImportBatch(name: name, candidates: ImportCandidate.analyse(contacts, companies: names),
+                                    companies: companies)
             } catch {
                 AppState.shared.announce(error.localizedDescription, seconds: 4)
             }
@@ -212,6 +296,8 @@ private struct ImportReview: View {
     @State private var filter: Filter = .all
     @State private var book: String?
     @State private var saving = false
+    /// Domein → bedrijf, zoals voorgesteld of aangepast.
+    @State private var companies: [String: String]
 
     enum Filter: Hashable { case all, new, fills, present }
 
@@ -219,6 +305,8 @@ private struct ImportReview: View {
         self.batch = batch
         self.onClose = onClose
         _chosen = State(initialValue: Set(batch.candidates.filter { $0.kind != .present }.map(\.id)))
+        _companies = State(initialValue: Dictionary(batch.companies.map { ($0.domain, $0.name) },
+                                                    uniquingKeysWith: { first, _ in first }))
     }
 
     private func count(_ kind: ImportCandidate.Kind) -> Int { batch.candidates.filter { $0.kind == kind }.count }
@@ -251,6 +339,22 @@ private struct ImportReview: View {
                 if count(.new) > 0 {
                     ABLabel("Nieuw in")
                     ABBookPicker(selection: $book).frame(width: 240)
+                }
+            }
+            if !batch.companies.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ABLabel("Bedrijf")
+                    ForEach(batch.companies, id: \.domain) { company in
+                        HStack(alignment: .top, spacing: 12) {
+                            CompanyField(text: Binding(get: { companies[company.domain] ?? "" },
+                                                       set: { companies[company.domain] = $0 }))
+                                .frame(width: 320)
+                            Text("\(company.domain) · \(company.count) \(company.count == 1 ? "persoon" : "personen")")
+                                .font(.werk(size: 12.5))
+                                .foregroundStyle(ThingsColor.textSecondary)
+                                .frame(height: 30)
+                        }
+                    }
                 }
             }
             ScrollView {
@@ -309,11 +413,15 @@ private struct ImportReview: View {
         var merges: [String: ABContact] = [:]
         var created: [ABContact] = []
         for candidate in batch.candidates where chosen.contains(candidate.id) {
+            var card = candidate.card
+            if let domain = candidate.domain {
+                card.organization = companies[domain]?.trimmingCharacters(in: .whitespaces) ?? ""
+            }
             if let existing = candidate.existing {
                 // Twee personen uit het bestand bij dezelfde kaart: beide erin.
-                merges[existing.id] = ImportCandidate.merge(merges[existing.id] ?? existing, candidate.card)
+                merges[existing.id] = ImportCandidate.merge(merges[existing.id] ?? existing, card)
             } else {
-                var new = candidate.card
+                var new = card
                 new.container = target
                 created.append(new)
             }

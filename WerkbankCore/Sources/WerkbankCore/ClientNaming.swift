@@ -64,6 +64,54 @@ public enum ClientNaming {
         return words.joined(separator: " ")
     }
 
+    /// Een bedrijfsnaam uit een domein, in losse woorden: `drukkerijnoord.nl` → "Drukkerij Noord", `ict-beheer.nl`
+    /// → "ICT Beheer". Een stuk zonder streepje wordt opgedeeld in zo min mogelijk woorden die `isWord` kent (de
+    /// woordenlijst van het systeem); lukt dat niet, dan blijft het één woord. Een los stuk van hoogstens drie letters
+    /// is een afkorting (hoofdletters); met cijfers wordt er niets opgedeeld.
+    public static func companyName(fromDomain domain: String, isWord: (String) -> Bool) -> String {
+        let label = registrableDomain(of: domain).split(separator: ".").first.map(String.init) ?? domain
+        if label.contains(where: \.isNumber) { return label.prefix(1).uppercased() + label.dropFirst() }
+        var result = ""
+        var previousShort = false
+        for part in label.split(whereSeparator: { $0 == "-" || $0 == "_" }).map(String.init) {
+            let short = part.count <= 3
+            let words = short ? [part.uppercased()] : split(part, isWord: isWord)
+                .map { $0.prefix(1).uppercased() + $0.dropFirst() }
+            // Twee afkortingen met een streepje ertussen blijven aan elkaar: "AB-XY".
+            if !result.isEmpty { result += short && previousShort ? "-" : " " }
+            result += words.joined(separator: " ")
+            previousShort = short
+        }
+        return result
+    }
+
+    /// Zo min mogelijk woorden van minstens twee letters; bij gelijk aantal de verdeling met het langste kortste woord.
+    static func split(_ text: String, isWord: (String) -> Bool) -> [String] {
+        let chars = Array(text.lowercased())
+        let n = chars.count
+        guard n > 0 else { return [] }
+        // best[i]: de beste verdeling van de eerste i letters.
+        var best: [[String]?] = Array(repeating: nil, count: n + 1)
+        best[0] = []
+        for end in 1...n {
+            for start in 0..<end where end - start >= 2 {
+                guard let before = best[start] else { continue }
+                let word = String(chars[start..<end])
+                guard isWord(word) else { continue }
+                let candidate = before + [word]
+                if let current = best[end] {
+                    let fewer = candidate.count < current.count
+                    let longer = candidate.count == current.count
+                        && candidate.map(\.count).min()! > current.map(\.count).min()!
+                    if fewer || longer { best[end] = candidate }
+                } else {
+                    best[end] = candidate
+                }
+            }
+        }
+        return best[n] ?? [String(chars)]
+    }
+
     /// Bepaalt de klant bij een afzender.
     /// 1. Koppeltabel (domein → klant), eerst het volledige domein, dan het registreerbare domein.
     /// 2. Bij freemail de weergavenaam van de afzender, zonder logo.

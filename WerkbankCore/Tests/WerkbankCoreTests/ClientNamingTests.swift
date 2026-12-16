@@ -64,3 +64,29 @@ final class ClientNamingTests: XCTestCase {
         XCTAssertNil(QuickEntryParser.parse("issue#42 oplossen").label)
     }
 }
+
+final class CompanyNameFromDomainTests: XCTestCase {
+    private let words: Set<String> = ["drukkerij", "noord", "druk", "kerij", "bakkerij", "zon", "hoveniers", "vos",
+                                      "reclame", "punt", "beheer", "ud", "ab", "xy", "ict"]
+    private func name(_ domain: String) -> String {
+        ClientNaming.companyName(fromDomain: domain) { words.contains($0) }
+    }
+
+    func testSplitsIntoWords() {
+        XCTAssertEqual(name("drukkerijnoord.nl"), "Drukkerij Noord")
+        XCTAssertEqual(name("bakkerijzon.nl"), "Bakkerij Zon")
+        XCTAssertEqual(name("mail.hoveniersvos.nl"), "Hoveniers Vos")
+        XCTAssertEqual(name("reclamepunt.nl"), "Reclame Punt")
+    }
+
+    func testAbbreviationsAndHyphens() {
+        XCTAssertEqual(name("ict-beheer.nl"), "ICT Beheer")
+        XCTAssertEqual(name("ab-xy.nl"), "AB-XY")
+        XCTAssertEqual(name("abc.co.uk"), "ABC")
+    }
+
+    func testUnknownStaysOneWord() {
+        XCTAssertEqual(name("qwerk.nl"), "Qwerk")
+        XCTAssertEqual(name("it4you.nl"), "It4you")
+    }
+}
