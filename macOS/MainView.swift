@@ -306,6 +306,9 @@ struct MainView: View {
             }
             guard isMain else { return }
             AddressBookStore.shared.startDailySync()
+            // De bedrijfsnamen uit het adresboek horen bij de suggesties (Tijd schrijven, agenda), ook als het
+            // adresboek nog niet open was.
+            AddressBookStore.shared.loadIfNeeded()
             // Testmodus: `-adresboek` opent het adresboek (⌘4), `-venster` nog een venster (⌥⌘N).
             if TestMode.isOn, CommandLine.arguments.contains("-adresboek") { views.addressBook = "main" }
             if TestMode.isOn, CommandLine.arguments.contains("-venster") { openWindow(id: "venster", value: UUID()) }

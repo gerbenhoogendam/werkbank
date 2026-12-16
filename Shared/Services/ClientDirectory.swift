@@ -15,6 +15,8 @@ final class ClientDirectory {
     private static let migratedKey = "clients.filesImported"
 
     private(set) var records: [ClientRecord] = []
+    /// Bedrijfsnamen uit het adresboek (Mac): in de suggesties na de klanten, alleen als tekst (geen klant).
+    var companies: [String] = []
     /// Domein → klantnaam (zie `ClientList.domainMap`).
     private(set) var domainMap: [String: String] = [:]
     /// Klantnaam (kleine letters) → domein voor het logo: klantenlijst, dan koppeltabel, dan kaarten.
@@ -217,7 +219,12 @@ final class ClientDirectory {
         for name in known where !listed.contains(name.lowercased()) && !removedNames.contains(name.lowercased()) {
             all.append(ClientRecord(name: name))
         }
-        return ClientList.search(query, in: all, limit: limit)
+        let found = ClientList.search(query, in: all, limit: limit)
+        guard found.count < limit, !companies.isEmpty else { return found }
+        let taken = Set(all.map { ClientList.key($0.name) })
+        let extra = companies.filter { !taken.contains(ClientList.key($0)) && !removedNames.contains($0.lowercased()) }
+            .map { ClientRecord(name: $0) }
+        return found + ClientList.search(query, in: extra, limit: limit - found.count)
     }
 
     // MARK: Overnemen van vroeger

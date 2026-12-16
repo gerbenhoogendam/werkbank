@@ -62,7 +62,7 @@ public struct ContactCard: Equatable, Sendable {
     /// de handtekening.
     public static func signatureText(html: String, subject: String, limit: Int = 4000) -> String {
         let main = QuoteSplitter.split(html: html, subject: subject).main
-        let text = MIMEBody.tidy(MIMEBody.htmlToText(main))
+        let text = ownPart(MIMEBody.tidy(MIMEBody.htmlToText(main)))
         return text.count > limit ? String(text.suffix(limit)) : text
     }
 

@@ -18,9 +18,10 @@ extension ContactCard {
 
     /// Alles over de afzender zonder Claude: naam en adres uit het van-veld, de rest uit de handtekening. Geeft het
     /// van-veld geen naam, dan de naam uit de handtekening, of anders uit het mailadres (jan.de.vries@).
-    public static func from(header: String, signature: String) -> ContactCard {
+    /// `ownDomains`: je eigen mailboxen (adressen of domeinen); een handtekening daarvan is de jouwe of van een collega.
+    public static func from(header: String, signature: String, ownDomains: [String] = []) -> ContactCard {
         var card = fromHeader(header)
-        card.fillEmpty(with: parseSignature(signature, sender: card))
+        card.fillEmpty(with: parseSignature(signature, sender: card, ownDomains: ownDomains))
         if card.displayName.isEmpty { card.fillEmpty(with: nameFromAddress(card.email)) }
         if card.website.isEmpty { card.website = website(fromAddress: card.email) }
         return card
@@ -75,15 +76,19 @@ extension ContactCard {
 
     /// Leest de handtekening (de tekst na "Met vriendelijke groet" en dergelijke, anders de laatste regels): naam,
     /// functie, bedrijf, telefoon, mobiel, website en adres. Onderdelen op één regel met | of • ertussen tellen apart.
-    public static func parseSignature(_ text: String, sender: ContactCard = ContactCard()) -> ContactCard {
+    /// Alleen het deel van de afzender zelf: geciteerde of doorgestuurde berichten (met de handtekening van een ander)
+    /// tellen niet, en een handtekening met een eigen domein (`ownDomains`) ook niet.
+    public static func parseSignature(_ text: String, sender: ContactCard = ContactCard(),
+                                      ownDomains: [String] = []) -> ContactCard {
         let separators = CharacterSet(charactersIn: "|•·")
         let trim = CharacterSet.whitespaces.union(CharacterSet(charactersIn: "-–—_*"))
-        let all = text.components(separatedBy: .newlines)
+        let all = ownPart(text).components(separatedBy: .newlines)
             .flatMap { $0.components(separatedBy: separators) }
             .map { $0.trimmingCharacters(in: trim) }
             .filter { !$0.isEmpty }
         let signOff = all.lastIndex(where: isSignOff)
         let lines = signOff.map { Array(all[($0 + 1)...]) } ?? Array(all.suffix(12))
+        if isOwnSignature(lines, sender: sender, ownDomains: ownDomains) { return ContactCard() }
 
         var card = ContactCard()
         var nameFound = false
@@ -142,6 +147,29 @@ extension ContactCard {
             }
         }
         return card
+    }
+
+    /// De tekst tot het eerste geciteerde of doorgestuurde bericht ("Op … schreef …:", "Van: … Verzonden: …").
+    static func ownPart(_ text: String) -> String {
+        let lines = text.components(separatedBy: .newlines)
+        guard let first = QuoteLevels.headerLevels(lines).firstIndex(where: { $0 > 0 }) else { return text }
+        return lines[..<first].joined(separator: "\n")
+    }
+
+    /// Een mailadres of website van een eigen domein in de handtekening, terwijl de afzender een ander domein heeft.
+    static func isOwnSignature(_ lines: [String], sender: ContactCard, ownDomains: [String]) -> Bool {
+        let senderDomain = ClientNaming.domain(ofAddress: sender.email.lowercased()).map(ClientNaming.registrableDomain)
+        let own = ownDomains.map { $0.lowercased() }
+            .map { $0.contains("@") ? ClientNaming.domain(ofAddress: $0).map(ClientNaming.registrableDomain) ?? "" : $0 }
+            .filter { !$0.isEmpty }
+            .filter { $0 != senderDomain && !freeMail.contains(String($0.split(separator: ".").first ?? "")) }
+        guard !own.isEmpty else { return false }
+        return lines.contains { line in
+            own.contains { domain in
+                line.lowercased().range(of: "(?<![a-z0-9-])" + NSRegularExpression.escapedPattern(for: domain) + "(?![a-z0-9-])",
+                                        options: .regularExpression) != nil
+            }
+        }
     }
 
     /// "Jan.de.Vries@" → Jan / de Vries; rolladressen (info@) en één woord geven geen naam.

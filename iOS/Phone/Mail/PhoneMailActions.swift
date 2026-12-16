@@ -499,7 +499,8 @@ private struct PhoneSenderSheet: View {
     /// Voor het nieuwe contact ook de handtekening (telefoon, functie, adres) en de website bij het mailadres.
     private var fullCard: ContactCard {
         ContactCard.from(header: from,
-                         signature: html.map { ContactCard.signatureText(html: $0, subject: mail.item.subject) } ?? "")
+                         signature: html.map { ContactCard.signatureText(html: $0, subject: mail.item.subject) } ?? "",
+                         ownDomains: PhoneGmail.shared.accounts)
     }
 
     var body: some View {

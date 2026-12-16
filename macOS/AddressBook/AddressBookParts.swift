@@ -434,14 +434,19 @@ struct ContactFields: View {
     private func column(_ rows: [(String, WritableKeyPath<ContactCard, String>)]) -> some View {
         Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 8) {
             ForEach(rows, id: \.0) { row in
-                GridRow {
-                    ABLabel(row.0).frame(width: 80, alignment: .trailing)
-                    TextField("", text: Binding(get: { card[keyPath: row.1] }, set: { card[keyPath: row.1] = $0 }))
-                        .textFieldStyle(.plain)
-                        .font(.werk(size: 14))
-                        .padding(.horizontal, 12)
-                        .frame(height: 30)
-                        .background(ThingsColor.textPrimary.opacity(0.05), in: Capsule())
+                let text = Binding(get: { card[keyPath: row.1] }, set: { card[keyPath: row.1] = $0 })
+                GridRow(alignment: .top) {
+                    ABLabel(row.0).frame(width: 80, height: 30, alignment: .trailing)
+                    if row.1 == \ContactCard.organization {
+                        CompanyField(text: text)
+                    } else {
+                        TextField("", text: text)
+                            .textFieldStyle(.plain)
+                            .font(.werk(size: 14))
+                            .padding(.horizontal, 12)
+                            .frame(height: 30)
+                            .background(ThingsColor.textPrimary.opacity(0.05), in: Capsule())
+                    }
                 }
             }
         }
@@ -483,6 +488,97 @@ struct ContactFields: View {
         if result.addresses.isEmpty { if !address.isEmpty { result.addresses = [address] } }
         else if address.isEmpty { result.addresses.removeFirst() } else { result.addresses[0] = address }
         return result
+    }
+}
+
+/// Het bedrijf op een kaart, met suggesties zoals bij Tijd schrijven: eerst klanten, dan bedrijven uit het adresboek.
+/// Pijltjes kiezen, Tab of Return neemt de gemarkeerde over, Esc sluit de lijst.
+struct CompanyField: View {
+    @Binding var text: String
+    @FocusState private var focused: Bool
+    @State private var highlighted = 0
+    /// Net gekozen (of met Esc weggeklikt): de lijst blijft dicht tot je weer typt.
+    @State private var settled: String?
+    private let directory = ClientDirectory.shared
+
+    private var matches: [ClientRecord] {
+        let query = text.trimmingCharacters(in: .whitespaces)
+        guard focused, !query.isEmpty, query != settled else { return [] }
+        let found = directory.suggestions(for: query, known: [])
+        if found.count == 1, found[0].name.caseInsensitiveCompare(query) == .orderedSame { return [] }
+        return found
+    }
+
+    var body: some View {
+        let matches = self.matches
+        let current = min(highlighted, max(matches.count - 1, 0))
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                ClientLogo(name: text, size: 16)
+                TextField("", text: $text)
+                    .textFieldStyle(.plain)
+                    .font(.werk(size: 14))
+                    .focused($focused)
+                    .onKeyPress(.downArrow) {
+                        guard !matches.isEmpty else { return .ignored }
+                        highlighted = min(current + 1, matches.count - 1)
+                        return .handled
+                    }
+                    .onKeyPress(.upArrow) {
+                        guard !matches.isEmpty else { return .ignored }
+                        highlighted = max(current - 1, 0)
+                        return .handled
+                    }
+                    .onKeyPress(.tab) {
+                        guard !matches.isEmpty else { return .ignored }
+                        pick(matches[current])
+                        return .handled
+                    }
+                    .onKeyPress(.escape) {
+                        guard !matches.isEmpty else { return .ignored }
+                        settled = text.trimmingCharacters(in: .whitespaces)
+                        return .handled
+                    }
+                    .onSubmit { if !matches.isEmpty { pick(matches[current]) } }
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 30)
+            .background(ThingsColor.textPrimary.opacity(0.05), in: Capsule())
+            if !matches.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(Array(matches.enumerated()), id: \.element) { index, record in
+                        Button { pick(record) } label: {
+                            HStack(spacing: 8) {
+                                ClientLogo(name: record.name, size: 14)
+                                Text(record.name).foregroundStyle(index == current ? Color.white : ThingsColor.textPrimary)
+                                Spacer(minLength: 0)
+                            }
+                            .font(.werk(size: 13))
+                            .lineLimit(1)
+                            .padding(.horizontal, 10)
+                            .frame(height: 26)
+                            .background(Capsule().fill(index == current ? ThingsColor.accent : Color.clear))
+                            .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(4)
+                .background(ThingsColor.backgroundContent, in: RoundedRectangle(cornerRadius: 17, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 17, style: .continuous).strokeBorder(ThingsColor.separator))
+            }
+        }
+        .onChange(of: text) { _, new in
+            if new.trimmingCharacters(in: .whitespaces) != settled { settled = nil }
+            highlighted = 0
+        }
+        .task { await directory.refresh() }
+    }
+
+    private func pick(_ record: ClientRecord) {
+        text = record.name
+        settled = record.name
+        highlighted = 0
     }
 }
 

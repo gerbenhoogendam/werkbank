@@ -81,7 +81,8 @@ final class PhoneContacts {
             guard let item = try? await gmail.list(query: "from:\(key)", account: account, max: 1).first,
                   let content = try? await gmail.content(item.id, account: account) else { continue }
             let signature = ContactCard.signatureText(html: content.displayHTML, subject: content.subject)
-            let card = ContactsIO.mailCard(address: key, from: content.from, signature: signature)
+            let card = ContactsIO.mailCard(address: key, from: content.from, signature: signature,
+                                           ownAccounts: gmail.accounts)
             mailCards[key] = card
             return card
         }

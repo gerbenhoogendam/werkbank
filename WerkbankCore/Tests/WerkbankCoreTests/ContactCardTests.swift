@@ -31,6 +31,32 @@ final class ContactCardTests: XCTestCase {
 }
 
 final class ContactSignatureTests: XCTestCase {
+    func testQuotedSignatureOfSomeoneElseDoesNotCount() {
+        let text = """
+        Prima, dank je!
+
+        Op 12 dec. 2026 om 10:00 schreef Gerrit Voorbeeld <gerrit@eigen-voorbeeld.nl>:
+        Met vriendelijke groet,
+        Gerrit Voorbeeld
+        Business Consultant
+        020 1234567
+        """
+        let card = ContactCard.from(header: "Ilona Test <ilona@klant-voorbeeld.nl>", signature: text)
+        XCTAssertEqual(card.jobTitle, "")
+        XCTAssertEqual(card.workPhone, "")
+    }
+
+    func testOwnDomainSignatureDoesNotCount() {
+        let text = "Groet,\nGerrit Voorbeeld\nBusiness Consultant\nwww.eigen-voorbeeld.nl\n020 1234567"
+        let card = ContactCard.from(header: "Ilona Test <ilona@klant-voorbeeld.nl>", signature: text,
+                                    ownDomains: ["eigen-voorbeeld.nl", "gmail.com"])
+        XCTAssertEqual(card.jobTitle, "")
+        // Een collega met het eigen domein houdt zijn handtekening.
+        let colleague = ContactCard.from(header: "Gerrit Voorbeeld <gerrit@eigen-voorbeeld.nl>", signature: text,
+                                         ownDomains: ["eigen-voorbeeld.nl"])
+        XCTAssertEqual(colleague.jobTitle, "Business Consultant")
+    }
+
     func testSignatureWithLabels() {
         let text = """
         Hoi, de offerte is akkoord.

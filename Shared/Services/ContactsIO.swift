@@ -215,11 +215,13 @@ enum ContactsIO {
     }
 
     /// De kaart uit een mail: "Jan Vos | Bedrijf <jan@…>" geeft het bedrijf apart, met voorrang boven de handtekening.
-    nonisolated static func mailCard(address: String, from header: String, signature: String) -> ABContact {
+    nonisolated static func mailCard(address: String, from header: String, signature: String,
+                                     ownAccounts: [String] = []) -> ABContact {
         let key = ABMatch.emailKey(address)
         let display = header.split(separator: "<").first.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " \"")) } ?? ""
         let split = ABSuggestions.splitDisplayName(display.contains("@") ? "" : display)
-        var card = ContactCard.from(header: split.name.isEmpty ? key : "\(split.name) <\(key)>", signature: signature)
+        var card = ContactCard.from(header: split.name.isEmpty ? key : "\(split.name) <\(key)>", signature: signature,
+                                    ownDomains: ownAccounts)
         card.email = key
         if !split.organization.isEmpty { card.organization = split.organization }
         return contact(from: card)

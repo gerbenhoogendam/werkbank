@@ -58,7 +58,8 @@ final class ContactCapture {
                 card.fillEmpty(with: found)
             }
         }
-        card.fillEmpty(with: ContactCard.from(header: content.from, signature: text))
+        card.fillEmpty(with: ContactCard.from(header: content.from, signature: text,
+                                              ownDomains: GmailSession.shared.accounts))
         guard !card.email.isEmpty else {
             app.announce("Geen afzender gevonden")
             return

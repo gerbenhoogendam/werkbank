@@ -176,6 +176,9 @@ final class AddressBookStore {
         contacts = snapshot.contacts
         notesAvailable = snapshot.notes
         systemDefault = snapshot.systemDefault
+        var seen = Set<String>()
+        ClientDirectory.shared.companies = snapshot.contacts.map { $0.organization.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
     }
 
     private nonisolated static func cacheFile(_ name: String) -> URL? {
@@ -200,9 +203,12 @@ final class AddressBookStore {
         var fetched: Date
     }
 
+    /// -2: opnieuw gelezen sinds handtekeningen uit citaten en van eigen domeinen niet meer meetellen (16 dec).
+    private nonisolated static let mailCacheName = "Adresboek-mailkaarten-2.json"
+
     /// Kaarten uit de mail, twee weken bewaard.
     private nonisolated static func readMailCache() -> [String: StoredMailCard] {
-        guard let url = cacheFile("Adresboek-mailkaarten.json"), let data = try? Data(contentsOf: url),
+        guard let url = cacheFile(mailCacheName), let data = try? Data(contentsOf: url),
               let stored = try? JSONDecoder().decode([String: StoredMailCard].self, from: data) else { return [:] }
         let since = Date().addingTimeInterval(-14 * 86_400)
         return stored.filter { $0.value.fetched > since }
@@ -222,7 +228,7 @@ final class AddressBookStore {
                 stored[key] = StoredMailCard(card: card, source: mailSources[key], fetched: mailFetched[key] ?? Date())
             }
             Task.detached(priority: .utility) {
-                guard let url = Self.cacheFile("Adresboek-mailkaarten.json"), let data = try? JSONEncoder().encode(stored)
+                guard let url = Self.cacheFile(Self.mailCacheName), let data = try? JSONEncoder().encode(stored)
                 else { return }
                 try? data.write(to: url, options: [.atomic, .completeFileProtection])
             }
@@ -356,7 +362,8 @@ final class AddressBookStore {
                 header = content.from
                 mailSources[key] = MailSource(subject: content.subject, date: content.date, signature: !signature.isEmpty)
             }
-            return ContactsIO.mailCard(address: key, from: header, signature: signature)
+            return ContactsIO.mailCard(address: key, from: header, signature: signature,
+                                       ownAccounts: GmailSession.shared.accounts)
         }
         mailCardTasks[key] = task
         let card = await task.value
