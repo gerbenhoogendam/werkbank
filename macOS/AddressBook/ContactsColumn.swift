@@ -12,10 +12,9 @@ struct ContactsColumn: View {
 
     private var shown: [ABContact] {
         let query = search.trimmingCharacters(in: .whitespaces).lowercased()
-        return store.contacts
+        return store.sortedContacts
             .filter { nav.book == nil || $0.container == nav.book }
             .filter { query.isEmpty || ABLook.matches($0, query) }
-            .sorted { ABLook.sortKey($0).localizedCaseInsensitiveCompare(ABLook.sortKey($1)) == .orderedAscending }
     }
 
     var body: some View {
@@ -91,11 +90,9 @@ struct ContactsColumn: View {
 /// Het aantal suggesties van de laatste 30 dagen, voor het "nieuw"-bolletje.
 enum SuggestionsCount {
     @MainActor static var value: Int {
-        let activity = MailActivityStore.shared
         let store = AddressBookStore.shared
         guard !store.contacts.isEmpty || !store.books.isEmpty else { return 0 }
-        return ABSuggestions.build(records: activity.records, names: activity.names,
-                                   own: GmailSession.shared.ownAddresses, known: store.knownEmails, days: 30,
-                                   now: Date()).count
+        return store.suggestions(days: 30).count
     }
+
 }

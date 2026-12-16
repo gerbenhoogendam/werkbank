@@ -265,6 +265,7 @@ struct MainView: View {
             // Testmodus: `-gmailVisible YES` toont het Mail-paneel.
             if TestMode.isOn, UserDefaults.standard.bool(forKey: "gmailVisible") { gmailVisible = true }
             WindowRouter.openAddressBook = { openWindow(id: "adresboek"); NSApp.activate(ignoringOtherApps: true) }
+            AddressBookStore.shared.startDailySync()
             // Testmodus: `-adresboek` opent het adresboek (⌘4).
             if TestMode.isOn, CommandLine.arguments.contains("-adresboek") { openWindow(id: "adresboek") }
             // Testmodus: `-contactWater` toont een verzonnen contactkaartje en bewaart het (de waterlanding).

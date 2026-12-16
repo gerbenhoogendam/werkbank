@@ -35,20 +35,68 @@ final class AddressBookStore {
     private(set) var books: [Book] = []
     private(set) var groups: [Group] = []
     private(set) var contacts: [ABContact] = [] {
-        didSet { sameBooks = Self.sameBooks(contacts) }
+        didSet { rebuildDerived() }
     }
+    /// Op achternaam gesorteerd (voor de lijsten); bijgewerkt na elke wijziging, buiten de hoofddraad berekend.
+    private(set) var sortedContacts: [ABContact] = []
     /// Per kaart de adresboeken waarin dezelfde persoon staat (voor de stippen en "Staat in").
     private(set) var sameBooks: [String: [String]] = [:]
+    @ObservationIgnored private var index = ABIndex([])
+    /// Hoeveel personen (met een naam) bij een bedrijf staan.
+    @ObservationIgnored private(set) var peopleAtOrganization: [String: Int] = [:]
+    @ObservationIgnored private var derivedTask: Task<Void, Never>?
 
-    private static func sameBooks(_ contacts: [ABContact]) -> [String: [String]] {
-        var result: [String: [String]] = [:]
+    /// Telt op bij elke wijziging van de contacten (om berekeningen opnieuw te laten doen).
+    private(set) var version = 0
+
+    private func rebuildDerived() {
+        suggestionCache = [:]
+        version += 1
+        let snapshot = contacts
+        derivedTask?.cancel()
+        derivedTask = Task {
+            let derived = await Task.detached(priority: .userInitiated) { Self.derive(snapshot) }.value
+            guard !Task.isCancelled else { return }
+            index = derived.index
+            peopleAtOrganization = derived.organizations
+            sameBooks = derived.sameBooks
+            sortedContacts = derived.sorted
+        }
+    }
+
+    private nonisolated static func derive(_ contacts: [ABContact])
+        -> (sorted: [ABContact], sameBooks: [String: [String]], index: ABIndex, organizations: [String: Int]) {
+        var sameBooks: [String: [String]] = [:]
         for group in ABMatch.groups(contacts) {
             var seen: [String] = []
             for contact in group where !seen.contains(contact.container) { seen.append(contact.container) }
-            for contact in group { result[contact.id] = seen }
+            for contact in group { sameBooks[contact.id] = seen }
         }
+        var organizations: [String: Int] = [:]
+        for contact in contacts where !contact.fullName.isEmpty && !contact.organization.isEmpty {
+            organizations[contact.organization, default: 0] += 1
+        }
+        let keyed = contacts.map { contact -> (String, ABContact) in
+            let key = contact.familyName.isEmpty ? contact.displayName : contact.familyName + " " + contact.givenName
+            return (key.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil), contact)
+        }
+        let sorted = keyed.sorted { $0.0 < $1.0 }.map(\.1)
+        return (sorted, sameBooks, ABIndex(contacts), organizations)
+    }
+
+    @ObservationIgnored private var suggestionCache: [String: [ABSuggestion]] = [:]
+
+    /// De suggesties uit de mail; één keer berekend tot de contacten of de mail veranderen.
+    func suggestions(days: Int) -> [ABSuggestion] {
+        let activity = MailActivityStore.shared
+        let key = "\(days)-\(activity.records.count)-\(activity.records.last?.id ?? "")-\(GmailSession.shared.ownAddresses.count)"
+        if let cached = suggestionCache[key] { return cached }
+        let result = ABSuggestions.build(records: activity.records, names: activity.names,
+                                         own: GmailSession.shared.ownAddresses, known: knownEmails, days: days, now: Date())
+        suggestionCache[key] = result
         return result
     }
+
     private(set) var isLoading = false
     private(set) var hasAccess = true
     /// Kan de notitie gelezen en geschreven worden (macOS geeft die niet aan elke app).
@@ -97,6 +145,58 @@ final class AddressBookStore {
         contacts = result.contacts
         notesAvailable = result.notes
         systemDefault = result.systemDefault
+    }
+
+    // MARK: Synchroniseren
+
+    static let dailySyncKey = "addressBook.dailySync"
+    static let lastSyncKey = "addressBook.lastSync"
+    static let syncLeftKey = "addressBook.syncLeft"
+    static let syncRightKey = "addressBook.syncRight"
+
+    func syncPlan(left: String, right: String) -> ABSyncPlan? {
+        guard !left.isEmpty, !right.isEmpty, left != right else { return nil }
+        return ABSyncPlan.make(left: contacts.filter { $0.container == left },
+                               right: contacts.filter { $0.container == right },
+                               leftContainer: left, rightContainer: right, notesWritable: notesAvailable)
+    }
+
+    func sync(_ plan: ABSyncPlan) async throws {
+        try await apply([plan.left, plan.right].flatMap { side in
+            side.create.map { .create($0) } + side.update.map { .update($0) } + side.remove.map { .remove($0) }
+        })
+        UserDefaults.standard.set(Date(), forKey: Self.lastSyncKey)
+    }
+
+    @ObservationIgnored private var dailyTask: Task<Void, Never>?
+
+    /// Elke dag vanzelf (Synchroniseren › Regels): elk uur kijken of de laatste sync een dag geleden is.
+    func startDailySync() {
+        guard dailyTask == nil, !TestMode.isOn else { return }
+        dailyTask = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.syncIfDue()
+                try? await Task.sleep(for: .seconds(3600))
+            }
+        }
+    }
+
+    private func syncIfDue() async {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: Self.dailySyncKey) else { return }
+        let last = defaults.object(forKey: Self.lastSyncKey) as? Date ?? .distantPast
+        guard Date().timeIntervalSince(last) > 23 * 3600,
+              let left = defaults.string(forKey: Self.syncLeftKey), let right = defaults.string(forKey: Self.syncRightKey)
+        else { return }
+        if contacts.isEmpty { await reload() }
+        guard hasAccess, book(left) != nil, book(right) != nil, let plan = syncPlan(left: left, right: right) else { return }
+        do {
+            let count = [plan.left, plan.right].reduce(0) { $0 + $1.create.count + $1.update.count + $1.remove.count }
+            try await sync(plan)
+            if count > 0 { AppState.shared.announce("Adresboek gesynchroniseerd: \(count) \(count == 1 ? "kaart" : "kaarten")") }
+        } catch {
+            AppState.shared.announce("Synchroniseren mislukt: \(error.localizedDescription)", seconds: 4)
+        }
     }
 
     // MARK: Lezen
@@ -386,13 +486,8 @@ final class AddressBookStore {
     }
 
     /// Het contact met dit adres, of anders (zelfde volledige naam) wie het waarschijnlijk is.
-    func match(_ contact: ABContact) -> ABContact? {
-        let emails = Set(contact.emails.map { ABMatch.emailKey($0.value) })
-        if let byEmail = contacts.first(where: { $0.emails.contains { emails.contains(ABMatch.emailKey($0.value)) } }) {
-            return byEmail
-        }
-        return contacts.first { ABMatch.samePerson($0, contact) }
-    }
+    func match(_ contact: ABContact) -> ABContact? { index.match(contact) }
+
 
     // MARK: Testmodus
 

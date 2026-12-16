@@ -127,11 +127,10 @@ private struct ContactsTab: View {
     private var shown: [ABContact] {
         let query = search.trimmingCharacters(in: .whitespaces).lowercased()
         let members = nav.group.flatMap { id in store.groups.first { $0.id == id }?.members }
-        return store.contacts
+        return store.sortedContacts
             .filter { nav.book == nil || $0.container == nav.book }
             .filter { members == nil || members!.contains($0.id) }
             .filter { query.isEmpty || ABLook.matches($0, query) }
-            .sorted { ABLook.sortKey($0).localizedCaseInsensitiveCompare(ABLook.sortKey($1)) == .orderedAscending }
     }
 
     var body: some View {
@@ -262,7 +261,7 @@ struct ContactsList: View {
 
     private func subtitle(_ contact: ABContact) -> String {
         if contact.fullName.isEmpty, !contact.organization.isEmpty {
-            let people = store.contacts.filter { !$0.fullName.isEmpty && $0.organization == contact.organization }.count
+            let people = store.peopleAtOrganization[contact.organization] ?? 0
             return people > 0 ? "Bedrijf · \(people) \(people == 1 ? "persoon" : "personen")" : "Bedrijf"
         }
         let second = compact ? (contact.emails.first?.value ?? contact.phones.first?.value ?? "") : ""
@@ -443,12 +442,7 @@ private struct SuggestionsTab: View {
 
     private var skipped: Set<String> { Set(skippedRaw.split(separator: ",").map(String.init)) }
 
-    static func suggestions(days: Int) -> [ABSuggestion] {
-        let activity = MailActivityStore.shared
-        return ABSuggestions.build(records: activity.records, names: activity.names,
-                                   own: GmailSession.shared.ownAddresses, known: AddressBookStore.shared.knownEmails,
-                                   days: days, now: Date())
-    }
+    static func suggestions(days: Int) -> [ABSuggestion] { AddressBookStore.shared.suggestions(days: days) }
 
     /// Wat er nu bekend is over een suggestie: de kaart uit de mail als die er al is, anders uit naam en adres.
     static func preview(_ suggestion: ABSuggestion) -> ABContact {
@@ -537,7 +531,17 @@ private struct SuggestionsTab: View {
     }
 
     /// Iedereen aan wie je in de periode mailde (zonder eigen en automatische adressen).
+    @MainActor private static var peopleCache: [String: Int] = [:]
+
     static func peopleMailed(days: Int) -> Int {
+        let key = "\(days)-\(MailActivityStore.shared.records.count)"
+        if let cached = peopleCache[key] { return cached }
+        let count = countPeopleMailed(days: days)
+        peopleCache[key] = count
+        return count
+    }
+
+    private static func countPeopleMailed(days: Int) -> Int {
         let own = GmailSession.shared.ownAddresses
         let since = Date().addingTimeInterval(-Double(days) * 86_400)
         var people = Set<String>()
@@ -822,22 +826,27 @@ struct UpdateFromMailTab: View {
     }
 
     /// Iedereen uit de gekozen mail in de periode, meeste mails eerst, met hoe (afzender of ontvanger) en hoe vaak.
-    private var candidates: [(address: String, count: Int, sender: Bool)] {
+    @State private var candidates: [(address: String, count: Int, sender: Bool)] = []
+    @State private var mailsRead = 0
+
+    private func findCandidates() -> [(address: String, count: Int, sender: Bool)] {
         let own = GmailSession.shared.ownAddresses
         let since = Date().addingTimeInterval(-Double(days) * 86_400)
         var counts: [String: (Int, Bool)] = [:]
         for record in MailActivityStore.shared.records where inPeriod(record, since: since) {
             let others = record.addresses.filter { !own.contains($0) }
             let people = record.isSent ? (recipients ? others : []) : (senders ? Array(others.prefix(1)) : [])
-            for address in people where address.contains("@") && !ABSuggestions.isAutomatic(address) {
+            for address in people where address.contains("@") {
                 let current = counts[address] ?? (0, false)
                 counts[address] = (current.0 + 1, current.1 || !record.isSent)
             }
         }
+        // Eén keer per adres, niet per mail.
+        counts = counts.filter { !ABSuggestions.isAutomatic($0.key) }
         return counts.sorted { ($0.value.0, $1.key) > ($1.value.0, $0.key) }.map { ($0.key, $0.value.0, $0.value.1) }
     }
 
-    private var mailsRead: Int {
+    private func countMailsRead() -> Int {
         let since = Date().addingTimeInterval(-Double(days) * 86_400)
         return MailActivityStore.shared.records.filter { inPeriod($0, since: since) }.count
     }
@@ -852,11 +861,13 @@ struct UpdateFromMailTab: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .abPanel(white: true)
         }
-        .task(id: "\(days)-\(senders)-\(recipients)-\(signatures)-\(mailboxesRaw)") { await restart() }
+        .task(id: "\(days)-\(senders)-\(recipients)-\(signatures)-\(mailboxesRaw)-\(MailActivityStore.shared.records.count)") { await restart() }
     }
 
     private func restart() async {
         store.readSignatures = signatures
+        candidates = findCandidates()
+        mailsRead = countMailsRead()
         position = 0
         batchNumber = 0
         foundFills = 0
@@ -1014,7 +1025,7 @@ struct UpdateFromMailTab: View {
     private func next(_ all: [String]) async {
         loading = true
         defer { loading = false }
-        let info = Dictionary(uniqueKeysWithValues: candidates.map { ($0.address, ($0.count, $0.sender)) })
+        let info = Dictionary(candidates.map { ($0.address, ($0.count, $0.sender)) }, uniquingKeysWith: { a, _ in a })
         var found: [Row] = []
         var people = 0
         while people < Self.batchSize, position < all.count {
@@ -1157,15 +1168,50 @@ private struct FlowChips: View {
 
 struct SyncTab: View {
     private let store = AddressBookStore.shared
-    @AppStorage("addressBook.syncLeft") private var left = ""
-    @AppStorage("addressBook.syncRight") private var right = ""
+    @AppStorage(AddressBookStore.syncLeftKey) private var left = ""
+    @AppStorage(AddressBookStore.syncRightKey) private var right = ""
+    @AppStorage(AddressBookStore.dailySyncKey) private var daily = false
     @State private var running = false
 
-    private var plan: ABSyncPlan? {
-        guard !left.isEmpty, !right.isEmpty, left != right else { return nil }
-        return ABSyncPlan.make(left: store.contacts.filter { $0.container == left },
-                               right: store.contacts.filter { $0.container == right },
-                               leftContainer: left, rightContainer: right, notesWritable: store.notesAvailable)
+    /// Wat het tabblad laat zien; in de achtergrond berekend (duizenden kaarten), opnieuw na elke wijziging.
+    struct Analysis: @unchecked Sendable {
+        var plan: ABSyncPlan?
+        var doubts: [(name: String, field: String, left: String, right: String)] = []
+        var outlookLinks = 0
+        var outlookContacts: [ABContact] = []
+        var noEmailOrPhone = 0
+        var noCountry = 0
+    }
+    @State private var analysis = Analysis()
+
+    private var plan: ABSyncPlan? { analysis.plan }
+
+    nonisolated static func analyse(_ contacts: [ABContact], left: String, right: String, notes: Bool) -> Analysis {
+        var result = Analysis()
+        if !left.isEmpty, !right.isEmpty, left != right {
+            let both = contacts.filter { $0.container == left || $0.container == right }
+            result.plan = ABSyncPlan.make(left: both.filter { $0.container == left }, right: both.filter { $0.container == right },
+                                          leftContainer: left, rightContainer: right, notesWritable: notes)
+            for group in ABMatch.groups(both) {
+                guard let a = group.first(where: { $0.container == left }), let b = group.first(where: { $0.container == right })
+                else { continue }
+                for (label, path) in [("Voornaam", \ABContact.givenName), ("Achternaam", \.familyName),
+                                      ("Bedrijf", \.organization), ("Functie", \.jobTitle)] {
+                    let x = a[keyPath: path], y = b[keyPath: path]
+                    if !x.isEmpty, !y.isEmpty, x.lowercased().filter({ $0.isLetter || $0.isNumber })
+                        != y.lowercased().filter({ $0.isLetter || $0.isNumber }) {
+                        result.doubts.append((a.displayName, label, x, y))
+                    }
+                }
+            }
+        }
+        for contact in contacts {
+            let (clean, removed) = ABOutlook.stripped(contact)
+            if removed > 0 { result.outlookLinks += removed; result.outlookContacts.append(clean) }
+            if contact.emails.isEmpty && contact.phones.isEmpty { result.noEmailOrPhone += 1 }
+            result.noCountry += contact.phones.filter { !$0.value.trimmingCharacters(in: .whitespaces).hasPrefix("+") }.count
+        }
+        return result
     }
 
     /// Regels die de samenvoeging aan de notitie toevoegt.
@@ -1174,37 +1220,9 @@ struct SyncTab: View {
         return note.components(separatedBy: "\n").filter { !$0.isEmpty && !old.contains($0) }
     }
 
-    /// Velden die aan beide kanten iets anders zeggen (voor de tabel Twijfel).
-    private var doubts: [(name: String, field: String, left: String, right: String)] {
-        guard !left.isEmpty, !right.isEmpty, left != right else { return [] }
-        var result: [(String, String, String, String)] = []
-        for group in ABMatch.groups(store.contacts.filter { $0.container == left || $0.container == right }) {
-            guard let a = group.first(where: { $0.container == left }), let b = group.first(where: { $0.container == right })
-            else { continue }
-            for (label, path) in [("Voornaam", \ABContact.givenName), ("Achternaam", \.familyName),
-                                  ("Bedrijf", \.organization), ("Functie", \.jobTitle)] {
-                let x = a[keyPath: path], y = b[keyPath: path]
-                if !x.isEmpty, !y.isEmpty, ABLook.norm(x) != ABLook.norm(y) {
-                    result.append((a.displayName, label, x, y))
-                }
-            }
-        }
-        return result
-    }
-
-    private var outlook: (links: Int, contacts: [ABContact], sample: String?) {
-        var links = 0
-        var touched: [ABContact] = []
-        for contact in store.contacts {
-            let (clean, removed) = ABOutlook.stripped(contact)
-            if removed > 0 { links += removed; touched.append(clean) }
-        }
-        return (links, touched, links > 0 ? "ms-outlook://people/…?accountKey=…" : nil)
-    }
-
     var body: some View {
         let plan = plan
-        let doubts = doubts
+        let doubts = analysis.doubts
         ABHeader {
             ABPrimaryButton(title: running ? "Bezig…" : "Synchroniseren") { if let plan { run(plan) } }
                 .disabled(plan?.isEmpty != false || running)
@@ -1238,6 +1256,12 @@ struct SyncTab: View {
                 Spacer(minLength: 0)
             }
             .frame(width: 330)
+        }
+        .task(id: "\(store.sortedContacts.count)-\(store.version)-\(left)-\(right)-\(store.notesAvailable)") {
+            let contacts = store.contacts, left = left, right = right, notes = store.notesAvailable
+            analysis = await Task.detached(priority: .userInitiated) {
+                SyncTab.analyse(contacts, left: left, right: right, notes: notes)
+            }.value
         }
         .onChange(of: store.books.map(\.id), initial: true) {
             if !store.books.contains(where: { $0.id == left }) { left = "" }
@@ -1333,6 +1357,14 @@ struct SyncTab: View {
             rule("Liever te veel dan te weinig")
             rule("Nooit dubbele contacten")
             rule("Bij twijfel naar de notitie")
+            HStack {
+                Text("Elke dag vanzelf").font(.werk(size: 14)).foregroundStyle(ThingsColor.textPrimary)
+                Spacer()
+                ABCheck(isOn: $daily)
+            }
+            .padding(.vertical, 7)
+            .contentShape(Rectangle())
+            .onTapGesture { daily.toggle() }
             Text("Zelfde persoon: e-mail, telefoon of naam met bedrijf")
                 .font(.werk(size: 12.5)).foregroundStyle(ThingsColor.textSecondary).padding(.top, 6)
         }
@@ -1352,9 +1384,10 @@ struct SyncTab: View {
     }
 
     private var cleanup: some View {
-        let outlook = outlook
-        let noEmailOrPhone = store.contacts.filter { $0.emails.isEmpty && $0.phones.isEmpty }.count
-        let noCountry = store.contacts.flatMap(\.phones).filter { !$0.value.trimmingCharacters(in: .whitespaces).hasPrefix("+") }.count
+        let outlook = (links: analysis.outlookLinks, contacts: analysis.outlookContacts,
+                       sample: analysis.outlookLinks > 0 ? "ms-outlook://people/…?accountKey=…" : nil)
+        let noEmailOrPhone = analysis.noEmailOrPhone
+        let noCountry = analysis.noCountry
         return VStack(alignment: .leading, spacing: 10) {
             ABLabel("Opruimen")
             HStack(spacing: 12) {
@@ -1414,9 +1447,7 @@ struct SyncTab: View {
         Task {
             defer { running = false }
             do {
-                try await store.apply([plan.left, plan.right].flatMap { side in
-                    side.create.map { .create($0) } + side.update.map { .update($0) } + side.remove.map { .remove($0) }
-                })
+                try await store.sync(plan)
                 AppState.shared.announce("Gesynchroniseerd")
             } catch {
                 AppState.shared.announce("Synchroniseren mislukt: \(error.localizedDescription)", seconds: 4)

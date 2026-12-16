@@ -69,7 +69,7 @@ public struct ABContact: Equatable, Sendable, Identifiable {
     public var displayName: String {
         if !fullName.isEmpty { return fullName }
         if !organization.isEmpty { return organization }
-        return emails.first?.value ?? ""
+        return emails.first?.value ?? phones.first?.value ?? ""
     }
 
     /// Hoe compleet: naam, bedrijf, functie, e-mail, telefoon, website, adres (0…7).
@@ -100,7 +100,7 @@ public enum ABMatch {
         return digits
     }
 
-    static func nameKey(_ contact: ABContact) -> String { letters(contact.fullName) }
+    public static func nameKey(_ contact: ABContact) -> String { letters(contact.fullName) }
 
     /// Zelfde persoon: een gedeeld e-mailadres of telefoonnummer (minstens 8 cijfers), of dezelfde volledige naam
     /// (voor- en achternaam) met hetzelfde bedrijf of bij een van beide geen bedrijf.
@@ -148,6 +148,33 @@ public enum ABMatch {
             members[r, default: []].append(contacts[index])
         }
         return order.compactMap { members[$0] }
+    }
+}
+
+/// Snel opzoeken wie dezelfde persoon is (op e-mail, telefoon en naam), voor duizenden kaarten tegelijk.
+public struct ABIndex: Sendable {
+    private let contacts: [ABContact]
+    private var byKey: [String: [Int]] = [:]
+
+    public init(_ contacts: [ABContact]) {
+        self.contacts = contacts
+        for (index, contact) in contacts.enumerated() {
+            for key in Self.keys(contact) where byKey[key]?.last != index { byKey[key, default: []].append(index) }
+        }
+    }
+
+    private static func keys(_ contact: ABContact) -> [String] {
+        contact.emails.map { "e:" + ABMatch.emailKey($0.value) }.filter { $0.contains("@") }
+            + contact.phones.map { "p:" + ABMatch.phoneKey($0.value) }.filter { $0.count >= 10 }
+            + (contact.givenName.isEmpty || contact.familyName.isEmpty ? [] : ["n:" + ABMatch.nameKey(contact)])
+    }
+
+    /// Het eerste contact (op volgorde van de lijst) dat dezelfde persoon is; een gedeeld e-mailadres gaat voor.
+    public func match(_ contact: ABContact) -> ABContact? {
+        let emails = contact.emails.map { "e:" + ABMatch.emailKey($0.value) }
+        if let index = emails.compactMap({ byKey[$0]?.first }).min() { return contacts[index] }
+        let candidates = Set(Self.keys(contact).flatMap { byKey[$0] ?? [] }).sorted()
+        return candidates.lazy.map { contacts[$0] }.first { ABMatch.samePerson($0, contact) }
     }
 }
 

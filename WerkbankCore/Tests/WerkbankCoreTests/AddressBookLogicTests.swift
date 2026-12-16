@@ -123,4 +123,16 @@ struct AddressBookLogicTests {
         #expect(ABSuggestions.splitDisplayName("Jan Vos | Hoveniers Vos") == ("Jan Vos", "Hoveniers Vos"))
         #expect(ABSuggestions.splitDisplayName("Lotte de Vries") == ("Lotte de Vries", ""))
     }
+
+    @Test func indexMatchesLikeLinearSearch() {
+        let jan = ABContact(givenName: "Jan", familyName: "Vos", organization: "Hoveniers Vos")
+        let lotte = ABContact(givenName: "Lotte", familyName: "de Vries", emails: [.init(value: "lotte@voorbeeld.nl")])
+        let robin = ABContact(givenName: "Robin", phones: [.init(value: "06 55 44 33 22")])
+        let index = ABIndex([jan, lotte, robin])
+        #expect(index.match(ABContact(emails: [.init(value: "LOTTE@voorbeeld.nl ")]))?.id == lotte.id)
+        #expect(index.match(ABContact(phones: [.init(value: "+31 6 55443322")]))?.id == robin.id)
+        #expect(index.match(ABContact(givenName: "Jan", familyName: "Vos"))?.id == jan.id)
+        #expect(index.match(ABContact(givenName: "Jan", familyName: "Vos", organization: "Bakkerij Zon")) == nil)
+        #expect(index.match(ABContact(givenName: "Eva", familyName: "Kok")) == nil)
+    }
 }
