@@ -183,20 +183,22 @@ final class CalendarService {
     // MARK: Lezen
 
     /// `prefetchNeighbors`: de periode ervoor en erna alvast ophalen (alleen de agenda zelf, die bladert per week of
-    /// maand; andere vragers hebben willekeurige periodes).
+    /// maand; andere vragers hebben willekeurige periodes). `step`: hoeveel dagen een stap verschuift, als dat niet de
+    /// lengte van de periode is (een werkweek van 5 dagen bladert per 7; anders komt de buur nooit uit het geheugen
+    /// en haalt elke stap EventKit op de hoofdthread op).
     func events(from start: Date, to end: Date, hiddenCalendarIDs: Set<String>,
-                prefetchNeighbors: Bool = false) -> [AgendaEvent] {
+                prefetchNeighbors: Bool = false, step: Int? = nil) -> [AgendaEvent] {
         guard hasAccess else { return [] }
         let key = EventQuery(start: start, end: end, hidden: hiddenCalendarIDs)
         if let cached = eventCache[key] {
             cacheOrder.removeAll { $0 == key }
             cacheOrder.append(key)
-            if prefetchNeighbors { self.prefetchNeighbors(of: key) }
+            if prefetchNeighbors { self.prefetchNeighbors(of: key, step: step) }
             return cached
         }
         let result = fetchEvents(from: start, to: end, hiddenCalendarIDs: hiddenCalendarIDs)
         remember(key, result)
-        if prefetchNeighbors { self.prefetchNeighbors(of: key) }
+        if prefetchNeighbors { self.prefetchNeighbors(of: key, step: step) }
         return result
     }
 
@@ -209,11 +211,12 @@ final class CalendarService {
 
     /// De periode ervoor en erna alvast ophalen, even na het tekenen: vorige en volgende week komen dan uit het geheugen.
     /// Alleen als er nog een buur ontbreekt en er niet al een ophaalronde wacht (de agenda vraagt dit bij elke weergave).
-    private func prefetchNeighbors(of key: EventQuery) {
+    private func prefetchNeighbors(of key: EventQuery, step: Int?) {
         guard prefetchTask == nil else { return }
         let calendar = Calendar.current
         guard let days = calendar.dateComponents([.day], from: key.start, to: key.end).day, days > 0, days <= 42 else { return }
-        let neighbors = [days, -days].compactMap { offset -> EventQuery? in
+        let step = step ?? days
+        let neighbors = [step, -step].compactMap { offset -> EventQuery? in
             guard let start = calendar.date(byAdding: .day, value: offset, to: key.start),
                   let end = calendar.date(byAdding: .day, value: offset, to: key.end) else { return nil }
             return EventQuery(start: start, end: end, hidden: key.hidden)

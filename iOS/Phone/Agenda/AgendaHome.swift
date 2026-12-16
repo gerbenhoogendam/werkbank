@@ -366,7 +366,9 @@ struct AgendaHome: View {
     private func open(_ event: AgendaEvent) { openEvent = event }
 
     private func fetch(from start: Date, to end: Date) -> [AgendaEvent] {
-        service.events(from: start, to: end, hiddenCalendarIDs: AppSettings.hiddenCalendarIDs, prefetchNeighbors: true)
+        // Werkweek bladert per 7 dagen (5 dagen in beeld); dag en 3 dagen per lengte van de periode.
+        service.events(from: start, to: end, hiddenCalendarIDs: AppSettings.hiddenCalendarIDs, prefetchNeighbors: true,
+                       step: mode == .week ? 7 : nil)
             .filter { !$0.isEarlyDayOff }
     }
 

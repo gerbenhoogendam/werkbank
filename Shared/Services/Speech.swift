@@ -44,7 +44,8 @@ enum WhisperModel {
     static func load(folder: URL) async throws -> WhisperKit {
         let config = WhisperKitConfig(modelFolder: folder.path, tokenizerFolder: try storage(), verbose: false,
                                       prewarm: true, load: true, download: false)
-        return try await WhisperKit(config)
+        // Buiten de hoofdthread: het tokenizer-bestand inlezen kost ~200 ms en gaf een hapering vlak na het starten.
+        return try await Task.detached(priority: .utility) { try await WhisperKit(config) }.value
     }
 
     /// Application Support/Whisper (in de sandbox van de app). Op iOS niet in de iCloud-reservekopie: het model is
