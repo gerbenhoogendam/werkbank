@@ -462,25 +462,25 @@ struct MainView: View {
             }
     }
 
-    /// Links in de werkbalk: de vier modi (⌘1–⌘4) en op de zwoegbank het Mail-paneel tonen of verbergen.
+    /// Links in de werkbalk: naast de verkeerslichten het Mail-paneel tonen of verbergen (alleen op de zwoegbank;
+    /// elders uitgeschakeld, zodat de modi niet verspringen), daarna de vier modi (⌘1–⌘4).
     @ToolbarContentBuilder private var navigationItems: some ToolbarContent {
+            ToolbarItem(placement: .navigation) {
+                Button {
+                    withAnimation(.easeOut(duration: 0.2)) { gmailVisible.toggle() }
+                } label: {
+                    Image(systemName: "sidebar.left")
+                }
+                .accessibilityLabel("Mailpaneel")
+                .keyboardShortcut("l", modifiers: [.command, .shift])
+                .help("Mailpaneel tonen of verbergen (⇧⌘L)")
+                .disabled(slidIn || columnsOn || addressBookOn)
+                .toolbarGap()
+            }
             modeItem(0)
             modeItem(1)
             modeItem(2)
             modeItem(3)
-            if !slidIn && !columnsOn && !addressBookOn {
-                ToolbarItem(placement: .navigation) {
-                    Button {
-                        withAnimation(.easeOut(duration: 0.2)) { gmailVisible.toggle() }
-                    } label: {
-                        Image(systemName: "sidebar.left")
-                    }
-                    .accessibilityLabel("Mailpaneel")
-                    .keyboardShortcut("l", modifiers: [.command, .shift])
-                    .help("Mailpaneel tonen of verbergen (⇧⌘L)")
-                    .toolbarGap()
-                }
-            }
     }
 
     /// Eén van de vier modi als losse ronde knop, zoals de knoppen rechts; de gekozen oranje.
