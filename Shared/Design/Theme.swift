@@ -452,7 +452,8 @@ extension WerkbankTheme {
         .separator: ThemeColor(0x000000, 0xFFFFFF, lightOpacity: 0.08, darkOpacity: 0.075),
         .checkbox: ThemeColor(0x000000, 0xFFFFFF, lightOpacity: 0.14, darkOpacity: 0.14),
         .accent: ThemeColor(0xF56300, 0xFF7A1F),
-        .selection: ThemeColor(0xFF6900, 0xFF7A1F, lightOpacity: 0.14, darkOpacity: 0.24),
+        // Selectie lichtblauw (#CCDCF1, gekozen door de eigenaar 16 dec), donker een gedempt blauw ernaast.
+        .selection: ThemeColor(0xCCDCF1, 0x22324A),
         .running: ThemeColor(0xFF6900, 0xFF6900), .today: ThemeColor(0xFF6900, 0xFF6900),
         .deadline: ThemeColor(0xB4234A, 0xF58AA6),
         .tag: ThemeColor(0x000000, 0xFFFFFF, lightOpacity: 0.05, darkOpacity: 0.08),

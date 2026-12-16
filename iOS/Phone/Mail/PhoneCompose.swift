@@ -518,7 +518,9 @@ struct PhoneComposeView: View {
             return address.address
         } ?? ""
         PhoneOutbox.shared.enqueue(raw: raw, threadID: threadID, account: from, request: snapshot, label: label)
-        PhSendFlight.start()
+        // In de vlucht valt de plof van Vouw op de drukgolf.
+        let flies = PhSendFlight.start() && !UIAccessibility.isReduceMotionEnabled
+        PhSounds.play(PhSounds.sent, after: flies ? Verzendpad.inslag - PhSounds.sentThump : 0)
         dismiss()
     }
 

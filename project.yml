@@ -156,6 +156,11 @@ targets:
       - iOS
       # Gedeeld met de widgets: de samenvatting in de App Group en de knoppen Tijd inspreken/typen.
       - Widgets/Shared
+      # Verzenden en een nieuwe afspraak klinken als op de Mac.
+      - path: macOS/Sounds/Vouw.wav
+        buildPhase: resources
+      - path: macOS/Sounds/Plof.wav
+        buildPhase: resources
     dependencies:
       - package: WerkbankCore
       - package: ArgmaxOSS

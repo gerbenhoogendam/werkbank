@@ -382,7 +382,9 @@ struct AgendaEventEditor: View {
                 appState.showToast("Afspraak gemaakt")
                 // Glas: de kaart landt op zijn plek in de agenda.
                 let color = service.writableCalendars.first { $0.id == edit.calendarID }?.color ?? Ph.lime
-                PhSendFlight.land(title: edit.title, start: edit.start, end: edit.end, color: color)
+                let lands = PhSendFlight.land(title: edit.title, start: edit.start, end: edit.end, color: color)
+                    && !UIAccessibility.isReduceMotionEnabled
+                PhSounds.play(PhSounds.added, after: lands ? EventLanding.duur - PhSounds.addedThump : 0)
             }
             onSaved()
             dismiss()
