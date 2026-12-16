@@ -362,12 +362,6 @@ struct ContactEditor: View {
     @State private var saving = false
     private let store = AddressBookStore.shared
 
-    private let rows: [(String, WritableKeyPath<ContactCard, String>)] = [
-        ("Voornaam", \.givenName), ("Achternaam", \.familyName), ("Bedrijf", \.organization), ("Functie", \.jobTitle),
-        ("E-mail", \.email), ("Telefoon", \.workPhone), ("Mobiel", \.mobilePhone), ("Website", \.website),
-        ("Straat", \.street), ("Postcode", \.postalCode), ("Plaats", \.city), ("Land", \.country),
-    ]
-
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
@@ -377,19 +371,7 @@ struct ContactEditor: View {
                 Spacer()
                 if original == nil { ABBookPicker(selection: $book).frame(width: 240) }
             }
-            Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 8) {
-                ForEach(rows, id: \.0) { row in
-                    GridRow {
-                        ABLabel(row.0).frame(width: 80, alignment: .trailing)
-                        TextField("", text: Binding(get: { card[keyPath: row.1] }, set: { card[keyPath: row.1] = $0 }))
-                            .textFieldStyle(.plain)
-                            .font(.werk(size: 14))
-                            .padding(.horizontal, 12)
-                            .frame(height: 30)
-                            .background(ThingsColor.textPrimary.opacity(0.05), in: Capsule())
-                    }
-                }
-            }
+            ContactFields(card: $card)
             HStack(spacing: 10) {
                 Spacer()
                 ABRoundButton(systemImage: "xmark", help: "Annuleren", action: onClose)
@@ -410,20 +392,75 @@ struct ContactEditor: View {
         .onAppear {
             book = store.defaultBook
             guard let original else { return }
-            card = ContactCard(givenName: original.givenName, familyName: original.familyName,
-                               organization: original.organization, jobTitle: original.jobTitle,
-                               email: original.emails.first?.value ?? "",
-                               workPhone: original.phones.first { ABLook.phoneTitle($0.label) != "Mobiel" }?.value ?? "",
-                               mobilePhone: original.phones.first { ABLook.phoneTitle($0.label) == "Mobiel" }?.value ?? "",
-                               website: original.urls.first?.value ?? "", street: original.addresses.first?.street ?? "",
-                               postalCode: original.addresses.first?.postalCode ?? "",
-                               city: original.addresses.first?.city ?? "", country: original.addresses.first?.country ?? "")
+            card = ContactFields.card(from: original)
         }
     }
 
     private func save() {
         saving = true
-        var result = original ?? ABContact(container: book ?? store.defaultBook ?? "")
+        let result = ContactFields.apply(card, to: original ?? ABContact(container: book ?? store.defaultBook ?? ""))
+        Task {
+            do {
+                try await store.apply([original == nil ? .create(result) : .update(result)])
+                onClose()
+            } catch {
+                AppState.shared.announce("Bewaren mislukt: \(error.localizedDescription)", seconds: 4)
+                saving = false
+            }
+        }
+    }
+}
+
+/// Alle velden van een contact om in te typen of te plakken (bewerken, en een nieuwe suggestie).
+struct ContactFields: View {
+    @Binding var card: ContactCard
+    /// Twee kolommen naast elkaar (in een breed venster).
+    var wide = false
+
+    private static let rows: [(String, WritableKeyPath<ContactCard, String>)] = [
+        ("Voornaam", \.givenName), ("Achternaam", \.familyName), ("Bedrijf", \.organization), ("Functie", \.jobTitle),
+        ("E-mail", \.email), ("Telefoon", \.workPhone), ("Mobiel", \.mobilePhone), ("Website", \.website),
+        ("Straat", \.street), ("Postcode", \.postalCode), ("Plaats", \.city), ("Land", \.country),
+    ]
+
+    var body: some View {
+        let half = wide ? (Self.rows.count + 1) / 2 : Self.rows.count
+        HStack(alignment: .top, spacing: 20) {
+            column(Array(Self.rows.prefix(half)))
+            if wide { column(Array(Self.rows.dropFirst(half))) }
+        }
+    }
+
+    private func column(_ rows: [(String, WritableKeyPath<ContactCard, String>)]) -> some View {
+        Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 8) {
+            ForEach(rows, id: \.0) { row in
+                GridRow {
+                    ABLabel(row.0).frame(width: 80, alignment: .trailing)
+                    TextField("", text: Binding(get: { card[keyPath: row.1] }, set: { card[keyPath: row.1] = $0 }))
+                        .textFieldStyle(.plain)
+                        .font(.werk(size: 14))
+                        .padding(.horizontal, 12)
+                        .frame(height: 30)
+                        .background(ThingsColor.textPrimary.opacity(0.05), in: Capsule())
+                }
+            }
+        }
+    }
+
+    static func card(from original: ABContact) -> ContactCard {
+        ContactCard(givenName: original.givenName, familyName: original.familyName,
+                    organization: original.organization, jobTitle: original.jobTitle,
+                    email: original.emails.first?.value ?? "",
+                    workPhone: original.phones.first { ABLook.phoneTitle($0.label) != "Mobiel" }?.value ?? "",
+                    mobilePhone: original.phones.first { ABLook.phoneTitle($0.label) == "Mobiel" }?.value ?? "",
+                    website: original.urls.first?.value ?? "", street: original.addresses.first?.street ?? "",
+                    postalCode: original.addresses.first?.postalCode ?? "",
+                    city: original.addresses.first?.city ?? "", country: original.addresses.first?.country ?? "")
+    }
+
+    /// `card` in `contact`: alleen de eerste waarde van elk veld, de rest blijft.
+    static func apply(_ card: ContactCard, to contact: ABContact) -> ABContact {
+        var result = contact
         let trim = { (text: String) in text.trimmingCharacters(in: .whitespacesAndNewlines) }
         result.givenName = trim(card.givenName)
         result.familyName = trim(card.familyName)
@@ -445,15 +482,7 @@ struct ContactEditor: View {
                                         postalCode: trim(card.postalCode), city: trim(card.city), country: trim(card.country))
         if result.addresses.isEmpty { if !address.isEmpty { result.addresses = [address] } }
         else if address.isEmpty { result.addresses.removeFirst() } else { result.addresses[0] = address }
-        Task {
-            do {
-                try await store.apply([original == nil ? .create(result) : .update(result)])
-                onClose()
-            } catch {
-                AppState.shared.announce("Bewaren mislukt: \(error.localizedDescription)", seconds: 4)
-                saving = false
-            }
-        }
+        return result
     }
 }
 

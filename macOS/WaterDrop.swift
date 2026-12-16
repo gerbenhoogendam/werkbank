@@ -36,6 +36,15 @@ final class WaterDrop {
 
     func finished(_ id: UUID) { if drop?.id == id { drop = nil } }
 
+    /// Een regel die uit de lijst gaat zakt als opname van het venster weg (`SinkAwayEffect`): de regels bevatten
+    /// AppKit-onderdelen die SwiftUI niet in stroken kan tekenen.
+    static func installRowSnapshot() {
+        SinkAwayEffect.snapshot = { rect in
+            guard let window = NSApp.keyWindow ?? NSApp.mainWindow, let image = image(rect, in: window) else { return nil }
+            return Image(decorative: image, scale: window.backingScaleFactor)
+        }
+    }
+
     /// `rect` in `.global` als afbeelding van het venster.
     static func image(_ rect: CGRect, in window: NSWindow) -> CGImage? {
         guard let content = window.contentView, rect.width > 1, rect.height > 1 else { return nil }

@@ -27,13 +27,32 @@ enum ListRemoval {
 /// blijft een kuiltje over.
 struct SinkAwayEffect: ViewModifier {
     let active: Bool
+    /// Op de Mac staan in een regel AppKit-onderdelen die SwiftUI niet in stroken kan tekenen: daar valt een opname van
+    /// het venster op die plek (`WaterDrop`). Zonder (iPhone) zakt de inhoud zelf.
+    @MainActor static var snapshot: ((CGRect) -> Image?)?
+    @State private var frame: CGRect = .zero
+    @State private var image: Image?
 
     func body(content: Content) -> some View {
+        let hidden = active && (image != nil || Self.snapshot == nil)
         content
-            .opacity(active ? 0 : 1)
+            .opacity(hidden ? 0 : 1)
+            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame = $0 }
+            .onChange(of: active) { _, now in
+                // Vastleggen zolang de regel nog zichtbaar is.
+                image = now ? Self.snapshot?(frame) : nil
+            }
             .overlay {
-                if active {
-                    SinkStrips(content: content).allowsHitTesting(false).accessibilityHidden(true)
+                if hidden {
+                    Group {
+                        if let image {
+                            SinkStrips(content: image.resizable())
+                        } else {
+                            SinkStrips(content: content)
+                        }
+                    }
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
                 }
             }
     }

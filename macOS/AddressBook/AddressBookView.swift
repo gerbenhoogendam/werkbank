@@ -437,6 +437,10 @@ private struct SuggestionsTab: View {
     /// Bijgewerkt via het detail (zonder ongedaan maken: verwijderde dubbele kaarten staan in de reservekopie).
     @State private var updated: [String: String] = [:]
     @State private var detail: ABSuggestion?
+    /// Net met het plusje toegevoegd: een golf vanuit het plusje over de kaart (`ABSweep`), daarna gaat de kaart weg
+    /// en schuiven de andere op. ⌘Z zet hem terug.
+    @State private var sweeping: [String: Date] = [:]
+    @State private var gone: Set<String> = []
 
     enum Filter: Hashable { case all, new, merge, skipped }
 
@@ -476,8 +480,16 @@ private struct SuggestionsTab: View {
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3),
                           spacing: 12) {
-                    ForEach(shown) { suggestion in
-                        if let done = added[suggestion.address] {
+                    ForEach(shown.filter { !gone.contains($0.address) }) { suggestion in
+                        if let done = added[suggestion.address], let start = sweeping[suggestion.address] {
+                            SuggestionCard(suggestion: suggestion, busy: false) {}
+                                .overlay {
+                                    ABSweep(start: start) {
+                                        AddedCard(suggestion: suggestion, book: "Toegevoegd aan \(done.book)", dimmed: false)
+                                    }
+                                }
+                                .allowsHitTesting(false)
+                        } else if let done = added[suggestion.address] {
                             AddedCard(suggestion: suggestion, book: "Toegevoegd aan \(done.book)") { undo(suggestion) }
                         } else if let text = updated[suggestion.address] {
                             AddedCard(suggestion: suggestion, book: text)
@@ -496,6 +508,7 @@ private struct SuggestionsTab: View {
                             }
                         }
                     }
+                    .transition(.scale(scale: 0.92).combined(with: .opacity))
                 }
             }
             .scrollIndicators(.never)
@@ -518,18 +531,15 @@ private struct SuggestionsTab: View {
             VStack(alignment: .leading, spacing: 8) {
                 ABLabel("Gemaild in", size: 11.5)
                 ABSegment(options: [(30, "30 d"), (60, "60 d"), (90, "90 d")], selection: $days, equal: true)
+                // Alleen een gegeven; kiezen wat je ziet doe je onder Tonen.
+                Text("\(people) mensen, \(max(0, people - all.count)) al in adresboek")
+                    .font(.werk(size: 12.5))
+                    .foregroundStyle(ThingsColor.textSecondary)
             }
             VStack(alignment: .leading, spacing: 8) {
                 ABLabel("Toevoegen aan", size: 11.5)
                 ABBookPicker(selection: Binding(get: { store.defaultBook }, set: { store.defaultBook = $0 }))
             }
-            VStack(spacing: 12) {
-                stat("Mensen gemaild", people)
-                stat("Al in adresboek", max(0, people - all.count))
-                stat("Lijkt op een contact", matches.count)
-                stat("Nieuw", open.count - matches.count, accent: true)
-            }
-            Rectangle().fill(ThingsColor.separator).frame(height: 1)
             VStack(alignment: .leading, spacing: 2) {
                 ABLabel("Tonen", size: 11.5).padding(.bottom, 4)
                 filterRow("Alles", open.count, .all)
@@ -567,15 +577,6 @@ private struct SuggestionsTab: View {
         return people.count
     }
 
-    private func stat(_ label: String, _ value: Int, accent: Bool = false) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(label).font(.werk(size: 14))
-            Spacer()
-            Text("\(value)").font(.werk(size: 20, weight: .semibold)).foregroundStyle(accent ? ThingsColor.accent : ThingsColor.textPrimary)
-        }
-        .foregroundStyle(ThingsColor.textPrimary)
-    }
-
     private func filterRow(_ title: String, _ count: Int, _ value: Filter) -> some View {
         Button { filter = value } label: {
             HStack {
@@ -605,6 +606,15 @@ private struct SuggestionsTab: View {
         do {
             try await store.apply([change])
             added[suggestion.address] = (book, undo)
+            guard WaterDrop.isOn else { return }
+            let address = suggestion.address
+            sweeping[address] = Date()
+            UndoCenter.shared.record("Contact toevoegen", undo: { self.undo(suggestion) })
+            try? await Task.sleep(for: .seconds(ABSweep<EmptyView>.duration))
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.78)) {
+                gone.insert(address)
+                sweeping[address] = nil
+            }
         } catch {
             AppState.shared.announce("Toevoegen mislukt: \(error.localizedDescription)", seconds: 4)
         }
@@ -645,7 +655,10 @@ private struct SuggestionsTab: View {
             }
             do {
                 try await store.apply([change])
-                added[suggestion.address] = nil
+                withAnimation(.spring(response: 0.45, dampingFraction: 0.78)) {
+                    added[suggestion.address] = nil
+                    gone.remove(suggestion.address)
+                }
             } catch {
                 AppState.shared.announce("Ongedaan maken mislukt: \(error.localizedDescription)", seconds: 4)
             }
@@ -746,8 +759,6 @@ private struct SuggestionCard: View {
         let samePhone = card.phones.contains { phones.contains(ABMatch.phoneKey($0.value)) }
         let reason = sameEmail ? "zelfde e-mail" : samePhone ? "zelfde telefoon" : "zelfde naam"
         let merged = ABMerge.merge(existing, with: card)
-        let fills = UpdateFromMailTab.fieldNames(from: existing, to: merged)
-        let doubts = SyncTab.noteLines(merged.note, over: existing.note)
         let book = AddressBookStore.shared.book(existing.container)
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
@@ -755,13 +766,11 @@ private struct SuggestionCard: View {
                 Text("Lijkt op ") + Text(existing.displayName).fontWeight(.semibold) + Text(" · \(reason)")
             }
             .foregroundStyle(ThingsColor.textPrimary)
-            let parts = [fills.isEmpty ? "" : "Vult aan: " + fills.joined(separator: ", ").lowercased(),
-                         doubts.isEmpty ? "" : "Twijfel: " + doubts.joined(separator: ", ") + " → notitie"]
-                .filter { !$0.isEmpty }
-            Text(parts.isEmpty ? "Niets nieuws" : parts.joined(separator: " · ")).foregroundStyle(ThingsColor.textSecondary)
+            let summary = SuggestionDetail.summary(existing, merged)
+            Text(summary.isEmpty ? "Niets nieuws" : summary).foregroundStyle(ThingsColor.textSecondary)
+                .lineLimit(3)
         }
         .font(.werk(size: 13))
-        .lineLimit(1)
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -773,6 +782,7 @@ private struct AddedCard: View {
     let suggestion: ABSuggestion
     let book: String
     var undo: (() -> Void)?
+    var dimmed = true
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: "checkmark")
@@ -790,14 +800,62 @@ private struct AddedCard: View {
             if let undo { ABGlassButton(title: "Ongedaan", action: undo) }
         }
         .padding(16)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .abPanel(white: true, radius: 18)
-        .opacity(0.6)
+        .opacity(dimmed ? 0.6 : 1)
+    }
+}
+
+/// De golf van de actieknop (liquidglass.onemorethink.dev, Action Button met sweep), alleen binnen een kaart: de kaart
+/// buigt even naar het plusje, een ring van vier blauwen gaat vanuit het plusje open en achter de ring staat `success`.
+private struct ABSweep<Success: View>: View {
+    static var duration: Double { 0.95 }
+    let start: Date
+    @ViewBuilder let success: Success
+    private static var colors: [Color] {
+        [Color(glassHex: 0x8EC5FF), Color(glassHex: 0x3D8BFF), Color(glassHex: 0x1A5FE0), Color(glassHex: 0x0B3D9C)]
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            // Het plusje: rechtsboven in de kaart (padding 16, knop 38).
+            let origin = CGPoint(x: size.width - 35, y: 37)
+            let reach = hypot(origin.x, size.height - origin.y) + 60
+            TimelineView(.animation) { context in
+                let t = context.date.timeIntervalSince(start)
+                let u = min(1, max(0, (t - 0.1) / 0.62))
+                let r = (1 - pow(1 - u, 3)) * reach
+                let band: CGFloat = 9
+                ZStack {
+                    success
+                        .frame(width: size.width, height: size.height)
+                        .mask {
+                            Circle().frame(width: max(0, r - 4 * band) * 2, height: max(0, r - 4 * band) * 2)
+                                .position(origin)
+                        }
+                    ForEach(0..<4, id: \.self) { i in
+                        let radius = max(0, r - CGFloat(i) * band - band / 2)
+                        Circle()
+                            .stroke(Self.colors[i], lineWidth: band + 0.5)
+                            .frame(width: radius * 2, height: radius * 2)
+                            .position(origin)
+                    }
+                    .opacity(1 - pow(u, 6))
+                }
+                .frame(width: size.width, height: size.height)
+                .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                // De kaart buigt eerst even naar het plusje toe.
+                .scaleEffect(1 - 0.02 * sin(min(1, t / 0.3) * .pi), anchor: UnitPoint(x: origin.x / size.width, y: origin.y / size.height))
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 
 /// Een suggestie open: wat de mail zegt, wat er nu in je adresboeken staat, en welke kaarten je bijwerkt. Meerdere
 /// kaarten van dezelfde persoon in één adresboek worden daarbij één.
-private struct SuggestionDetail: View {
+struct SuggestionDetail: View {
     let suggestion: ABSuggestion
     /// nil: gesloten zonder iets te doen; anders wat er op de kaart in de lijst komt.
     let close: (String?) -> Void
@@ -806,6 +864,8 @@ private struct SuggestionDetail: View {
     @State private var selected = Set<String>()
     @State private var book: String?
     @State private var saving = false
+    /// Een nieuwe: meteen alle velden om aan te vullen (plakken uit een ander systeem).
+    @State private var fields = ContactCard()
 
     private var existing: [ABContact] { card.map { store.cards(of: $0) } ?? [] }
 
@@ -825,9 +885,13 @@ private struct SuggestionDetail: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ABLabel("Uit mail")
-                        fieldGrid(Self.fields(card))
+                    if existing.isEmpty {
+                        ContactFields(card: $fields, wide: true)
+                    } else {
+                        VStack(alignment: .leading, spacing: 8) {
+                            ABLabel("Uit mail")
+                            fieldGrid(Self.fields(card))
+                        }
                     }
                     VStack(alignment: .leading, spacing: 10) {
                         ABLabel("In je adresboeken")
@@ -864,8 +928,12 @@ private struct SuggestionDetail: View {
         .frame(width: 720)
         .frame(minHeight: 420, maxHeight: 760)
         .task(id: suggestion.address) {
+            let preview = ContactFields.card(from: SuggestionsTab.preview(suggestion))
+            fields = preview
             let fetched = await store.mailCard(for: suggestion.address, name: suggestion.name)
             self.card = fetched
+            // Wat je intussen al typte blijft staan.
+            if let fetched, fields == preview { fields = ContactFields.card(from: fetched) }
             selected = Set((fetched.map { store.cards(of: $0) } ?? []).map(\.id))
         }
     }
@@ -896,8 +964,7 @@ private struct SuggestionDetail: View {
 
     private func contactBlock(_ contact: ABContact, card: ABContact) -> some View {
         let book = store.book(contact.container)
-        let rows = UpdateFromMailTab.rows(address: suggestion.address, existing: contact, card: card, source: "",
-                                          notes: store.notesAvailable)
+        let changes = Self.diff(contact, ABMerge.merge(contact, with: card))
         let on = Binding(get: { selected.contains(contact.id) },
                          set: { if $0 { selected.insert(contact.id) } else { selected.remove(contact.id) } })
         return VStack(alignment: .leading, spacing: 10) {
@@ -910,29 +977,28 @@ private struct SuggestionDetail: View {
             }
             .contentShape(Rectangle())
             .onTapGesture { on.wrappedValue.toggle() }
-            fieldGrid(Self.fields(contact))
-            if rows.isEmpty {
+            if !changes.contains(where: { $0.state != .kept }) {
                 Text("Niets nieuws").font(.werk(size: 13)).foregroundStyle(ThingsColor.textSecondary)
-            } else {
-                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
-                    ForEach(rows) { row in
-                        GridRow {
-                            Text(row.field).foregroundStyle(ThingsColor.textSecondary)
-                            Group {
-                                if row.kind == .change {
-                                    Text(row.now).strikethrough().foregroundStyle(ThingsColor.textSecondary)
-                                } else {
-                                    Text("leeg").foregroundStyle(ThingsColor.textTertiary)
-                                }
-                            }
-                            HStack(spacing: 6) {
-                                Text(row.new).fontWeight(.medium)
-                                ABBadge(text: row.kind == .change ? "wijzigt" : "erbij")
-                            }
+            }
+            // Eerst wat erbij komt en wat weggaat, dan de rest van de kaart (die blijft).
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 16, alignment: .topLeading),
+                                GridItem(.flexible(), spacing: 16, alignment: .topLeading)],
+                      alignment: .leading, spacing: 10) {
+                ForEach(changes) { change in
+                    VStack(alignment: .leading, spacing: 2) {
+                        ABLabel(change.label, size: 11.5)
+                        HStack(spacing: 6) {
+                            Text(change.value)
+                                .font(.werk(size: 13.5, weight: change.state == .added ? .semibold : .regular))
+                                .foregroundStyle(change.state == .kept ? ThingsColor.textSecondary
+                                                 : change.state == .removed ? ThingsColor.textTertiary : ThingsColor.textPrimary)
+                                .strikethrough(change.state == .removed)
+                                .lineLimit(change.state == .removed ? 1 : nil)
+                                .truncationMode(.middle)
+                                .textSelection(.enabled)
+                            if change.state == .added { ABBadge(text: "erbij") }
+                            if change.state == .removed { ABBadge(text: "weg", white: true) }
                         }
-                        .font(.werk(size: 13))
-                        .foregroundStyle(ThingsColor.textPrimary)
-                        .lineLimit(1)
                     }
                 }
             }
@@ -940,6 +1006,37 @@ private struct SuggestionDetail: View {
         .padding(14)
         .background(ThingsColor.backgroundSidebar, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .opacity(selected.contains(contact.id) ? 1 : 0.55)
+    }
+
+    struct Change: Identifiable {
+        enum State { case added, removed, kept }
+        let id = UUID()
+        let label: String
+        let value: String
+        let state: State
+    }
+
+    /// Wat er van `before` naar `after` verandert: erbij, weg (zoals Outlook-links), en wat blijft.
+    static func diff(_ before: ABContact, _ after: ABContact) -> [Change] {
+        let key: ((String, String)) -> String = { ABLook.norm($0.1) }
+        let old = fields(before), new = fields(after)
+        let oldKeys = Set(old.map(key)), newKeys = Set(new.map(key))
+        let added = new.filter { !oldKeys.contains(key($0)) }.map { Change(label: $0.0, value: $0.1, state: .added) }
+        let notes = SyncTab.noteLines(after.note, over: before.note).map { Change(label: "Notitie", value: $0, state: .added) }
+        let removed = old.filter { !newKeys.contains(key($0)) }.map { Change(label: $0.0, value: $0.1, state: .removed) }
+        let kept = old.filter { newKeys.contains(key($0)) }.map { Change(label: $0.0, value: $0.1, state: .kept) }
+        return added + notes + removed + kept
+    }
+
+    /// "Erbij: … · Weg: …" voor de kaart in de lijst.
+    static func summary(_ before: ABContact, _ after: ABContact) -> String {
+        let changes = diff(before, after)
+        let short: (Change) -> String = { ABOutlook.isOutlookLink($0.value) ? "Outlook-link" : $0.value }
+        let added = changes.filter { $0.state == .added }.map(short)
+        let removed = changes.filter { $0.state == .removed }.map(short)
+        return [added.isEmpty ? "" : "Erbij: " + added.joined(separator: ", "),
+                removed.isEmpty ? "" : "Weg: " + removed.joined(separator: ", ")]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
     /// "2 kaarten in iCloud worden 1" voor elk adresboek met meer dan één gekozen kaart.
@@ -963,7 +1060,7 @@ private struct SuggestionDetail: View {
         do {
             if existing.isEmpty {
                 guard let book = book ?? store.defaultBook else { return }
-                var new = card
+                var new = ContactFields.apply(fields, to: card)
                 new.container = book
                 try await store.apply([.create(new)])
                 close("Toegevoegd aan \(store.book(book).map { $0.isICloud ? "iCloud" : $0.name } ?? "")")

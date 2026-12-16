@@ -242,6 +242,7 @@ struct MainView: View {
 
             DragOverlay()
             WaterDropOverlay()
+                .onAppear { WaterDrop.installRowSnapshot() }
             if isFront {
                 ToastOverlay(message: appState.toast)
                 ContactCardOverlay()
