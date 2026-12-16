@@ -144,6 +144,17 @@ final class DuoWindowFold {
             }
             guard let image else {
                 window.level = level
+                bubble?.dismiss()
+                bubble = nil
+                return
+            }
+            // Losgesleept: het venster groeit uit de bubbel waar je losliet, zoals een popover uit zijn knop.
+            if let bubble, Date().timeIntervalSince(bubble.created) < 3 {
+                self.bubble = nil
+                grow(image, frame: window.frame, from: bubble) {
+                    window.level = level
+                    window.makeKeyAndOrderFront(nil)
+                }
                 return
             }
             play(image, frame: window.frame, cornerRadius: nil, shadow: .window, opening: true, part: .windowOpen) {
@@ -248,6 +259,106 @@ final class DuoWindowFold {
         }
     }
 
+    // MARK: Losse mail uit een bubbel
+
+    private var bubble: Bubble?
+
+    /// Er staat een bubbel te wachten op het losse venster dat eruit moet groeien.
+    var hasBubble: Bool { bubble.map { Date().timeIntervalSince($0.created) < 3 } ?? false }
+
+    /// Een mail losgelaten naast een doel: de bubbel (`MailDragBubble`, `size` in punten) blijft op die plek staan tot
+    /// het losse venster eruit groeit; komt er binnen drie seconden geen venster, dan vervaagt hij.
+    func showBubble(_ image: CGImage, size: CGSize, at point: NSPoint) {
+        bubble?.dismiss()
+        guard let screen = (NSScreen.screens.first { $0.frame.contains(point) } ?? NSScreen.main)?.frame else { return }
+        let (overlay, root) = Self.overlayWindow(frame: screen)
+        let layer = CALayer()
+        layer.contents = image
+        layer.contentsGravity = .resize
+        layer.frame = CGRect(x: point.x - size.width / 2 - screen.minX, y: point.y - size.height / 2 - screen.minY,
+                             width: size.width, height: size.height)
+        root.addSublayer(layer)
+        overlay.orderFrontRegardless()
+        let current = Bubble(overlay: overlay, layer: layer, screen: screen)
+        bubble = current
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard let self, self.bubble === current else { return }
+            current.dismiss()
+            self.bubble = nil
+        }
+    }
+
+    /// Het venster groeit uit de bubbel: de bubbel laat los, het glas van het venster groeit eroverheen, komt iets
+    /// voorbij zijn maat en zet zich (veer). Daarna staat het echte venster op die plek.
+    private func grow(_ image: CGImage, frame: CGRect, from bubble: Bubble, completion: @escaping () -> Void) {
+        guard let root = bubble.overlay.contentView?.layer else {
+            bubble.dismiss()
+            completion()
+            return
+        }
+        let target = frame.offsetBy(dx: -bubble.screen.minX, dy: -bubble.screen.minY)
+        let start = bubble.layer.frame
+        let layer = CALayer()
+        layer.contents = image
+        layer.contentsGravity = .resize
+        layer.bounds = CGRect(origin: .zero, size: target.size)
+        layer.position = CGPoint(x: target.midX, y: target.midY)
+        layer.shadowColor = CGColor(gray: 0, alpha: 1)
+        layer.shadowOpacity = 0.3
+        layer.shadowRadius = 26
+        layer.shadowOffset = CGSize(width: 0, height: -12)
+        root.addSublayer(layer)
+
+        let from = CATransform3DConcat(
+            CATransform3DMakeScale(start.width / max(target.width, 1), start.height / max(target.height, 1), 1),
+            CATransform3DMakeTranslation(start.midX - target.midX, start.midY - target.midY, 0))
+        let spring = CASpringAnimation(keyPath: "transform")
+        spring.fromValue = NSValue(caTransform3D: from)
+        spring.toValue = NSValue(caTransform3D: CATransform3DIdentity)
+        spring.mass = 1
+        spring.stiffness = 230
+        spring.damping = 24   // net iets voorbij de maat, dan stil
+        spring.duration = spring.settlingDuration
+        let fade = CABasicAnimation(keyPath: "opacity")
+        fade.fromValue = 0
+        fade.toValue = 1
+        fade.duration = 0.16
+        let letGo = CABasicAnimation(keyPath: "opacity")
+        letGo.fromValue = 1
+        letGo.toValue = 0
+        letGo.duration = 0.14
+        bubble.layer.opacity = 0
+        bubble.layer.add(letGo, forKey: "letGo")
+        layer.add(spring, forKey: "grow")
+        layer.add(fade, forKey: "fade")
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(min(spring.duration, 0.9)))
+            completion()
+            // Pas weghalen als het echte venster weer getekend is.
+            try? await Task.sleep(for: .milliseconds(60))
+            bubble.overlay.orderOut(nil)
+        }
+    }
+
+    private static func overlayWindow(frame: CGRect) -> (NSWindow, CALayer) {
+        let overlay = NSWindow(contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+        overlay.isOpaque = false
+        overlay.backgroundColor = .clear
+        overlay.hasShadow = false
+        overlay.ignoresMouseEvents = true
+        overlay.isReleasedWhenClosed = false
+        overlay.animationBehavior = .none
+        overlay.collectionBehavior = [.transient, .ignoresCycle, .fullScreenAuxiliary]
+        let host = NSView(frame: CGRect(origin: .zero, size: frame.size))
+        let root = CALayer()
+        root.frame = host.bounds
+        host.layer = root
+        host.wantsLayer = true
+        overlay.contentView = host
+        return (overlay, root)
+    }
+
     // MARK: Afbeelding van een venster
 
     /// `CGWindowListCreateImage` is verouderd, maar de enige manier om het eigen venster inclusief titelbalk en
@@ -296,6 +407,27 @@ final class DuoWindowFold {
             return true
         }
         return drawn && stride(from: 3, to: pixels.count, by: 4).contains { pixels[$0] > 0 }
+    }
+}
+
+private final class Bubble {
+    let overlay: NSWindow
+    let layer: CALayer
+    let screen: CGRect
+    let created = Date()
+
+    init(overlay: NSWindow, layer: CALayer, screen: CGRect) {
+        self.overlay = overlay
+        self.layer = layer
+        self.screen = screen
+    }
+
+    @MainActor func dismiss() {
+        let overlay = overlay
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = 0.15
+            overlay.animator().alphaValue = 0
+        }, completionHandler: { overlay.orderOut(nil) })
     }
 }
 
@@ -508,6 +640,22 @@ struct DuoWindowHook: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             if let window { DuoWindowFold.shared.attach(window, isMain: isMain) }
+        }
+    }
+}
+
+/// Een los mailvenster dat uit een losgesleepte mail ontstaat: groeit uit de bubbel (`showBubble`). Met ⌘O geopend
+/// verschijnt het zoals altijd.
+struct LooseMailHook: NSViewRepresentable {
+    func makeNSView(context: Context) -> HookView { HookView() }
+    func updateNSView(_ view: HookView, context: Context) {}
+
+    final class HookView: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let window, DuoWindowFold.shared.hasBubble { DuoWindowFold.shared.attach(window, isMain: false) }
         }
     }
 }

@@ -181,6 +181,7 @@ struct WerkbankApp: App {
         WindowGroup("Mail", id: "mail", for: MailRef.self) { $ref in
             if let ref {
                 MailWindowView(ref: ref, detached: true)
+                    .background(LooseMailHook().frame(width: 0, height: 0))
                     .glasButtons()
                     .environment(appState)
                     .modelContainer(Persistence.container)

@@ -116,6 +116,14 @@ final class PanelStore {
         remove([panel], part: .mailClose, snapshot: snapshot)
     }
 
+    /// Zonder vouw of overgang weg (losgesleept: het paneel stond al onzichtbaar en wordt een los venster).
+    func closeMailInstantly(messageID: String) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { panels.removeAll { $0.id == "mail-\(messageID)" } }
+        engagedIDs.remove("mail-\(messageID)")
+    }
+
     /// Alle mailpanelen van een gesprek (na archiveren).
     func closeThread(_ threadID: String) {
         remove(panels.filter { panel in
@@ -194,8 +202,9 @@ struct PanelOverlay: View {
     private let store = PanelStore.shared
     private let dragState = MailDragState.shared
 
-    /// Eén paneel: deel van de breedte (standaard 60%, zoals ±20% ruimte links en rechts).
-    @AppStorage("panels.singleWidth") private var singleWidth = PanelOverlay.defaultSingle
+    /// Eén paneel: deel van de breedte (standaard 60%, zoals ±20% ruimte links en rechts). Niet bewaard: elke mail
+    /// opent weer zo, ook als je de vorige smal had gesleept.
+    @State private var singleWidth = PanelOverlay.defaultSingle
     /// Twee panelen: het deel voor het linker.
     @AppStorage("panels.split") private var split = PanelOverlay.defaultSplit
     @State private var dragStart: Double?
@@ -244,6 +253,7 @@ struct PanelOverlay: View {
             .opacity(dragState.isDragging ? 0 : 1)
             .allowsHitTesting(!dragState.isDragging)
             .animation(.easeOut(duration: 0.15), value: dragState.isDragging)
+            .onChange(of: store.panels.isEmpty) { _, empty in if empty { singleWidth = Self.defaultSingle } }
         }
     }
 

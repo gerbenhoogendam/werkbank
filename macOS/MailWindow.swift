@@ -235,27 +235,35 @@ struct MailWindowView: View {
             .foregroundStyle(ThingsColor.textTertiary)
             .frame(width: 96, height: 24)
             .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ThingsColor.backgroundSidebar))
-            .contentShape(Rectangle())
+            .overlay {
+                MailGrabSource(subject: ref.subject, payload: dragPayload) {
+                    MailDragState.shared.begin(account: ref.account ?? gmail.account(for: ref.messageID),
+                                               onLoose: detached ? nil : { loosen(at: $0) })
+                }
+            }
             .padding(.top, 8)
             .padding(.bottom, 6)
-            .onDrag({
-                MailDragState.shared.begin(account: ref.account ?? gmail.account(for: ref.messageID),
-                                           onLoose: detached ? nil : { loosen(at: $0) })
-                return gmail.dragProvider(for: ref.summary)
-            }, preview: { dragChip })
-            .onHover { inside in
-                if inside { NSCursor.openHand.set() } else { NSCursor.arrow.set() }
-            }
             .help("Pak vast en sleep naar een kolom, de agenda of het Claude-icoon; ergens anders loslaten: eigen venster (⌘O)")
             .accessibilityLabel("Sleep deze mail")
     }
 
-    /// De mail als los venster neerzetten waar het greepje is losgelaten (zoals ⌘O, maar op die plek).
+    private var dragPayload: Data {
+        let summary = ref.summary
+        let payload = GmailDragPayload(messageID: summary.id, threadID: summary.threadID, subject: summary.subject)
+        return (try? JSONEncoder().encode(payload)) ?? Data()
+    }
+
+    /// Losgelaten naast een doel: op die plek blijft de bubbel staan en daaruit groeit het losse venster; het paneel is
+    /// meteen weg (het stond tijdens het slepen al onzichtbaar), zonder vouw.
     private func loosen(at point: NSPoint) {
         var loose = ref
         loose.analyze = false
+        if let image = MailDragBubble.image(subject: ref.subject, scale: NSScreen.main?.backingScaleFactor ?? 2),
+           let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) {
+            DuoWindowFold.shared.showBubble(cgImage, size: image.size, at: point)
+        }
         openWindow(value: loose)
-        dismiss()
+        PanelStore.shared.closeMailInstantly(messageID: ref.messageID)
         Task { @MainActor in
             // Het nieuwe venster bestaat pas een paar beelden later; daarna het greepje onder de muis.
             for _ in 0..<40 {
@@ -270,21 +278,6 @@ struct MailWindowView: View {
                 return
             }
         }
-    }
-
-    private var dragChip: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "envelope.fill").foregroundStyle(ThingsColor.accent)
-            Text(ref.subject)
-                .thingsFont(.todoTitle)
-                .foregroundStyle(ThingsColor.textPrimary)
-                .lineLimit(1)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 6)
-        .frame(maxWidth: 260)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(ThingsColor.backgroundContent))
-        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(ThingsColor.separator))
     }
 
     // MARK: Kop

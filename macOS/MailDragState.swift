@@ -65,8 +65,9 @@ final class MailDragState {
             try? await Task.sleep(for: .milliseconds(450))   // de afhandeling van de drop gaat voor
             guard current == session else { return }
             let loose = !dropped && hypot(released.x - start.x, released.y - start.y) >= Self.looseDistance
-            end(cancelled: !dropped)
+            // Eerst het losse venster (het paneel gaat dan meteen weg), dan pas het paneel weer zichtbaar maken.
             if loose { onLoose?(released) }
+            end(cancelled: !dropped)
         }
     }
 
