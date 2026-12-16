@@ -84,7 +84,7 @@ enum ContactsIO {
     /// Voert de wijzigingen uit. Eerst een reservekopie; lukt die niet, dan wordt er niets gewijzigd.
     nonisolated static func write(_ changes: [Change], notes: Bool) throws {
         let store = CNContactStore()
-        try backup(changes, store: store)
+        try backup(changes, store: store, notes: notes)
         // Per honderd kaarten één opslag: een fout houdt dan niet alles tegen.
         for chunk in stride(from: 0, to: changes.count, by: 100).map({ Array(changes[$0..<min($0 + 100, changes.count)]) }) {
             let request = CNSaveRequest()
@@ -109,9 +109,10 @@ enum ContactsIO {
         }
     }
 
-    /// Voor elke wijziging of verwijdering eerst de kaarten zoals ze waren als vCard in Application Support
-    /// (Werkbank/Adresboek-reservekopie), zodat niets echt kwijt kan.
-    private nonisolated static func backup(_ changes: [Change], store: CNContactStore) throws {
+    /// Voor elke wijziging of verwijdering eerst de kaarten zoals ze waren als JSON in Application Support
+    /// (Werkbank/Adresboek-reservekopie), zodat niets echt kwijt kan. Geen vCard: die vraagt ook de notitie op, en
+    /// zonder recht daarop weigert het systeem dan de hele vraag (en werd er niets meer bijgewerkt).
+    private nonisolated static func backup(_ changes: [Change], store: CNContactStore, notes: Bool) throws {
         let ids = changes.compactMap { change -> String? in
             switch change {
             case .create: nil
@@ -120,7 +121,7 @@ enum ContactsIO {
         }
         guard !ids.isEmpty,
               let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return }
-        let request = CNContactFetchRequest(keysToFetch: [CNContactVCardSerialization.descriptorForRequiredKeys()])
+        let request = CNContactFetchRequest(keysToFetch: keys(notes: notes))
         request.predicate = CNContact.predicateForContacts(withIdentifiers: ids)
         request.unifyResults = false
         var cards: [CNContact] = []
@@ -128,8 +129,8 @@ enum ContactsIO {
         let folder = base.appendingPathComponent("Werkbank/Adresboek-reservekopie", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
-        try CNContactVCardSerialization.data(with: cards)
-            .write(to: folder.appendingPathComponent("\(stamp).vcf"), options: .atomic)
+        let old = cards.map { contact(from: $0, container: "", notes: notes && $0.isKeyAvailable(CNContactNoteKey)) }
+        try JSONEncoder().encode(old).write(to: folder.appendingPathComponent("\(stamp).json"), options: .atomic)
     }
 
     /// Eén kaart, niet samengevoegd met gekoppelde kaarten in andere adresboeken.
@@ -177,16 +178,7 @@ enum ContactsIO {
 
     /// Wat een mail over de afzender zegt (naam uit het van-veld, de rest uit de handtekening), als kaart.
     nonisolated static func contact(from card: ContactCard, container: String = "") -> ABContact {
-        var contact = ABContact(container: container, givenName: card.givenName, familyName: card.familyName,
-                                organization: card.organization, jobTitle: card.jobTitle)
-        if !card.email.isEmpty { contact.emails = [.init(label: "werk", value: card.email)] }
-        if !card.workPhone.isEmpty { contact.phones.append(.init(label: "werk", value: card.workPhone)) }
-        if !card.mobilePhone.isEmpty { contact.phones.append(.init(label: "mobiel", value: card.mobilePhone)) }
-        if !card.website.isEmpty { contact.urls = [.init(label: "werk", value: card.website)] }
-        let address = ABContact.Address(label: "werk", street: card.street, postalCode: card.postalCode,
-                                        city: card.city, country: card.country)
-        if !address.isEmpty { contact.addresses = [address] }
-        return contact
+        card.contact(container: container)
     }
 
     /// De kaart uit een mail: "Jan Vos | Bedrijf <jan@…>" geeft het bedrijf apart, met voorrang boven de handtekening.
