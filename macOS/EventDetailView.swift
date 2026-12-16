@@ -486,6 +486,14 @@ struct EventDetailView: View {
                         .foregroundStyle(ThingsColor.textSecondary)
                         .help("Toevoegen aan Tijd schrijven")
                     }
+                    if let link = existing?.googleLink {
+                        Button { NSWorkspace.shared.open(link) } label: {
+                            Image(systemName: "arrow.up.right.square")
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(ThingsColor.textSecondary)
+                        .help("Openen in Google Agenda")
+                    }
                     Spacer(minLength: 0)
                     // Geen Esc op Annuleren: Esc gaat via handleKey (bewaart als er iets is ingevuld).
                     if ThemeStore.shared.look == .glas {
