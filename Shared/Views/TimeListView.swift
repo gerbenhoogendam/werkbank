@@ -36,8 +36,8 @@ struct TimeListView: View {
     #if os(macOS)
     @State private var showDayClose = false
     #endif
-    @State private var exportDocument = CSVDocument(data: Data())
-    @State private var isExporting = false
+    /// Het plusje in de kop staat er alleen als de muis op de kop staat.
+    @State private var headerHover = false
 
     /// De regels in één keer verdeeld (niet per onderdeel van de weergave opnieuw filteren en sorteren).
     @MainActor
@@ -150,22 +150,8 @@ struct TimeListView: View {
             if look == .tischsuper { ThemeParts.teak.frame(width: 9) }
         }
         .task { await ClientDirectory.shared.refresh() }   // logo's per klant
-        .fileExporter(isPresented: $isExporting, document: exportDocument,
-                      contentType: .commaSeparatedText, defaultFilename: "Werkbank-tijd") { result in
-            if case .success = result { appState.showToast("Export bewaard") }
-        }
     }
 
-    private func export(onlyUnwritten: Bool) {
-        let lines = TimerService.allEntries(in: context)
-            .filter { $0.status == .finished && (!onlyUnwritten || !$0.isWritten) }
-            .sorted { ($0.finishedAt ?? $0.createdAt) < ($1.finishedAt ?? $1.createdAt) }
-            .map(\.billingLine)
-        let exporter: BillingExporter = CSVBillingExporter()
-        guard let data = try? exporter.export(lines) else { return }
-        exportDocument = CSVDocument(data: data)
-        isExporting = true
-    }
 }
 
 /// "Al geschreven" opengeklapt: de kop en de regels, met een eigen vraag aan de database (alleen als hij open staat).
@@ -332,35 +318,17 @@ private extension TimeListView {
             }
             Spacer()
             #if os(macOS)
-            Button { showDayClose = true } label: {
-                ClaudeSpark()
-                    .frame(width: 15, height: 15)
-                    .frame(width: 24, height: 24)
-                    .contentShape(Rectangle())
-            }
-            .iconHover()
-            .buttonStyle(.plain)
-            .keyboardShortcut("e", modifiers: [.command, .shift])
-            .help("Dag afsluiten (⇧⌘E)")
-            .accessibilityLabel("Dag afsluiten")
-            .sheet(isPresented: $showDayClose) {
-                DayCloseView()
-                    .environment(appState)
-            }
+            // Dag afsluiten: alleen nog met ⇧⌘E (het knopje in de kop is weg).
+            Button("") { showDayClose = true }
+                .keyboardShortcut("e", modifiers: [.command, .shift])
+                .opacity(0)
+                .frame(width: 0, height: 0)
+                .accessibilityLabel("Dag afsluiten")
+                .sheet(isPresented: $showDayClose) {
+                    DayCloseView()
+                        .environment(appState)
+                }
             #endif
-            Menu {
-                Button("Alle afgeronde regels") { export(onlyUnwritten: false) }
-                Button("Alleen nog niet geschreven") { export(onlyUnwritten: true) }
-            } label: {
-                Image(systemName: "square.and.arrow.up")
-                    .foregroundStyle(ThingsColor.textSecondary)
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .frame(width: 24, height: 24)   // even groot als Dag afsluiten en de plus ernaast
-            .iconHover()
-            .help("Exporteer afgeronde regels als CSV")
 
             // iOS: de Magic Plus rechtsonder opent de tijdinvoer.
             #if os(macOS)
@@ -373,6 +341,8 @@ private extension TimeListView {
             }
             .iconHover()
             .buttonStyle(.plain)
+            .opacity(headerHover || showSupport ? 1 : 0)
+            .allowsHitTesting(headerHover || showSupport)
             .help("Snelle support")
             .accessibilityLabel("Snelle support")
             .popover(isPresented: $showSupport, arrowEdge: .bottom) {
@@ -384,6 +354,8 @@ private extension TimeListView {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
+        .contentShape(Rectangle())
+        .onHover { inside in withAnimation(.easeOut(duration: 0.15)) { headerHover = inside } }
     }
 
 }
@@ -570,7 +542,8 @@ struct TimeEntryRow: View {
 
     private var plainSummary: some View {
         HStack(spacing: 8) {
-            TodoCheckbox(status: writtenBinding, title: entry.title, glasBox: 20)
+            // Glas: even groot als het vinkje van een subtaak op een kaart (12).
+            TodoCheckbox(status: writtenBinding, title: entry.title)
                 .disabled(entry.status != .finished)
                 .help(entry.status == .finished ? "Geschreven in het facturatiesysteem" : "Stop eerst de timer")
             ClientLogo(name: entry.client, size: 16, keepsSpace: true)

@@ -315,16 +315,30 @@ struct BoardView: View {
                 .help("Sleep om de kolom te verplaatsen")
 
                 // Nieuwe kaart direct in deze kolom; de titel staat meteen in bewerkmodus.
-                Button {
-                    let card = BoardService.addCard(title: "", column: column, in: context)
-                    InlineEditing.pendingEditID = card.id
-                } label: {
-                    addLabel
+                if look == .glas {
+                    // Glas: een grote blauwe glazen knop die opbolt zodra de muis boven de kolom staat.
+                    ZStack {
+                        if showButtons {
+                            GlassButton(icon: .add, material: .tinted(GlassPalette.blueRGB), size: .md, width: 40) {
+                                addCard(to: column)
+                            }
+                            .accessibilityLabel("Nieuwe kaart in \(column.title)")
+                            .transition(.scale(scale: 0.3).combined(with: .opacity))
+                        }
+                    }
+                    .frame(width: 40, height: 40)
+                    .animation(.spring(response: 0.32, dampingFraction: 0.6), value: showButtons)
+                } else {
+                    Button {
+                        addCard(to: column)
+                    } label: {
+                        addLabel
+                    }
+                    .buttonStyle(.plain)
+                    .opacity(showButtons ? 1 : 0)
+                    .help("Nieuwe kaart in \(column.title)")
+                    .accessibilityLabel("Nieuwe kaart in \(column.title)")
                 }
-                .buttonStyle(.plain)
-                .opacity(showButtons ? 1 : 0)
-                .help("Nieuwe kaart in \(column.title)")
-                .accessibilityLabel("Nieuwe kaart in \(column.title)")
 
                 Menu {
                     Button("Naam wijzigen…") { columnRequest = .rename(column.id) }
@@ -425,6 +439,11 @@ struct BoardView: View {
     }
 
     /// Plusknop in de kolomkop, in de vorm van het thema.
+    private func addCard(to column: BoardColumn) {
+        let card = BoardService.addCard(title: "", column: column, in: context)
+        InlineEditing.pendingEditID = card.id
+    }
+
     @ViewBuilder private var addLabel: some View {
         switch look {
         case .wandklok:
@@ -701,7 +720,7 @@ private struct BoardCardCell: View {
         )
         .scaleEffect(popScale)
         .padding(.bottom, DragCoordinator.cardSpacing)
-        .transition(.asymmetric(insertion: .move(edge: .top).combined(with: .opacity), removal: .opacity))
+        .transition(.asymmetric(insertion: insertion, removal: .opacity))
         .contextMenu {
             Button("Openen…", action: onEdit)
             Button("Afronden") {
@@ -724,6 +743,15 @@ private struct BoardCardCell: View {
                 }
             }
         }
+    }
+
+    /// Glas: een kaart van het plusje (die meteen in bewerkmodus opent) bolt op uit de hoek van de knop.
+    private var insertion: AnyTransition {
+        guard ThemeStore.shared.look == .glas, InlineEditing.pendingEditID == card.id else {
+            return .move(edge: .top).combined(with: .opacity)
+        }
+        return .scale(scale: 0.2, anchor: .topTrailing).combined(with: .opacity)
+            .animation(.spring(response: 0.45, dampingFraction: 0.62))
     }
 
     /// Kleine "pop" na het neerzetten: schaal 1,03 → 0,97 → 1.

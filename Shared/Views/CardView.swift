@@ -30,6 +30,8 @@ struct CardView: View {
     /// Het vinkje is gezet; de taak gaat even later naar het archief.
     @State private var completing = false
     @State private var addingSubtask = false
+    /// Alle subtaken in beeld (na een klik op de kaart of "+N meer").
+    @State private var allSubtasks = false
     @State private var subtaskDraft = ""
     /// Tussen twee subtaken door verliest het veld heel even de focus; dat telt dan niet als "klaar".
     @State private var ignoreFocusLoss = false
@@ -182,6 +184,11 @@ struct CardView: View {
     /// Klik op de kaart opent de taak, behalve tijdens bewerken ter plekke.
     private func open() {
         guard !editing, !addingSubtask else { return }
+        // Staan er subtaken weggeklapt, dan klapt de eerste klik ze open.
+        if !allSubtasks, collapsedSubtasks.hidden > 0 {
+            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { allSubtasks = true }
+            return
+        }
         onOpen()
     }
 
@@ -345,10 +352,20 @@ struct CardView: View {
 
     // MARK: Subtaken
 
+    /// Open subtaken boven de afgevinkte. Dicht: hooguit vier regels, waarvan hooguit drie open (dan nog één
+    /// afgevinkte eronder).
+    private var collapsedSubtasks: (shown: [Subtask], hidden: Int) {
+        let open = subtasks.filter { !$0.isDone }.prefix(3)
+        let shown = Array(open) + subtasks.filter(\.isDone).prefix(4 - open.count)
+        return (shown, subtasks.count - shown.count)
+    }
+
     @ViewBuilder private var subtaskList: some View {
         if !subtasks.isEmpty {
+            let collapsed = collapsedSubtasks
+            let shown = allSubtasks ? subtasks.filter { !$0.isDone } + subtasks.filter(\.isDone) : collapsed.shown
             VStack(alignment: .leading, spacing: 0) {
-                ForEach(subtasks) { subtask in
+                ForEach(shown) { subtask in
                     HStack(alignment: .center, spacing: 4) {
                         SubtaskCheckbox(isDone: subtask.isDone) { BoardService.toggle(subtask, in: context) }
                         Text(subtask.title)
@@ -359,8 +376,20 @@ struct CardView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
+                if collapsed.hidden > 0 {
+                    Text(allSubtasks ? "Minder" : "+\(collapsed.hidden) meer")
+                        .font(.werk(size: 11, weight: .medium))
+                        .foregroundStyle(ThingsColor.textSecondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 4)
+                        .contentShape(Rectangle())
+                        .onTapGesture {
+                            withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { allSubtasks.toggle() }
+                        }
+                }
             }
             .padding(.top, 2)
+            .animation(.spring(response: 0.3, dampingFraction: 0.85), value: subtasks.map(\.isDone))
         }
     }
 

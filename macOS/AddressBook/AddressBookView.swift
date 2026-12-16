@@ -1068,7 +1068,9 @@ struct SuggestionDetail: View {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 16, alignment: .topLeading),
                                 GridItem(.flexible(), spacing: 16, alignment: .topLeading)],
                       alignment: .leading, spacing: 10) {
-                ForEach(changes) { change in
+                // Op plek, niet op `Change.id`: die is bij elke herteken nieuw, en dan verloor een veld na elke letter
+                // de focus.
+                ForEach(Array(changes.enumerated()), id: \.offset) { _, change in
                     VStack(alignment: .leading, spacing: 2) {
                         ABLabel(change.label, size: 11.5)
                         if change.state != .removed, let kind = Self.kind(of: change.label) {

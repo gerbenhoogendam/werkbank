@@ -74,6 +74,7 @@ struct ComposeView: View {
     @State private var fromAccount = ""
     /// Glas: de lijst met adressen bij Van staat open.
     @State private var pickingFrom = false
+    @State private var keyMonitor: Any?
     @State private var toText = ""
     @State private var ccText = ""
     @State private var bccText = ""
@@ -140,8 +141,13 @@ struct ComposeView: View {
                 saveDraftSoon()
             }
         }
+        .onAppear { installKeys() }
         // Dicht zonder versturen (paneel weg, venster dicht): wat er staat blijft als concept in Gmail.
-        .onDisappear { saveDraftSoon() }
+        .onDisappear {
+            saveDraftSoon()
+            if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+            keyMonitor = nil
+        }
         .onChange(of: suggestion) { _, _ in suggestionDismissed = false }
         .onChange(of: bodyText) { _, _ in markEngaged() }
         .onChange(of: toText) { _, _ in markEngaged() }
@@ -251,6 +257,32 @@ struct ComposeView: View {
         }
     }
 
+    /// ↑ ↓ ↩ spatie Esc in Van. Via een toetsmonitor: het onzichtbare tekstveld van Van geeft ze anders niet door.
+    private func installKeys() {
+        guard keyMonitor == nil else { return }
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            MainActor.assumeIsolated { handleKey(event) } ? nil : event
+        }
+    }
+
+    private func handleKey(_ event: NSEvent) -> Bool {
+        guard focus == .from, event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty else {
+            return false
+        }
+        switch event.keyCode {
+        case 125: return stepFrom(1) == .handled            // ↓
+        case 126: return stepFrom(-1) == .handled           // ↑
+        case 36, 76, 49, 53: closeFrom(); return true       // ↩, spatie, Esc
+        default: return false
+        }
+    }
+
+    /// De mailboxen om vanaf te sturen. Testmodus: `-testAfzenders '(a@voorbeeld.nl, b@voorbeeld.nl)'` (de Mac heeft
+    /// daar geen Gmail; versturen lukt dan niet).
+    private var accounts: [String] {
+        TestMode.isOn ? UserDefaults.standard.stringArray(forKey: "testAfzenders") ?? [] : gmail.accounts
+    }
+
     /// Eén regel zoals in een mailprogramma: label en veld, met een dunne lijn die niet tot de randen loopt.
     private func row<Content: View, Trailing: View>(_ label: String, @ViewBuilder content: () -> Content,
                                                     @ViewBuilder trailing: () -> Trailing) -> some View {
@@ -283,10 +315,12 @@ struct ComposeView: View {
     /// door naar het onderwerp; Tab en ⇧Tab lopen gewoon verder.
     private var fromSelect: some View {
         let surface = ThemeStore.shared.isDark ? ThemeStore.shared.rgb(.surface) : SIMD3<Double>(1, 1, 1)
-        return Group {
+        // Eén weergave (geen Group, die zijn modifiers aan elk kind geeft): anders verdwijnt het tekstveld van Van, en
+        // daarmee de focus, zodra de lijst opengaat.
+        return ZStack(alignment: .topLeading) {
             if pickingFrom {
                 VStack(alignment: .leading, spacing: 4) {
-                    ForEach(gmail.accounts, id: \.self) { email in
+                    ForEach(accounts, id: \.self) { email in
                         MailGlassButton(surface: surface, tinted: email == fromAccount, height: 26, action: {
                             fromAccount = email
                             closeFrom()
@@ -307,18 +341,19 @@ struct ComposeView: View {
             }
         }
         .animation(.spring(response: 0.25, dampingFraction: 0.8), value: pickingFrom)
-        .focusable(interactions: .edit)
-        .focusEffectDisabled()
-        .focused($focus, equals: .from)
+        // Een onzichtbaar tekstveld houdt Van in de Tab-volgorde van macOS, die een gewone weergave overslaat (alleen
+        // met toetsenbordnavigatie aan in Systeeminstellingen niet). ↑ ↓ ↩ Esc gaan via `handleKey`.
+        .background {
+            TextField("", text: .constant(""))
+                .textFieldStyle(.plain)
+                .frame(width: 1, height: 1)
+                .opacity(0)
+                .focused($focus, equals: .from)
+                .accessibilityHidden(true)
+        }
         // Tab of ⇧Tab naar Van opent de lijst; een ander veld kiezen sluit hem.
         .onChange(of: focus) { _, new in
             if new == .from { pickingFrom = true } else if new != nil { pickingFrom = false }
-        }
-        .onKeyPress(.downArrow) { stepFrom(1) }
-        .onKeyPress(.upArrow) { stepFrom(-1) }
-        .onKeyPress(keys: [.return, .space, .escape]) { _ in
-            closeFrom()
-            return .handled
         }
         .accessibilityLabel("Van")
         .accessibilityValue(fromLabel(fromAccount))
@@ -330,18 +365,18 @@ struct ComposeView: View {
     }
 
     private func stepFrom(_ delta: Int) -> KeyPress.Result {
-        let all = gmail.accounts
+        let all = accounts
         guard let index = all.firstIndex(of: fromAccount) else { return .ignored }
         fromAccount = all[min(max(index + delta, 0), all.count - 1)]
         return .handled
     }
 
     @ViewBuilder private var fromField: some View {
-        if gmail.accounts.count > 1, ThemeStore.shared.look == .glas {
+        if accounts.count > 1, ThemeStore.shared.look == .glas {
             fromSelect
-        } else if gmail.accounts.count > 1 {
+        } else if accounts.count > 1 {
             Menu {
-                ForEach(gmail.accounts, id: \.self) { email in
+                ForEach(accounts, id: \.self) { email in
                     Button(fromLabel(email)) { fromAccount = email }
                 }
             } label: {
@@ -712,7 +747,7 @@ struct ComposeView: View {
             return
         }
         fromAccount = ref.fromAccount ?? ref.source?.account ?? MailSettings.newMailAccount ?? gmail.activeAccount
-            ?? gmail.accounts.first ?? ""
+            ?? accounts.first ?? ""
         if attachments.isEmpty { attachments = initialAttachments }
         guard let source = ref.source else {
             if let prefill = ref.prefill {

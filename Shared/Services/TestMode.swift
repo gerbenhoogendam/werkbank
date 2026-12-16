@@ -49,6 +49,16 @@ enum TestData {
             let todo = TodoCard(title: card.0, clientLabel: card.1, column: BoardColumn(id: card.2),
                                 sortOrder: Double(index), isNew: card.2 == BoardColumn.inboxID)
             context.insert(todo)
+            // Een kaart met een lange afvinklijst (open en afgevinkt door elkaar), om het inklappen te zien.
+            if index == 1 {
+                let steps = ["Werkplekken tellen", "Prijzen opvragen", "Monitoren kiezen", "Docking stations",
+                             "Levertijd navragen", "Offerte opstellen", "Akkoord vragen"]
+                for (order, title) in steps.enumerated() {
+                    let step = Subtask(cardID: todo.id, title: title, sortOrder: Double(order))
+                    step.isDone = order % 3 != 1
+                    context.insert(step)
+                }
+            }
         }
 
         let calendar = Calendar.current

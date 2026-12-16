@@ -31,6 +31,7 @@ struct MainView: View {
     // Maandagenda: `monthShown` houdt de weergave in beeld, `monthOpen` stuurt het open- en dichtvouwen.
     @State private var monthShown = false
     @State private var monthOpen = false
+    @State private var newMenuOpen = false
 
     private static let defaultGmailWidth = 300.0
     private static let gmailRange = 240.0...720.0
@@ -246,6 +247,10 @@ struct MainView: View {
                 ToastOverlay(message: appState.toast)
                 ContactCardOverlay()
                 SearchOverlay()
+                if newMenuOpen {
+                    NewMenu(isOpen: $newMenuOpen)
+                        .transition(.scale(scale: 0.4, anchor: .topTrailing).combined(with: .opacity))
+                }
             }
             // Testmodus: `-quickEntryPreview YES` toont de snelle invoer in het venster (het echte paneel pakt de focus).
             if TestMode.isOn, UserDefaults.standard.bool(forKey: "quickEntryPreview") {
@@ -398,16 +403,6 @@ struct MainView: View {
                 ToolbarItem(placement: .primaryAction) { ScheduledSendButton().toolbarGap() }
             }
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    toggleMonthAgenda()
-                } label: {
-                    Label("Maandagenda", systemImage: "calendar")
-                }
-                .keyboardShortcut("5", modifiers: .command)
-                .help("Maandagenda: vier werkweken tegelijk (⌘5)")
-                .toolbarGap()
-            }
-            ToolbarItem(placement: .primaryAction) {
                 // Verbetering inspreken en aanwijzen; regelt zo nodig spraakmodel, microfoon en schermopname.
                 Button {
                     Dictation.shared.toggleFeedbackMode()
@@ -428,23 +423,6 @@ struct MainView: View {
                 .toolbarGap()
             }
             ToolbarItem(placement: .primaryAction) {
-                // Snel wisselen van thema; eigen kleuren per thema blijven bewaard.
-                Menu {
-                    Picker("Thema", selection: Binding(get: { ThemeStore.shared.chosen.id },
-                                                       set: { ThemeStore.shared.select($0) })) {
-                        ForEach(WerkbankTheme.all) { theme in
-                            Text(theme.name).tag(theme.id)
-                        }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                } label: {
-                    Label("Thema", systemImage: "paintpalette")
-                }
-                .help("Thema wisselen")
-                .toolbarGap()
-            }
-            ToolbarItem(placement: .primaryAction) {
                 SettingsLink {
                     Label("Voorkeuren", systemImage: "gearshape")
                 }
@@ -452,18 +430,20 @@ struct MainView: View {
                 .toolbarGap()
             }
             ToolbarItem(placement: .primaryAction) {
+                // Kiezen wat er nieuw komt (`NewMenu`); ⌥⌘T maakt overal nog direct een kaart.
                 Button {
-                    QuickEntryController.shared.show()
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.72)) { newMenuOpen.toggle() }
                 } label: {
-                    Label("Snelle invoer ⌥⌘T", systemImage: "plus.circle.fill")
+                    Label("Nieuw", systemImage: "plus.circle.fill")
                 }
-                .help("Nieuwe kaart in de Inbox (werkt ook vanuit andere apps met de sneltoets)")
+                .help("Nieuw")
                 .toolbarGap()
             }
     }
 
     /// Links in de werkbalk: naast de verkeerslichten het Mail-paneel tonen of verbergen (alleen op de zwoegbank;
-    /// elders uitgeschakeld, zodat de modi niet verspringen), daarna de vier modi (⌘1–⌘4).
+    /// elders uitgeschakeld, zodat de modi niet verspringen), daarna de vier modi (⌘1–⌘4), met de maandagenda (⌘5)
+    /// tussen Kolommen en Adresboek.
     @ToolbarContentBuilder private var navigationItems: some ToolbarContent {
             ToolbarItem(placement: .navigation) {
                 Button {
@@ -480,6 +460,20 @@ struct MainView: View {
             modeItem(0)
             modeItem(1)
             modeItem(2)
+            ToolbarItem(placement: .navigation) {
+                let month = Button { toggleMonthAgenda() } label: { Image(systemName: "calendar") }
+                    .accessibilityLabel("Maandagenda")
+                    .keyboardShortcut("5", modifiers: .command)
+                    .help("Maandagenda (⌘5)")
+                Group {
+                    if monthShown, #available(macOS 26.0, *) {
+                        month.buttonStyle(.glassProminent).tint(ThingsColor.accent)
+                    } else {
+                        month
+                    }
+                }
+                .toolbarGap()
+            }
             modeItem(3)
     }
 
