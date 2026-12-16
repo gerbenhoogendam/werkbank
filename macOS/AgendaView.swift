@@ -18,6 +18,23 @@ private struct AgendaFrameKey: PreferenceKey {
     static func reduce(value: inout CGRect, nextValue: () -> CGRect) { value = nextValue() }
 }
 
+/// Hoe ver het raster gescrold is (bovenkant van de inhoud, zonder de 8 pt marge).
+private struct AgendaScrollTopKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
+/// Een gewone klasse: bijhouden waar het raster staat zonder dat de agenda bij elke scrollstap opnieuw tekent.
+private final class ScrollTopBox {
+    var value: CGFloat = 0
+}
+
+private struct ZoomLanding: Equatable {
+    var zoom: CGFloat
+    var from: Int
+    var id = UUID()
+}
+
 private struct AgendaSizeKey: PreferenceKey {
     static var defaultValue: CGSize = .zero
     static func reduce(value: inout CGSize, nextValue: () -> CGSize) { value = nextValue() }
@@ -70,6 +87,12 @@ struct AgendaView: View {
     @State private var pendingDelete: AgendaEvent?
     /// Breedte van alle agenda-knoppen samen (boven de agenda).
     @State private var chipsWidth: CGFloat = 460
+    /// Een wieltje heeft stappen klaarstaan (de tegel staat ernaast): de agenda staat even lichter.
+    @State private var wheelPreviewing = false
+    /// Hoe ver het raster gescrold is (punten); in een doosje, zodat scrollen de agenda niet opnieuw laat tekenen.
+    @State private var scrollTop = ScrollTopBox()
+    /// Het zoomwieltje is losgelaten: deze zoom, met dit uur bovenaan.
+    @State private var zoomLanding: ZoomLanding?
 
     private var startHour: Int { min(max(startHourSetting, 0), 23) }
     private var endHour: Int { min(max(endHourSetting, startHour + 1), 24) }
@@ -121,7 +144,9 @@ struct AgendaView: View {
 
     // MARK: Dagen
 
-    private var days: [Date] {
+    private var days: [Date] { days(offset: offset, dayShift: dayShift) }
+
+    private func days(offset: Int, dayShift: Int) -> [Date] {
         let today = calendar.startOfDay(for: .now)
         if isDayMode {
             return [calendar.date(byAdding: .day, value: offset, to: today) ?? today]
@@ -137,14 +162,78 @@ struct AgendaView: View {
 
     /// Het dagenwieltje: een dag verder of terug (in de weekweergave een werkdag; na de laatste de volgende week).
     private func stepDays(_ delta: Int) {
+        guard !isDayMode else { go(delta); return }
+        let target = shifted(delta)
+        withAnimation(.easeOut(duration: 0.2)) {
+            offset = target.offset
+            dayShift = target.dayShift
+        }
+    }
+
+    /// Waar `delta` werkdagen verder uitkomt (weekweergave), of `delta` dagen (dagweergave).
+    private func shifted(_ delta: Int) -> (offset: Int, dayShift: Int) {
         let count = AppSettings.parseWorkDays(workDaysRaw).count
-        guard !isDayMode, count > 0 else { go(delta); return }
+        guard !isDayMode, count > 0 else { return (offset + delta, dayShift) }
         let total = offset * count + dayShift + delta
         let weeks = Int((Double(total) / Double(count)).rounded(.down))
-        withAnimation(.easeOut(duration: 0.2)) {
-            offset = weeks
-            dayShift = total - weeks * count
+        return (weeks, total - weeks * count)
+    }
+
+    /// De tegel naast het dagenwieltje: de week (of de dagen) waar je landt en hoe ver dat is.
+    private func dayPreview(_ delta: Int) -> WheelPreview {
+        let target = shifted(delta)
+        let shown = days(offset: target.offset, dayShift: target.dayShift)
+        guard let first = shown.first, let last = shown.last else { return WheelPreview(main: "") }
+        let sign = delta > 0 ? "+" : "−"
+        if isDayMode {
+            return WheelPreview(main: DutchDate.weekdayAndDay(first),
+                                step: "\(sign)\(abs(delta)) \(abs(delta) == 1 ? "dag" : "dagen")")
         }
+        let count = max(1, AppSettings.parseWorkDays(workDaysRaw).count)
+        let step = delta % count == 0
+            ? "\(sign)\(abs(delta) / count) \(abs(delta) == count ? "week" : "weken")"
+            : "\(sign)\(abs(delta)) \(abs(delta) == 1 ? "dag" : "dagen")"
+        let day = { (d: Date) in "\(DutchDate.weekdayShort(d)) \(calendar.component(.day, from: d))" }
+        let main = target.dayShift == 0 ? "Week \(DutchDate.isoWeek(first))" : "\(day(first)) – \(day(last))"
+        return WheelPreview(main: main, step: step, detail: "\(DutchDate.short(first)) – \(DutchDate.short(last))")
+    }
+
+    // MARK: Zoomwieltje
+
+    /// Zoom na `steps` stappen van het zoomwieltje (een kwart per stap, van 1 tot 3).
+    private func zoom(after steps: Int) -> CGFloat { min(3, max(1, zoom + CGFloat(steps) * 0.25)) }
+
+    /// Niet verder dan helemaal in- of uitgezoomd.
+    private func zoomLimit(_ steps: Int) -> Int {
+        min(Int(((3 - zoom) / 0.25).rounded()), max(-Int(((zoom - 1) / 0.25).rounded()), steps))
+    }
+
+    /// Welke uren in beeld staan na `steps` stappen: het midden blijft staan, het eerste uur is heel.
+    private func zoomTarget(_ steps: Int) -> (zoom: CGFloat, from: Int, span: Double) {
+        let target = zoom(after: steps)
+        let room = max(1, gridHeight - 56)
+        let base = max(46, room / CGFloat(hours))
+        let span = Double(room / (base * target))
+        let middle = Double(startHour) + Double(max(0, scrollTop.value) / (base * zoom)) + Double(room / (base * zoom)) / 2
+        let latest = max(Double(startHour), Double(endHour) - span)
+        let from = Int(min(max(middle - span / 2, Double(startHour)), latest).rounded(.down))
+        return (target, from, min(span, Double(endHour - from)))
+    }
+
+    private func zoomPreview(_ steps: Int) -> WheelPreview {
+        let target = zoomTarget(steps)
+        // Op halve uren naar beneden: eindtijd en aantal uur in de tegel kloppen met elkaar.
+        let half = max(0.5, (target.span * 2).rounded(.down) / 2)
+        let end = Double(target.from) + half
+        let time = String(format: "%02d:%02d", Int(end), end.truncatingRemainder(dividingBy: 1) == 0 ? 0 : 30)
+        let hoursText = half == half.rounded() ? "\(Int(half))" : String(format: "%.1f", half).replacingOccurrences(of: ".", with: ",")
+        return WheelPreview(main: String(format: "%02d:00 – ", target.from) + time, detail: "\(hoursText) uur in beeld")
+    }
+
+    private func landZoom(_ steps: Int) {
+        let target = zoomTarget(steps)
+        guard target.zoom != zoom else { return }
+        zoomLanding = ZoomLanding(zoom: target.zoom, from: target.from)
     }
 
     /// Terug naar deze week (of vandaag), vanaf maandag.
@@ -255,9 +344,11 @@ struct AgendaView: View {
                     .padding(.trailing, 14)
                     .padding(.bottom, 37)
             }
+            .zIndex(1)
             // Glas: de hele-dagafspraken staan op de regel met de dagen (meer ruimte voor de uren).
             let glas = ThemeStore.shared.look == .glas
             dayHeaderRow(days, allDay: glas ? allDay : [])
+                .opacity(wheelPreviewing ? 0.45 : 1)
             if !allDay.isEmpty && !glas { allDayRow(days, allDay) }
             Rectangle().fill(ThingsColor.separator).frame(height: 1)
 
@@ -297,10 +388,18 @@ struct AgendaView: View {
                                 AgendaNeedle(startHour: startHour, endHour: endHour, hourHeight: hourHeight)
                             }
                         }
+                        .background {
+                            GeometryReader { content in
+                                Color.clear.preference(key: AgendaScrollTopKey.self,
+                                                       value: -content.frame(in: .named("agendaScroll")).minY)
+                            }
+                        }
                         .padding(.top, 8)
                         .padding(.trailing, 4)
                         .padding(.bottom, 48)
                     }
+                    .coordinateSpace(.named("agendaScroll"))
+                    .onPreferenceChange(AgendaScrollTopKey.self) { scrollTop.value = $0 }
                     .scrollIndicators(.never)
                     // Glas: het raster loopt door tot onderaan en vervaagt daar boven de tijdlijn.
                     .mask {
@@ -327,6 +426,16 @@ struct AgendaView: View {
                     .task(id: (drag.isDragging && drag.region == .agenda) || eventDrag.isDragging) {
                         await autoScroll(proxy)
                     }
+                    .onChange(of: zoomLanding) { _, landing in
+                        // Het zoomwieltje losgelaten: zoomen en het uur uit de tegel bovenaan zetten.
+                        guard let landing else { return }
+                        withAnimation(.easeOut(duration: 0.25)) { zoom = landing.zoom }
+                        scrollHour = landing.from
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(30))
+                            withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo("hour-\(landing.from)", anchor: .top) }
+                        }
+                    }
                     .onChange(of: fitRequest) {
                         // Van 7 tot 17 uur (binnen de ingestelde uren), op dezelfde ruimte als de hele dag bij zoom 1.
                         let from = min(max(7, startHour), endHour - 1)
@@ -349,6 +458,8 @@ struct AgendaView: View {
                             .padding(.bottom, 6)
                     }
                 }
+                .opacity(wheelPreviewing ? 0.45 : 1)
+                .animation(.easeOut(duration: 0.15), value: wheelPreviewing)
                 .overlay(alignment: .topLeading) {
                     if gridHeight >= Self.roomyGrid { eventDetail(in: geo.size, days: days) }
                 }
@@ -725,8 +836,11 @@ struct AgendaView: View {
                 if look == .spark { sparkTabs }
                 if !buttonsFirst { navigation(look) }
                 if look == .glas {
-                    AgendaWheels(onDays: stepDays, onToday: goToday, onFit: { goToday(); fitRequest += 1 }, zoom: $zoom)
+                    AgendaWheels(onDays: stepDays, dayPreview: dayPreview, onToday: goToday, onZoom: landZoom,
+                                 zoomPreview: zoomPreview, zoomLimit: zoomLimit,
+                                 onFit: { goToday(); fitRequest += 1 }, previewing: $wheelPreviewing)
                         .padding(.leading, 4)
+                        .zIndex(1)
                 }
 
                 Spacer(minLength: 8)
@@ -2031,41 +2145,60 @@ private struct EventHoverCardContent: View {
 
 // MARK: - Glas: wieltjes en tijdlijn
 
-/// Twee wieltjes onder de kop: liggend door de dagen, staand zoomen in de tijd. Slepen of scrollen draait ze, de
-/// pijltjes aan de uiteinden zetten één stap, klikken op de ribbels zet terug (deze week; de werkdag van 7 tot 17).
+/// Wat er in de tegel naast een wieltje staat: waar je landt als je loslaat.
+struct WheelPreview {
+    var main: String
+    var step: String? = nil
+    var detail: String = ""
+}
+
+/// Twee wieltjes in de kop: liggend door de dagen, staand zoomen in de tijd. Slepen, scrollen of de pijltjes zetten
+/// stappen klaar; een tegel ernaast laat zien waar je landt, en pas bij loslaten (of een halve seconde stil) springt de
+/// agenda erheen. Klikken op de ribbels zet terug (deze week; de werkdag van 7 tot 17).
 private struct AgendaWheels: View {
     let onDays: (Int) -> Void
+    let dayPreview: (Int) -> WheelPreview
     let onToday: () -> Void
+    let onZoom: (Int) -> Void
+    let zoomPreview: (Int) -> WheelPreview
+    let zoomLimit: (Int) -> Int
     let onFit: () -> Void
-    @Binding var zoom: CGFloat
+    @Binding var previewing: Bool
 
     var body: some View {
         HStack(spacing: 14) {
             AgendaWheel(label: "Door de dagen", back: "Dag terug", forward: "Dag verder", center: "Deze week",
-                        onCenter: onToday) { onDays($0) }
+                        preview: dayPreview, previewing: $previewing, onCenter: onToday, onStep: onDays)
             AgendaWheel(label: "Inzoomen in tijd", back: "Uitzoomen", forward: "Inzoomen", center: "Werkdag 7–17",
-                        vertical: true, onCenter: onFit) { step in
-                withAnimation(.easeOut(duration: 0.15)) { zoom = min(3, max(1, zoom + CGFloat(step) * 0.25)) }
-            }
+                        vertical: true, preview: zoomPreview, limit: zoomLimit, previewing: $previewing,
+                        onCenter: onFit, onStep: onZoom)
         }
     }
 }
 
 /// Vijf ribbels als een duimwieltje met een pijltje aan elk eind; de ribbels lopen mee met het slepen, in het accent
-/// zolang de muis erop staat. Staand: de ribbels liggen en de pijltjes wijzen omhoog en omlaag.
+/// zolang de muis erop staat of er een stap klaarstaat. Staand: de ribbels liggen en de pijltjes wijzen omhoog en omlaag.
 private struct AgendaWheel: View {
     let label: String
     let back: String
     let forward: String
     let center: String
     var vertical = false
+    let preview: (Int) -> WheelPreview
+    var limit: (Int) -> Int = { $0 }
+    @Binding var previewing: Bool
     let onCenter: () -> Void
+    /// Bij loslaten: het aantal stappen dat klaarstond.
     let onStep: (Int) -> Void
     @State private var hover = false
     @State private var dragged: CGFloat = 0
     @State private var phase: CGFloat = 0
     @State private var scrolled: CGFloat = 0
-    private static let stepWidth: CGFloat = 24
+    /// Klaargezette stappen; de tegel laat zien waar die landen.
+    @State private var pending = 0
+    @State private var landing: Task<Void, Never>?
+    /// Trackpad en Magic Mouse: zoveel punten per stap (een muiswiel: één tik is één stap).
+    private static let stepWidth: CGFloat = 28
     private static let opacities: [Double] = [0.2, 0.42, 0.75, 0.42, 0.2]
     /// Staand kort en dicht (in de kop naast Vandaag), liggend ruimer.
     private var spacing: CGFloat { vertical ? 2.5 : 5.5 }
@@ -2076,19 +2209,39 @@ private struct AgendaWheel: View {
         let stack = vertical ? AnyLayout(VStackLayout(spacing: 1)) : AnyLayout(HStackLayout(spacing: 1))
         stack {
             WheelArrow(systemImage: vertical ? "chevron.up" : "chevron.left", vertical: vertical, wheelHover: hover,
-                       label: back) { onStep(-1) }
+                       label: back) { step(-1) }
             ribs
             WheelArrow(systemImage: vertical ? "chevron.down" : "chevron.right", vertical: vertical, wheelHover: hover,
-                       label: forward) { onStep(1) }
+                       label: forward) { step(1) }
         }
         .background(ScrollCatcher(onScroll: scrolledBy))
+        // Dagen: vooruit rechts, terug links. Zoomen: rechts ernaast, inzoomen loopt omlaag, uitzoomen omhoog (boven
+        // het wieltje is in de kop geen plek). Een punt op die rand of hoek, met de tegel eraan.
+        .overlay(alignment: vertical ? (pending > 0 ? .topTrailing : .bottomTrailing)
+                                     : (pending > 0 ? .trailing : .leading)) {
+            Color.clear.frame(width: 0, height: 0)
+                .overlay(alignment: vertical ? (pending > 0 ? .topLeading : .bottomLeading)
+                                             : (pending > 0 ? .leading : .trailing)) { tile }
+        }
+        .animation(.spring(response: 0.25, dampingFraction: 0.85), value: pending == 0)
+        .zIndex(pending != 0 ? 1 : 0)
         .onHover { inside in
             hover = inside
             if !inside { scrolled = 0; withAnimation(.easeOut(duration: 0.2)) { phase = 0 } }
         }
         .animation(.easeOut(duration: 0.12), value: hover)
+        .onDisappear { landing?.cancel() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(label)
+    }
+
+    @ViewBuilder private var tile: some View {
+        if pending != 0 {
+            WheelTile(preview: preview(pending))
+                .fixedSize()
+                .padding(pending > 0 || vertical ? .leading : .trailing, 10)
+                .transition(.scale(scale: 0.9).combined(with: .opacity))
+        }
     }
 
     private var ribs: some View {
@@ -2103,9 +2256,12 @@ private struct AgendaWheel: View {
         .offset(x: vertical ? 0 : phase, y: vertical ? phase : 0)
         .frame(width: vertical ? 18 : 38, height: vertical ? 18 : 18)
         .clipped()
-        .foregroundStyle(hover ? ThingsColor.running : ThingsColor.textTertiary)
+        .foregroundStyle(hover || pending != 0 ? ThingsColor.running : ThingsColor.textTertiary)
         .contentShape(Rectangle())
-        .onTapGesture(perform: onCenter)
+        .onTapGesture {
+            discard()
+            onCenter()
+        }
         .gesture(DragGesture(minimumDistance: 2)
             .onChanged { value in
                 let moved = vertical ? value.translation.height : value.translation.width
@@ -2113,10 +2269,14 @@ private struct AgendaWheel: View {
                 if abs(moved - dragged) >= Self.stepWidth {
                     let steps = Int((moved - dragged) / Self.stepWidth)
                     dragged += CGFloat(steps) * Self.stepWidth
-                    onStep(steps)
+                    add(steps)
                 }
             }
-            .onEnded { _ in dragged = 0; withAnimation(.easeOut(duration: 0.2)) { phase = 0 } })
+            .onEnded { _ in
+                dragged = 0
+                withAnimation(.easeOut(duration: 0.2)) { phase = 0 }
+                land()
+            })
         .help("\(label); klik: \(center)")
         .accessibilityLabel(center)
         .accessibilityAddTraits(.isButton)
@@ -2125,19 +2285,105 @@ private struct AgendaWheel: View {
         }
     }
 
+    /// Eén of meer stappen klaarzetten en landen na een halve seconde zonder nieuwe stap.
+    private func step(_ steps: Int) {
+        add(steps)
+        arm()
+    }
+
+    private func add(_ steps: Int) {
+        pending = limit(pending + steps)
+        previewing = pending != 0
+    }
+
+    private func arm() {
+        landing?.cancel()
+        landing = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(450))
+            guard !Task.isCancelled else { return }
+            land()
+        }
+    }
+
+    /// Loslaten: de agenda springt naar wat in de tegel stond.
+    private func land() {
+        landing?.cancel()
+        let steps = pending
+        pending = 0
+        previewing = false
+        if steps != 0 { onStep(steps) }
+    }
+
+    private func discard() {
+        landing?.cancel()
+        pending = 0
+        previewing = false
+    }
+
     /// Het scrollwiel (horizontaal en verticaal) draait het wieltje; alleen boven het wieltje (`ScrollCatcher` kijkt
     /// naar de plek van de muis), dus een gemist verlaten van de muis houdt het scrollen in de rest niet tegen.
+    /// Trackpad en Magic Mouse landen bij loslaten (het uitlopen van een veeg telt niet mee); zonder vingerfase (een
+    /// muiswiel) na een halve seconde stil.
     private func scrolledBy(_ event: NSEvent) {
-        let raw = -(event.scrollingDeltaX + event.scrollingDeltaY)
-        // Een muiswiel geeft regels (één tik is één stap), een trackpad punten.
-        let delta = event.hasPreciseScrollingDeltas ? raw : raw * Self.stepWidth
-        phase = (phase + delta / 3).truncatingRemainder(dividingBy: pitch)
-        scrolled += delta
+        guard event.momentumPhase.isEmpty else { return }
+        // Naar hoe het wieltje of de vingers echt bewegen, met of zonder "natuurlijk scrollen": omlaag is verder
+        // (inzoomen, latere dagen), omhoog terug (uitzoomen); naar links vegen is verder, zoals bladeren.
+        let sign: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
+        let raw = sign * (event.scrollingDeltaY - event.scrollingDeltaX)
+        // Een muiswiel: één tik is één stap, hoe hard je ook draait (macOS versnelt de regels per tik).
+        guard event.hasPreciseScrollingDeltas else {
+            guard raw != 0 else { return }
+            phase = (phase + (raw > 0 ? pitch : -pitch) / 2).truncatingRemainder(dividingBy: pitch)
+            step(raw > 0 ? 1 : -1)
+            return
+        }
+        phase = (phase + raw / 3).truncatingRemainder(dividingBy: pitch)
+        scrolled += raw
         if abs(scrolled) >= Self.stepWidth {
             let steps = Int(scrolled / Self.stepWidth)
             scrolled -= CGFloat(steps) * Self.stepWidth
-            onStep(steps)
+            add(steps)
         }
+        if event.phase == .ended || event.phase == .cancelled {
+            scrolled = 0
+            withAnimation(.easeOut(duration: 0.2)) { phase = 0 }
+            land()
+        } else {
+            arm()
+        }
+    }
+}
+
+/// De tegel naast een wieltje: waar je landt (week, dagen of de uren in beeld) en hoeveel stappen dat is.
+private struct WheelTile: View {
+    let preview: WheelPreview
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(preview.main)
+                    .font(.werk(size: 15, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(ThingsColor.textPrimary)
+                if let step = preview.step {
+                    Text(step)
+                        .font(.werk(size: 11.5, weight: .semibold))
+                        .foregroundStyle(ThingsColor.running)
+                }
+            }
+            if !preview.detail.isEmpty {
+                Text(preview.detail)
+                    .font(.werk(size: 11.5))
+                    .monospacedDigit()
+                    .foregroundStyle(ThingsColor.textSecondary)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.top, 7)
+        .padding(.bottom, 8)
+        .background(GlasSheen(shape: RoundedRectangle(cornerRadius: 16, style: .continuous)))
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .combine)
     }
 }
 
