@@ -264,8 +264,13 @@ struct MainView: View {
             SearchStore.shared.context = context
             // Testmodus: `-gmailVisible YES` toont het Mail-paneel.
             if TestMode.isOn, UserDefaults.standard.bool(forKey: "gmailVisible") { gmailVisible = true }
+            WindowRouter.openAddressBook = { openWindow(id: "adresboek"); NSApp.activate(ignoringOtherApps: true) }
             // Testmodus: `-adresboek` opent het adresboek (⌘4).
             if TestMode.isOn, CommandLine.arguments.contains("-adresboek") { openWindow(id: "adresboek") }
+            // Testmodus: `-contactWater` toont een verzonnen contactkaartje en bewaart het (de waterlanding).
+            if TestMode.isOn, CommandLine.arguments.contains("-contactWater") {
+                Task { try? await Task.sleep(for: .seconds(3)); ContactCapture.shared.preview() }
+            }
             // Testmodus: `-mailMode YES` opent na het starten de mailmodus (met verzonnen mail).
             if TestMode.isOn, UserDefaults.standard.bool(forKey: "mailMode") {
                 Task { try? await Task.sleep(for: .seconds(1)); MailModeStore.shared.open() }
@@ -335,6 +340,14 @@ struct MainView: View {
                 }
                 .keyboardShortcut("a", modifiers: [.command, .option])
                 .help("Maandagenda: vier werkweken tegelijk (⌥⌘A)")
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    openWindow(id: "adresboek")
+                } label: {
+                    Label("Adresboek", systemImage: "person.crop.rectangle.stack")
+                }
+                .help("Adresboek (⌘4)")
             }
             ToolbarItem(placement: .primaryAction) {
                 // Verbetering inspreken en aanwijzen; regelt zo nodig spraakmodel, microfoon en schermopname.

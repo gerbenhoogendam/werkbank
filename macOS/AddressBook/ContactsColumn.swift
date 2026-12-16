@@ -7,102 +7,79 @@ struct ContactsColumn: View {
     private let store = AddressBookStore.shared
     @Bindable private var nav = AddressBookNavigation.shared
     @State private var search = ""
+    @State private var searching = false
+    @FocusState private var searchFocused: Bool
 
     private var shown: [ABContact] {
         let query = search.trimmingCharacters(in: .whitespaces).lowercased()
         return store.contacts
             .filter { nav.book == nil || $0.container == nav.book }
-            .filter { query.isEmpty || ([$0.displayName, $0.organization] + $0.emails.map(\.value)).contains { $0.lowercased().contains(query) } }
-            .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+            .filter { query.isEmpty || ABLook.matches($0, query) }
+            .sorted { ABLook.sortKey($0).localizedCaseInsensitiveCompare(ABLook.sortKey($1)) == .orderedAscending }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("Contacten")
-                    .font(.werk(size: 15, weight: .semibold))
+                    .font(.werk(size: 30, weight: .bold))
+                    .tracking(-1)
                     .foregroundStyle(ThingsColor.textPrimary)
+                Text(store.contacts.count.formatted(.number.locale(Locale(identifier: "nl_NL"))))
+                    .font(.werk(size: 13))
+                    .foregroundStyle(ThingsColor.textSecondary)
                 let fresh = SuggestionsCount.value
                 if fresh > 0 {
-                    Button { open(tab: .suggestions) } label: {
-                        Text("\(fresh) nieuw")
-                            .font(.werk(size: 11, weight: .semibold))
-                            .foregroundStyle(ThingsColor.onAccent)
-                            .padding(.horizontal, 8)
-                            .frame(height: 20)
-                            .background(ThingsColor.accent, in: Capsule())
-                    }
-                    .buttonStyle(.plain)
+                    Button { open(tab: .suggestions) } label: { ABBadge(text: "\(fresh) nieuw") }
+                        .buttonStyle(.plain)
+                        .help("Suggesties")
                 }
                 Spacer()
-                Button { open(tab: .contacts) } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(ThingsColor.textSecondary)
-                    .help("Adresboek (⌘4)")
+                ABRoundButton(systemImage: "magnifyingglass", size: 34, help: "Zoeken") {
+                    searching.toggle()
+                    if !searching { search = "" }
+                    searchFocused = searching
+                }
+                ABRoundButton(systemImage: "plus", size: 34, help: "Nieuw contact") {
+                    nav.editing = .some(nil)
+                    open(tab: .contacts)
+                }
+            }
+            if searching {
+                TextField("", text: $search)
+                    .textFieldStyle(.plain)
+                    .font(.werk(size: 14))
+                    .focused($searchFocused)
+                    .padding(.horizontal, 14)
+                    .frame(height: 34)
+                    .abGlass(Capsule())
+                    .onExitCommand { searching = false; search = "" }
             }
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
-                    chip(nil, "Alles")
-                    ForEach(store.books) { chip($0.id, $0.isICloud ? "iCloud" : GmailSession.shortName($0.name)) }
+                    ABChip(title: "Alles", on: nav.book == nil, size: 12.5, padding: 12, height: 30) { nav.book = nil }
+                    ForEach(store.books) { book in
+                        ABChip(title: book.isICloud ? "iCloud" : GmailSession.shortName(book.name).uppercased(),
+                               on: nav.book == book.id, size: 12.5, padding: 12, height: 30) {
+                            ABDot(color: nav.book == book.id ? .white : ABLook.dot(book), size: 7)
+                        } action: { nav.book = book.id }
+                    }
+                    ABRoundButton(systemImage: "plus", size: 30, color: ThingsColor.accent, help: "Account toevoegen",
+                                  action: ABActions.addAccount)
                 }
+                .padding(.vertical, 6)
+                .padding(.horizontal, 2)
             }
             .scrollIndicators(.never)
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass").foregroundStyle(ThingsColor.textTertiary)
-                TextField("", text: $search).textFieldStyle(.plain)
-            }
-            .font(.werk(size: 13))
-            .padding(.horizontal, 12)
-            .frame(height: 28)
-            .background(ThingsColor.textPrimary.opacity(0.06), in: Capsule())
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(shown) { contact in
-                        Button {
-                            nav.selectedID = contact.id
-                            open(tab: .contacts)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(contact.displayName)
-                                    .font(.werk(size: 13, weight: .medium))
-                                    .foregroundStyle(ThingsColor.textPrimary)
-                                if !contact.organization.isEmpty && !contact.fullName.isEmpty {
-                                    Text(contact.organization)
-                                        .font(.werk(size: 11.5))
-                                        .foregroundStyle(ThingsColor.textSecondary)
-                                }
-                            }
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(nav.selectedID == contact.id ? ThingsColor.selection : .clear,
-                                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-            }
+            .padding(.vertical, -6)
+            ContactsList(contacts: shown, compact: true) { _ in open(tab: .contacts) }
         }
-        .padding(12)
+        .padding(.horizontal, 14)
+        .padding(.top, 14)
         .onAppear {
             store.loadIfNeeded()
             MailActivityStore.shared.preload()
         }
-    }
-
-    private func chip(_ id: String?, _ title: String) -> some View {
-        let on = nav.book == id
-        return Button { nav.book = id } label: {
-            Text(title)
-                .font(.werk(size: 12, weight: .semibold))
-                .foregroundStyle(on ? ThingsColor.onAccent : ThingsColor.textPrimary)
-                .padding(.horizontal, 10)
-                .frame(height: 24)
-                .background(on ? ThingsColor.accent : ThingsColor.textPrimary.opacity(0.07), in: Capsule())
-        }
-        .buttonStyle(.plain)
     }
 
     private func open(tab: AddressBookNavigation.Tab) {

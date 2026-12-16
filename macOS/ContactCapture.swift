@@ -87,6 +87,18 @@ final class ContactCapture {
         app.hudMessage = nil
     }
 
+    /// Testmodus (`-contactWater`): een verzonnen kaartje dat na twee seconden wordt bewaard (niet in Contacten).
+    func preview() {
+        draft = ContactCard(givenName: "Nora", familyName: "van Dijk", organization: "Studio Licht",
+                            jobTitle: "Projectleider", email: "nora@voorbeeld.nl", workPhone: "020 555 0142",
+                            website: "studiolicht.voorbeeld.nl")
+        proposal = Proposal(existing: nil, name: "Nora van Dijk", fields: ContactRow.all)
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            save()
+        }
+    }
+
     static func name(of card: ContactCard) -> String {
         [card.displayName, card.organization, card.email].first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? ""
     }
@@ -105,7 +117,8 @@ final class ContactCapture {
         var card = ContactCard()
         for row in proposal.fields { card[keyPath: row.path] = draft[keyPath: row.path] }
         do {
-            try ContactBook.save(card, into: proposal.existing)
+            // Testmodus: nooit in de echte Contacten.
+            if !TestMode.isOn { try ContactBook.save(card, into: proposal.existing) }
             isFlying = true
         } catch {
             self.error = "Bewaren mislukt: \(error.localizedDescription)"
@@ -137,27 +150,95 @@ struct ContactCardOverlay: View {
     @State private var capture = ContactCapture.shared
     @State private var progress: Double = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Glas: de waterlanding die nu loopt (bij het id van het bewaarde voorstel).
+    @State private var water: (id: UUID, landing: Waterlanding)?
+    @State private var cardFrame: CGRect = .zero
+    @State private var size: CGSize = .zero
+    @State private var probe = FlightSource()
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .topLeading) {
             // Altijd iets in beeld, zodat onChange en de animatie ook werken als er nog geen kaartje is.
             Color.clear.allowsHitTesting(false)
-            if let proposal = capture.proposal {
-                ContactProposalCard(proposal: proposal, capture: capture)
-                    .modifier(FlyAway(progress: progress, reduceMotion: reduceMotion))
-                    .id(proposal.id)
-                    .transition(.scale(scale: 0.94).combined(with: .opacity))
+            if let water {
+                TimelineView(.animation) { _ in
+                    Watergolf(landing: water.landing, t: CACurrentMediaTime() - water.landing.start)
+                }
             }
+            if let proposal = capture.proposal {
+                card(proposal)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .coordinateSpace(name: "contactkaartlaag")
+        .background(WaterProbe(source: probe).allowsHitTesting(false))
+        .onGeometryChange(for: CGSize.self, of: { $0.size }) { new in
+            // Een andere venstermaat breekt de landing af; het contact is al bewaard.
+            if water != nil, new != size { endWater() }
+            size = new
         }
         .animation(.spring(response: 0.3, dampingFraction: 0.85), value: capture.proposal?.id)
         .onChange(of: capture.isFlying) { _, flying in
             guard flying else { progress = 0; return }
+            if ThemeStore.shared.look == .glas, !reduceMotion, let id = capture.proposal?.id, startWater(id) { return }
             let curve: Animation = reduceMotion ? .easeOut(duration: 0.2) : .timingCurve(0.45, 0, 0.8, 0.5, duration: 0.6)
             withAnimation(curve) { progress = 1 } completion: {
                 var plain = Transaction()
                 plain.disablesAnimations = true
                 withTransaction(plain) { capture.finish() }
             }
+        }
+    }
+
+    @ViewBuilder private func card(_ proposal: ContactCapture.Proposal) -> some View {
+        let base = ContactProposalCard(proposal: proposal, capture: capture)
+            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named("contactkaartlaag")) }) { cardFrame = $0 }
+            .id(proposal.id)
+            .transition(.scale(scale: 0.94).combined(with: .opacity))
+        if let water, water.id == proposal.id {
+            TimelineView(.animation) { _ in
+                let landing = water.landing
+                let t = CACurrentMediaTime() - landing.start
+                // Het masker staat vast in het venster: wat onder het oppervlak komt is weg, met een smalle zachte rand.
+                let boven = landing.oppervlak - landing.kaart.minY
+                base
+                    .offset(y: landing.dy(t))
+                    .mask(alignment: .top) {
+                        VStack(spacing: 0) {
+                            Rectangle().frame(height: max(0, boven + 80 * landing.k - 3))
+                            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 3)
+                        }
+                        .frame(width: landing.kaart.width + 240)
+                        .offset(y: -80 * landing.k)
+                    }
+            }
+            .allowsHitTesting(false)
+        } else {
+            base.modifier(FlyAway(progress: progress, reduceMotion: reduceMotion))
+        }
+    }
+
+    /// `false`: geen landing mogelijk (geen maat of kaart); dan de gewone overgang.
+    private func startWater(_ id: UUID) -> Bool {
+        let view = probe.view
+        guard let landing = Waterlanding(kaart: cardFrame, in: size, start: CACurrentMediaTime(),
+                                         opname: { WaterProbe.image($0, from: view) }) else { return false }
+        water = (id, landing)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(landing.einde))
+            if water?.id == id { endWater() }
+        }
+        return true
+    }
+
+    /// Precies één keer: opruimen en (als het nog hetzelfde voorstel is) de melding.
+    private func endWater() {
+        guard let current = water else { return }
+        water = nil
+        var plain = Transaction()
+        plain.disablesAnimations = true
+        withTransaction(plain) {
+            if capture.proposal?.id == current.id { capture.finish() }
         }
     }
 }

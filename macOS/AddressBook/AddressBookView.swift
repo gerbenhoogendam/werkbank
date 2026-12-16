@@ -18,8 +18,11 @@ final class AddressBookNavigation {
 
     var tab: Tab = .contacts
     var selectedID: String?
-    /// Het adresboek links (nil: alles).
+    /// Links gekozen: een adresboek, een groep, of (beide nil) alle contacten.
     var book: String?
+    var group: String?
+    /// Bewerken of nieuw (`ContactEditor`): nil dicht, `.some(nil)` nieuw.
+    var editing: ABContact??
 }
 
 // MARK: - Venster (⌘4)
@@ -29,34 +32,30 @@ struct AddressBookWindow: View {
     private let store = AddressBookStore.shared
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                GlassTabs(options: AddressBookNavigation.Tab.allCases.map { ($0, title($0)) }, selection: $nav.tab)
-                Spacer()
-                if store.isLoading { ProgressView().controlSize(.small) }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            Group {
-                if !store.hasAccess {
-                    NoContactsAccess()
-                } else {
-                    switch nav.tab {
-                    case .contacts: ContactsTab()
-                    case .suggestions: SuggestionsTab()
-                    case .update: UpdateFromMailTab()
-                    case .sync: SyncTab()
-                    }
+        VStack(spacing: 12) {
+            if !store.hasAccess {
+                NoContactsAccess()
+            } else {
+                switch nav.tab {
+                case .contacts: ContactsTab()
+                case .suggestions: SuggestionsTab()
+                case .update: UpdateFromMailTab()
+                case .sync: SyncTab()
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .padding(14)
+        .padding(.top, 18)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background {
             if ThemeStore.shared.look == .glas {
-                WindowGradientView(gradient: WindowGradient.current)
+                WindowGradientView(gradient: WindowGradient.current).ignoresSafeArea()
             } else {
-                ThingsColor.window
+                ThingsColor.window.ignoresSafeArea()
             }
+        }
+        .sheet(item: Binding(get: { nav.editing.map { EditorItem(contact: $0) } }, set: { if $0 == nil { nav.editing = nil } })) { item in
+            ContactEditor(original: item.contact) { nav.editing = nil }
         }
         .onAppear {
             // Testmodus: `-adresboekTab Synchroniseren` opent op dat tabblad.
@@ -68,8 +67,39 @@ struct AddressBookWindow: View {
         }
     }
 
-    private func title(_ tab: AddressBookNavigation.Tab) -> String {
-        tab == .suggestions && SuggestionsCount.value > 0 ? "Suggesties \(SuggestionsCount.value)" : tab.rawValue
+    private struct EditorItem: Identifiable {
+        let contact: ABContact?
+        var id: String { contact?.id ?? "nieuw" }
+    }
+}
+
+/// De kop van elk tabblad: titel, de vier tabbladen, en rechts wat bij dat tabblad hoort plus sluiten.
+struct ABHeader<Trailing: View>: View {
+    var detail: String?
+    @ViewBuilder var trailing: Trailing
+    @Bindable private var nav = AddressBookNavigation.shared
+    @Environment(\.dismissWindow) private var dismissWindow
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Text("Adresboek")
+                .font(.werk(size: 34, weight: .bold))
+                .tracking(-1.2)
+                .foregroundStyle(ThingsColor.textPrimary)
+            if let detail {
+                Text(detail).font(.werk(size: 13)).foregroundStyle(ThingsColor.textSecondary).padding(.top, 8)
+            }
+            ABSegment(options: AddressBookNavigation.Tab.allCases.map { ($0, $0.rawValue) }, selection: $nav.tab,
+                      badge: nav.tab == .contacts ? [.suggestions: SuggestionsCount.value] : [:],
+                      icon: [.suggestions: "sparkles"])
+                .fixedSize()
+                .padding(.leading, 18)
+            Spacer(minLength: 0)
+            trailing
+            ABRoundButton(systemImage: "xmark", help: "Sluiten") { dismissWindow(id: "adresboek") }
+        }
+        .padding(.horizontal, 10)
+        .padding(.top, 8)
     }
 }
 
@@ -79,29 +109,11 @@ private struct NoContactsAccess: View {
             Text("Geen toegang tot Contacten")
                 .font(.werk(size: 15, weight: .semibold))
                 .foregroundStyle(ThingsColor.textPrimary)
-            Button("Systeeminstellingen") {
+            ABGlassButton(title: "Systeeminstellingen") {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Contacts")!)
             }
         }
-    }
-}
-
-/// Een kaart van glas zoals de panelen van de werkbank.
-private struct ABCard<Content: View>: View {
-    @ViewBuilder var content: Content
-    var body: some View {
-        content
-            .background(ThingsColor.backgroundContent.opacity(ThemeStore.shared.look == .glas ? 0.72 : 1),
-                        in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-    }
-}
-
-private struct ABFieldLabel: View {
-    let text: String
-    var body: some View {
-        Text(text)
-            .font(.werk(size: 11.5, weight: .semibold))
-            .foregroundStyle(Color.fieldLabel)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -114,162 +126,303 @@ private struct ContactsTab: View {
 
     private var shown: [ABContact] {
         let query = search.trimmingCharacters(in: .whitespaces).lowercased()
+        let members = nav.group.flatMap { id in store.groups.first { $0.id == id }?.members }
         return store.contacts
             .filter { nav.book == nil || $0.container == nav.book }
-            .filter { query.isEmpty || matches($0, query) }
-            .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
-    }
-
-    private func matches(_ contact: ABContact, _ query: String) -> Bool {
-        ([contact.displayName, contact.organization] + contact.emails.map(\.value) + contact.phones.map(\.value))
-            .contains { $0.lowercased().contains(query) }
+            .filter { members == nil || members!.contains($0.id) }
+            .filter { query.isEmpty || ABLook.matches($0, query) }
+            .sorted { ABLook.sortKey($0).localizedCaseInsensitiveCompare(ABLook.sortKey($1)) == .orderedAscending }
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            ABCard { BookList() }
-                .frame(width: 220)
-            ABCard {
-                VStack(spacing: 0) {
-                    SearchRow(text: $search)
-                    List(shown, selection: $nav.selectedID) { contact in
-                        ABContactRow(contact: contact).tag(contact.id)
-                    }
-                    .scrollContentBackground(.hidden)
-                }
+        let list = shown
+        ABHeader(detail: "\(store.contacts.count.formatted(.number.locale(Locale(identifier: "nl_NL")))) contacten · \(store.books.count) \(store.books.count == 1 ? "account" : "accounts")") {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").font(.werk(size: 13, weight: .semibold))
+                    .foregroundStyle(ThingsColor.textSecondary)
+                TextField("", text: $search).textFieldStyle(.plain).font(.werk(size: 14))
             }
-            .frame(width: 320)
-            ABCard {
-                if let id = nav.selectedID, let contact = store.contacts.first(where: { $0.id == id }) {
+            .padding(.horizontal, 14)
+            .frame(minWidth: 140, maxWidth: 280)
+            .frame(height: 38)
+            .abGlass(Capsule())
+            ABRoundButton(systemImage: "plus", help: "Nieuw contact") { nav.editing = .some(nil) }
+        }
+        HStack(spacing: 12) {
+            AccountsList()
+                .frame(width: 250)
+            ContactsList(contacts: list)
+                .frame(width: 400)
+            Group {
+                if let contact = store.contacts.first(where: { $0.id == nav.selectedID }) ?? list.first {
                     ContactDetail(contact: contact)
                 } else {
                     Color.clear
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .abPanel(white: true)
         }
-        .padding([.horizontal, .bottom], 16)
     }
 }
 
-private struct BookList: View {
+private struct AccountsList: View {
     @Bindable private var nav = AddressBookNavigation.shared
     private let store = AddressBookStore.shared
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            row(nil, name: "Alles", count: store.contacts.count)
-            ForEach(store.books) { book in
-                row(book.id, name: book.name, count: book.count)
-                    .contextMenu {
-                        Button("Nieuwe contacten hierin") { store.defaultBook = book.id }
-                    }
+        VStack(alignment: .leading, spacing: 4) {
+            row(title: "Alle contacten", count: store.contacts.count, on: nav.book == nil && nav.group == nil, bold: true) {
+                nav.book = nil
+                nav.group = nil
             }
-            Spacer()
+            ForEach(["iCloud", "Google", "Overig"], id: \.self) { kind in
+                let books = store.books.filter { $0.kind == kind }
+                if !books.isEmpty {
+                    ABLabel(kind).padding(.horizontal, 10).padding(.top, 14).padding(.bottom, 4)
+                    ForEach(books) { book in
+                        row(title: book.isICloud ? "Contacten" : book.name, count: book.count, on: nav.book == book.id,
+                            dot: ABLook.dot(book)) {
+                            nav.book = book.id
+                            nav.group = nil
+                        }
+                        .contextMenu { Button("Nieuwe contacten hierin") { store.defaultBook = book.id } }
+                    }
+                }
+            }
+            if !store.groups.isEmpty {
+                ABLabel("Groepen").padding(.horizontal, 10).padding(.top, 14).padding(.bottom, 4)
+                ForEach(store.groups) { group in
+                    row(title: group.name, count: group.members.count, on: nav.group == group.id) {
+                        nav.group = group.id
+                        nav.book = nil
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+            ABGlassButton(title: "Account toevoegen", leading: "plus", fullWidth: true, action: ABActions.addAccount)
         }
-        .padding(10)
+        .padding(16)
+        .frame(maxHeight: .infinity)
+        .abPanel()
     }
 
-    private func row(_ id: String?, name: String, count: Int) -> some View {
-        Button { nav.book = id } label: {
-            HStack(spacing: 8) {
-                Image(systemName: id == nil ? "person.2" : (store.book(id!)?.isICloud == true ? "icloud" : "person.crop.square"))
-                    .frame(width: 18)
-                Text(name).lineLimit(1)
-                if id != nil && id == store.defaultBook {
-                    Image(systemName: "star.fill").font(.werk(size: 9)).foregroundStyle(ThingsColor.accent)
-                }
-                Spacer()
-                Text("\(count)").foregroundStyle(ThingsColor.textTertiary)
+    private func row(title: String, count: Int, on: Bool, bold: Bool = false, dot: Color? = nil,
+                     action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                if let dot { ABDot(color: dot) }
+                Text(title).lineLimit(1).font(.werk(size: 14, weight: bold ? .semibold : .regular))
+                Spacer(minLength: 4)
+                Text(count.formatted(.number.locale(Locale(identifier: "nl_NL"))))
+                    .font(.werk(size: 14)).foregroundStyle(ThingsColor.textSecondary)
             }
-            .font(.werk(size: 13))
             .foregroundStyle(ThingsColor.textPrimary)
             .padding(.horizontal, 10)
-            .frame(height: 30)
-            .background(nav.book == id ? ThingsColor.selection : .clear, in: Capsule())
-            .contentShape(Capsule())
+            .frame(height: 36)
+            .background(on ? ThingsColor.selection : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 }
 
-private struct SearchRow: View {
-    @Binding var text: String
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass").foregroundStyle(ThingsColor.textTertiary)
-            TextField("", text: $text).textFieldStyle(.plain)
-        }
-        .font(.werk(size: 13))
-        .padding(.horizontal, 12)
-        .frame(height: 30)
-        .background(ThingsColor.textPrimary.opacity(0.06), in: Capsule())
-        .padding(10)
-    }
-}
+/// De lijst met letters erboven; gedeeld met de contactenkolom (`compact`).
+struct ContactsList: View {
+    let contacts: [ABContact]
+    var compact = false
+    var onSelect: ((ABContact) -> Void)?
+    @Bindable private var nav = AddressBookNavigation.shared
+    private let store = AddressBookStore.shared
 
-private struct ABContactRow: View {
-    let contact: ABContact
     var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(contact.displayName)
-                .font(.werk(size: 13, weight: .medium))
-                .foregroundStyle(ThingsColor.textPrimary)
-            let detail = contact.organization.isEmpty || contact.fullName.isEmpty
-                ? (contact.emails.first?.value ?? "") : contact.organization
-            if !detail.isEmpty {
-                Text(detail).font(.werk(size: 11.5)).foregroundStyle(ThingsColor.textSecondary)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 2) {
+                ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
+                    ABLabel(section.letter).padding(.horizontal, compact ? 8 : 10).padding(.vertical, compact ? 4 : 6)
+                    ForEach(section.contacts) { contact in row(contact) }
+                }
             }
+            .padding(compact ? 0 : 12)
         }
-        .lineLimit(1)
+        .scrollIndicators(.never)
+        .frame(maxHeight: .infinity)
+        .modifier(PanelIf(on: !compact))
+    }
+
+    private var sections: [(letter: String, contacts: [ABContact])] {
+        var result: [(letter: String, contacts: [ABContact])] = []
+        for contact in contacts {
+            let letter = ABLook.letter(contact)
+            if result.last?.letter == letter { result[result.count - 1].contacts.append(contact) }
+            else { result.append((letter, [contact])) }
+        }
+        return result
+    }
+
+    private func subtitle(_ contact: ABContact) -> String {
+        if contact.fullName.isEmpty, !contact.organization.isEmpty {
+            let people = store.contacts.filter { !$0.fullName.isEmpty && $0.organization == contact.organization }.count
+            return people > 0 ? "Bedrijf · \(people) \(people == 1 ? "persoon" : "personen")" : "Bedrijf"
+        }
+        let second = compact ? (contact.emails.first?.value ?? contact.phones.first?.value ?? "") : ""
+        return [contact.organization, second].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    private func row(_ contact: ABContact) -> some View {
+        let fresh = store.fromMail[contact.id]?.count ?? 0
+        return Button {
+            nav.selectedID = contact.id
+            onSelect?(contact)
+        } label: {
+            HStack(spacing: compact ? 10 : 11) {
+                ABAvatar(contact: contact, size: compact ? 34 : 38)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(contact.displayName).font(.werk(size: 14, weight: .medium)).foregroundStyle(ThingsColor.textPrimary)
+                    let sub = subtitle(contact)
+                    if !sub.isEmpty { Text(sub).font(.werk(size: 12.5)).foregroundStyle(ThingsColor.textSecondary) }
+                }
+                .lineLimit(1)
+                Spacer(minLength: 4)
+                if fresh > 0 {
+                    ABBadge(text: "\(fresh) nieuw", white: true)
+                } else {
+                    HStack(spacing: 3) {
+                        ForEach(store.sameBooks[contact.id] ?? [contact.container], id: \.self) { id in
+                            ABDot(color: ABLook.dot(store.book(id)), size: compact ? 7 : 8)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, compact ? 8 : 10)
+            .padding(.vertical, compact ? 7 : 8)
+            .background(nav.selectedID == contact.id ? ThingsColor.selection : .clear,
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private struct PanelIf: ViewModifier {
+        let on: Bool
+        func body(content: Content) -> some View {
+            if on { content.abPanel() } else { content }
+        }
     }
 }
 
 private struct ContactDetail: View {
     let contact: ABContact
     private let store = AddressBookStore.shared
+    @Bindable private var nav = AddressBookNavigation.shared
 
-    /// In welke adresboeken dezelfde persoon staat.
-    private var books: [String] {
-        let same = store.contacts.filter { $0.id == contact.id || ABMatch.samePerson($0, contact) }
-        return Array(Set(same.compactMap { store.book($0.container)?.name })).sorted()
+    private struct Field: Identifiable {
+        let id = UUID()
+        let label: String
+        let value: String
+        var fresh = false
+        var crossed = false
+    }
+
+    private var fields: [Field] {
+        let fresh = Set(store.fromMail[contact.id] ?? [])
+        var result: [Field] = []
+        for email in contact.emails { result.append(Field(label: ABLook.titled("E-mail", email.label), value: email.value, fresh: fresh.contains("E-mail"))) }
+        for phone in contact.phones { result.append(Field(label: ABLook.phoneTitle(phone.label), value: phone.value, fresh: fresh.contains("Telefoon"))) }
+        for url in contact.urls {
+            result.append(Field(label: "Website", value: url.value, fresh: fresh.contains("Website"),
+                                crossed: ABOutlook.isOutlookLink(url.value)))
+        }
+        for address in contact.addresses {
+            let lines = [address.street, [address.postalCode, address.city].filter { !$0.isEmpty }.joined(separator: " "), address.country]
+                .filter { !$0.isEmpty }.joined(separator: "\n")
+            result.append(Field(label: ABLook.titled("Adres", address.label), value: lines, fresh: fresh.contains("Adres")))
+        }
+        if !contact.jobTitle.isEmpty { result.append(Field(label: "Functie", value: contact.jobTitle, fresh: fresh.contains("Functie"))) }
+        if !contact.note.isEmpty { result.append(Field(label: "Notitie", value: contact.note)) }
+        return result
     }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(contact.displayName)
-                        .font(.werk(size: 20, weight: .semibold))
-                        .foregroundStyle(ThingsColor.textPrimary)
-                    let role = [contact.jobTitle, contact.fullName.isEmpty ? "" : contact.organization]
-                        .filter { !$0.isEmpty }.joined(separator: " · ")
-                    if !role.isEmpty {
-                        Text(role).font(.werk(size: 13)).foregroundStyle(ThingsColor.textSecondary)
+            VStack(alignment: .leading, spacing: 22) {
+                HStack(spacing: 18) {
+                    ABAvatar(contact: contact, size: 72, fill: ThingsColor.backgroundContent)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(contact.displayName).font(.werk(size: 28, weight: .bold)).tracking(-0.8)
+                        let role = [contact.jobTitle, contact.fullName.isEmpty ? "" : contact.organization]
+                            .filter { !$0.isEmpty }.joined(separator: " · ")
+                        if !role.isEmpty { Text(role).font(.werk(size: 14)).foregroundStyle(ThingsColor.textSecondary) }
                     }
+                    .foregroundStyle(ThingsColor.textPrimary)
+                    Spacer(minLength: 0)
+                    if let email = contact.emails.first?.value {
+                        ABRoundButton(systemImage: "envelope", size: 40, help: "Mail") { ABActions.mail(email) }
+                    }
+                    if let phone = contact.phones.first?.value {
+                        ABRoundButton(systemImage: "phone", size: 40, help: "Bellen") { ABActions.call(phone) }
+                    }
+                    ABGlassButton(title: "Bewerken") { nav.editing = .some(contact) }
                 }
-                ForEach(Array(contact.emails.enumerated()), id: \.offset) { field($0.element.label, $0.element.value) }
-                ForEach(Array(contact.phones.enumerated()), id: \.offset) { field($0.element.label, $0.element.value) }
-                ForEach(Array(contact.urls.enumerated()), id: \.offset) { item in
-                    field(item.element.label, item.element.value,
-                          warn: ABOutlook.isOutlookLink(item.element.value))
-                }
-                ForEach(Array(contact.addresses.enumerated()), id: \.offset) { field($0.element.label, $0.element.oneLine) }
-                if !contact.note.isEmpty { field("notitie", contact.note) }
-                field("staat in", books.joined(separator: ", "))
+                grid(fields.map { AnyView(field($0)) })
+                Rectangle().fill(ThingsColor.separator).frame(height: 1)
+                grid([AnyView(placesIn), AnyView(lastMail)])
             }
+            .padding(.horizontal, 34)
+            .padding(.vertical, 30)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(20)
         }
     }
 
-    private func field(_ label: String, _ value: String, warn: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ABFieldLabel(text: label.isEmpty ? "–" : CNLabeledValue<NSString>.localizedString(forLabel: label))
-            Text(value)
-                .font(.werk(size: 13))
-                .foregroundStyle(warn ? ThingsColor.textTertiary : ThingsColor.textPrimary)
-                .strikethrough(warn)
-                .textSelection(.enabled)
+    private func grid(_ items: [AnyView]) -> some View {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 28, alignment: .topLeading),
+                            GridItem(.flexible(), spacing: 28, alignment: .topLeading)],
+                  alignment: .leading, spacing: 18) {
+            ForEach(Array(items.enumerated()), id: \.offset) { $0.element }
+        }
+    }
+
+    private func field(_ field: Field) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ABLabel(field.label)
+            HStack(spacing: 8) {
+                Text(field.value)
+                    .font(.werk(size: 15))
+                    .lineSpacing(3)
+                    .foregroundStyle(field.crossed ? ThingsColor.textTertiary : ThingsColor.textPrimary)
+                    .strikethrough(field.crossed)
+                    .textSelection(.enabled)
+                if field.fresh { ABBadge(text: "nieuw uit mail") }
+            }
+        }
+    }
+
+    private var placesIn: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ABLabel("Staat in")
+            HStack(spacing: 6) {
+                ForEach(store.sameBooks[contact.id] ?? [contact.container], id: \.self) { id in
+                    let book = store.book(id)
+                    HStack(spacing: 6) {
+                        ABDot(color: ABLook.dot(book), size: 7)
+                        Text(book.map { $0.isICloud ? "iCloud" : $0.name } ?? "–")
+                    }
+                    .font(.werk(size: 12.5))
+                    .foregroundStyle(ThingsColor.textPrimary)
+                    .padding(.horizontal, 11)
+                    .frame(height: 26)
+                    .background(ThingsColor.backgroundContent, in: Capsule())
+                }
+            }
+        }
+    }
+
+    private var lastMail: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ABLabel("Laatste mail")
+            Text(store.lastMail(contact).map { ABLook.when($0) } ?? "–")
+                .font(.werk(size: 15))
+                .foregroundStyle(ThingsColor.textPrimary)
         }
     }
 }
@@ -279,8 +432,16 @@ private struct ContactDetail: View {
 private struct SuggestionsTab: View {
     private let store = AddressBookStore.shared
     @AppStorage("addressBook.suggestionDays") private var days = 30
+    @AppStorage("addressBook.skipped") private var skippedRaw = ""
+    @State private var filter = Filter.all
     @State private var busy = Set<String>()
     @State private var addingAll = false
+    /// Net toegevoegd (met wat ongedaan maken moet doen).
+    @State private var added: [String: (book: String, undo: AddressBookStore.Change)] = [:]
+
+    enum Filter: Hashable { case all, new, merge, skipped }
+
+    private var skipped: Set<String> { Set(skippedRaw.split(separator: ",").map(String.init)) }
 
     static func suggestions(days: Int) -> [ABSuggestion] {
         let activity = MailActivityStore.shared
@@ -289,41 +450,143 @@ private struct SuggestionsTab: View {
                                    days: days, now: Date())
     }
 
+    /// Wat er nu bekend is over een suggestie: de kaart uit de mail als die er al is, anders uit naam en adres.
+    static func preview(_ suggestion: ABSuggestion) -> ABContact {
+        if let card = AddressBookStore.shared.cachedMailCard(suggestion.address) { return card }
+        let split = ABSuggestions.splitDisplayName(suggestion.name ?? "")
+        var card = ContactCard.from(header: split.name.isEmpty ? suggestion.address : "\(split.name) <\(suggestion.address)>",
+                                    signature: "")
+        card.email = suggestion.address
+        if !split.organization.isEmpty { card.organization = split.organization }
+        return AddressBookStore.contact(from: card)
+    }
+
     var body: some View {
-        let list = Self.suggestions(days: days)
-        VStack(spacing: 12) {
-            HStack(spacing: 12) {
-                GlassTabs(options: [(30, "30 d"), (60, "60 d"), (90, "90 d")], selection: $days, size: .sm)
-                Text("Toevoegen aan \(store.defaultBook.flatMap { store.book($0)?.name } ?? "–")")
-                    .font(.werk(size: 12.5))
-                    .foregroundStyle(ThingsColor.textSecondary)
-                Spacer()
-                Button(addingAll ? "Bezig…" : "Alle \(list.count) toevoegen") { addAll(list) }
-                    .buttonStyle(SheetButtonStyle(kind: .primary))
-                    .disabled(list.isEmpty || addingAll)
-            }
-            ABCard {
-                ScrollView {
-                    LazyVStack(spacing: 0) {
-                        ForEach(list) { suggestion in
-                            SuggestionRow(suggestion: suggestion, busy: busy.contains(suggestion.address)) {
+        let all = Self.suggestions(days: days)
+        let open = all.filter { !skipped.contains($0.address) || added[$0.address] != nil }
+        let matches = open.filter { store.match(Self.preview($0)) != nil }.map(\.address)
+        let shown: [ABSuggestion] = switch filter {
+        case .all: open
+        case .new: open.filter { !matches.contains($0.address) }
+        case .merge: open.filter { matches.contains($0.address) }
+        case .skipped: all.filter { skipped.contains($0.address) }
+        }
+        let toAdd = shown.filter { added[$0.address] == nil && !skipped.contains($0.address) }
+        ABHeader {
+            ABPrimaryButton(title: addingAll ? "Bezig…" : "Alle \(toAdd.count) toevoegen") { addAll(toAdd) }
+                .disabled(toAdd.isEmpty || addingAll)
+        }
+        HStack(alignment: .top, spacing: 12) {
+            aside(all: all, open: open, matches: matches)
+                .frame(width: 270)
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3),
+                          spacing: 12) {
+                    ForEach(shown) { suggestion in
+                        if let done = added[suggestion.address] {
+                            AddedCard(suggestion: suggestion, book: done.book) { undo(suggestion) }
+                        } else {
+                            SuggestionCard(suggestion: suggestion, busy: busy.contains(suggestion.address)) {
                                 Task { await add(suggestion) }
                             }
-                            Divider().opacity(0.4)
+                            .contextMenu {
+                                if skipped.contains(suggestion.address) {
+                                    Button("Terugzetten") { setSkipped(suggestion.address, false) }
+                                } else {
+                                    Button("Overslaan") { setSkipped(suggestion.address, true) }
+                                }
+                            }
                         }
                     }
-                    .padding(.vertical, 6)
                 }
             }
+            .scrollIndicators(.never)
         }
-        .padding([.horizontal, .bottom], 16)
+    }
+
+    private func aside(all: [ABSuggestion], open: [ABSuggestion], matches: [String]) -> some View {
+        let people = Self.peopleMailed(days: days)
+        return VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 8) {
+                ABLabel("Gemaild in", size: 11.5)
+                ABSegment(options: [(30, "30 d"), (60, "60 d"), (90, "90 d")], selection: $days, equal: true)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                ABLabel("Toevoegen aan", size: 11.5)
+                ABBookPicker(selection: Binding(get: { store.defaultBook }, set: { store.defaultBook = $0 }))
+            }
+            VStack(spacing: 12) {
+                stat("Mensen gemaild", people)
+                stat("Al in adresboek", max(0, people - all.count))
+                stat("Lijkt op een contact", matches.count)
+                stat("Nieuw", open.count - matches.count, accent: true)
+            }
+            Rectangle().fill(ThingsColor.separator).frame(height: 1)
+            VStack(alignment: .leading, spacing: 2) {
+                ABLabel("Tonen", size: 11.5).padding(.bottom, 4)
+                filterRow("Alles", open.count, .all)
+                filterRow("Nieuw", open.count - matches.count, .new)
+                filterRow("Samenvoegen", matches.count, .merge)
+                filterRow("Overgeslagen", all.filter { skipped.contains($0.address) }.count, .skipped)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(20)
+        .frame(maxHeight: .infinity)
+        .abPanel()
+    }
+
+    /// Iedereen aan wie je in de periode mailde (zonder eigen en automatische adressen).
+    static func peopleMailed(days: Int) -> Int {
+        let own = GmailSession.shared.ownAddresses
+        let since = Date().addingTimeInterval(-Double(days) * 86_400)
+        var people = Set<String>()
+        for record in MailActivityStore.shared.records where record.isSent && record.date >= since {
+            for address in record.addresses where !own.contains(address) && !ABSuggestions.isAutomatic(address) {
+                people.insert(address)
+            }
+        }
+        return people.count
+    }
+
+    private func stat(_ label: String, _ value: Int, accent: Bool = false) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label).font(.werk(size: 14))
+            Spacer()
+            Text("\(value)").font(.werk(size: 20, weight: .semibold)).foregroundStyle(accent ? ThingsColor.accent : ThingsColor.textPrimary)
+        }
+        .foregroundStyle(ThingsColor.textPrimary)
+    }
+
+    private func filterRow(_ title: String, _ count: Int, _ value: Filter) -> some View {
+        Button { filter = value } label: {
+            HStack {
+                Text(title).font(.werk(size: 14, weight: filter == value ? .medium : .regular))
+                Spacer()
+                Text("\(count)").font(.werk(size: 14)).foregroundStyle(ThingsColor.textSecondary)
+            }
+            .foregroundStyle(ThingsColor.textPrimary)
+            .padding(.horizontal, 10)
+            .frame(height: 34)
+            .background(filter == value ? ThingsColor.selection : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func setSkipped(_ address: String, _ on: Bool) {
+        var set = skipped
+        if on { set.insert(address) } else { set.remove(address) }
+        skippedRaw = set.sorted().joined(separator: ",")
     }
 
     private func add(_ suggestion: ABSuggestion) async {
         busy.insert(suggestion.address)
         defer { busy.remove(suggestion.address) }
+        guard let (change, undo, book) = await Self.change(for: suggestion) else { return }
         do {
-            try await store.apply([await Self.change(for: suggestion)].compactMap { $0 })
+            try await store.apply([change])
+            added[suggestion.address] = (book, undo)
         } catch {
             AppState.shared.announce("Toevoegen mislukt: \(error.localizedDescription)", seconds: 4)
         }
@@ -334,9 +597,16 @@ private struct SuggestionsTab: View {
         Task {
             defer { addingAll = false }
             var changes: [AddressBookStore.Change] = []
-            for suggestion in list { if let change = await Self.change(for: suggestion) { changes.append(change) } }
+            var done: [String: (book: String, undo: AddressBookStore.Change)] = [:]
+            for suggestion in list {
+                if let (change, undo, book) = await Self.change(for: suggestion) {
+                    changes.append(change)
+                    done[suggestion.address] = (book, undo)
+                }
+            }
             do {
                 try await store.apply(changes)
+                added.merge(done) { $1 }
                 AppState.shared.announce("\(changes.count) contacten toegevoegd")
             } catch {
                 AppState.shared.announce("Toevoegen mislukt: \(error.localizedDescription)", seconds: 4)
@@ -344,224 +614,548 @@ private struct SuggestionsTab: View {
         }
     }
 
-    /// Nieuw in het standaardadresboek, of samenvoegen met wie het al is (zelfde naam).
-    static func change(for suggestion: ABSuggestion) async -> AddressBookStore.Change? {
+    private func undo(_ suggestion: ABSuggestion) {
+        guard let done = added[suggestion.address] else { return }
+        Task {
+            var change = done.undo
+            // Een nieuw contact heeft na bewaren een ander id: opzoeken op het adres.
+            if case .remove(let placeholder) = change,
+               let created = store.contacts.first(where: { contact in
+                   contact.container == placeholder.container
+                       && contact.emails.contains { ABMatch.emailKey($0.value) == suggestion.address } }) {
+                change = .remove(created)
+            }
+            do {
+                try await store.apply([change])
+                added[suggestion.address] = nil
+            } catch {
+                AppState.shared.announce("Ongedaan maken mislukt: \(error.localizedDescription)", seconds: 4)
+            }
+        }
+    }
+
+    /// Nieuw in het standaardadresboek, of samenvoegen met wie het al is; met wat ongedaan maken doet.
+    static func change(for suggestion: ABSuggestion) async
+        -> (AddressBookStore.Change, AddressBookStore.Change, String)? {
         let store = AddressBookStore.shared
         guard let card = await store.mailCard(for: suggestion.address, name: suggestion.name) else { return nil }
         if let existing = store.match(card) {
-            return .update(ABMerge.merge(existing, with: card))
+            var merged = ABMerge.merge(existing, with: card)
+            if !store.notesAvailable { merged.note = existing.note }
+            return (.update(merged), .update(existing), store.book(existing.container)?.name ?? "")
         }
         guard let book = store.defaultBook else { return nil }
         var new = card
         new.container = book
-        return .create(new)
+        let name = store.book(book).map { $0.isICloud ? "iCloud" : $0.name } ?? ""
+        return (.create(new), .remove(new), name)
     }
 }
 
-private struct SuggestionRow: View {
+private struct SuggestionCard: View {
     let suggestion: ABSuggestion
     let busy: Bool
     let add: () -> Void
     @State private var card: ABContact?
 
-    private var existing: ABContact? { card.flatMap { AddressBookStore.shared.match($0) } }
+    var body: some View {
+        let card = card ?? SuggestionsTab.preview(suggestion)
+        let existing = AddressBookStore.shared.match(card)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                ABAvatar(contact: card, size: 42, fill: ThingsColor.backgroundContent)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(card.fullName.isEmpty ? card.displayName : card.fullName).font(.werk(size: 16, weight: .semibold))
+                        .foregroundStyle(ThingsColor.textPrimary)
+                    let role = [card.jobTitle, card.organization].filter { !$0.isEmpty }.joined(separator: " · ")
+                    Text(existing != nil && role.isEmpty ? suggestion.address : role)
+                        .font(.werk(size: 12.5)).foregroundStyle(ThingsColor.textSecondary)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 0)
+                ABRoundButton(systemImage: busy ? "hourglass" : (existing == nil ? "plus" : "arrow.triangle.merge"),
+                              color: ThingsColor.accent, help: existing == nil ? "Toevoegen" : "Samenvoegen", action: add)
+                    .disabled(busy)
+            }
+            if let existing {
+                mergeBox(card: card, existing: existing)
+            } else {
+                fields(card)
+            }
+            HStack(spacing: 8) {
+                ABBadge(text: existing == nil ? "Nieuw" : "Samenvoegen", blue: existing != nil)
+                Text(suggestion.sent == suggestion.total
+                     ? "\(suggestion.sent)× gemaild, geen antwoord"
+                     : "\(suggestion.total) mails · laatst \(ABLook.when(suggestion.last, time: false))")
+                    .font(.werk(size: 12)).foregroundStyle(ThingsColor.textSecondary).lineLimit(1)
+                Spacer(minLength: 0)
+                if existing == nil { ABCompleteness(filled: card.filledFields) }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .abPanel(white: true, radius: 18)
+        .overlay {
+            if existing != nil { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(ThingsColor.selection, lineWidth: 2) }
+        }
+        .task(id: suggestion.address) {
+            self.card = await AddressBookStore.shared.mailCard(for: suggestion.address, name: suggestion.name)
+        }
+    }
 
+    private func fields(_ card: ABContact) -> some View {
+        var items: [(String, String)] = card.emails.prefix(1).map { ("E-mail", $0.value) }
+        items += card.phones.map { (ABLook.phoneTitle($0.label), $0.value) }
+        items += card.urls.prefix(1).map { ("Website", $0.value) }
+        items += card.addresses.prefix(1).map { (ABLook.titled("Adres", $0.label), [$0.street, $0.city].filter { !$0.isEmpty }.joined(separator: ", ")) }
+        if items.count < 4, !card.organization.isEmpty { items.append(("Bedrijf", card.organization)) }
+        return LazyVGrid(columns: [GridItem(.flexible(), spacing: 12, alignment: .topLeading),
+                                   GridItem(.flexible(), spacing: 12, alignment: .topLeading)],
+                         alignment: .leading, spacing: 8) {
+            ForEach(Array(items.prefix(4).enumerated()), id: \.offset) { _, item in
+                VStack(alignment: .leading, spacing: 1) {
+                    ABLabel(item.0, size: 11.5)
+                    Text(item.1).font(.werk(size: 13)).foregroundStyle(ThingsColor.textPrimary).lineLimit(1)
+                }
+            }
+        }
+    }
+
+    private func mergeBox(card: ABContact, existing: ABContact) -> some View {
+        let emails = Set(existing.emails.map { ABMatch.emailKey($0.value) })
+        let sameEmail = card.emails.contains { emails.contains(ABMatch.emailKey($0.value)) }
+        let phones = Set(existing.phones.map { ABMatch.phoneKey($0.value) })
+        let samePhone = card.phones.contains { phones.contains(ABMatch.phoneKey($0.value)) }
+        let reason = sameEmail ? "zelfde e-mail" : samePhone ? "zelfde telefoon" : "zelfde naam"
+        let merged = ABMerge.merge(existing, with: card)
+        let fills = UpdateFromMailTab.fieldNames(from: existing, to: merged)
+        let doubts = SyncTab.noteLines(merged.note, over: existing.note)
+        let book = AddressBookStore.shared.book(existing.container)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                ABDot(color: ABLook.dot(book), size: 7)
+                Text("Lijkt op ") + Text(existing.displayName).fontWeight(.semibold) + Text(" · \(reason)")
+            }
+            .foregroundStyle(ThingsColor.textPrimary)
+            let parts = [fills.isEmpty ? "" : "Vult aan: " + fills.joined(separator: ", ").lowercased(),
+                         doubts.isEmpty ? "" : "Twijfel: " + doubts.joined(separator: ", ") + " → notitie"]
+                .filter { !$0.isEmpty }
+            Text(parts.isEmpty ? "Niets nieuws" : parts.joined(separator: " · ")).foregroundStyle(ThingsColor.textSecondary)
+        }
+        .font(.werk(size: 13))
+        .lineLimit(1)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(ThingsColor.backgroundSidebar, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+private struct AddedCard: View {
+    let suggestion: ABSuggestion
+    let book: String
+    let undo: () -> Void
     var body: some View {
         HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(card?.fullName.isEmpty == false ? card!.fullName : (suggestion.name ?? suggestion.address))
-                    .font(.werk(size: 13.5, weight: .semibold))
-                    .foregroundStyle(ThingsColor.textPrimary)
-                Text([suggestion.address, card?.organization ?? "", card?.phones.first?.value ?? ""]
-                    .filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.werk(size: 12))
-                    .foregroundStyle(ThingsColor.textSecondary)
+            Image(systemName: "checkmark")
+                .font(.werk(size: 16, weight: .bold))
+                .foregroundStyle(Color(glassHex: 0x22A06B))
+                .frame(width: 42, height: 42)
+                .background(Color(glassHex: 0x22A06B).opacity(0.13), in: Circle())
+            VStack(alignment: .leading, spacing: 1) {
+                Text(SuggestionsTab.preview(suggestion).displayName).font(.werk(size: 16, weight: .semibold))
+                Text("Toegevoegd aan \(book)").font(.werk(size: 12.5)).foregroundStyle(ThingsColor.textSecondary)
             }
+            .foregroundStyle(ThingsColor.textPrimary)
             .lineLimit(1)
-            Spacer()
-            Text("\(suggestion.sent)× gemaild")
-                .font(.werk(size: 12))
-                .foregroundStyle(ThingsColor.textTertiary)
-            // Hoe compleet (uit de handtekening van de nieuwste mail).
-            Capsule().fill(ThingsColor.textPrimary.opacity(0.08))
-                .frame(width: 60, height: 5)
-                .overlay(alignment: .leading) {
-                    Capsule().fill(ThingsColor.accent).frame(width: 60 * Double(card?.filledFields ?? 0) / 7)
-                }
-            Text(existing == nil ? "Nieuw" : "Samenvoegen")
-                .font(.werk(size: 11, weight: .semibold))
-                .foregroundStyle(existing == nil ? ThingsColor.textSecondary : ThingsColor.accent)
-                .frame(width: 86, alignment: .trailing)
-            Button(action: add) {
-                Image(systemName: busy ? "hourglass" : (existing == nil ? "plus" : "arrow.triangle.merge"))
-                    .frame(width: 16, height: 16)
-            }
-            .disabled(busy)
+            Spacer(minLength: 0)
+            ABGlassButton(title: "Ongedaan", action: undo)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .task(id: suggestion.address) {
-            card = await AddressBookStore.shared.mailCard(for: suggestion.address, name: suggestion.name)
-        }
+        .padding(16)
+        .abPanel(white: true, radius: 18)
+        .opacity(0.6)
     }
 }
 
 // MARK: - Uit mail bijwerken
 
-private struct UpdateFromMailTab: View {
+struct UpdateFromMailTab: View {
     private let store = AddressBookStore.shared
     @AppStorage("addressBook.updateDays") private var days = 30
     @AppStorage("addressBook.updateSenders") private var senders = true
     @AppStorage("addressBook.updateRecipients") private var recipients = true
+    @AppStorage("addressBook.updateSignatures") private var signatures = true
+    @AppStorage("addressBook.updateMailboxes") private var mailboxesRaw = ""
     @State private var position = 0
-    @State private var batch: [Proposal] = []
+    @State private var batchNumber = 0
+    @State private var rows: [Row] = []
     @State private var loading = false
-    @State private var applied = 0
+    @State private var filter = Kind?.none
+    @State private var foundFills = 0
+    @State private var foundPeople = 0
 
     static let batchSize = 10
 
-    struct Proposal: Identifiable {
+    enum Kind: Hashable { case fill, change, new }
+
+    struct Row: Identifiable {
+        let id = UUID()
         let address: String
+        let name: String
         let existing: ABContact?
-        let result: ABContact
-        let changes: [(field: String, now: String, new: String)]
+        let card: ABContact
+        let field: String
+        let category: String
+        let now: String
+        let new: String
+        let kind: Kind
+        let source: String
+        let apply: (inout ABContact) -> Void
         var on = true
-        var id: String { address }
+        var firstOfNew = false
     }
 
-    /// Iedereen uit de gekozen mail in de periode, meeste mails eerst.
-    private var candidates: [String] {
-        let activity = MailActivityStore.shared
+    private var mailboxes: Set<String> { Set(mailboxesRaw.split(separator: ",").map(String.init)) }
+
+    private func inPeriod(_ record: MailActivityRecord, since: Date) -> Bool {
+        record.date >= since && (mailboxes.isEmpty || record.account.map(mailboxes.contains) == true)
+    }
+
+    /// Iedereen uit de gekozen mail in de periode, meeste mails eerst, met hoe (afzender of ontvanger) en hoe vaak.
+    private var candidates: [(address: String, count: Int, sender: Bool)] {
         let own = GmailSession.shared.ownAddresses
         let since = Date().addingTimeInterval(-Double(days) * 86_400)
-        var counts: [String: Int] = [:]
-        for record in activity.records where record.date >= since {
+        var counts: [String: (Int, Bool)] = [:]
+        for record in MailActivityStore.shared.records where inPeriod(record, since: since) {
             let others = record.addresses.filter { !own.contains($0) }
             let people = record.isSent ? (recipients ? others : []) : (senders ? Array(others.prefix(1)) : [])
             for address in people where address.contains("@") && !ABSuggestions.isAutomatic(address) {
-                counts[address, default: 0] += 1
+                let current = counts[address] ?? (0, false)
+                counts[address] = (current.0 + 1, current.1 || !record.isSent)
             }
         }
-        return counts.sorted { ($0.value, $1.key) > ($1.value, $0.key) }.map(\.key)
+        return counts.sorted { ($0.value.0, $1.key) > ($1.value.0, $0.key) }.map { ($0.key, $0.value.0, $0.value.1) }
+    }
+
+    private var mailsRead: Int {
+        let since = Date().addingTimeInterval(-Double(days) * 86_400)
+        return MailActivityStore.shared.records.filter { inPeriod($0, since: since) }.count
     }
 
     var body: some View {
         let all = candidates
-        VStack(spacing: 12) {
-            HStack(spacing: 14) {
-                GlassTabs(options: [(30, "30 d"), (60, "60 d"), (90, "90 d")], selection: $days, size: .sm)
-                Toggle("Afzenders", isOn: $senders)
-                Toggle("Ontvangers en cc", isOn: $recipients)
-                Spacer()
-                Text("\(min(position, all.count)) van \(all.count) · \(applied) bijgewerkt")
-                    .font(.werk(size: 12.5))
-                    .foregroundStyle(ThingsColor.textSecondary)
-            }
-            .font(.werk(size: 13))
-            ABCard {
-                ScrollView {
-                    Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
-                        GridRow {
-                            Color.clear.frame(width: 22, height: 1)
-                            ABFieldLabel(text: "Contact")
-                            ABFieldLabel(text: "Veld")
-                            ABFieldLabel(text: "Nu")
-                            ABFieldLabel(text: "Uit mail")
-                        }
-                        ForEach($batch) { $proposal in
-                            ForEach(Array(proposal.changes.enumerated()), id: \.offset) { index, change in
-                                GridRow {
-                                    if index == 0 {
-                                        GlassCheckbox(isOn: $proposal.on, box: 18, circle: true)
-                                        Text(proposal.result.displayName).font(.werk(size: 13, weight: .semibold))
-                                    } else {
-                                        Color.clear.frame(width: 18, height: 1)
-                                        Color.clear.frame(height: 1)
-                                    }
-                                    Text(change.field).foregroundStyle(ThingsColor.textSecondary)
-                                    Text(change.now).foregroundStyle(ThingsColor.textTertiary)
-                                    Text(change.new).foregroundStyle(ThingsColor.textPrimary)
-                                }
-                                .font(.werk(size: 13))
-                                .lineLimit(1)
-                            }
-                            Divider().gridCellUnsizedAxes(.horizontal).opacity(0.4)
-                        }
-                    }
-                    .padding(16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .overlay { if loading { ProgressView() } }
-            }
-            HStack {
-                Spacer()
-                Button("Batch overslaan") { Task { await next(all) } }
-                    .disabled(loading || position >= all.count)
-                Button("\(batch.filter(\.on).count) bijwerken") { Task { await apply(all) } }
-                    .buttonStyle(SheetButtonStyle(kind: .primary))
-                    .disabled(loading || !batch.contains(where: \.on))
-            }
+        ABHeader { EmptyView() }
+        HStack(alignment: .top, spacing: 12) {
+            aside
+                .frame(width: 290)
+            table(all)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .abPanel(white: true)
         }
-        .padding([.horizontal, .bottom], 16)
-        .task(id: "\(days)-\(senders)-\(recipients)") {
-            position = 0
-            batch = []
-            await next(candidates)
+        .task(id: "\(days)-\(senders)-\(recipients)-\(signatures)-\(mailboxesRaw)") { await restart() }
+    }
+
+    private func restart() async {
+        store.readSignatures = signatures
+        position = 0
+        batchNumber = 0
+        foundFills = 0
+        foundPeople = 0
+        rows = []
+        await next(candidates)
+    }
+
+    private var aside: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 8) {
+                ABLabel("Mailboxen")
+                FlowChips(items: GmailSession.shared.accounts.map { ($0, GmailSession.shortName($0).uppercased()) },
+                          selected: mailboxes.isEmpty ? Set(GmailSession.shared.accounts) : mailboxes) { account in
+                    var set = mailboxes.isEmpty ? Set(GmailSession.shared.accounts) : mailboxes
+                    if set.contains(account) { set.remove(account) } else { set.insert(account) }
+                    mailboxesRaw = set.count == GmailSession.shared.accounts.count ? "" : set.sorted().joined(separator: ",")
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                ABLabel("Periode")
+                ABSegment(options: [(30, "30 d"), (60, "60 d"), (90, "90 d")], selection: $days, equal: true)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                ABLabel("Kijken naar").padding(.bottom, 4)
+                check("Afzenders", $senders)
+                check("Ontvangers en cc", $recipients)
+                check("Handtekeningen", $signatures)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                ABLabel("Nieuwe contacten in")
+                ABBookPicker(selection: Binding(get: { store.defaultBook }, set: { store.defaultBook = $0 }))
+            }
+            Rectangle().fill(ThingsColor.separator).frame(height: 1)
+            HStack(alignment: .top, spacing: 8) {
+                number(mailsRead, "mails gelezen")
+                number(foundFills, "aanvullingen", accent: true)
+                number(foundPeople, "nieuwe personen")
+            }
+            Spacer(minLength: 0)
+            ABGlassButton(title: "Opnieuw lezen", fullWidth: true) { Task { await restart() } }
+        }
+        .padding(20)
+        .frame(maxHeight: .infinity)
+        .abPanel()
+    }
+
+    private func check(_ title: String, _ value: Binding<Bool>) -> some View {
+        HStack {
+            Text(title).font(.werk(size: 14)).foregroundStyle(ThingsColor.textPrimary)
+            Spacer()
+            ABCheck(isOn: value)
+        }
+        .padding(.vertical, 7)
+        .padding(.horizontal, 2)
+        .contentShape(Rectangle())
+        .onTapGesture { value.wrappedValue.toggle() }
+    }
+
+    private func number(_ value: Int, _ label: String, accent: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(value.formatted(.number.locale(Locale(identifier: "nl_NL"))))
+                .font(.werk(size: 20, weight: .semibold))
+                .foregroundStyle(accent ? ThingsColor.accent : ThingsColor.textPrimary)
+            Text(label).font(.werk(size: 11)).foregroundStyle(ThingsColor.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func table(_ all: [(address: String, count: Int, sender: Bool)]) -> some View {
+        let shown = $rows.filter { filter == nil || $0.wrappedValue.kind == filter }
+        let checked = rows.filter(\.on)
+        let batches = max(1, Int((Double(all.count) / Double(Self.batchSize)).rounded(.up)))
+        let book = store.defaultBook.flatMap { store.book($0) }.map { $0.isICloud ? "iCloud" : $0.name } ?? "–"
+        return VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Text(rows.isEmpty && !loading ? "Niets meer bij te werken" : "Batch \(max(1, batchNumber)) van \(batches)")
+                    .font(.werk(size: 22, weight: .bold)).tracking(-0.6)
+                Text("\(checked.count) van \(rows.count) aangevinkt")
+                    .font(.werk(size: 13)).foregroundStyle(ThingsColor.textSecondary).padding(.top, 3)
+                Spacer()
+                ABSegment(options: [(nil, "Alles"), (Kind.fill, "Aanvullen"), (Kind.change, "Gewijzigd"), (Kind.new, "Nieuw")],
+                          selection: $filter, size: 12.5, soft: true)
+            }
+            .foregroundStyle(ThingsColor.textPrimary)
+            .padding(.horizontal, 22)
+            .padding(.top, 18)
+            .padding(.bottom, 6)
+            ScrollView {
+                Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
+                    GridRow {
+                        Color.clear.frame(width: 34, height: 1)
+                        header("Contact", 0.20)
+                        header("Veld", 0.13)
+                        header("Nu", 0.19)
+                        header("Uit mail", 0.22)
+                        header("Bron", 0.22)
+                    }
+                    Divider().gridCellUnsizedAxes(.horizontal)
+                    ForEach(shown) { $row in
+                        GridRow(alignment: .center) {
+                            ABCheck(isOn: $row.on, size: 17).frame(width: 34)
+                            HStack(spacing: 6) {
+                                Text(row.name).font(.werk(size: 13.5, weight: .medium))
+                                if row.firstOfNew { ABBadge(text: "nieuw") }
+                            }
+                            .cell()
+                            Text(row.field).foregroundStyle(ThingsColor.textSecondary).cell()
+                            Group {
+                                if row.kind == .change {
+                                    Text(row.now).strikethrough().foregroundStyle(ThingsColor.textSecondary)
+                                } else {
+                                    Text(row.existing == nil ? "geen contact" : "leeg").foregroundStyle(ThingsColor.textTertiary)
+                                }
+                            }
+                            .cell()
+                            Text(row.new).fontWeight(.medium).cell()
+                            Text(row.source).foregroundStyle(ThingsColor.textSecondary).cell()
+                        }
+                        .font(.werk(size: 13.5))
+                        .foregroundStyle(ThingsColor.textPrimary)
+                        Divider().opacity(0.6).gridCellUnsizedAxes(.horizontal)
+                    }
+                }
+                .padding(.horizontal, 12)
+            }
+            .overlay { if loading { ProgressView() } }
+            Divider().opacity(0.6)
+            HStack(spacing: 10) {
+                let fills = checked.filter { $0.kind == .fill }.count
+                let changes = checked.filter { $0.kind == .change }.count
+                let people = Set(checked.filter { $0.kind == .new }.map(\.address)).count
+                Text("\(fills) aanvullingen · \(changes) gewijzigd · \(people) nieuwe personen → \(book)")
+                    .font(.werk(size: 13)).foregroundStyle(ThingsColor.textSecondary)
+                Spacer()
+                ABGlassButton(title: "Batch overslaan") { Task { await next(all.map(\.address)) } }
+                    .disabled(loading || position >= all.count)
+                ABPrimaryButton(title: "\(Set(checked.map(\.address)).count) bijwerken") { Task { await apply(all.map(\.address)) } }
+                    .disabled(loading || checked.isEmpty)
+            }
+            .padding(.horizontal, 22)
+            .padding(.vertical, 14)
         }
     }
 
-    /// De volgende tien met iets nieuws (wie niets nieuws heeft wordt overgeslagen).
+    private func header(_ title: String, _ share: CGFloat) -> some View {
+        ABLabel(title).padding(.horizontal, 10).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .gridColumnAlignment(.leading)
+    }
+
+    private func next(_ all: [(address: String, count: Int, sender: Bool)]) async { await next(all.map(\.address)) }
+
+    /// De volgende tien mensen met iets nieuws (wie niets nieuws heeft wordt overgeslagen).
     private func next(_ all: [String]) async {
         loading = true
         defer { loading = false }
-        var found: [Proposal] = []
-        while found.count < Self.batchSize, position < all.count {
+        let info = Dictionary(uniqueKeysWithValues: candidates.map { ($0.address, ($0.count, $0.sender)) })
+        var found: [Row] = []
+        var people = 0
+        while people < Self.batchSize, position < all.count {
             let address = all[position]
             position += 1
             guard let card = await store.mailCard(for: address, name: MailActivityStore.shared.names[address]) else { continue }
             let existing = store.match(card)
-            var result = existing.map { ABMerge.merge($0, with: card) } ?? card
-            if existing == nil { result.container = store.defaultBook ?? "" }
-            if !store.notesAvailable { result.note = existing?.note ?? "" }
-            let changes = Self.changes(from: existing, to: result)
-            if !changes.isEmpty { found.append(Proposal(address: address, existing: existing, result: result, changes: changes)) }
+            let source = sourceText(address, info: info[address])
+            let new = Self.rows(address: address, existing: existing, card: card, source: source,
+                                notes: store.notesAvailable)
+            if !new.isEmpty {
+                found += new
+                people += 1
+                if existing == nil { foundPeople += 1 } else { foundFills += new.count }
+            }
         }
-        batch = found
+        rows = found
+        batchNumber += 1
+    }
+
+    private func sourceText(_ address: String, info: (Int, Bool)?) -> String {
+        let source = store.mailSources[address]
+        if let source, source.signature {
+            let date = Self.mailDate(source.date).map { ABLook.when($0, time: false) } ?? ""
+            return ["Handtekening", source.subject, date].filter { !$0.isEmpty }.joined(separator: " · ")
+        }
+        let count = info?.0 ?? 0
+        return info?.1 == true ? "Afzender · \(count) mails" : "Ontvanger · \(count) mails van jou"
+    }
+
+    static func mailDate(_ header: String) -> Date? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        for format in ["EEE, d MMM yyyy HH:mm:ss Z", "d MMM yyyy HH:mm:ss Z"] {
+            formatter.dateFormat = format
+            if let date = formatter.date(from: header.components(separatedBy: " (").first ?? header) { return date }
+        }
+        return nil
+    }
+
+    /// Per veld een regel: aanvullen (leeg), gewijzigd (de oude waarde naar de notitie) of een nieuwe persoon.
+    static func rows(address: String, existing: ABContact?, card: ABContact, source: String, notes: Bool) -> [Row] {
+        var result: [Row] = []
+        let name = existing?.displayName ?? card.displayName
+        func add(_ field: String, _ category: String, now: String, new: String, kind: Kind, _ apply: @escaping (inout ABContact) -> Void) {
+            result.append(Row(address: address, name: name, existing: existing, card: card, field: field, category: category,
+                              now: now, new: new, kind: kind, source: source, apply: apply))
+        }
+        let base = existing ?? ABContact()
+        let kindFor: (Bool) -> Kind = { _ in existing == nil ? .new : .fill }
+        for (label, path) in [("Bedrijf", \ABContact.organization), ("Functie", \.jobTitle)] {
+            let mine = base[keyPath: path], theirs = card[keyPath: path]
+            guard !theirs.isEmpty else { continue }
+            if mine.isEmpty {
+                add(label, label, now: "", new: theirs, kind: kindFor(true)) { $0[keyPath: path] = theirs }
+            } else if notes, ABLook.norm(mine) != ABLook.norm(theirs) {
+                add(label, label, now: mine, new: theirs, kind: .change) { contact in
+                    contact.note = [contact.note, "\(label): \(contact[keyPath: path])"].filter { !$0.isEmpty }.joined(separator: "\n")
+                    contact[keyPath: path] = theirs
+                }
+            }
+        }
+        for email in card.emails where !base.emails.contains(where: { ABMatch.emailKey($0.value) == ABMatch.emailKey(email.value) }) {
+            add(ABLook.titled("E-mail", email.label), "E-mail", now: "", new: email.value, kind: kindFor(true)) { $0.emails.append(email) }
+        }
+        for phone in card.phones where !base.phones.contains(where: { ABMatch.phoneKey($0.value) == ABMatch.phoneKey(phone.value) }) {
+            add(ABLook.phoneTitle(phone.label), "Telefoon", now: "", new: phone.value, kind: kindFor(true)) { $0.phones.append(phone) }
+        }
+        for url in card.urls where !base.urls.contains(where: { ABLook.norm($0.value) == ABLook.norm(url.value) }) {
+            add("Website", "Website", now: "", new: url.value, kind: kindFor(true)) { $0.urls.append(url) }
+        }
+        for address in card.addresses where !address.isEmpty && base.addresses.isEmpty {
+            add(ABLook.titled("Adres", address.label), "Adres", now: "", new: address.oneLine, kind: kindFor(true)) { $0.addresses.append(address) }
+        }
+        if existing == nil, !result.isEmpty { result[0].firstOfNew = true }
+        return result
+    }
+
+    /// De velden die erbij komen van `old` naar `new` (voor "Vult aan").
+    static func fieldNames(from old: ABContact, to new: ABContact) -> [String] {
+        var names: [String] = []
+        if old.organization.isEmpty && !new.organization.isEmpty { names.append("Bedrijf") }
+        if old.jobTitle.isEmpty && !new.jobTitle.isEmpty { names.append("Functie") }
+        if new.emails.count > old.emails.count { names.append("E-mail") }
+        if new.phones.count > old.phones.count { names.append("Telefoon") }
+        if new.urls.count > old.urls.count { names.append("Website") }
+        if new.addresses.count > old.addresses.count { names.append("Adres") }
+        return names
     }
 
     private func apply(_ all: [String]) async {
-        let changes: [AddressBookStore.Change] = batch.filter(\.on).map { $0.existing == nil ? .create($0.result) : .update($0.result) }
+        let checked = rows.filter(\.on)
+        var changes: [AddressBookStore.Change] = []
+        var fresh: [(String, [String])] = []
+        for address in Set(checked.map(\.address)) {
+            let mine = checked.filter { $0.address == address }
+            guard let first = mine.first else { continue }
+            if var contact = first.existing {
+                for row in mine { row.apply(&contact) }
+                changes.append(.update(contact))
+                fresh.append((contact.id, mine.map(\.category)))
+            } else {
+                var contact = ABContact(container: store.defaultBook ?? "", givenName: first.card.givenName,
+                                        familyName: first.card.familyName)
+                for row in mine { row.apply(&contact) }
+                changes.append(.create(contact))
+            }
+        }
         do {
             try await store.apply(changes)
-            applied += changes.count
+            for (id, fields) in fresh { store.noteFromMail(fields, contactID: id) }
             await next(all)
         } catch {
             AppState.shared.announce("Bijwerken mislukt: \(error.localizedDescription)", seconds: 4)
         }
     }
+}
 
-    static func changes(from old: ABContact?, to new: ABContact) -> [(field: String, now: String, new: String)] {
-        guard let old else { return [("Nieuw", "", [new.organization, new.emails.first?.value ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))] }
-        var result: [(String, String, String)] = []
-        for (label, path) in [("Voornaam", \ABContact.givenName), ("Achternaam", \.familyName), ("Bedrijf", \.organization),
-                              ("Functie", \.jobTitle), ("Notitie", \.note)] where old[keyPath: path] != new[keyPath: path] {
-            result.append((label, old[keyPath: path], new[keyPath: path]))
+private extension View {
+    func cell() -> some View {
+        lineLimit(1).padding(.horizontal, 10).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// Chips die naar de volgende regel lopen.
+private struct FlowChips: View {
+    let items: [(id: String, title: String)]
+    let selected: Set<String>
+    let toggle: (String) -> Void
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 64), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) {
+            ForEach(items, id: \.id) { item in
+                ABChip(title: item.title, on: selected.contains(item.id)) { toggle(item.id) }
+            }
         }
-        func added(_ label: String, _ a: [String], _ b: [String]) {
-            for value in b.dropFirst(a.count) { result.append((label, "", value)) }
-        }
-        added("E-mail", old.emails.map(\.value), new.emails.map(\.value))
-        added("Telefoon", old.phones.map(\.value), new.phones.map(\.value))
-        added("Website", old.urls.map(\.value), new.urls.map(\.value))
-        added("Adres", old.addresses.map(\.oneLine), new.addresses.map(\.oneLine))
-        if new.urls.count < old.urls.count { result.append(("Outlook-link", "weg", "")) }
-        return result
     }
 }
 
 // MARK: - Synchroniseren
 
-private struct SyncTab: View {
+struct SyncTab: View {
     private let store = AddressBookStore.shared
     @AppStorage("addressBook.syncLeft") private var left = ""
     @AppStorage("addressBook.syncRight") private var right = ""
@@ -574,84 +1168,76 @@ private struct SyncTab: View {
                                leftContainer: left, rightContainer: right, notesWritable: store.notesAvailable)
     }
 
-    private var outlook: (links: Int, contacts: [ABContact]) {
+    /// Regels die de samenvoeging aan de notitie toevoegt.
+    static func noteLines(_ note: String, over original: String) -> [String] {
+        let old = Set(original.components(separatedBy: "\n"))
+        return note.components(separatedBy: "\n").filter { !$0.isEmpty && !old.contains($0) }
+    }
+
+    /// Velden die aan beide kanten iets anders zeggen (voor de tabel Twijfel).
+    private var doubts: [(name: String, field: String, left: String, right: String)] {
+        guard !left.isEmpty, !right.isEmpty, left != right else { return [] }
+        var result: [(String, String, String, String)] = []
+        for group in ABMatch.groups(store.contacts.filter { $0.container == left || $0.container == right }) {
+            guard let a = group.first(where: { $0.container == left }), let b = group.first(where: { $0.container == right })
+            else { continue }
+            for (label, path) in [("Voornaam", \ABContact.givenName), ("Achternaam", \.familyName),
+                                  ("Bedrijf", \.organization), ("Functie", \.jobTitle)] {
+                let x = a[keyPath: path], y = b[keyPath: path]
+                if !x.isEmpty, !y.isEmpty, ABLook.norm(x) != ABLook.norm(y) {
+                    result.append((a.displayName, label, x, y))
+                }
+            }
+        }
+        return result
+    }
+
+    private var outlook: (links: Int, contacts: [ABContact], sample: String?) {
         var links = 0
         var touched: [ABContact] = []
         for contact in store.contacts {
             let (clean, removed) = ABOutlook.stripped(contact)
             if removed > 0 { links += removed; touched.append(clean) }
         }
-        return (links, touched)
+        return (links, touched, links > 0 ? "ms-outlook://people/…?accountKey=…" : nil)
     }
 
     var body: some View {
         let plan = plan
-        let outlook = outlook
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .top, spacing: 12) {
+        let doubts = doubts
+        ABHeader {
+            ABPrimaryButton(title: running ? "Bezig…" : "Synchroniseren") { if let plan { run(plan) } }
+                .disabled(plan?.isEmpty != false || running)
+        }
+        HStack(alignment: .top, spacing: 12) {
+            VStack(spacing: 12) {
+                HStack(spacing: 16) {
                     side(book: $left, side: plan?.left)
-                    Image(systemName: "arrow.left.arrow.right")
-                        .font(.werk(size: 18, weight: .semibold))
-                        .foregroundStyle(ThingsColor.textSecondary)
-                        .padding(.top, 40)
+                    VStack(spacing: 8) {
+                        Image(systemName: "arrow.left.arrow.right")
+                            .font(.werk(size: 22, weight: .semibold))
+                            .foregroundStyle(ThingsColor.accent)
+                            .frame(width: 56, height: 56)
+                            .abGlass(Circle())
+                        Text("Beide kanten\naanvullen")
+                            .font(.werk(size: 12)).multilineTextAlignment(.center).foregroundStyle(ThingsColor.textSecondary)
+                    }
+                    .frame(width: 120)
                     side(book: $right, side: plan?.right)
                 }
-                if let plan {
-                    HStack {
-                        if plan.skipped > 0 {
-                            Text("\(plan.skipped) met twijfel niet samengevoegd: de notitie is voor Zwoegbank niet beschikbaar")
-                                .font(.werk(size: 12.5))
-                                .foregroundStyle(ThingsColor.textSecondary)
-                        }
-                        Spacer()
-                        Button(running ? "Bezig…" : "Synchroniseren") { run(plan) }
-                            .buttonStyle(SheetButtonStyle(kind: .primary))
-                            .disabled(plan.isEmpty || running)
-                    }
-                    if !plan.doubts.isEmpty {
-                        ABCard {
-                            VStack(alignment: .leading, spacing: 6) {
-                                ABFieldLabel(text: "Twijfel, naar de notitie")
-                                ForEach(Array(plan.doubts.enumerated()), id: \.offset) { _, doubt in
-                                    HStack(alignment: .firstTextBaseline) {
-                                        Text(doubt.name).font(.werk(size: 13, weight: .semibold)).frame(width: 180, alignment: .leading)
-                                        Text(doubt.lines.joined(separator: " · ")).font(.werk(size: 13))
-                                            .foregroundStyle(ThingsColor.textSecondary)
-                                    }
-                                    .lineLimit(1)
-                                }
-                            }
-                            .padding(16)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                    }
-                }
-                ABCard {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            ABFieldLabel(text: "Outlook-links")
-                            Text("\(outlook.links) links in \(outlook.contacts.count) contacten")
-                                .font(.werk(size: 13))
-                                .foregroundStyle(ThingsColor.textPrimary)
-                        }
-                        Spacer()
-                        Button("Links weghalen") {
-                            Task {
-                                do {
-                                    try await store.apply(outlook.contacts.map { .update($0) })
-                                    AppState.shared.announce("\(outlook.links) Outlook-links weg")
-                                } catch {
-                                    AppState.shared.announce("Opruimen mislukt: \(error.localizedDescription)", seconds: 4)
-                                }
-                            }
-                        }
-                        .disabled(outlook.links == 0)
-                    }
-                    .padding(16)
-                }
+                .padding(20)
+                .abPanel()
+                doubtTable(doubts)
+                    .frame(maxHeight: .infinity, alignment: .top)
+                    .abPanel(white: true)
             }
-            .padding([.horizontal, .bottom], 16)
+            .frame(maxWidth: .infinity)
+            VStack(spacing: 12) {
+                rules
+                cleanup
+                Spacer(minLength: 0)
+            }
+            .frame(width: 330)
         }
         .onChange(of: store.books.map(\.id), initial: true) {
             if !store.books.contains(where: { $0.id == left }) { left = "" }
@@ -662,41 +1248,175 @@ private struct SyncTab: View {
     }
 
     private func side(book: Binding<String>, side: ABSyncPlan.Side?) -> some View {
-        ABCard {
-            VStack(alignment: .leading, spacing: 10) {
-                Picker("", selection: book) {
-                    ForEach(store.books) { Text("\($0.name) (\($0.count))").tag($0.id) }
-                }
-                .labelsHidden()
-                if let side {
-                    stat("Nieuw", side.create.count)
-                    stat("Aangevuld", side.update.count)
-                    stat("Dubbel, samengevoegd", side.remove.count)
-                }
+        let count = store.book(book.wrappedValue)?.count ?? 0
+        return VStack(alignment: .leading, spacing: 10) {
+            ABBookPicker(selection: Binding(get: { book.wrappedValue.isEmpty ? nil : book.wrappedValue },
+                                            set: { book.wrappedValue = $0 ?? "" }), bold: true)
+                .fixedSize()
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(count.formatted(.number.locale(Locale(identifier: "nl_NL")))).font(.werk(size: 30, weight: .bold)).tracking(-1)
+                Text("contacten").font(.werk(size: 14)).foregroundStyle(ThingsColor.textSecondary)
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(spacing: 5) {
+                stat("Krijgt nieuwe contacten", side.map { "+ \($0.create.count)" } ?? "–", accent: true)
+                stat("Wordt aangevuld", side.map { "\($0.update.count)" } ?? "–")
+                stat("Dubbele samengevoegd", side.map { "\($0.remove.count)" } ?? "–")
+            }
         }
+        .foregroundStyle(ThingsColor.textPrimary)
+        .padding(18)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .abPanel(white: true, radius: 18)
     }
 
-    private func stat(_ label: String, _ value: Int) -> some View {
+    private func stat(_ label: String, _ value: String, accent: Bool = false) -> some View {
         HStack {
-            Text(label).foregroundStyle(ThingsColor.textSecondary)
+            Text(label)
             Spacer()
-            Text("\(value)").foregroundStyle(ThingsColor.textPrimary).monospacedDigit()
+            Text(value).fontWeight(.semibold).foregroundStyle(accent ? ThingsColor.accent : ThingsColor.textPrimary)
         }
-        .font(.werk(size: 13))
+        .font(.werk(size: 13.5))
+    }
+
+    private func doubtTable(_ doubts: [(name: String, field: String, left: String, right: String)]) -> some View {
+        let leftName = store.book(left).map { $0.isICloud ? "iCloud" : $0.name } ?? ""
+        let rightName = store.book(right).map { $0.isICloud ? "iCloud" : $0.name } ?? ""
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text("Twijfel").font(.werk(size: 20, weight: .bold)).tracking(-0.5)
+                Text(store.notesAvailable
+                     ? "\(doubts.count) \(doubts.count == 1 ? "veld" : "velden") · de andere waarde gaat naar de notitie, niets gaat weg"
+                     : "\(doubts.count) \(doubts.count == 1 ? "veld" : "velden") · niet samengevoegd: de notitie is voor Zwoegbank niet beschikbaar")
+                    .font(.werk(size: 13)).foregroundStyle(ThingsColor.textSecondary)
+            }
+            .foregroundStyle(ThingsColor.textPrimary)
+            .padding(.horizontal, 4)
+            .padding(.bottom, 8)
+            ScrollView {
+                Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
+                    GridRow {
+                        ForEach(["Contact", "Veld", leftName, rightName, "Wordt"], id: \.self) { title in
+                            ABLabel(title).padding(.horizontal, 10).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    Divider().gridCellUnsizedAxes(.horizontal)
+                    ForEach(Array(doubts.enumerated()), id: \.offset) { _, doubt in
+                        GridRow {
+                            Text(doubt.name).fontWeight(.medium).cell()
+                            Text(doubt.field).foregroundStyle(ThingsColor.textSecondary).cell()
+                            Text(doubt.left).cell()
+                            Text(doubt.right).cell()
+                            Group {
+                                if store.notesAvailable {
+                                    Text(doubt.left) + Text(" · \(doubt.right) naar notitie").foregroundColor(ThingsColor.textSecondary)
+                                } else {
+                                    Text("Blijft dubbel").foregroundColor(ThingsColor.textSecondary)
+                                }
+                            }
+                            .cell()
+                        }
+                        .font(.werk(size: 13))
+                        .foregroundStyle(ThingsColor.textPrimary)
+                        Divider().opacity(0.6).gridCellUnsizedAxes(.horizontal)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 18)
+        .padding(.bottom, 8)
+    }
+
+    private var rules: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ABLabel("Regels").padding(.bottom, 6)
+            rule("Liever te veel dan te weinig")
+            rule("Nooit dubbele contacten")
+            rule("Bij twijfel naar de notitie")
+            Text("Zelfde persoon: e-mail, telefoon of naam met bedrijf")
+                .font(.werk(size: 12.5)).foregroundStyle(ThingsColor.textSecondary).padding(.top, 6)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .abPanel()
+    }
+
+    /// De regels van het samenvoegen liggen vast; ze staan er om te zien wat er gebeurt.
+    private func rule(_ title: String) -> some View {
+        HStack {
+            Text(title).font(.werk(size: 14)).foregroundStyle(ThingsColor.textPrimary)
+            Spacer()
+            ABCheck(isOn: .constant(true)).allowsHitTesting(false)
+        }
+        .padding(.vertical, 7)
+    }
+
+    private var cleanup: some View {
+        let outlook = outlook
+        let noEmailOrPhone = store.contacts.filter { $0.emails.isEmpty && $0.phones.isEmpty }.count
+        let noCountry = store.contacts.flatMap(\.phones).filter { !$0.value.trimmingCharacters(in: .whitespaces).hasPrefix("+") }.count
+        return VStack(alignment: .leading, spacing: 10) {
+            ABLabel("Opruimen")
+            HStack(spacing: 12) {
+                Image(systemName: "link")
+                    .font(.werk(size: 16, weight: .semibold))
+                    .foregroundStyle(ThingsColor.textSecondary)
+                    .frame(width: 42, height: 42)
+                    .background(ThingsColor.backgroundContent, in: Circle())
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Outlook-links").font(.werk(size: 15, weight: .semibold))
+                    Text("\(outlook.links) links in \(outlook.contacts.count) contacten")
+                        .font(.werk(size: 12.5)).foregroundStyle(ThingsColor.textSecondary)
+                }
+                .foregroundStyle(ThingsColor.textPrimary)
+            }
+            if let sample = outlook.sample {
+                Text(sample)
+                    .font(.system(size: 12, design: .monospaced))
+                    .foregroundStyle(ThingsColor.textSecondary)
+                    .lineLimit(1)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(ThingsColor.backgroundSidebar, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            ABGlassButton(title: "Links weghalen", fullWidth: true) {
+                Task {
+                    do {
+                        try await store.apply(outlook.contacts.map { .update($0) })
+                        AppState.shared.announce("\(outlook.links) Outlook-links weg")
+                    } catch {
+                        AppState.shared.announce("Opruimen mislukt: \(error.localizedDescription)", seconds: 4)
+                    }
+                }
+            }
+            .disabled(outlook.links == 0)
+            Rectangle().fill(ThingsColor.separator).frame(height: 1).padding(.vertical, 4)
+            count("Geen e-mail of telefoon", noEmailOrPhone)
+            count("Telefoon zonder landcode", noCountry)
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .abPanel(white: true)
+    }
+
+    private func count(_ label: String, _ value: Int) -> some View {
+        HStack {
+            Text(label).foregroundStyle(ThingsColor.textPrimary)
+            Spacer()
+            Text("\(value)").foregroundStyle(ThingsColor.textSecondary)
+        }
+        .font(.werk(size: 14))
     }
 
     private func run(_ plan: ABSyncPlan) {
         running = true
         Task {
             defer { running = false }
-            let changes: [AddressBookStore.Change] = [plan.left, plan.right].flatMap { side in
-                side.create.map { .create($0) } + side.update.map { .update($0) } + side.remove.map { .remove($0) }
-            }
             do {
-                try await store.apply(changes)
+                try await store.apply([plan.left, plan.right].flatMap { side in
+                    side.create.map { .create($0) } + side.update.map { .update($0) } + side.remove.map { .remove($0) }
+                })
                 AppState.shared.announce("Gesynchroniseerd")
             } catch {
                 AppState.shared.announce("Synchroniseren mislukt: \(error.localizedDescription)", seconds: 4)

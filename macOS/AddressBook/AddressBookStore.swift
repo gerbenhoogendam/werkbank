@@ -17,10 +17,38 @@ final class AddressBookStore {
         var count: Int
         /// iCloud blauw, de rest groen (Google, Exchange, op deze Mac).
         var isICloud: Bool { name.lowercased().contains("icloud") }
+        /// Het kopje in de lijst met adresboeken.
+        var kind: String {
+            if isICloud { return "iCloud" }
+            let lower = name.lowercased()
+            if lower.contains("@") || lower.contains("google") || lower.contains("gmail") { return "Google" }
+            return "Overig"
+        }
+    }
+
+    struct Group: Identifiable, Hashable {
+        let id: String
+        let name: String
+        let members: Set<String>
     }
 
     private(set) var books: [Book] = []
-    private(set) var contacts: [ABContact] = []
+    private(set) var groups: [Group] = []
+    private(set) var contacts: [ABContact] = [] {
+        didSet { sameBooks = Self.sameBooks(contacts) }
+    }
+    /// Per kaart de adresboeken waarin dezelfde persoon staat (voor de stippen en "Staat in").
+    private(set) var sameBooks: [String: [String]] = [:]
+
+    private static func sameBooks(_ contacts: [ABContact]) -> [String: [String]] {
+        var result: [String: [String]] = [:]
+        for group in ABMatch.groups(contacts) {
+            var seen: [String] = []
+            for contact in group where !seen.contains(contact.container) { seen.append(contact.container) }
+            for contact in group { result[contact.id] = seen }
+        }
+        return result
+    }
     private(set) var isLoading = false
     private(set) var hasAccess = true
     /// Kan de notitie gelezen en geschreven worden (macOS geeft die niet aan elke app).
@@ -65,6 +93,7 @@ final class AddressBookStore {
         hasAccess = true
         let result = await Task.detached(priority: .userInitiated) { Self.readAll() }.value
         books = result.books
+        groups = result.groups
         contacts = result.contacts
         notesAvailable = result.notes
         systemDefault = result.systemDefault
@@ -80,7 +109,7 @@ final class AddressBookStore {
         return keys.map { $0 as CNKeyDescriptor }
     }
 
-    private nonisolated static func readAll() -> (books: [Book], contacts: [ABContact], notes: Bool, systemDefault: String?) {
+    private nonisolated static func readAll() -> (books: [Book], groups: [Group], contacts: [ABContact], notes: Bool, systemDefault: String?) {
         let store = CNContactStore()
         let containers = (try? store.containers(matching: nil)) ?? []
         var books: [Book] = []
@@ -106,10 +135,23 @@ final class AddressBookStore {
                 found = (try? fetch(false)) ?? []
             }
             let name = container.name.isEmpty ? "Op deze Mac" : container.name
+            // macOS laat de notitie zonder entitlement stil weg (lezen geeft dan een uitzondering): per kaart nagaan.
+            if found.contains(where: { !$0.isKeyAvailable(CNContactNoteKey) }) { notes = false }
             books.append(Book(id: container.identifier, name: name, count: found.count))
-            all += found.map { contact(from: $0, container: container.identifier, notes: notes) }
+            all += found.map { contact(from: $0, container: container.identifier, notes: notes && $0.isKeyAvailable(CNContactNoteKey)) }
         }
-        return (books, all, notes, store.defaultContainerIdentifier())
+        var groups: [Group] = []
+        for group in (try? store.groups(matching: nil)) ?? [] {
+            let request = CNContactFetchRequest(keysToFetch: [CNContactIdentifierKey as CNKeyDescriptor])
+            request.predicate = CNContact.predicateForContactsInGroup(withIdentifier: group.identifier)
+            request.unifyResults = false
+            var members = Set<String>()
+            try? store.enumerateContacts(with: request) { contact, _ in members.insert(contact.identifier) }
+            groups.append(Group(id: group.identifier, name: group.name, members: members))
+        }
+        // Zonder één kaart is niet te zien of de notitie mag: dan niet.
+        return (books, groups.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }, all,
+                notes && !all.isEmpty, store.defaultContainerIdentifier())
     }
 
     private nonisolated static func contact(from c: CNContact, container: String, notes: Bool) -> ABContact {
@@ -243,7 +285,7 @@ final class AddressBookStore {
             postal.country = address.country
             return CNLabeledValue<CNPostalAddress>(label: label(address.label, fallback: CNLabelWork), value: postal)
         }
-        if notes { target.note = contact.note }
+        if notes && target.isKeyAvailable(CNContactNoteKey) { target.note = contact.note }
     }
 
     private func recount() {
@@ -252,6 +294,13 @@ final class AddressBookStore {
 
     // MARK: Uit de mail
 
+    /// Waar een kaart uit de mail vandaan kwam: onderwerp en datum van de mail, en of er een handtekening was.
+    struct MailSource: Hashable {
+        var subject = ""
+        var date = ""
+        var signature = false
+    }
+    @ObservationIgnored private(set) var mailSources: [String: MailSource] = [:]
     @ObservationIgnored private var mailCards: [String: ABContact] = [:]
     @ObservationIgnored private var mailCardTasks: [String: Task<ABContact?, Never>] = [:]
 
@@ -264,11 +313,12 @@ final class AddressBookStore {
         let task = Task<ABContact?, Never> {
             var header = name ?? ""
             var signature = ""
-            if !TestMode.isOn, let found = await GmailSession.shared.latestMessage(with: key),
+            if !TestMode.isOn, readSignatures, let found = await GmailSession.shared.latestMessage(with: key),
                let raw = try? await GmailSession.shared.rawMessageData(id: found.id) {
                 let content = await Task.detached(priority: .utility) { MailContentParser.parse(raw) }.value
                 signature = ContactCard.signatureText(html: content.displayHTML, subject: content.subject)
                 header = content.from
+                mailSources[key] = MailSource(subject: content.subject, date: content.date, signature: !signature.isEmpty)
             }
             // "Jan Vos | Bedrijf <jan@…>": het bedrijf apart, en voorrang boven wat de handtekening zegt.
             let display = header.split(separator: "<").first.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " \"")) } ?? ""
@@ -285,6 +335,9 @@ final class AddressBookStore {
         return card
     }
 
+    /// De kaart uit de mail als die al is opgehaald (zonder te wachten).
+    func cachedMailCard(_ address: String) -> ABContact? { mailCards[ABMatch.emailKey(address)] }
+
     nonisolated static func contact(from card: ContactCard, container: String = "") -> ABContact {
         var contact = ABContact(container: container, givenName: card.givenName, familyName: card.familyName,
                                 organization: card.organization, jobTitle: card.jobTitle)
@@ -296,6 +349,40 @@ final class AddressBookStore {
                                         city: card.city, country: card.country)
         if !address.isEmpty { contact.addresses = [address] }
         return contact
+    }
+
+    /// Uit mail bijwerken › Kijken naar › Handtekeningen: uit, dan alleen naam en adres uit het van-veld.
+    @ObservationIgnored var readSignatures = true {
+        didSet { if oldValue != readSignatures { mailCards = [:] } }
+    }
+
+    // MARK: Nieuw uit mail
+
+    private static let fromMailKey = "addressBook.fromMail"
+    /// Per contact de velden die de laatste 14 dagen uit de mail zijn aangevuld (voor "nieuw uit mail").
+    private(set) var fromMail: [String: [String]] = {
+        let stored = UserDefaults.standard.dictionary(forKey: AddressBookStore.fromMailKey) as? [String: [String: Any]] ?? [:]
+        let since = Date().addingTimeInterval(-14 * 86_400).timeIntervalSince1970
+        return stored.compactMapValues { entry in
+            guard (entry["date"] as? Double ?? 0) > since else { return nil }
+            return entry["fields"] as? [String]
+        }
+    }()
+
+    func noteFromMail(_ fields: [String], contactID: String) {
+        guard !fields.isEmpty else { return }
+        fromMail[contactID] = Array(Set((fromMail[contactID] ?? []) + fields))
+        guard !TestMode.isOn else { return }
+        var stored = UserDefaults.standard.dictionary(forKey: Self.fromMailKey) as? [String: [String: Any]] ?? [:]
+        stored[contactID] = ["fields": fromMail[contactID] ?? [], "date": Date().timeIntervalSince1970]
+        UserDefaults.standard.set(stored, forKey: Self.fromMailKey)
+    }
+
+    /// De laatste mail met dit contact (uit `MailActivityStore`).
+    func lastMail(_ contact: ABContact) -> Date? {
+        let emails = Set(contact.emails.map { ABMatch.emailKey($0.value) })
+        guard !emails.isEmpty else { return nil }
+        return MailActivityStore.shared.records.lazy.filter { $0.addresses.contains(where: emails.contains) }.map(\.date).max()
     }
 
     /// Het contact met dit adres, of anders (zelfde volledige naam) wie het waarschijnlijk is.
@@ -337,6 +424,9 @@ final class AddressBookStore {
             ABContact(container: google, organization: "Bakkerij Zon", emails: [L(value: "info@voorbeeld.nl")],
                       note: "ms-outlook://people/AAMkVOORBEELD2=?accountKey=0"),
         ]
+        groups = [Group(id: "test-klanten", name: "Klanten",
+                        members: Set(contacts.filter { !$0.organization.isEmpty }.prefix(4).map(\.id)))]
+        if let robin = contacts.first(where: { $0.givenName == "Robin" }) { fromMail[robin.id] = ["Telefoon", "Functie"] }
         recount()
     }
 }

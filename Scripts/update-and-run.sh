@@ -31,6 +31,11 @@ echo "› Bouwen (dat duurt even)…"
 xcodebuild -project Werkbank.xcodeproj -scheme Werkbank-macOS -configuration Debug \
     -derivedDataPath DerivedData -allowProvisioningUpdates -quiet build
 
+# Het icoon in het Dock (ook als de app dicht is) komt uit een cache van macOS: opnieuw laten inlezen, anders blijft
+# een oud icoon staan.
+touch DerivedData/Build/Products/Debug/Zwoegbank.app
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f \
+  DerivedData/Build/Products/Debug/Zwoegbank.app || true
 echo "› Starten…"
 open DerivedData/Build/Products/Debug/Zwoegbank.app
 echo "Klaar: $(git log --oneline -1)"
