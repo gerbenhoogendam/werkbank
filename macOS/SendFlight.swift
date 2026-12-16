@@ -56,7 +56,7 @@ enum SendFlight {
         let target = Verzendvlucht.doel(in: mainFrame.size)
         let centre = CGPoint(x: (mainFrame.minX + target.centrum.x).rounded(),
                              y: (mainFrame.maxY - target.centrum.y).rounded())
-        let reach = (target.straal + 16).rounded(.up)
+        let reach = (target.straal + 26).rounded(.up)
         let patch = CGRect(x: centre.x - reach, y: centre.y - reach, width: reach * 2, height: reach * 2)
 
         let calm = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -75,9 +75,13 @@ enum SendFlight {
 
         Task { @MainActor in
             if calm {
+                MailSounds.play(MailSounds.sent)
                 try? await Task.sleep(for: .seconds(Verzendvlucht.rustigeDuur + 0.03))
             } else {
-                try? await Task.sleep(for: .seconds(Verzendpad.inslag - 0.07))
+                // Het geluid begint met het wegschieten; zijn plof valt op de inslag, waar de drukgolf begint.
+                try? await Task.sleep(for: .seconds(Verzendpad.inslag - MailSounds.sentThump))
+                MailSounds.play(MailSounds.sent)
+                try? await Task.sleep(for: .seconds(MailSounds.sentThump - 0.07))
                 // De golf vervormt een afbeelding van wat er nu ligt; die wordt bijgehouden zolang de golf loopt.
                 // Verschuift of verandert het venster, dan stopt het effect meteen.
                 while CACurrentMediaTime() - start < Verzendpad.duur, main.isVisible, main.frame == mainFrame {

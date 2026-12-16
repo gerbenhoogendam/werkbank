@@ -15,6 +15,6 @@ using namespace metal;
     float onset = smoothstep(0.f, 0.085f, progress);
     float fade = 1.f - smoothstep(0.44f, 1.f, progress);
     float aperture = smoothstep(0.f, 0.14f, q) * (1.f - smoothstep(0.77f, 1.f, q));
-    float offset = min(14.f, radius*0.082353f) * (crest - 0.58f*trough) * onset * fade * aperture;
+    float offset = min(24.f, radius*0.082353f) * (crest - 0.58f*trough) * onset * fade * aperture;
     return position - (d/r)*offset;
 }

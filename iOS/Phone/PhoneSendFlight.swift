@@ -25,7 +25,7 @@ enum PhSendFlight {
 
         let target = Verzendvlucht.doel(in: window.bounds.size)
         let centre = CGPoint(x: target.centrum.x.rounded(), y: target.centrum.y.rounded())
-        let reach = (target.straal + 16).rounded(.up)
+        let reach = (target.straal + 26).rounded(.up)
         let patch = CGRect(x: centre.x - reach, y: centre.y - reach, width: reach * 2, height: reach * 2)
         let calm = UIAccessibility.isReduceMotionEnabled
         let images = Verzendbeelden(stuk: piece)

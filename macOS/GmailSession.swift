@@ -1078,7 +1078,11 @@ final class GmailSession {
         if let threadID { json["threadId"] = threadID }
         let body = try JSONSerialization.data(withJSONObject: json)
         let response = try await api("messages/send", method: "POST", body: body, account: account)
-        MailSounds.play(MailSounds.sent)
+        // In Glas vertrekt direct hierna de vlucht en die laat het geluid zelf horen, op de drukgolf.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(150))
+            if !SendFlight.isFresh { MailSounds.play(MailSounds.sent) }
+        }
         let sent = (try? JSONSerialization.jsonObject(with: response)) as? [String: Any]
         let thread = sent?["threadId"] as? String ?? threadID
         if let thread { note(account: account, forMessageID: thread) }

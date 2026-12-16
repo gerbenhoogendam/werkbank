@@ -3,13 +3,16 @@ import SwiftUI
 import UserNotifications
 
 /// De eigen geluiden van Werkbank (`macOS/Sounds`, zelf gesynthetiseerd): te kiezen per mailbox en voor een gesprek
-/// met ster, Druppel na verplaatsen naar een andere mailbox (aan of uit) en Rimpel na versturen (altijd).
+/// met ster, Druppel na verplaatsen naar een andere mailbox (aan of uit) en Vouw na versturen (altijd; in Glas valt zijn plof
+/// samen met de drukgolf van de vlucht, `SendFlight`).
 @MainActor
 enum MailSounds {
     static let choices = ["Echo", "Lampje", "Tik", "Octaaf", "Kwart", "Bubbel", "Hout"]
     static let none = "-"
     static let moved = "Druppel"
-    static let sent = "Rimpel"
+    static let sent = "Vouw"
+    /// Zo lang na het begin van Vouw valt de plof (`maak.py` in het geluidenvoorstel).
+    static let sentThump = 0.2
     static let mailDefault = "Kwart"
     static let starDefault = "Lampje"
     /// Per mailbox het geluid ([adres: naam]), het geluid bij ster en of verplaatsen klinkt; gaan mee naar je andere Macs.

@@ -112,12 +112,12 @@ struct Verzendvlucht: View {
             .resizable()
             .frame(width: plek.width, height: plek.height)
             .distortionEffect(ShaderLibrary.verzendgolf(.float2(midden), .float(Float(straal)), .float(Float(voortgang))),
-                              maxSampleOffset: CGSize(width: 14, height: 14))
+                              maxSampleOffset: CGSize(width: 24, height: 24))
             .offset(x: plek.minX, y: plek.minY)
     }
 
     /// Het verdwijnpunt en de straal van de golf in een venster van `maat`: midden, op een derde van de hoogte.
     static func doel(in maat: CGSize) -> (centrum: CGPoint, straal: CGFloat) {
-        (CGPoint(x: maat.width / 2, y: maat.height / 3), min(maat.width, maat.height) * 170 / 828)
+        (CGPoint(x: maat.width / 2, y: maat.height / 3), min(maat.width, maat.height) * 300 / 828)
     }
 }
