@@ -4,7 +4,10 @@ import SwiftUI
 
 /// Hoofdvenster: board boven (±45%), agenda onder links (¾), Tijd schrijven onder rechts (¼).
 struct MainView: View {
+    /// "main" voor het hoofdvenster, anders een venster van ⌥⌘N.
+    var windowID = "main"
     @Environment(\.modelContext) private var context
+    @Environment(\.controlActiveState) private var activeState
     @Environment(AppState.self) private var appState
     @Environment(DragCoordinator.self) private var drag
     @Environment(\.undoManager) private var undoManager
@@ -40,6 +43,16 @@ struct MainView: View {
 
     private var mailMode: MailModeStore { MailModeStore.shared }
     private var columns: MailColumnsStore { MailColumnsStore.shared }
+    private var views: WindowViews { WindowViews.shared }
+    private var isMain: Bool { windowID == "main" }
+    /// De mail (mailmodus of kolommen) staat in dit venster.
+    private var hasMail: Bool { views.mail == windowID }
+    private var slidIn: Bool { hasMail && mailMode.isSlidIn }
+    private var columnsOn: Bool { hasMail && columns.isActive }
+    private var addressBookOn: Bool { views.addressBook == windowID }
+    /// Panelen, zoeken en meldingen staan alleen in het venster dat het laatst voor stond.
+    // shortcut: een open mailpaneel springt mee naar het venster dat je aanklikt; eigen panelen per venster als dat stoort.
+    private var isFront: Bool { views.front == windowID }
 
     /// Het board, de agenda en Tijd schrijven, met links het Mail-paneel.
     @ViewBuilder private var workbench: some View {
@@ -152,7 +165,7 @@ struct MainView: View {
                         .id("\(windowGradient)-\(wallpaperVersion)")
                         .allowsHitTesting(workbenchLive)
                         .accessibilityHidden(!workbenchLive)
-                    if mailMode.isPresented {
+                    if mailMode.isPresented && hasMail {
                         MailModeView()
                             .mailModePanel(edge: mailMode.isSlidIn)
                             // In de ronde hoeken de vensterkleur, niet de rechte hoeken van de werkbank erachter
@@ -171,19 +184,26 @@ struct MainView: View {
                             .allowsHitTesting(mailMode.isActive && !mailMode.isReceded)
                     }
                     // Mail in kolommen: de inboxen van een paar mailboxen naast elkaar over het hele venster.
-                    if columns.isActive && !mailMode.isActive {
+                    if columnsOn && !mailMode.isActive {
                         MailColumnsView()
                             .mailModePanel()
                             .background(ThingsColor.window)
                             .transition(.opacity)
                     }
+                    // Adresboek (⌘4): over het hele venster, ook over de mail.
+                    if addressBookOn {
+                        AddressBookWindow()
+                            .mailModePanel()
+                            .transition(.opacity)
+                    }
                 }
+                .animation(.easeOut(duration: 0.2), value: addressBookOn)
                 .clipped()
                 .environment(\.swapDistance, proxy.size.width + 40)
             }
             .overlay(alignment: .top) {
                 ZStack {
-                    if mailMode.isActive && mailMode.isReceded {
+                    if hasMail && mailMode.isActive && mailMode.isReceded {
                         Button { mailMode.restore() } label: {
                             HStack(spacing: 8) {
                                 Image(systemName: "envelope.fill")
@@ -213,16 +233,20 @@ struct MainView: View {
             .animation(.easeOut(duration: 0.2), value: focusMode)
 
             // Boven het board en de agenda (rechts van het Gmail-paneel), niet in de blur.
-            PanelOverlay()
-                .padding(.leading, gmailVisible && !columns.isActive && !PanelStore.shared.isBesideSearch
-                         ? clamp(gmailWidth, Self.gmailRange) + 7 : 0)
+            if isFront {
+                PanelOverlay()
+                    .padding(.leading, gmailVisible && !columnsOn && !PanelStore.shared.isBesideSearch
+                             ? clamp(gmailWidth, Self.gmailRange) + 7 : 0)
+            }
 
-            if appState.isDropTargeted { dropOverlay }
+            if appState.isDropTargeted && isFront { dropOverlay }
 
             DragOverlay()
-            ToastOverlay(message: appState.toast)
-            ContactCardOverlay()
-            SearchOverlay()
+            if isFront {
+                ToastOverlay(message: appState.toast)
+                ContactCardOverlay()
+                SearchOverlay()
+            }
             // Testmodus: `-quickEntryPreview YES` toont de snelle invoer in het venster (het echte paneel pakt de focus).
             if TestMode.isOn, UserDefaults.standard.bool(forKey: "quickEntryPreview") {
                 QuickEntryView(dictation: nil, onClose: {}, onResize: { _ in })
@@ -239,11 +263,13 @@ struct MainView: View {
             // Esc: haalt de weggezwiepte mail terug, annuleert een lopend concept op de agenda, of sluit de geopende mail
             // (weer ongelezen als hij dat bij openen was).
             Button("") {
-                if mailMode.isReceded {
+                if addressBookOn {
+                    views.addressBook = nil
+                } else if hasMail && mailMode.isReceded {
                     mailMode.restore()
                 } else if drag.draft != nil {
                     drag.draft = nil
-                } else if !PanelStore.shared.closeMailAsUnread(), columns.isActive {
+                } else if !PanelStore.shared.closeMailAsUnread(), columnsOn {
                     columns.close()
                 }
             }
@@ -264,10 +290,11 @@ struct MainView: View {
             SearchStore.shared.context = context
             // Testmodus: `-gmailVisible YES` toont het Mail-paneel.
             if TestMode.isOn, UserDefaults.standard.bool(forKey: "gmailVisible") { gmailVisible = true }
-            WindowRouter.openAddressBook = { openWindow(id: "adresboek"); NSApp.activate(ignoringOtherApps: true) }
+            guard isMain else { return }
             AddressBookStore.shared.startDailySync()
-            // Testmodus: `-adresboek` opent het adresboek (⌘4).
-            if TestMode.isOn, CommandLine.arguments.contains("-adresboek") { openWindow(id: "adresboek") }
+            // Testmodus: `-adresboek` opent het adresboek (⌘4), `-venster` nog een venster (⌥⌘N).
+            if TestMode.isOn, CommandLine.arguments.contains("-adresboek") { views.addressBook = "main" }
+            if TestMode.isOn, CommandLine.arguments.contains("-venster") { openWindow(id: "venster", value: UUID()) }
             // Testmodus: `-contactWater` toont een verzonnen contactkaartje en bewaart het (de waterlanding).
             if TestMode.isOn, CommandLine.arguments.contains("-contactWater") {
                 Task { try? await Task.sleep(for: .seconds(3)); ContactCapture.shared.preview() }
@@ -287,9 +314,19 @@ struct MainView: View {
         }
         .coordinateSpace(.named("main"))
         // Openen en sluiten met de Duo-vouw.
-        .background(DuoWindowHook(isMain: true).frame(width: 0, height: 0))
+        .background(DuoWindowHook(isMain: isMain).frame(width: 0, height: 0))
+        // Welk venster voor staat: daar komt wat je opent (mail, adresboek), en daar gaat ⌘Z heen.
+        .onChange(of: activeState, initial: true) { _, state in
+            if state == .key {
+                views.becameKey(windowID)
+                UndoCenter.shared.manager = undoManager
+            } else {
+                views.resignedKey(windowID)
+            }
+        }
+        .onDisappear { if !isMain { views.closed(windowID) } }
         // ⌘Z voor handelingen in de app loopt via de UndoManager van dit venster.
-        .onChange(of: undoManager, initial: true) { _, manager in UndoCenter.shared.manager = manager }
+        .onChange(of: undoManager, initial: true) { _, manager in if isMain { UndoCenter.shared.manager = manager } }
         // Nergens scrollbalken: ze nemen alleen maar ruimte in.
         .scrollIndicators(.never)
         // Letter en grootte van het thema voor tekst zonder eigen stijl.
@@ -344,7 +381,7 @@ struct MainView: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
-                    openWindow(id: "adresboek")
+                    WindowRouter.showAddressBook()
                 } label: {
                     Label("Adresboek", systemImage: "person.crop.rectangle.stack")
                 }
@@ -419,7 +456,7 @@ struct MainView: View {
                 // Op de zwoegbank het Mail-paneel; in de mail (en de kolommen) de kolommen. Wat ruimte tot het knopje
                 // ernaast.
                 Group {
-                if !mailMode.isSlidIn && !columns.isActive {
+                if !slidIn && !columnsOn && !addressBookOn {
                     Button {
                         withAnimation(.easeOut(duration: 0.2)) { gmailVisible.toggle() }
                     } label: {
@@ -432,7 +469,7 @@ struct MainView: View {
                 } else {
                     // In de mail op dezelfde plek: wisselen tussen de mailmodus en Mail in kolommen.
                     Button {
-                        if columns.isActive {
+                        if columnsOn {
                             columns.close()
                             mailMode.open()
                         } else {
@@ -440,19 +477,21 @@ struct MainView: View {
                             WindowRouter.showColumns()
                         }
                     } label: {
-                        Image(systemName: columns.isActive ? "rectangle.split.3x1.fill" : "rectangle.split.3x1")
+                        Image(systemName: columnsOn ? "rectangle.split.3x1.fill" : "rectangle.split.3x1")
                     }
                     .buttonStyle(ToolbarSwitchStyle())
                     .accessibilityLabel("Kolommen")
-                    .help(columns.isActive ? "Terug naar de mailmodus (⌘2)" : "Mail in kolommen (⌘3)")
+                    .help(columnsOn ? "Terug naar de mailmodus (⌘2)" : "Mail in kolommen (⌘3)")
                 }
                 }
                 .padding(.trailing, 6)
             }
             ToolbarItem(placement: .navigation) {
                 // Wisselen tussen zwoegbank en mailmodus (of de kolommen), rechts van het knopje van het Mail-paneel.
-                if mailMode.isSlidIn || columns.isActive {
-                    Button { if columns.isActive { columns.close() } else { mailMode.close() } } label: {
+                if slidIn || columnsOn || addressBookOn {
+                    Button {
+                        if addressBookOn { views.addressBook = nil } else if columnsOn { columns.close() } else { mailMode.close() }
+                    } label: {
                         HStack(spacing: 6) {
                             Image(systemName: "chevron.left").font(.werk(size: 10, weight: .semibold))
                             Text("Zwoegbank")
@@ -476,7 +515,7 @@ struct MainView: View {
 
     /// De werkbank is te gebruiken: geen mailmodus of kolommen, of de mail is weg (of komt nog terug).
     private var workbenchLive: Bool {
-        (!mailMode.isSlidIn || mailMode.isReceded || mailMode.isReturning) && !columns.isActive
+        (!slidIn || mailMode.isReceded || mailMode.isReturning) && !columnsOn && !addressBookOn
     }
 
     /// Wegzwiepen: na een klein optillen versnellend naar beneden. Terug: veerkrachtig omhoog, licht doorschietend.
@@ -497,7 +536,7 @@ struct MainView: View {
     private var focusMode: Bool {
         // Eerst de stand naast het zoeken lezen (ook als er nog geen paneel is), zodat de afhankelijkheid altijd bestaat.
         let beside = PanelStore.shared.isBesideSearch
-        return PanelStore.shared.hasFocusPanels && !beside && !MailDragState.shared.isDragging
+        return PanelStore.shared.hasFocusPanels && !beside && !MailDragState.shared.isDragging && isFront
     }
 
     private func toggleMonthAgenda() {

@@ -10,7 +10,7 @@ enum WindowRouter {
     static var openMain: (() -> Void)?
     static var openMail: ((MailRef) -> Void)?
     static var openCompose: ((DetachedCompose) -> Void)?
-    static var openAddressBook: (() -> Void)?
+    static var openWindow: (() -> Void)?
 
     /// Voorkeuren › Mail › Openen: een mail of opstelblok in een eigen venster in plaats van een paneel. `false`: het
     /// paneel opent zoals altijd.
@@ -51,22 +51,45 @@ enum WindowRouter {
         }
     }
 
-    /// ⌘1 en ⌘2 (menu Weergave): de werkbank of de mailmodus, in het hoofdvenster.
+    /// ⌘1 en ⌘2 (menu Weergave): de werkbank of de mailmodus, in het venster dat voor staat. Staat de mail in een ander
+    /// venster, dan verhuist hij met ⌘2 hierheen; ⌘1 laat hem daar staan.
     static func show(mail: Bool) {
+        let views = WindowViews.shared
+        let here = views.here
+        if views.addressBook == here { views.addressBook = nil }
         let store = MailModeStore.shared
-        if !mail { MailColumnsStore.shared.close() }
+        if views.mail != here {
+            if mail { moveMail() }
+        } else {
+            if !mail { MailColumnsStore.shared.close() }
+            if !mail && store.isActive { store.close() }
+        }
         if mail {
             if !store.isActive { store.open() } else if store.isReceded { store.restore() }
-        } else if store.isActive {
-            store.close()
         }
-        if DuoWindowFold.shared.mainWindow?.isKeyWindow != true { focusMain() }
+        if views.current == nil { focusMain() }
     }
 
     /// ⌘3: altijd Mail in kolommen met GH, Support, Info en Notify, in die volgorde.
     static func showColumns() {
+        let views = WindowViews.shared
+        if views.addressBook == views.here { views.addressBook = nil }
+        if views.mail != views.here { moveMail() }
         MailColumnsStore.shared.showDefaultColumns()
-        if DuoWindowFold.shared.mainWindow?.isKeyWindow != true { focusMain() }
+        if views.current == nil { focusMain() }
+    }
+
+    /// ⌘4: het adresboek in het venster dat voor staat (nog eens: dicht).
+    static func showAddressBook() {
+        let views = WindowViews.shared
+        views.addressBook = views.addressBook == views.here ? nil : views.here
+        if views.current == nil { focusMain() }
+    }
+
+    /// De mail staat in een ander venster: daar dicht, zodat hij hier opent.
+    private static func moveMail() {
+        MailModeStore.shared.close(animated: false)
+        MailColumnsStore.shared.close()
     }
 }
 

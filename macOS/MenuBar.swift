@@ -16,7 +16,7 @@ struct MenuBarLabel: View {
                 WindowRouter.openMain = { openWindow(id: "main") }
                 WindowRouter.openMail = { openWindow(value: $0) }
                 WindowRouter.openCompose = { openWindow(value: $0) }
-                WindowRouter.openAddressBook = { openWindow(id: "adresboek"); NSApp.activate(ignoringOtherApps: true) }
+                WindowRouter.openWindow = { openWindow(id: "venster", value: UUID()); NSApp.activate(ignoringOtherApps: true) }
                 // Testen: `-glasconcept` opent het glasconcept bij het starten.
                 if CommandLine.arguments.contains("-glasconcept") { openWindow(id: "glas") }
             }

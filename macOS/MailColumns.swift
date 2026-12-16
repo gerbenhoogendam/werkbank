@@ -141,6 +141,7 @@ final class MailColumnsStore {
 
     func open() {
         if MailModeStore.shared.isActive { MailModeStore.shared.close(animated: false) }
+        WindowViews.shared.mail = WindowViews.shared.here
         withAnimation(.easeOut(duration: 0.2)) { isActive = true }
         Task { await reloadAll() }
     }

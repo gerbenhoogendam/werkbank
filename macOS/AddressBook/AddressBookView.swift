@@ -45,7 +45,6 @@ struct AddressBookWindow: View {
             }
         }
         .padding(14)
-        .padding(.top, 18)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background {
             if ThemeStore.shared.look == .glas {
@@ -78,8 +77,6 @@ struct ABHeader<Trailing: View>: View {
     var detail: String?
     @ViewBuilder var trailing: Trailing
     @Bindable private var nav = AddressBookNavigation.shared
-    @Environment(\.dismissWindow) private var dismissWindow
-
     var body: some View {
         HStack(spacing: 14) {
             Text("Adresboek")
@@ -96,7 +93,7 @@ struct ABHeader<Trailing: View>: View {
                 .padding(.leading, 18)
             Spacer(minLength: 0)
             trailing
-            ABRoundButton(systemImage: "xmark", help: "Sluiten") { dismissWindow(id: "adresboek") }
+            ABRoundButton(systemImage: "xmark", help: "Sluiten") { WindowViews.shared.addressBook = nil }
         }
         .padding(.horizontal, 10)
         .padding(.top, 8)

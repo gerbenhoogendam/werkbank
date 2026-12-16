@@ -143,6 +143,7 @@ final class MailModeStore {
         if selectedID == nil { selectedID = listed.first?.id }
         // De klantenkolom meteen uit wat bewaard is (de eerste keer na het starten stond die leeg tot Gmail antwoordde).
         if ranking.isEmpty { refreshRanking() }
+        WindowViews.shared.mail = WindowViews.shared.here
         let wasBuilt = isPresented  // nog aan het wegschuiven: de weergave staat er nog, onAppear komt niet opnieuw
         isActive = true
         isPresented = true

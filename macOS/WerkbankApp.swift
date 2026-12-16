@@ -112,6 +112,11 @@ struct WerkbankApp: App {
         }
         .defaultSize(width: 1440, height: 900)
         .commands {
+            // ⌥⌘N: nog een Zwoegbank-venster, met zijn eigen weergave (bijvoorbeeld de mail naast de werkbank).
+            CommandGroup(replacing: .newItem) {
+                Button("Nieuw venster") { WindowRouter.openWindow?() }
+                    .keyboardShortcut("n", modifiers: [.option, .command])
+            }
             // Over Zwoegbank: de versie is het commit en de bouwtijd.
             CommandGroup(replacing: .appInfo) {
                 Button("Over Zwoegbank") {
@@ -143,7 +148,7 @@ struct WerkbankApp: App {
                     .keyboardShortcut("2", modifiers: .command)
                 Button("Mail in kolommen") { WindowRouter.showColumns() }
                     .keyboardShortcut("3", modifiers: .command)
-                Button("Adresboek") { WindowRouter.openAddressBook?() }
+                Button("Adresboek") { WindowRouter.showAddressBook() }
                     .keyboardShortcut("4", modifiers: .command)
                 Toggle("Contacten onder de mail", isOn: $contactsColumn)
                 Button("Zoeken") { WindowRouter.showMain(); SearchStore.shared.openMode() }
@@ -151,6 +156,18 @@ struct WerkbankApp: App {
                 Divider()
             }
         }
+
+        WindowGroup("Zwoegbank", id: "venster", for: UUID.self) { $id in
+            MainView(windowID: id.uuidString)
+                .glasButtons()
+                .environment(appState)
+                .environment(drag)
+                .modelContainer(Persistence.container)
+                .frame(minWidth: 1100, minHeight: 720)
+        } defaultValue: {
+            UUID()
+        }
+        .defaultSize(width: 1440, height: 900)
 
         MenuBarExtra {
             MenuBarPanel()
@@ -197,15 +214,6 @@ struct WerkbankApp: App {
                 .environment(appState)
         }
         .defaultSize(width: 1280, height: 800)
-
-        // Adresboek (⌘4): contacten, suggesties uit de mail, bijwerken en synchroniseren.
-        Window("Adresboek", id: "adresboek") {
-            AddressBookWindow()
-                .glasButtons()
-                .frame(minWidth: 980, minHeight: 560)
-                .environment(appState)
-        }
-        .defaultSize(width: 1240, height: 780)
 
         // Snippets bewerken, te openen vanuit Voorkeuren › Mail.
         Window("Snippets", id: "snippets") {

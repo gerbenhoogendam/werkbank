@@ -83,7 +83,7 @@ struct ContactsColumn: View {
 
     private func open(tab: AddressBookNavigation.Tab) {
         nav.tab = tab
-        WindowRouter.openAddressBook?()
+        if WindowViews.shared.addressBook != WindowViews.shared.here { WindowRouter.showAddressBook() }
     }
 }
 
