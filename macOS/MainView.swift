@@ -41,14 +41,13 @@ struct MainView: View {
     private static let boardRange = 0.18...0.72
     private static let agendaRange = 0.35...0.85
 
-    private var mailMode: MailModeStore { MailModeStore.shared }
+    private var mailMode: MailModeStore { MailModeStore.store(for: windowID) }
     private var columns: MailColumnsStore { MailColumnsStore.shared }
     private var views: WindowViews { WindowViews.shared }
     private var isMain: Bool { windowID == "main" }
-    /// De mail (mailmodus of kolommen) staat in dit venster.
-    private var hasMail: Bool { views.mail == windowID }
-    private var slidIn: Bool { hasMail && mailMode.isSlidIn }
-    private var columnsOn: Bool { hasMail && columns.isActive }
+    private var slidIn: Bool { mailMode.isSlidIn }
+    /// Mail in kolommen staat in dit venster.
+    private var columnsOn: Bool { views.mail == windowID && columns.isActive }
     private var addressBookOn: Bool { views.addressBook == windowID }
     /// Panelen, zoeken en meldingen staan alleen in het venster dat het laatst voor stond.
     // shortcut: een open mailpaneel springt mee naar het venster dat je aanklikt; eigen panelen per venster als dat stoort.
@@ -165,7 +164,7 @@ struct MainView: View {
                         .id("\(windowGradient)-\(wallpaperVersion)")
                         .allowsHitTesting(workbenchLive)
                         .accessibilityHidden(!workbenchLive)
-                    if mailMode.isPresented && hasMail {
+                    if mailMode.isPresented {
                         MailModeView()
                             .mailModePanel(edge: mailMode.isSlidIn)
                             // In de ronde hoeken de vensterkleur, niet de rechte hoeken van de werkbank erachter
@@ -203,7 +202,7 @@ struct MainView: View {
             }
             .overlay(alignment: .top) {
                 ZStack {
-                    if hasMail && mailMode.isActive && mailMode.isReceded {
+                    if mailMode.isActive && mailMode.isReceded {
                         Button { mailMode.restore() } label: {
                             HStack(spacing: 8) {
                                 Image(systemName: "envelope.fill")
@@ -265,7 +264,7 @@ struct MainView: View {
             Button("") {
                 if addressBookOn {
                     views.addressBook = nil
-                } else if hasMail && mailMode.isReceded {
+                } else if mailMode.isReceded {
                     mailMode.restore()
                 } else if drag.draft != nil {
                     drag.draft = nil
@@ -281,7 +280,7 @@ struct MainView: View {
         // De mail komt terug: een half ingepland concept op de agenda verdwijnt, alsof er niets is gebeurd.
         .onChange(of: mailMode.isReceded) { _, receded in if !receded { drag.draft = nil } }
         // De mailmodus neemt het venster over: de kolommen gaan dicht.
-        .onChange(of: mailMode.isActive) { _, active in if active { columns.close() } }
+        .onChange(of: mailMode.isActive) { _, active in if active && columnsOn { columns.close() } }
         .providingSubtasks()
         // Glas heeft een eigen Dock-icoon voor licht en donker: wisselen met het thema en de weergave.
         .onChange(of: ThemeStore.shared.look, initial: true) { DockIcon.applyStored(dark: colorScheme == .dark) }
@@ -290,6 +289,11 @@ struct MainView: View {
             SearchStore.shared.context = context
             // Testmodus: `-gmailVisible YES` toont het Mail-paneel.
             if TestMode.isOn, UserDefaults.standard.bool(forKey: "gmailVisible") { gmailVisible = true }
+            // Testmodus: `-mailMode YES` opent na het starten de mailmodus (met verzonnen mail), in elk venster.
+            if TestMode.isOn, UserDefaults.standard.bool(forKey: "mailMode") {
+                let store = mailMode
+                Task { try? await Task.sleep(for: .seconds(1)); store.open() }
+            }
             guard isMain else { return }
             AddressBookStore.shared.startDailySync()
             // Testmodus: `-adresboek` opent het adresboek (⌘4), `-venster` nog een venster (⌥⌘N).
@@ -298,10 +302,6 @@ struct MainView: View {
             // Testmodus: `-contactWater` toont een verzonnen contactkaartje en bewaart het (de waterlanding).
             if TestMode.isOn, CommandLine.arguments.contains("-contactWater") {
                 Task { try? await Task.sleep(for: .seconds(3)); ContactCapture.shared.preview() }
-            }
-            // Testmodus: `-mailMode YES` opent na het starten de mailmodus (met verzonnen mail).
-            if TestMode.isOn, UserDefaults.standard.bool(forKey: "mailMode") {
-                Task { try? await Task.sleep(for: .seconds(1)); MailModeStore.shared.open() }
             }
             // Testmodus: `-searchText Esmee` vult het zoekveld, met `-searchMode YES` in de zoekmodus.
             if TestMode.isOn, let text = UserDefaults.standard.string(forKey: "searchText") {
@@ -315,6 +315,7 @@ struct MainView: View {
         .coordinateSpace(.named("main"))
         // Openen en sluiten met de Duo-vouw.
         .background(DuoWindowHook(isMain: isMain).frame(width: 0, height: 0))
+        .environment(\.mailMode, mailMode)
         // Welk venster voor staat: daar komt wat je opent (mail, adresboek), en daar gaat ⌘Z heen.
         .onChange(of: activeState, initial: true) { _, state in
             if state == .key {
@@ -366,6 +367,18 @@ struct MainView: View {
             } else {
                 ToolbarItem(placement: .primaryAction) { Spacer() }
             }
+            // Glas: zonder het gedeelde vlak van macOS achter de knoppen (dat werd grijs in een venster dat niet voor
+            // staat); elke knop heeft zijn eigen glas.
+            if #available(macOS 26.0, *) {
+                actionItems.sharedBackgroundVisibility(ThemeStore.shared.look == .glas ? .hidden : .automatic)
+            } else {
+                actionItems
+            }
+        }
+    }
+
+    /// Rechts in de werkbalk.
+    @ToolbarContentBuilder private var actionItems: some ToolbarContent {
             // Alleen als er mails gepland staan.
             if !ScheduledSend.shared.items.isEmpty {
                 ToolbarItem(placement: .primaryAction) { ScheduledSendButton() }
@@ -447,7 +460,6 @@ struct MainView: View {
                 }
                 .help("Nieuwe kaart in de Inbox (werkt ook vanuit andere apps met de sneltoets)")
             }
-        }
     }
 
     /// Links in de werkbalk: wisselen tussen werkbank en mailmodus, en het Mail-paneel tonen of verbergen.

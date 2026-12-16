@@ -122,6 +122,6 @@ final class FollowUpStore {
         guard changed else { return }
         save()
         await gmail.reload()
-        if MailModeStore.shared.isActive { await MailModeStore.shared.reload() }
+        for store in MailModeStore.all where store.isActive { await store.reload() }
     }
 }

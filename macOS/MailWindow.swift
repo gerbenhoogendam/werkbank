@@ -47,6 +47,7 @@ private let claudeTint = Color(red: 0.85, green: 0.47, blue: 0.34)
 /// Een heel mailgesprek: alle mails als blokken, analyses van Claude ertussen en onderaan (of bovenaan) het antwoord.
 /// Aan de drie streepjes bovenaan pak je het gesprek vast en sleep je het naar een kolom, de agenda of het Claude-icoon.
 struct MailWindowView: View {
+    @Environment(\.mailMode) private var mailModeStore
     let ref: MailRef
     /// In de mailmodus: alleen het gesprek (kop en knoppen staan in de mailmodus zelf).
     var embedded = false
@@ -142,14 +143,14 @@ struct MailWindowView: View {
         // Mailmodus: een antwoord met tekst melden (dan archiveert een handeling het gesprek niet) en bewaren als deze
         // weergave weggaat, zodat het er weer staat als je terugkomt.
         .onChange(of: hasUnsentReply) { _, open in
-            if embedded { MailModeStore.shared.replyChanged(threadID: ref.threadID, open: open) }
+            if embedded { mailModeStore.replyChanged(threadID: ref.threadID, open: open) }
         }
         .onDisappear {
             guard embedded else { return }
             let kept = hasUnsentReply
                 ? replyRef.map { MailModeStore.KeptReply(ref: $0, body: replyBody, attachments: replyAttachments) }
                 : nil
-            MailModeStore.shared.leaveReply(threadID: ref.threadID, keeping: kept)
+            mailModeStore.leaveReply(threadID: ref.threadID, keeping: kept)
         }
         // Begonnen aan een antwoord, analyse of taak: niet meer sluiten bij een klik ernaast.
         .onChange(of: replyRef) { _, new in if new != nil { markEngaged() } }
@@ -174,7 +175,7 @@ struct MailWindowView: View {
 
     private func start() async {
         // Mailmodus: het antwoord dat nog openstond toen je wegging, weer neerzetten.
-        if embedded, replyRef == nil, let kept = MailModeStore.shared.takeKeptReply(threadID: ref.threadID) {
+        if embedded, replyRef == nil, let kept = mailModeStore.takeKeptReply(threadID: ref.threadID) {
             replyAttachments = kept.attachments
             // Zonder opmaak bewaard: afbeeldingen in de tekst gaan niet mee (hun teken wel; dat eruit).
             replyBody = kept.body.replacingOccurrences(of: "\u{FFFC}", with: "")
@@ -183,7 +184,7 @@ struct MailWindowView: View {
         taskTitle = ref.subject
         wasInList = gmail.messages.contains { $0.threadID == ref.threadID }
         // Mailmodus: niet tijdens het inschuiven (`ScreenSwap`), anders hapert dat.
-        let slideEnd = MailModeStore.shared.slideEnd.flatMap { $0 > .now ? $0 : nil }
+        let slideEnd = mailModeStore.slideEnd.flatMap { $0 > .now ? $0 : nil }
         await model.load(notBefore: embedded ? slideEnd : ContinuousClock.now + .seconds(FoldSpeed.mailOpen.duration))
         if opensDraft, replyRef == nil { await openDraft() }
         // Geen antwoordblok vooraf: dat komt pas bij ⌘R, Beantwoorden, Allen of Doorsturen.

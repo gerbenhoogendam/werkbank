@@ -290,6 +290,6 @@ private struct MailClientsSection: View {
     private func refresh() {
         counted = Set(MailClientSettings.accounts)
         excluded = MailClientSettings.excluded
-        MailModeStore.shared.refreshRanking()
+        MailModeStore.all.forEach { $0.refreshRanking() }
     }
 }

@@ -7,7 +7,7 @@ import WerkbankCore
 /// midden de gekozen mail (altijd wit), rechts de klanten op volgorde van contact. Elke handeling heeft een toets.
 struct MailModeView: View {
     @Environment(AppState.self) private var appState
-    private let store = MailModeStore.shared
+    @Environment(\.mailMode) private var store
     private let gmail = GmailSession.shared
 
     @State private var window: NSWindow?
@@ -194,7 +194,7 @@ struct MailModeView: View {
 
 private struct MailModeToolbar: View {
     @Environment(AppState.self) private var appState
-    private let store = MailModeStore.shared
+    @Environment(\.mailMode) private var store
     private let gmail = GmailSession.shared
     @AppStorage(MailModeFolders.visibleKey) private var showsFolders = true
     @AppStorage(MailModeClients.visibleKey) private var showsClients = true
@@ -342,7 +342,7 @@ private struct MailModeToolbar: View {
 
 private struct MailModeList: View {
     @Environment(AppState.self) private var appState
-    private let store = MailModeStore.shared
+    @Environment(\.mailMode) private var store
     private let gmail = GmailSession.shared
 
     var body: some View {
@@ -618,7 +618,7 @@ private struct MailModeList: View {
 struct MailModeFolders: View {
     static let visibleKey = "mailMode.showsFolders"
     @Environment(AppState.self) private var appState
-    private let store = MailModeStore.shared
+    @Environment(\.mailMode) private var store
     private let gmail = GmailSession.shared
 
     var body: some View {
@@ -701,7 +701,7 @@ struct MailModeFolders: View {
 
 private struct MailModeReader: View {
     @Environment(AppState.self) private var appState
-    private let store = MailModeStore.shared
+    @Environment(\.mailMode) private var store
 
 
     var body: some View {
@@ -837,7 +837,7 @@ private struct MailModeClients: View {
     /// De kolom met klanten staat aan (wegklikken met het kruisje, terughalen met het blauwe rondje in de werkbalk).
     static let visibleKey = "mailMode.showsClients"
 
-    private let store = MailModeStore.shared
+    @Environment(\.mailMode) private var store
     private let directory = ClientDirectory.shared
     @AppStorage(Self.visibleKey) private var showsClients = true
 

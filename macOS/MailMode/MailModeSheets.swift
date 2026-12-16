@@ -274,7 +274,7 @@ private struct MailTaskSheet: View {
     @State private var columns: [BoardColumn] = []
     @State private var title = ""
     @State private var columnKey = BoardColumn.inboxID
-    private let store = MailModeStore.shared
+    @Environment(\.mailMode) private var store
 
     var body: some View {
         SheetFrame(title: "Taak maken", systemImage: "checkmark.circle") {
@@ -344,7 +344,7 @@ private struct MailTimeSheet: View {
     @State private var performed = ""
     @State private var hours = 0.25
     @State private var error: String?
-    private let store = MailModeStore.shared
+    @Environment(\.mailMode) private var store
     private static let choices: [Double] = [0.25, 0.5, 0.75, 1, 1.5, 2]
 
     var body: some View {
@@ -416,7 +416,7 @@ private struct MailPlanSheet: View {
     /// weergave (ook bij elk tikje in de titel) om, en elk ander begin was een nieuwe vraag aan EventKit.
     @State private var window: [AgendaEvent] = []
     @State private var windowRange: DateInterval?
-    private let store = MailModeStore.shared
+    @Environment(\.mailMode) private var store
     private let calendar = CalendarService.shared
 
     struct PlanOption: Equatable {
@@ -768,7 +768,7 @@ private struct MailFollowSheet: View {
     @State private var useCustom = false
     @State private var card = true
     @State private var snooze: Date?
-    private let store = MailModeStore.shared
+    @Environment(\.mailMode) private var store
 
     var body: some View {
         SheetFrame(title: "Opvolgen", systemImage: "arrow.uturn.backward.circle") {
@@ -890,7 +890,7 @@ private struct MailConceptSheet: View {
     @Environment(\.modelContext) private var context
     @State private var concept = MailConcept()
     @State private var edited: String?
-    private let store = MailModeStore.shared
+    @Environment(\.mailMode) private var store
 
     var body: some View {
         SheetFrame(title: "Concept in jouw stijl", systemImage: "sparkles", width: 720) {
@@ -973,7 +973,7 @@ private struct MailBulkSheet: View {
     @Environment(AppState.self) private var appState
     /// Afzenders die deze keer niet meegaan.
     @State private var skipped: Set<String> = []
-    private let store = MailModeStore.shared
+    @Environment(\.mailMode) private var store
 
     private struct SenderGroup: Identifiable {
         let items: [GmailMailItem]
@@ -1142,7 +1142,7 @@ private struct MailSearchSheet: View {
     /// Het resultaat waarvan het voorbeeld open staat.
     @State private var previewID: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let store = MailModeStore.shared
+    @Environment(\.mailMode) private var store
     private let gmail = GmailSession.shared
 
     private struct Request: Equatable {

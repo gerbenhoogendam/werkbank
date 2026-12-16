@@ -10,7 +10,25 @@ import WerkbankCore
 @MainActor
 @Observable
 final class MailModeStore {
-    static let shared = MailModeStore()
+    /// Elk Zwoegbank-venster heeft een eigen mailmodus. `shared` is die van het venster dat voor staat: daar werken
+    /// menu's, sneltoetsen en meldingen op. Weergaven in de mailmodus krijgen die van hun eigen venster (`\.mailMode`).
+    @ObservationIgnored private static var stores: [String: MailModeStore] = [:]
+    static var shared: MailModeStore { store(for: WindowViews.shared.front) }
+    /// Alle mailmodi, om ze allemaal bij te werken (nieuwe mail, gewijzigde regels).
+    static var all: [MailModeStore] { Array(stores.values) }
+
+    static func store(for window: String) -> MailModeStore {
+        if let store = stores[window] { return store }
+        let store = MailModeStore()
+        stores[window] = store
+        return store
+    }
+
+    /// Een venster van ⌥⌘N gaat dicht: zijn mailmodus mee.
+    static func remove(window: String) {
+        stores[window]?.close(animated: false)
+        stores[window] = nil
+    }
 
     enum Scope: Hashable {
         case account(String)
@@ -143,7 +161,6 @@ final class MailModeStore {
         if selectedID == nil { selectedID = listed.first?.id }
         // De klantenkolom meteen uit wat bewaard is (de eerste keer na het starten stond die leeg tot Gmail antwoordde).
         if ranking.isEmpty { refreshRanking() }
-        WindowViews.shared.mail = WindowViews.shared.here
         let wasBuilt = isPresented  // nog aan het wegschuiven: de weergave staat er nog, onAppear komt niet opnieuw
         isActive = true
         isPresented = true
@@ -217,8 +234,8 @@ final class MailModeStore {
             }
         }
         guard wakeObservers.isEmpty else { return }
-        let refresh: @Sendable (Notification) -> Void = { _ in
-            MainActor.assumeIsolated { MailModeStore.shared.refreshIfStale(after: 20) }
+        let refresh: @Sendable (Notification) -> Void = { [weak self] _ in
+            MainActor.assumeIsolated { self?.refreshIfStale(after: 20) }
         }
         let app = NotificationCenter.default
         let workspace = NSWorkspace.shared.notificationCenter
@@ -313,9 +330,9 @@ final class MailModeStore {
             return
         }
         guard escapeMonitor == nil else { return }
-        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard event.keyCode == 53 else { return event }
-            let consumed = MainActor.assumeIsolated { MailModeStore.shared.escapePressed() }
+            let consumed = MainActor.assumeIsolated { self?.escapePressed() ?? false }
             return consumed ? nil : event
         }
     }

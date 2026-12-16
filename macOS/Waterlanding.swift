@@ -39,8 +39,9 @@ struct Waterlanding {
         guard maat.width > 200, maat.height > 200, kaart.width > 1 else { return nil }
         k = max(0.6, min(1.4, min(maat.width / 1320, maat.height / 828)))
         self.kaart = kaart
-        // Het oppervlak op 83,2 % van de hoogte, maar altijd onder de kaart (ook na de wip) en in het venster.
-        oppervlak = min(max(maat.height * 0.832, kaart.maxY + 12 * k), maat.height - 4)
+        // Het oppervlak vlak boven de onderrand (onder de panelen; een deel van de rimpel valt eronder weg, op verzoek
+        // van de eigenaar), altijd onder de kaart (ook na de wip) en in het venster.
+        oppervlak = min(max(maat.height - 22 * k, kaart.maxY + 12 * k), maat.height - 4)
         // Ver genoeg dat de hele kaart erdoor is voor de val eindigt.
         afstand = max(640 * maat.height / 828, oppervlak - kaart.minY + 40 * k)
         var t = Self.stil

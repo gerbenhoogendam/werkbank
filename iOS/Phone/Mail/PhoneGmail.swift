@@ -418,25 +418,52 @@ final class PhoneGmail {
         return items.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
     }
 
+    /// Bewaart een concept in Gmail: nieuw, of `draftID` bijwerken (zo pakt een andere mailapp het op). Geeft het id van
+    /// het concept terug; is het intussen weg (verstuurd of weggegooid), dan komt er een nieuw.
+    func saveDraft(_ raw: Data, draftID: String?, threadID: String?, account: String) async throws -> String {
+        var message: [String: Any] = ["raw": Base64URL.encode(raw)]
+        if let threadID { message["threadId"] = threadID }
+        if let draftID,
+           let body = try? JSONSerialization.data(withJSONObject: ["id": draftID, "message": message]),
+           (try? await api("drafts/\(draftID)", method: "PUT", body: body, account: account)) != nil {
+            return draftID
+        }
+        let body = try JSONSerialization.data(withJSONObject: ["message": message])
+        let response = try await api("drafts", method: "POST", body: body, account: account)
+        guard let id = (try? JSONSerialization.jsonObject(with: response) as? [String: Any])?["id"] as? String else {
+            throw URLError(.badServerResponse)
+        }
+        return id
+    }
+
+    func deleteDraft(id: String, account: String) async {
+        _ = try? await api("drafts/\(id)", method: "DELETE", account: account)
+    }
+
     /// Een concept weggooien na het versturen: het concept-id zoeken bij het bericht en dat verwijderen. Mislukt dit,
     /// dan blijft het concept staan.
     func deleteDraft(messageID: String, account: String) async {
+        if let id = await draftID(messageID: messageID, account: account) { await deleteDraft(id: id, account: account) }
+    }
+
+    /// Het id van het concept bij een bericht (in Gmail is een concept ook een bericht, met het label DRAFT).
+    func draftID(messageID: String, account: String) async -> String? {
         var pageToken: String?
         for _ in 0..<5 {
             var query = [URLQueryItem(name: "maxResults", value: "100")]
             if let pageToken { query.append(URLQueryItem(name: "pageToken", value: pageToken)) }
             guard let data = try? await api("drafts", query: query, account: account),
-                  let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return }
+                  let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
             let drafts = json["drafts"] as? [[String: Any]] ?? []
             for draft in drafts {
                 guard let id = draft["id"] as? String, let message = draft["message"] as? [String: Any],
                       (message["id"] as? String) == messageID else { continue }
-                _ = try? await api("drafts/\(id)", method: "DELETE", account: account)
-                return
+                return id
             }
             pageToken = json["nextPageToken"] as? String
-            if pageToken == nil { return }
+            if pageToken == nil { return nil }
         }
+        return nil
     }
 
     // MARK: Handelingen

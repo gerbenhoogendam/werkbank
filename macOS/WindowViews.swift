@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Welke weergave in welk Zwoegbank-venster staat: het hoofdvenster ("main") en vensters van ⌥⌘N (een uuid). De mail
-/// (mailmodus of kolommen) en het adresboek bestaan één keer en staan in het venster waarin je ze opende.
+/// in kolommen en het adresboek bestaan één keer en staan in het venster waarin je ze opende; de mailmodus heeft elk
+/// venster zelf (`MailModeStore.store(for:)`).
 @MainActor @Observable
 final class WindowViews {
     static let shared = WindowViews()
@@ -10,7 +11,7 @@ final class WindowViews {
     var current: String?
     /// Het laatste Zwoegbank-venster met de toetsfocus: daar staan panelen, zoeken en meldingen.
     var front = "main"
-    /// Het venster met de mailmodus of de kolommen.
+    /// Het venster met Mail in kolommen (de mailmodus heeft elk venster zelf).
     var mail = "main"
     /// Het venster met het adresboek; nil als het dicht is.
     var addressBook: String?
@@ -29,8 +30,8 @@ final class WindowViews {
 
     /// Een venster van ⌥⌘N gaat dicht: wat erin stond gaat mee dicht.
     func closed(_ id: String) {
+        MailModeStore.remove(window: id)
         if mail == id {
-            MailModeStore.shared.close(animated: false)
             MailColumnsStore.shared.close()
             mail = "main"
         }

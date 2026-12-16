@@ -997,7 +997,7 @@ final class GmailSession {
             }
         }
         await reload()
-        if MailModeStore.shared.isActive { await MailModeStore.shared.reload() }
+        for store in MailModeStore.all where store.isActive { await store.reload() }
         if failed > 0 { AppState.shared.announce(moves.count == 1 ? "Terugzetten mislukt" : "Terugzetten mislukt bij \(failed) mails") }
     }
 
@@ -1283,7 +1283,7 @@ final class GmailSession {
             _ = try await api("threads/\(threadID)/modify", method: "POST", body: body, account: messageAccount[threadID])
             headerCache.patch(threadID: threadID, adding: ["INBOX"])
             await reload()
-            if MailModeStore.shared.isActive { await MailModeStore.shared.reload() }
+            for store in MailModeStore.all where store.isActive { await store.reload() }
         } catch {
             AppState.shared.announce("Terugzetten in de inbox mislukt")
         }
@@ -1338,7 +1338,7 @@ final class GmailSession {
             }
         }
         await reload()
-        if MailModeStore.shared.isActive { await MailModeStore.shared.reload() }
+        for store in MailModeStore.all where store.isActive { await store.reload() }
         if failed > 0 { AppState.shared.announce("Terugzetten in de inbox mislukt bij \(failed) mails") }
     }
 
@@ -1354,7 +1354,7 @@ final class GmailSession {
         }, redo: { [weak self] in
             Task {
                 _ = await self?.trashEach(done)
-                if MailModeStore.shared.isActive { await MailModeStore.shared.reload() }
+                for store in MailModeStore.all where store.isActive { await store.reload() }
             }
         })
         return done
@@ -1371,7 +1371,7 @@ final class GmailSession {
             _ = try await self.api("threads/\(id)/untrash", method: "POST", account: self.messageAccount[id])
         }
         await reload()
-        if MailModeStore.shared.isActive { await MailModeStore.shared.reload() }
+        for store in MailModeStore.all where store.isActive { await store.reload() }
         let failed = threadIDs.count - done.count
         if failed > 0 { AppState.shared.announce("Terugzetten uit de prullenbak mislukt bij \(failed) mails") }
     }
@@ -1395,12 +1395,12 @@ final class GmailSession {
             Task {
                 _ = await self?.relabelEach(applied.map(\.reversed))
                 await self?.reload()
-                if MailModeStore.shared.isActive { await MailModeStore.shared.reload() }
+                for store in MailModeStore.all where store.isActive { await store.reload() }
             }
         }, redo: { [weak self] in
             Task {
                 _ = await self?.relabelEach(applied)
-                if MailModeStore.shared.isActive { await MailModeStore.shared.reload() }
+                for store in MailModeStore.all where store.isActive { await store.reload() }
             }
         })
         return applied.map(\.threadID)
@@ -1451,7 +1451,7 @@ final class GmailSession {
             refreshVisible()
             saveInboxLater()
         }
-        MailModeStore.shared.noteUnread(unread, threadID: threadID)
+        MailModeStore.all.forEach { $0.noteUnread(unread, threadID: threadID) }
         MailColumnsStore.shared.noteUnread(unread, threadID: threadID)
         // Het Dock-icoon: gelezen telt meteen niet meer mee, weer ongelezen na een korte controle.
         if unread { MailNotifier.shared.checkSoon() } else { MailNotifier.shared.noteHandled(threadID: threadID) }
@@ -1480,7 +1480,7 @@ final class GmailSession {
             refreshVisible()
             saveInboxLater()
         }
-        MailModeStore.shared.noteUnread(true, threadID: threadID)
+        MailModeStore.all.forEach { $0.noteUnread(true, threadID: threadID) }
         MailColumnsStore.shared.noteUnread(true, threadID: threadID)
         MailNotifier.shared.checkSoon()
         return true

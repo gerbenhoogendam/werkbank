@@ -129,7 +129,7 @@ final class MailNotifier {
         updateBadge()
         if arrived {
             // De lijsten meteen bij: wie op de melding klikt, vindt de mail.
-            MailModeStore.shared.refreshIfStale(after: 0)
+            MailModeStore.all.forEach { $0.refreshIfStale(after: 0) }
             await gmail.reloadIfStale(after: 0)
         }
     }
@@ -263,8 +263,7 @@ final class MailNotifier {
     /// Archiveer: het gesprek uit de inbox, zonder Werkbank naar voren te halen. Lukt het niet, dan komt de melding
     /// terug met de reden, zodat de mail niet ongemerkt blijft staan.
     fileprivate func archive(messageID: String, threadID: String, account: String, subject: String) async {
-        let store = MailModeStore.shared
-        guard !store.hasOpenReply(threadID) else {
+        guard !MailModeStore.all.contains(where: { $0.hasOpenReply(threadID) }) else {
             notArchived("Je antwoord staat nog open", messageID: messageID, threadID: threadID, account: account,
                         subject: subject)
             return
@@ -283,7 +282,7 @@ final class MailNotifier {
         }
         do {
             try await gmail.archiveThread(threadID: threadID, account: account)
-            store.archivedOutside(threadID: threadID)
+            MailModeStore.all.forEach { $0.archivedOutside(threadID: threadID) }
             if NSApp.isActive { AppState.shared.announce("Mail gearchiveerd", seconds: 3) }
         } catch {
             notArchived(error.localizedDescription, messageID: messageID, threadID: threadID, account: account,

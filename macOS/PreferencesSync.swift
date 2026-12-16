@@ -195,8 +195,10 @@ final class PreferencesSync {
         CalendarService.shared.settingsChanged()
         GmailSession.shared.reloadDisplayNames()
         FollowUpStore.shared.reload()
-        MailModeStore.shared.reloadBulkRules()
-        MailModeStore.shared.refreshRanking()
+        for store in MailModeStore.all {
+            store.reloadBulkRules()
+            store.refreshRanking()
+        }
         AppearanceSetting.applyStored()
         ThemeStore.shared.reload()
     }

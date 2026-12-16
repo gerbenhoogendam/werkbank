@@ -28,6 +28,8 @@ final class TestGmail {
 
     private var messages: [Message] = []
     private var counter = 0
+    /// Concepten: concept-id → bericht-id.
+    private var drafts: [String: String] = [:]
 
     private init() {
         let plan: [(account: Int, from: String, subject: String, body: String, hoursAgo: Double, unread: Bool, extra: [String], attachment: Bool)] = [
@@ -100,8 +102,17 @@ final class TestGmail {
             let mine = messages.filter { $0.account == account && $0.labels.contains(parts[1]) }
             return json(["id": parts[1], "messagesTotal": mine.count,
                          "threadsUnread": Set(mine.filter { $0.labels.contains("UNREAD") }.map(\.threadID)).count])
-        case ("GET", "drafts", _):
-            return json(["drafts": [Any]()])
+        case ("GET", "drafts", 1):
+            return json(["drafts": drafts.map { ["id": $0.key, "message": ["id": $0.value]] }])
+        case ("POST", "drafts", 1), ("PUT", "drafts", 2):
+            let object = (try? JSONSerialization.jsonObject(with: body ?? Data())) as? [String: Any]
+            let message = (try? JSONSerialization.data(withJSONObject: object?["message"] ?? [:])) ?? Data()
+            let id = parts.count == 2 ? parts[1] : "d" + UUID().uuidString.prefix(8)
+            if let old = drafts[id] { messages.removeAll { $0.id == old } }
+            drafts[id] = add(account: account, body: message, labels: ["DRAFT"]).id
+            return json(["id": id])
+        case ("DELETE", "drafts", 2):
+            if let old = drafts.removeValue(forKey: parts[1]) { messages.removeAll { $0.id == old } }
         default:
             break
         }

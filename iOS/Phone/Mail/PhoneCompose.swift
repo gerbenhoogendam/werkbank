@@ -65,6 +65,11 @@ struct PhoneComposeView: View {
     @State private var snippetImages: [PhoneSnippetImage] = []
     @State private var showQuote = false
     @State private var error: String?
+    /// Het concept in Gmail (elke 10 seconden bijgewerkt) en wat er toen in stond.
+    @State private var draft: (id: String, account: String)?
+    @State private var savedDraft: String?
+    @State private var draftTask: Task<Void, Never>?
+    @State private var sent = false
     @FocusState private var focus: Field?
 
     private enum Field { case to, cc, subject, body }
@@ -90,6 +95,15 @@ struct PhoneComposeView: View {
         .phSheet()
         .tint(Ph.isGlas ? Ph.lime : nil)
         .onAppear(perform: prefill)
+        // Wat je typt staat elke 10 seconden als concept in Gmail (ook op de Mac of in een andere mailapp te openen).
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(10))
+                saveDraftSoon()
+            }
+        }
+        // Dicht zonder versturen (annuleren, wegvegen): wat er staat blijft als concept.
+        .onDisappear { saveDraftSoon() }
         .interactiveDismissDisabled(!bodyText.isEmpty)
     }
 
@@ -458,6 +472,46 @@ struct PhoneComposeView: View {
         return address.address
     }
 
+    // MARK: Concept in Gmail
+
+    private var draftSignature: String { [from, to, cc, subject, bodyText].joined(separator: "\u{1F}") }
+
+    /// Bewaart het concept, na een bewaarronde die nog bezig is (nooit twee tegelijk: anders twee concepten).
+    private func saveDraftSoon() {
+        guard !sent, !from.isEmpty, !bodyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              draftSignature != savedDraft else { return }
+        let signature = draftSignature
+        let (raw, threadID) = composed()
+        let account = from
+        let previous = draftTask
+        draftTask = Task { @MainActor in
+            await previous?.value
+            var existing = draft
+            // Geopend uit Concepten: dat concept bijwerken in plaats van een tweede te maken.
+            if existing == nil, let message = request.draftID {
+                let owner = request.draftAccount ?? account
+                if let id = await gmail.draftID(messageID: message, account: owner) { existing = (id, owner) }
+            }
+            if let old = existing, old.account != account {
+                await gmail.deleteDraft(id: old.id, account: old.account)
+                existing = nil
+            }
+            guard !sent, let id = try? await gmail.saveDraft(raw, draftID: existing?.id, threadID: threadID,
+                                                             account: account) else { return }
+            draft = (id, account)
+            savedDraft = signature
+        }
+    }
+
+    /// Verstuurd: het concept weg (na een bewaarronde die nog bezig was).
+    private func deleteDraft() {
+        let pending = draftTask
+        Task { @MainActor in
+            await pending?.value
+            if let draft { await gmail.deleteDraft(id: draft.id, account: draft.account) }
+        }
+    }
+
     /// Versturen gaat via de uitbak: het blad gaat meteen dicht, de mail gaat na een paar seconden weg (ongedaan maken
     /// kan tot dan).
     private func send() {
@@ -468,6 +522,33 @@ struct PhoneComposeView: View {
             error = "Controleer de adressen"
             return
         }
+        let (raw, threadID) = composed()
+        sent = true
+        deleteDraft()
+        var snapshot = request
+        snapshot.id = UUID()
+        snapshot.account = from
+        snapshot.to = to
+        snapshot.cc = cc
+        snapshot.subject = subject
+        snapshot.body = bodyText
+        snapshot.snippetImages = snippetImages
+        snapshot.restored = true
+        let label = recipients.valid.first.map { (address: MailAddress) -> String in
+            if let name = address.name, !name.isEmpty { return name }
+            return address.address
+        } ?? ""
+        PhoneOutbox.shared.enqueue(raw: raw, threadID: threadID, account: from, request: snapshot, label: label)
+        // In de vlucht valt de plof van Vouw op de drukgolf.
+        let flies = PhSendFlight.start() && !UIAccessibility.isReduceMotionEnabled
+        PhSounds.play(PhSounds.sent, after: flies ? Verzendpad.inslag - PhSounds.sentThump : 0)
+        dismiss()
+    }
+
+    /// De mail zoals hij nu is (voor versturen en het concept); ongeldige adressen vallen weg.
+    private func composed() -> (raw: Data, threadID: String?) {
+        let recipients = MailAddress.parse(to)
+        let copies = MailAddress.parse(cc)
         var mail = ComposedMail(from: MailAddress(name: senderName, address: from), subject: subject, bodyText: bodyText)
         mail.to = recipients.valid
         mail.cc = copies.valid
@@ -503,25 +584,7 @@ struct PhoneComposeView: View {
             }
         }
         mail.inlineImages += images.map(\.attachment)
-        let raw = MailComposer.build(mail)
-        var snapshot = request
-        snapshot.id = UUID()
-        snapshot.account = from
-        snapshot.to = to
-        snapshot.cc = cc
-        snapshot.subject = subject
-        snapshot.body = bodyText
-        snapshot.snippetImages = snippetImages
-        snapshot.restored = true
-        let label = recipients.valid.first.map { (address: MailAddress) -> String in
-            if let name = address.name, !name.isEmpty { return name }
-            return address.address
-        } ?? ""
-        PhoneOutbox.shared.enqueue(raw: raw, threadID: threadID, account: from, request: snapshot, label: label)
-        // In de vlucht valt de plof van Vouw op de drukgolf.
-        let flies = PhSendFlight.start() && !UIAccessibility.isReduceMotionEnabled
-        PhSounds.play(PhSounds.sent, after: flies ? Verzendpad.inslag - PhSounds.sentThump : 0)
-        dismiss()
+        return (MailComposer.build(mail), threadID)
     }
 
     private var signatureLogo: MailAttachment? {

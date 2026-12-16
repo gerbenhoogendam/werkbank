@@ -133,6 +133,15 @@ struct ComposeView: View {
             guard !Task.isCancelled else { return }
             saveDraftSoon()
         }
+        // Ook tijdens doortypen: elke 10 seconden, zodat er nooit meer dan dat verloren gaat.
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(10))
+                saveDraftSoon()
+            }
+        }
+        // Dicht zonder versturen (paneel weg, venster dicht): wat er staat blijft als concept in Gmail.
+        .onDisappear { saveDraftSoon() }
         .onChange(of: suggestion) { _, _ in suggestionDismissed = false }
         .onChange(of: bodyText) { _, _ in markEngaged() }
         .onChange(of: toText) { _, _ in markEngaged() }

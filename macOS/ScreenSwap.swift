@@ -31,8 +31,9 @@ private struct SwapSlide: ViewModifier {
     @Environment(\.swapDistance) private var distance
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Environment(\.mailMode) private var store
+
     func body(content: Content) -> some View {
-        let store = MailModeStore.shared
         // Weggezwiept (een mail slepen) zwiept de mail als geheel weg en komt de zwoegbank terug.
         let toMail = side == .mail ? store.isSlidIn : store.isSlidIn && !store.isReceded
         let shown = side == .mail ? toMail : !toMail
@@ -68,8 +69,10 @@ extension View {
 }
 
 private struct SwapBackdrop: ViewModifier {
+    @Environment(\.mailMode) private var store
+
     func body(content: Content) -> some View {
-        let shown = MailModeStore.shared.isSlidIn
+        let shown = store.isSlidIn
         // Het vlak van de mail komt pas als de zwoegbank weggeschoven is, en gaat meteen weg bij het terugschuiven.
         content
             .opacity(shown ? 1 : 0)
@@ -101,6 +104,11 @@ struct WeekSlide: Equatable {
 
 extension EnvironmentValues {
     @Entry var weekSlide = WeekSlide()
+    /// De mailmodus van dit venster (elk venster heeft er een); zonder venster die van het venster dat voor staat.
+    var mailMode: MailModeStore {
+        get { self[MailModeKey.self] ?? MainActor.assumeIsolated { MailModeStore.shared } }
+        set { self[MailModeKey.self] = newValue }
+    }
 }
 
 private struct WeekSlideItem: ViewModifier {
@@ -136,4 +144,8 @@ extension View {
     func weekSlide(column: Int, seed: Int = 0) -> some View {
         modifier(WeekSlideItem(column: column, seed: seed))
     }
+}
+
+private struct MailModeKey: EnvironmentKey {
+    static let defaultValue: MailModeStore? = nil
 }

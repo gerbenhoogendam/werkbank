@@ -51,21 +51,18 @@ enum WindowRouter {
         }
     }
 
-    /// ⌘1 en ⌘2 (menu Weergave): de werkbank of de mailmodus, in het venster dat voor staat. Staat de mail in een ander
-    /// venster, dan verhuist hij met ⌘2 hierheen; ⌘1 laat hem daar staan.
+    /// ⌘1 en ⌘2 (menu Weergave): de werkbank of de mailmodus, in het venster dat voor staat (elk venster heeft een
+    /// eigen mailmodus).
     static func show(mail: Bool) {
         let views = WindowViews.shared
         let here = views.here
         if views.addressBook == here { views.addressBook = nil }
-        let store = MailModeStore.shared
-        if views.mail != here {
-            if mail { moveMail() }
-        } else {
-            if !mail { MailColumnsStore.shared.close() }
-            if !mail && store.isActive { store.close() }
-        }
+        let store = MailModeStore.store(for: here)
+        if views.mail == here { MailColumnsStore.shared.close() }
         if mail {
             if !store.isActive { store.open() } else if store.isReceded { store.restore() }
+        } else if store.isActive {
+            store.close()
         }
         if views.current == nil { focusMain() }
     }
@@ -86,9 +83,8 @@ enum WindowRouter {
         if views.current == nil { focusMain() }
     }
 
-    /// De mail staat in een ander venster: daar dicht, zodat hij hier opent.
+    /// De kolommen staan in een ander venster: daar dicht, zodat ze hier openen.
     private static func moveMail() {
-        MailModeStore.shared.close(animated: false)
         MailColumnsStore.shared.close()
     }
 }
