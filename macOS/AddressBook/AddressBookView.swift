@@ -510,11 +510,12 @@ private struct SuggestionsTab: View {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3),
                           spacing: 12) {
                     ForEach(shown.filter { !gone.contains($0.address) }) { suggestion in
-                        if let done = added[suggestion.address], let start = sweeping[suggestion.address] {
+                        if let start = sweeping[suggestion.address],
+                           let text = added[suggestion.address].map({ "Toegevoegd aan \($0.book)" }) ?? updated[suggestion.address] {
                             SuggestionCard(suggestion: suggestion, busy: false) {}
                                 .overlay {
                                     ABSweep(start: start) {
-                                        AddedCard(suggestion: suggestion, book: "Toegevoegd aan \(done.book)", dimmed: false)
+                                        AddedCard(suggestion: suggestion, book: text, dimmed: false)
                                     }
                                 }
                                 .allowsHitTesting(false)
@@ -556,8 +557,14 @@ private struct SuggestionsTab: View {
         }
         .sheet(item: $detail) { suggestion in
             SuggestionDetail(suggestion: suggestion) { text in
-                if let text { updated[suggestion.address] = text }
                 detail = nil
+                guard let text else { return }
+                updated[suggestion.address] = text
+                // Na het sluiten van het venster, anders valt de golf weg achter het verdwijnende venster.
+                Task {
+                    try? await Task.sleep(for: .seconds(0.3))
+                    await sweepAway(suggestion.address)
+                }
             }
         }
     }
@@ -665,16 +672,21 @@ private struct SuggestionsTab: View {
             try await store.apply([change])
             added[suggestion.address] = (book, undo)
             guard WaterDrop.isOn else { return }
-            let address = suggestion.address
-            sweeping[address] = Date()
             UndoCenter.shared.record("Contact toevoegen", undo: { self.undo(suggestion) })
-            try? await Task.sleep(for: .seconds(ABSweep<EmptyView>.duration))
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.78)) {
-                gone.insert(address)
-                sweeping[address] = nil
-            }
+            await sweepAway(suggestion.address)
         } catch {
             AppState.shared.announce("Toevoegen mislukt: \(error.localizedDescription)", seconds: 4)
+        }
+    }
+
+    /// De golf vanuit het plusje over de kaart (`ABSweep`), daarna gaat de kaart weg en schuiven de andere op.
+    private func sweepAway(_ address: String) async {
+        guard WaterDrop.isOn else { return }
+        sweeping[address] = Date()
+        try? await Task.sleep(for: .seconds(ABSweep<EmptyView>.duration))
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.78)) {
+            gone.insert(address)
+            sweeping[address] = nil
         }
     }
 
