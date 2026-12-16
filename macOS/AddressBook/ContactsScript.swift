@@ -17,7 +17,27 @@ nonisolated enum ContactsScript {
         return error.domain == NSCocoaErrorDomain && error.code == 134092
     }
 
-    nonisolated static func update(_ old: CNContact, to new: ABContact) throws {
+    /// Elk paar (zoals de kaart nu is, zoals hij moet worden) in één opdracht aan Contacten, met één keer bewaren.
+    nonisolated static func update(_ pairs: [(old: CNContact, new: ABContact)]) throws {
+        guard !pairs.isEmpty else { return }
+        try run("bijwerkenAlle", [list(pairs.map { arguments($0.old, $0.new) })], count: pairs.count)
+    }
+
+    nonisolated static func remove(_ ids: [String]) throws {
+        guard !ids.isEmpty else { return }
+        try run("weghalenAlle", [list(ids.map(text))], count: ids.count)
+    }
+
+    private nonisolated static func list(_ items: [NSAppleEventDescriptor]) -> NSAppleEventDescriptor {
+        let list = NSAppleEventDescriptor.list()
+        for (index, item) in items.enumerated() { list.insert(item, at: index + 1) }
+        return list
+    }
+
+    private nonisolated static func text(_ value: String) -> NSAppleEventDescriptor { NSAppleEventDescriptor(string: value) }
+
+    /// De parameters van `bijwerken` voor één kaart: alleen wat verschilt.
+    private nonisolated static func arguments(_ old: CNContact, _ new: ABContact) -> NSAppleEventDescriptor {
         func diff(_ was: [String], _ wanted: [(label: String, value: String)]) -> (remove: [String], add: [(String, String)]) {
             let keep = Set(wanted.map(\.value))
             let had = Set(was)
@@ -36,16 +56,10 @@ nonisolated enum ContactsScript {
         }
         let addAddresses = new.addresses.filter { !Set(oldAddresses).contains(key($0.street, $0.postalCode, $0.city, $0.country)) }
 
-        func list(_ items: [NSAppleEventDescriptor]) -> NSAppleEventDescriptor {
-            let list = NSAppleEventDescriptor.list()
-            for (index, item) in items.enumerated() { list.insert(item, at: index + 1) }
-            return list
-        }
-        func text(_ value: String) -> NSAppleEventDescriptor { NSAppleEventDescriptor(string: value) }
         func pairs(_ items: [(String, String)]) -> NSAppleEventDescriptor { list(items.map { list([text($0.0), text($0.1)]) }) }
         func texts(_ items: [String]) -> NSAppleEventDescriptor { list(items.map(text)) }
 
-        try run("bijwerken", [
+        return list([
             text(new.id), text(new.givenName), text(new.familyName), text(new.organization), text(new.jobTitle),
             texts(emails.remove), pairs(emails.add),
             texts(phones.remove), pairs(phones.add),
@@ -54,10 +68,6 @@ nonisolated enum ContactsScript {
             list(addAddresses.map { list([text($0.street), text($0.postalCode), text($0.city), text($0.country),
                                           text(label($0.label))]) }),
         ])
-    }
-
-    nonisolated static func remove(_ id: String) throws {
-        try run("weghalen", [NSAppleEventDescriptor(string: id)])
     }
 
     /// Het label zoals Contacten het in AppleScript kent ("work", "mobile"); uit de mail "werk" of "mobiel".
@@ -105,19 +115,41 @@ nonisolated enum ContactsScript {
                 repeat with a in adresBij
                     make new address at end of addresses of p with properties {street:item 1 of a, zip:item 2 of a, city:item 3 of a, country:item 4 of a, label:item 5 of a}
                 end repeat
-                save
             end tell
         end bijwerken
 
-        on weghalen(pid)
+        -- Geeft het aantal kaarten dat niet lukte; de rest wordt wel bewaard.
+        on bijwerkenAlle(lijst)
+            set mislukt to 0
+            repeat with k in lijst
+                set a to contents of k
+                try
+                    bijwerken(item 1 of a, item 2 of a, item 3 of a, item 4 of a, item 5 of a, item 6 of a, item 7 of a, item 8 of a, item 9 of a, item 10 of a, item 11 of a, item 12 of a, item 13 of a, item 14 of a)
+                on error
+                    set mislukt to mislukt + 1
+                end try
+            end repeat
+            tell application id "com.apple.AddressBook" to save
+            return mislukt
+        end bijwerkenAlle
+
+        on weghalenAlle(ids)
+            set mislukt to 0
             tell application id "com.apple.AddressBook"
-                delete person id pid
+                repeat with pid in ids
+                    try
+                        delete person id (contents of pid)
+                    on error
+                        set mislukt to mislukt + 1
+                    end try
+                end repeat
                 save
             end tell
-        end weghalen
+            return mislukt
+        end weghalenAlle
         """
 
-    private nonisolated static func run(_ handler: String, _ arguments: [NSAppleEventDescriptor]) throws {
+    private nonisolated static func run(_ handler: String, _ arguments: [NSAppleEventDescriptor], count: Int) throws {
         let event = NSAppleEventDescriptor(eventClass: AEEventClass(kASAppleScriptSuite), eventID: AEEventID(kASSubroutineEvent),
                                            targetDescriptor: .currentProcess(), returnID: AEReturnID(kAutoGenerateReturnID),
                                            transactionID: AETransactionID(kAnyTransactionID))
@@ -126,17 +158,18 @@ nonisolated enum ContactsScript {
         for (index, argument) in arguments.enumerated() { list.insert(argument, at: index + 1) }
         event.setParam(list, forKeyword: keyDirectObject)
         // NSAppleScript hoort op de hoofdthread; het schrijven loopt los daarvan (`AddressBookStore.apply`).
-        let message: String? = Thread.isMainThread ? execute(event) : DispatchQueue.main.sync { execute(event) }
+        let message: String? = Thread.isMainThread ? execute(event, count: count) : DispatchQueue.main.sync { execute(event, count: count) }
         if let message { throw ScriptError(message: message) }
     }
 
     /// nil: gelukt; anders de foutmelding.
-    private nonisolated static func execute(_ event: NSAppleEventDescriptor) -> String? {
+    private nonisolated static func execute(_ event: NSAppleEventDescriptor, count: Int) -> String? {
         var error: NSDictionary?
         guard let script = NSAppleScript(source: source) else { return "Script niet te maken" }
-        script.executeAppleEvent(event, error: &error)
-        guard let error else { return nil }
-        return error[NSAppleScript.errorMessage] as? String ?? "Contacten gaf een fout"
+        let result = script.executeAppleEvent(event, error: &error)
+        if let error { return error[NSAppleScript.errorMessage] as? String ?? "Contacten gaf een fout" }
+        let failed = Int(result.int32Value)
+        return failed > 0 ? "\(failed) van \(count) kaarten lukten niet via Contacten" : nil
     }
 
     nonisolated struct ScriptError: LocalizedError {

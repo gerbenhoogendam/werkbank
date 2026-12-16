@@ -94,8 +94,10 @@ enum ContactsIO {
             } catch {
                 #if os(macOS)
                 // macOS 26 weigert kaarten met een notitie (zie `ContactsScript`): dan per kaart, en wat geweigerd
-                // wordt via Contacten zelf. shortcut: neemt aan dat een geweigerde opslag niets half bewaart.
+                // wordt in één keer via Contacten zelf. shortcut: neemt aan dat een geweigerde opslag niets half bewaart.
                 guard ContactsScript.isNoteRefusal(error) else { throw error }
+                var updates: [(old: CNContact, new: ABContact)] = []
+                var removals: [String] = []
                 for change in chunk {
                     let single = CNSaveRequest()
                     let existing = add(change, to: single, store: store, notes: notes)
@@ -104,13 +106,13 @@ enum ContactsIO {
                     } catch where ContactsScript.isNoteRefusal(error) {
                         switch change {
                         case .create: throw error
-                        case .update(let contact):
-                            guard let existing else { continue }
-                            try ContactsScript.update(existing, to: contact)
-                        case .remove(let contact): try ContactsScript.remove(contact.id)
+                        case .update(let contact): if let existing { updates.append((existing, contact)) }
+                        case .remove(let contact): removals.append(contact.id)
                         }
                     }
                 }
+                try ContactsScript.update(updates)
+                try ContactsScript.remove(removals)
                 #else
                 throw error
                 #endif
