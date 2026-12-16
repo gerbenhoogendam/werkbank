@@ -112,11 +112,7 @@ struct WerkbankApp: App {
         }
         .defaultSize(width: 1440, height: 900)
         .commands {
-            // ⌥⌘N: nog een Zwoegbank-venster, met zijn eigen weergave (bijvoorbeeld de mail naast de werkbank).
-            CommandGroup(replacing: .newItem) {
-                Button("Nieuw venster") { WindowRouter.openWindow?() }
-                    .keyboardShortcut("n", modifiers: [.option, .command])
-            }
+            // ⌥⌘N (Nieuw venster) staat in `MailFileCommands`: twee groepen op `.newItem` gaven er maar één in het menu.
             // Over Zwoegbank: de versie is het commit en de bouwtijd.
             CommandGroup(replacing: .appInfo) {
                 Button("Over Zwoegbank") {

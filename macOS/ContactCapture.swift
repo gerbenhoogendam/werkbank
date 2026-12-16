@@ -3,9 +3,11 @@ import SwiftUI
 import WerkbankCore
 
 /// Afzender van een mail in Contacten (knopje bij de mail of slepen naar het contactdoel): naam en adres uit het
-/// van-veld, de rest uit de handtekening (Claude als er een sleutel is, en altijd `ContactCard.from`). Daarna een
-/// kaartje (`ContactCardOverlay`): nieuw contact met alles wat gevonden is en Toevoegen; staat het adres al in
-/// Contacten, dan alleen wat nieuw is (lege velden, in limoen) en Bijwerken. Niets nieuws: alleen een melding.
+/// van-veld, de rest uit de handtekening (Claude als er een sleutel is, en altijd `ContactCard.from`). Eerst kijkt hij
+/// in alle adresboeken of de persoon er al staat (op e-mail, telefoon of naam, `ABMatch`). Daarna een kaartje
+/// (`ContactCardOverlay`): nieuw contact met alles wat gevonden is en Toevoegen; staat hij er al, dan wat nieuw is (lege
+/// velden, in limoen), per adresboek een vinkje (daar bijwerken, dubbele kaarten worden één) en Bijwerken. Pas na
+/// Bijwerken wordt er iets geschreven. Niets nieuws en geen dubbele kaarten: alleen een melding.
 @MainActor
 @Observable
 final class ContactCapture {
@@ -13,7 +15,8 @@ final class ContactCapture {
 
     struct Proposal: Identifiable {
         let id = UUID()
-        let existing: CNContact?
+        /// De kaarten van deze persoon in alle adresboeken (leeg: nieuw contact).
+        let matches: [ABContact]
         let name: String
         /// De velden op het kaartje: bij een nieuw contact alle, bij een bestaand alleen wat daar nog leeg is (het
         /// adres alleen als er nog geen adres is). Wat er al staat wordt nooit overschreven.
@@ -24,6 +27,8 @@ final class ContactCapture {
     /// Wat er op het kaartje staat, aan te passen voor Toevoegen of Bijwerken.
     var draft = ContactCard()
     var isSaving = false
+    /// Bij bijwerken: de adresboeken die meedoen.
+    var books: Set<String> = []
     var error: String?
     /// Het kaartje klapt weg; als dat klaar is gaat `proposal` weg.
     var isFlying = false
@@ -66,23 +71,30 @@ final class ContactCapture {
         error = nil
         isSaving = false
         isFlying = false
-        if let existing = ContactBook.existing(email: card.email) {
-            let new = card.additions(to: ContactBook.card(of: existing),
-                                     knownPhones: existing.phoneNumbers.map { $0.value.stringValue })
-            guard !new.isEmpty else {
-                app.announce("Al compleet in Contacten: \(ContactBook.name(of: existing))")
+        // Eerst kijken of de persoon er al staat, in alle adresboeken.
+        let book = AddressBookStore.shared
+        if book.contacts.isEmpty { await book.reload() }
+        let probe = ContactsIO.contact(from: card)
+        let matches = book.contacts.filter { ABMatch.samePerson($0, probe) }
+        if let merged = ABMerge.merge(matches) {
+            let known = Self.card(of: merged)
+            let new = card.additions(to: known, knownPhones: merged.phones.map(\.value))
+            let doubles = Dictionary(grouping: matches, by: \.container).values.contains { $0.count > 1 }
+            guard !new.isEmpty || doubles else {
+                app.announce("Al compleet in Contacten: \(merged.displayName)")
                 return
             }
-            let known = ContactBook.card(of: existing)
             let hasAddress = !(known.street + known.postalCode + known.city).isEmpty
             let empty = ContactRow.all.filter { row in
                 row.path != \.email && known[keyPath: row.path].isEmpty && !(row.isAddress && hasAddress)
             }
             draft = new
-            proposal = Proposal(existing: existing, name: ContactBook.name(of: existing), fields: empty)
+            books = Set(matches.map(\.container))
+            proposal = Proposal(matches: matches, name: merged.displayName, fields: empty)
         } else {
             draft = card
-            proposal = Proposal(existing: nil, name: Self.name(of: card), fields: ContactRow.all)
+            books = []
+            proposal = Proposal(matches: [], name: Self.name(of: card), fields: ContactRow.all)
         }
         app.hudMessage = nil
     }
@@ -92,7 +104,7 @@ final class ContactCapture {
         draft = ContactCard(givenName: "Nora", familyName: "van Dijk", organization: "Studio Licht",
                             jobTitle: "Projectleider", email: "nora@voorbeeld.nl", workPhone: "020 555 0142",
                             website: "studiolicht.voorbeeld.nl")
-        proposal = Proposal(existing: nil, name: "Nora van Dijk", fields: ContactRow.all)
+        proposal = Proposal(matches: [], name: "Nora van Dijk", fields: ContactRow.all)
         Task {
             try? await Task.sleep(for: .seconds(2))
             save()
@@ -105,31 +117,83 @@ final class ContactCapture {
 
     var canSave: Bool {
         guard let proposal, !isSaving else { return false }
-        return proposal.existing == nil ? !Self.name(of: draft).isEmpty
-            : proposal.fields.contains { !draft[keyPath: $0.path].trimmingCharacters(in: .whitespaces).isEmpty }
+        return proposal.matches.isEmpty ? !Self.name(of: draft).isEmpty : !plan(proposal).isEmpty
+    }
+
+    /// Wat Bijwerken doet in de aangevinkte adresboeken: aanvullen met het kaartje en dubbele kaarten samenvoegen.
+    func plan(_ proposal: Proposal) -> (update: [ABContact], remove: [ABContact], isEmpty: Bool) {
+        var card = ContactCard()
+        for row in proposal.fields { card[keyPath: row.path] = draft[keyPath: row.path] }
+        let selected = Set(proposal.matches.filter { books.contains($0.container) }.map(\.id))
+        let plan = ABUpdatePlan.make(card: ContactsIO.contact(from: card), existing: proposal.matches, selected: selected,
+                                     notesWritable: AddressBookStore.shared.notesAvailable)
+        let update = plan.update.filter { new in proposal.matches.first { $0.id == new.id } != new }
+        return (update, plan.remove, update.isEmpty && plan.remove.isEmpty)
+    }
+
+    /// Per adresboek met deze persoon: de naam en hoeveel kaarten er staan.
+    func bookCounts(_ proposal: Proposal) -> [(id: String, name: String, count: Int)] {
+        let store = AddressBookStore.shared
+        var order: [String] = []
+        var counts: [String: Int] = [:]
+        for card in proposal.matches {
+            if counts[card.container] == nil { order.append(card.container) }
+            counts[card.container, default: 0] += 1
+        }
+        return order.map { id in
+            (id, store.book(id).map { $0.isICloud ? "iCloud" : $0.name } ?? "Contacten", counts[id] ?? 0)
+        }
     }
 
     func save() {
         guard let proposal, canSave else { return }
         isSaving = true
         error = nil
-        // Alleen de velden van het kaartje: bij bijwerken kan zo niets anders mee.
-        var card = ContactCard()
-        for row in proposal.fields { card[keyPath: row.path] = draft[keyPath: row.path] }
-        do {
-            // Testmodus: nooit in de echte Contacten.
-            if !TestMode.isOn { try ContactBook.save(card, into: proposal.existing) }
-            isFlying = true
-        } catch {
-            self.error = "Bewaren mislukt: \(error.localizedDescription)"
-            isSaving = false
+        if proposal.matches.isEmpty {
+            // Alleen de velden van het kaartje.
+            var card = ContactCard()
+            for row in proposal.fields { card[keyPath: row.path] = draft[keyPath: row.path] }
+            do {
+                // Testmodus: nooit in de echte Contacten.
+                if !TestMode.isOn { try ContactBook.save(card, into: nil) }
+                isFlying = true
+            } catch {
+                self.error = "Bewaren mislukt: \(error.localizedDescription)"
+                isSaving = false
+            }
+            return
         }
+        let plan = plan(proposal)
+        Task {
+            do {
+                // Eerst een reservekopie; in de testmodus alleen in het geheugen (`AddressBookStore.apply`).
+                try await AddressBookStore.shared.apply(plan.update.map { .update($0) } + plan.remove.map { .remove($0) })
+                isFlying = true
+            } catch {
+                self.error = "Bijwerken mislukt: \(error.localizedDescription)"
+                isSaving = false
+            }
+        }
+    }
+
+    /// Een kaart uit het adresboek als `ContactCard` (per veld de eerste waarde; mobiel = het nummer met dat label).
+    static func card(of contact: ABContact) -> ContactCard {
+        let mobileLabels: Set<String> = ["mobiel", CNLabelPhoneNumberMobile, CNLabelPhoneNumberiPhone]
+        let mobile = contact.phones.first { mobileLabels.contains($0.label) }
+        let work = contact.phones.first { !mobileLabels.contains($0.label) }
+        let address = contact.addresses.first
+        return ContactCard(givenName: contact.givenName, familyName: contact.familyName,
+                           organization: contact.organization, jobTitle: contact.jobTitle,
+                           email: contact.emails.first?.value ?? "", workPhone: work?.value ?? "",
+                           mobilePhone: mobile?.value ?? "", website: contact.urls.first?.value ?? "",
+                           street: address?.street ?? "", postalCode: address?.postalCode ?? "",
+                           city: address?.city ?? "", country: address?.country ?? "")
     }
 
     /// Na het wegvliegen.
     func finish() {
         guard let proposal else { return }
-        AppState.shared.announce(proposal.existing == nil ? "In Contacten: \(Self.name(of: draft))"
+        AppState.shared.announce(proposal.matches.isEmpty ? "In Contacten: \(Self.name(of: draft))"
                                                           : "Bijgewerkt in Contacten: \(proposal.name)")
         self.proposal = nil
         isFlying = false
@@ -290,7 +354,7 @@ private struct ContactProposalCard: View {
     let proposal: ContactCapture.Proposal
     @Bindable var capture: ContactCapture
 
-    private var isUpdate: Bool { proposal.existing != nil }
+    private var isUpdate: Bool { !proposal.matches.isEmpty }
     private var etiket: Bool { ThemeStore.shared.look == .etiket }
     private var glass: Bool { ThemeStore.shared.look == .glas }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: ThingsMetrics.cardRadius) }
@@ -327,6 +391,7 @@ private struct ContactProposalCard: View {
                     }
                 }
             }
+            if isUpdate { books }
             if let error = capture.error {
                 Text(error)
                     .font(.werk(size: 11))
@@ -360,6 +425,31 @@ private struct ContactProposalCard: View {
         .overlay(shape.strokeBorder(etiket ? ThingsColor.textPrimary : ThingsColor.separator, lineWidth: etiket ? 1.5 : 1))
         .background(shape.fill(Etiket.ink).offset(x: 6, y: 6).opacity(etiket ? 1 : 0))
         .shadow(color: .black.opacity(0.22), radius: 26, y: 12)
+    }
+
+    /// Waar hij al staat: per adresboek een vinkje (daar bijwerken); staan er twee of meer kaarten, dan worden die één.
+    private var books: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Staat in")
+                .font(.werk(size: 11, weight: .semibold))
+                .foregroundStyle(Color.fieldLabel)
+            ForEach(capture.bookCounts(proposal), id: \.id) { book in
+                HStack(spacing: 8) {
+                    ABCheck(isOn: Binding(get: { capture.books.contains(book.id) }, set: { on in
+                        if on { capture.books.insert(book.id) } else { capture.books.remove(book.id) }
+                    }), size: 16)
+                    Text(book.name)
+                        .font(.werk(size: 13))
+                        .foregroundStyle(ThingsColor.textPrimary)
+                    if book.count > 1 {
+                        Text("\(book.count) kaarten worden 1")
+                            .font(.werk(size: 12))
+                            .foregroundStyle(ThingsColor.textSecondary)
+                    }
+                }
+                .disabled(capture.isSaving)
+            }
+        }
     }
 
     private var saveButton: some View {

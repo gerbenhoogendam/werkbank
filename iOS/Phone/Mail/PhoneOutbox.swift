@@ -4,13 +4,13 @@ import SwiftUI
 import UIKit
 import WerkbankCore
 
-/// De uitbak: een verstuurde mail wacht zes seconden voordat hij echt weggaat. Tot dan staat boven de tabbalk de balk
-/// Verstuurd met Ongedaan maken; ongedaan maken opent het opstelscherm weer met dezelfde inhoud.
+/// De uitbak: een verstuurde mail wacht 2,5 seconde voordat hij echt weggaat. Tot dan staan rechtsonder (bij de duim)
+/// Ongedaan maken en Gesprek archiveren; ongedaan maken opent het opstelscherm weer met dezelfde inhoud.
 @MainActor
 @Observable
 final class PhoneOutbox {
     static let shared = PhoneOutbox()
-    static let delay: TimeInterval = 6
+    static let delay: TimeInterval = 2.5
 
     struct Pending: Identifiable {
         let id = UUID()
@@ -109,6 +109,32 @@ struct PhoneOutboxBar: View {
     let pending: PhoneOutbox.Pending
 
     var body: some View {
+        if Ph.isGlas { glas } else { etiket }
+    }
+
+    /// Glas: twee kleine ronde knoppen rechtsonder, bij de duim; om Ongedaan maken loopt de tijd rond.
+    private var glas: some View {
+        HStack(spacing: 8) {
+            Button { PhoneOutbox.shared.undo() } label: {
+                Image(systemName: "arrow.uturn.backward").font(.system(size: 15, weight: .semibold))
+                    .overlay { PhCountdownRing(deadline: pending.deadline, total: PhoneOutbox.delay).id(pending.id) }
+            }
+            .buttonStyle(PhIconButtonStyle())
+            .accessibilityLabel("Versturen ongedaan maken")
+            if pending.threadID != nil {
+                Button { PhoneOutbox.shared.archiveThread() } label: {
+                    Image(systemName: "archivebox").font(.system(size: 15, weight: .semibold))
+                }
+                .buttonStyle(PhIconButtonStyle())
+                .accessibilityLabel("Gesprek archiveren")
+            }
+        }
+        // De balk eromheen springt 12 in; op het raster is de rand 16.
+        .padding(.trailing, PhSize.pad - 12)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+
+    private var etiket: some View {
         // Eén keer per seconde (het getal); de lijn krimpt via Core Animation. Zes seconden lang elk beeld opnieuw
         // tekenen nam de hoofdthread in beslag terwijl je na een handeling door de lijst wilt.
         TimelineView(.periodic(from: pending.deadline.addingTimeInterval(-PhoneOutbox.delay), by: 1)) { timeline in

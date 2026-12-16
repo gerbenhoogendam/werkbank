@@ -119,3 +119,21 @@ struct PhCountdownLine: View {
         .onAppear { withAnimation(.linear(duration: left)) { gone = true } }
     }
 }
+
+/// Glas: de tijd die nog rest als een ring die leegloopt (om een ronde knop van 48).
+struct PhCountdownRing: View {
+    let deadline: Date
+    let total: TimeInterval
+    @State private var gone = false
+
+    var body: some View {
+        let left = max(0, deadline.timeIntervalSinceNow)
+        Circle()
+            .trim(from: 0, to: gone ? 0 : left / total)
+            .stroke(Ph.lime, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+            .rotationEffect(.degrees(-90))
+            .frame(width: PhSize.row - 4, height: PhSize.row - 4)
+            .accessibilityHidden(true)
+            .onAppear { withAnimation(.linear(duration: left)) { gone = true } }
+    }
+}

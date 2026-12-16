@@ -1,9 +1,9 @@
 import UIKit
 import WerkbankCore
 
-/// Een feedbackronde op de iPhone: houd het eiland twee seconden vast en de app neemt op. Je praat en tikt gewoon door
-/// de app; elke tik krijgt een nummer, het moment en een schermfoto met de plek erop. Nog eens twee seconden op het
-/// eiland stopt de ronde. Die komt als map in iCloud Drive (Werkbank/Verbeteringen/Ronde …): `ronde.md` met de tekst
+/// Een feedbackronde op de iPhone: houd rechtsboven (bij de batterij) twee seconden vast en de app neemt op. Je praat
+/// en tikt gewoon door de app; elke tik krijgt een nummer, het moment en een schermfoto met de plek erop. Nog eens twee
+/// seconden rechtsboven stopt de ronde. Die komt als map in iCloud Drive (Werkbank/Verbeteringen/Ronde …): `ronde.md` met de tekst
 /// ([n] achter het woord dat je zei toen je tikte) en per tik `n.jpg`. Claude leest die map op de Mac.
 @MainActor
 final class FeedbackRound: NSObject, UIGestureRecognizerDelegate {
@@ -40,15 +40,15 @@ final class FeedbackRound: NSObject, UIGestureRecognizerDelegate {
         return scene?.windows.first(where: \.isKeyWindow) ?? scene?.windows.first
     }
 
-    /// Het eiland en de strook er direct omheen, bovenaan in het midden.
-    private func isIsland(_ point: CGPoint) -> Bool {
+    /// Rechtsboven, waar wifi en batterij staan, tot net onder de statusbalk. Het eiland zelf hoort bij iOS: daar
+    /// komen aanrakingen niet bij de app aan.
+    private func isCorner(_ point: CGPoint) -> Bool {
         guard let window else { return false }
-        // Iets ruimer dan het eiland zelf: aanrakingen óp het eiland komen niet altijd bij de app aan.
-        return point.y < max(window.safeAreaInsets.top, 44) + 10 && abs(point.x - window.bounds.midX) < 100
+        return point.y < max(window.safeAreaInsets.top, 44) + 22 && point.x > window.bounds.width - 130
     }
 
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        isIsland(touch.location(in: window))
+        isCorner(touch.location(in: window))
     }
 
     func gestureRecognizer(_ recognizer: UIGestureRecognizer,
@@ -83,7 +83,7 @@ final class FeedbackRound: NSObject, UIGestureRecognizerDelegate {
     }
 
     private func tapped(at point: CGPoint) {
-        guard let window, let startedAt, !isIsland(point) else { return }
+        guard let window, let startedAt, !isCorner(point) else { return }
         let number = marks.count + 1
         marks.append(FeedbackMark(number: number, kind: .click, x: point.x / window.bounds.width,
                                   y: point.y / window.bounds.height, time: Date().timeIntervalSince(startedAt)))

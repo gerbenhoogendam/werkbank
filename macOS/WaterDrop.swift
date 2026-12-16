@@ -110,8 +110,8 @@ struct WaterDropOverlay: View {
                 }
             }
         }
-        .allowsHitTesting(false)
         .background(WindowReader(window: $window))
+        .allowsHitTesting(false)
         .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame in
             origin = frame.origin
             if running != nil, frame.size != size { running = nil }

@@ -36,7 +36,7 @@ Lees eerst `OVERDRACHT.md`: werkwijze, testregels voor echte gegevens, wat nog g
 - Geen GPL-code; letters alleen met de OFL. Gedownloade bestanden zijn onbetrouwbaar.
 - Werk na elke wijziging `OVERDRACHT.md` bij (genummerde punten onderaan de lijst), met "niet op een toestel gezien"
   tot het gezien is.
-- Feedbackrondes van de eigenaar (iPhone: eiland twee seconden vasthouden, praten en tikken, nog eens vasthouden)
+- Feedbackrondes van de eigenaar (iPhone: rechtsboven bij de batterij twee seconden vasthouden, praten en tikken, nog eens vasthouden)
   staan in iCloud Drive: `~/Library/Mobile Documents/iCloud~*werkbank*/Documents/Verbeteringen/Ronde …/` met
   `ronde.md` (de tekst, [n] = tik n) en `n.jpg` (het scherm bij tik n, met de plek omcirkeld). Kijk daar bij het begin
   van een sessie of er nieuwe rondes zijn.

@@ -1255,7 +1255,7 @@ struct MailWebView: NSViewRepresentable {
     }
 }
 
-/// Menu Archief: ⌘N nieuwe mail en ⌘O de geopende mail in een eigen venster. ⌘O is een menu-item, want een sneltoets
+/// Menu Archief: ⌥⌘N nog een Zwoegbank-venster (met zijn eigen weergave), ⌘N nieuwe mail en ⌘O de geopende mail in een eigen venster. ⌘O is een menu-item, want een sneltoets
 /// op een knop in de mailweergave kwam niet aan. Vanuit een paneel gaat het paneel dicht; in de mailmodus blijft de
 /// mail ook daar staan. Eén groep: een tweede groep naast `.newItem` verscheen niet in het menu.
 struct MailFileCommands: Commands {
@@ -1263,6 +1263,8 @@ struct MailFileCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
+            Button("Nieuw venster") { WindowRouter.openWindow?() }
+                .keyboardShortcut("n", modifiers: [.option, .command])
             Button("Nieuwe mail") { DefaultMailApp.composeNew() }
                 .keyboardShortcut("n", modifiers: .command)
             Button("Mail in eigen venster") { loosen() }

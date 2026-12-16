@@ -1240,9 +1240,14 @@ struct WindowReader: NSViewRepresentable {
     @Binding var window: NSWindow?
 
     func makeNSView(context: Context) -> NSView {
-        let view = NSView()
+        let view = Passthrough()
         DispatchQueue.main.async { window = view.window }
         return view
+    }
+
+    /// Alleen om het venster te lezen: klikken en hover gaan er dwars doorheen.
+    private final class Passthrough: NSView {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
 
     func updateNSView(_ view: NSView, context: Context) {
