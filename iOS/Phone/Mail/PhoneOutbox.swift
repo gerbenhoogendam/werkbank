@@ -112,26 +112,24 @@ struct PhoneOutboxBar: View {
         if Ph.isGlas { glas } else { etiket }
     }
 
-    /// Glas: twee kleine ronde knoppen rechtsonder, bij de duim; om Ongedaan maken loopt de tijd rond.
+    /// Glas: op de plek van de grote knop rechtsonder (de pen, de plus) een glazen rondje met het ongedaan-icoon en
+    /// een oranje ring die in 2,5 s leegloopt; bij een antwoord ernaast Gesprek archiveren, even groot.
     private var glas: some View {
-        HStack(spacing: 8) {
-            Button { PhoneOutbox.shared.undo() } label: {
-                Image(systemName: "arrow.uturn.backward").font(.system(size: 15, weight: .semibold))
-                    .overlay { PhCountdownRing(deadline: pending.deadline, total: PhoneOutbox.delay).id(pending.id) }
-            }
-            .buttonStyle(PhIconButtonStyle())
-            .accessibilityLabel("Versturen ongedaan maken")
+        HStack(spacing: 10) {
             if pending.threadID != nil {
                 Button { PhoneOutbox.shared.archiveThread() } label: {
-                    Image(systemName: "archivebox").font(.system(size: 15, weight: .semibold))
+                    Image(systemName: "archivebox").font(.system(size: 21, weight: .medium))
                 }
-                .buttonStyle(PhIconButtonStyle())
+                .buttonStyle(PhOutboxGlassStyle())
                 .accessibilityLabel("Gesprek archiveren")
             }
+            Button { PhoneOutbox.shared.undo() } label: {
+                Image(systemName: "arrow.uturn.backward").font(.system(size: 21, weight: .semibold))
+            }
+            .buttonStyle(PhOutboxGlassStyle())
+            .overlay { PhCountdownRing(deadline: pending.deadline, total: PhoneOutbox.delay).id(pending.id) }
+            .accessibilityLabel("Versturen ongedaan maken")
         }
-        // De balk eromheen springt 12 in; op het raster is de rand 16.
-        .padding(.trailing, PhSize.pad - 12)
-        .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     private var etiket: some View {
@@ -204,5 +202,29 @@ struct PhBarButtonLabel: View {
             }
         }
         .contentShape(PhRect())
+    }
+}
+
+/// Een glazen rondje zo groot als de grote knop rechtsonder (`PhFabStyle`, 58), over een papieren ondergrond zodat de
+/// knop eronder niet doorschemert.
+struct PhOutboxGlassStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(Ph.ink)
+            .frame(width: 58, height: 58)
+            .background { glass }
+            .scaleEffect(configuration.isPressed ? 1.08 : 1)
+            .animation(PhMotion.press, value: configuration.isPressed)
+            .contentShape(Circle())
+    }
+
+    @ViewBuilder private var glass: some View {
+        if #available(iOS 26, *) {
+            Circle().fill(Ph.paper)
+                .glassEffect(.regular.interactive(), in: Circle())
+                .shadow(color: Ph.shade.opacity(0.16), radius: 10, y: 6)
+        } else {
+            Circle().fill(Ph.paper).overlay(PhGlass())
+        }
     }
 }

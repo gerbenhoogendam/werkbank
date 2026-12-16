@@ -120,20 +120,22 @@ struct PhCountdownLine: View {
     }
 }
 
-/// Glas: de tijd die nog rest als een ring die leegloopt (om een ronde knop van 48).
+/// Glas: de tijd die nog rest als een ring die leegloopt, om de knop van 58 op de plek van de grote knop rechtsonder.
 struct PhCountdownRing: View {
     let deadline: Date
     let total: TimeInterval
-    @State private var gone = false
 
     var body: some View {
-        let left = max(0, deadline.timeIntervalSinceNow)
-        Circle()
-            .trim(from: 0, to: gone ? 0 : left / total)
-            .stroke(Ph.lime, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-            .rotationEffect(.degrees(-90))
-            .frame(width: PhSize.row - 4, height: PhSize.row - 4)
-            .accessibilityHidden(true)
-            .onAppear { withAnimation(.linear(duration: left)) { gone = true } }
+        // Per beeld uit de klok, zodat geen andere animatie (het verschijnen) de ring meeneemt.
+        TimelineView(.animation) { context in
+            Circle()
+                .trim(from: 0, to: max(0, deadline.timeIntervalSince(context.date)) / total)
+                .stroke(Ph.lime, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        // Net buiten de knop van 58, zoals de witte rand om de datum in de agenda.
+        .frame(width: 66, height: 66)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

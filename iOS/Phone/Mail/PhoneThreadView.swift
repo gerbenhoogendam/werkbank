@@ -206,6 +206,8 @@ struct PhoneThreadView: View {
             Button { archive() } label: { Image(systemName: "archivebox") }
                 .buttonStyle(PhActionCircleStyle())
                 .accessibilityLabel("Archiveer")
+                // Net verstuurd: dan staan ongedaan maken en archiveren rechtsonder (`PhoneOutboxBar`).
+                .opacity(PhoneOutbox.shared.pending == nil ? 1 : 0)
         }
         .disabled(newest == nil)
         .padding(.horizontal, PhSize.pad)

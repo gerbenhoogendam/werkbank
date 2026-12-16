@@ -49,6 +49,15 @@ struct RootView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .modifier(PhArriving(value: navigation.tab))
+                // Glas: na versturen ongedaan maken (en archiveren) op de plek van de grote knop rechtsonder.
+                .overlay(alignment: .bottomTrailing) {
+                    if Ph.isGlas, let pending = outbox.pending {
+                        PhoneOutboxBar(pending: pending)
+                            .padding(.trailing, PhSize.pad + 14)
+                            .padding(.bottom, 14)
+                            .transition(.scale(scale: 0.6).combined(with: .opacity))
+                    }
+                }
                 if !landscape {
                     PhTabBar(tab: $navigation.tab, timerRunning: !running.isEmpty)
                 }
@@ -61,13 +70,13 @@ struct RootView: View {
             PhFoldOverlay()
 
             // Verstuurd of gearchiveerd, met ongedaan maken: boven de tabbalk.
-            if outbox.pending != nil || PhoneUndo.shared.pending != nil {
+            if (outbox.pending != nil && !Ph.isGlas) || PhoneUndo.shared.pending != nil {
                 VStack(spacing: 8) {
                     Spacer()
                     if let item = PhoneUndo.shared.pending {
                         PhoneUndoBar(item: item)
                     }
-                    if let pending = outbox.pending {
+                    if !Ph.isGlas, let pending = outbox.pending {
                         PhoneOutboxBar(pending: pending)
                     }
                 }
