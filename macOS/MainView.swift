@@ -241,6 +241,7 @@ struct MainView: View {
             if appState.isDropTargeted && isFront { dropOverlay }
 
             DragOverlay()
+            WaterDropOverlay()
             if isFront {
                 ToastOverlay(message: appState.toast)
                 ContactCardOverlay()
@@ -292,7 +293,16 @@ struct MainView: View {
             // Testmodus: `-mailMode YES` opent na het starten de mailmodus (met verzonnen mail), in elk venster.
             if TestMode.isOn, UserDefaults.standard.bool(forKey: "mailMode") {
                 let store = mailMode
-                Task { try? await Task.sleep(for: .seconds(1)); store.open() }
+                Task {
+                    try? await Task.sleep(for: .seconds(1))
+                    store.open()
+                    // `-archiefDemo YES`: na een paar tellen de open mail archiveren (waterlanding en poef bekijken).
+                    guard UserDefaults.standard.bool(forKey: "archiefDemo") else { return }
+                    try? await Task.sleep(for: .seconds(4))
+                    if store.selected == nil, let first = store.listed.first { store.select(first) }
+                    try? await Task.sleep(for: .seconds(1))
+                    store.archiveSelected(appState: appState)
+                }
             }
             guard isMain else { return }
             AddressBookStore.shared.startDailySync()

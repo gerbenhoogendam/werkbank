@@ -1,3 +1,4 @@
+import SwiftUI
 import AppKit
 import Foundation
 import Observation
@@ -78,6 +79,10 @@ final class MailModeStore {
     /// Alle mail van één klant, uit alle mailboxen.
     private(set) var client: String?
     private(set) var items: [GmailMailItem] = []
+    /// Gesprekken die net uit de lijst gaan: even een poef op hun plek (`remove`).
+    private(set) var poofing: Set<String> = []
+    /// De plek van het leesvlak voor de waterlanding (`WaterDrop`).
+    var waterKey: String { "reader-\(ObjectIdentifier(self).hashValue)" }
     private(set) var isLoading = false
     private(set) var loadError: String?
     var selectedID: String?
@@ -1182,10 +1187,24 @@ final class MailModeStore {
         let order = listed
         let index = order.firstIndex { $0.threadID == threadID }
         if !markedIDs.isEmpty { keepMarks(in: items.filter { $0.threadID != threadID }) }
-        items.removeAll { $0.threadID == threadID }
+        // Glas: eerst een poef op de plek van de mail, daarna schuift de rest veerkrachtig op.
+        let poof = WaterDrop.isOn && isPresented && index != nil
+        if poof {
+            poofing.insert(threadID)
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(260))
+                guard let self else { return }
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.58)) {
+                    items.removeAll { $0.threadID == threadID }
+                    poofing.remove(threadID)
+                }
+            }
+        } else {
+            items.removeAll { $0.threadID == threadID }
+        }
         MailListCache.shared.remove(threadID: threadID)
-        guard selected == nil else { return }
-        let rest = listed
+        guard selected == nil || selected?.threadID == threadID else { return }
+        let rest = listed.filter { $0.threadID != threadID }
         if let index, !rest.isEmpty {
             selectedID = rest[min(index, rest.count - 1)].id
         } else {
@@ -1223,6 +1242,8 @@ final class MailModeStore {
             appState.announce(Self.keepingReply(text), seconds: 4)
             return
         }
+        // De open mail zakt in het water (Glas); eronder staat dan al de volgende.
+        if item.id == selectedID { WaterDrop.shared.sink(waterKey) }
         takeOut(threadID: item.threadID)
         FollowUpStore.shared.clearReturned(threadID: item.threadID)
         if let text, !text.isEmpty { appState.announce(text, seconds: 3) }

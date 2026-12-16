@@ -436,7 +436,9 @@ private struct MailModeList: View {
                                 .padding(.top, 10)
                                 .padding(.bottom, 4)
                             ForEach(section.items) { item in
-                                row(item, following: following).id(item.id)
+                                row(item, following: following)
+                                    .modifier(PoofEffect(active: store.poofing.contains(item.threadID)))
+                                    .id(item.id)
                             }
                         }
                     }
@@ -730,6 +732,7 @@ private struct MailModeReader: View {
                     .id(item.threadID)
             }
             .task(id: item.id) { await store.proposals(for: item) }
+            .waterSinkable(store.waterKey)
         } else {
             VStack(spacing: 8) {
                 Image(systemName: "checkmark.circle")

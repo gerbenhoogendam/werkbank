@@ -123,7 +123,14 @@ struct MailWindowView: View {
         }
     }
 
+    /// Een mailpaneel (niet in de mailmodus, niet los): zakt bij archiveren in het water.
+    private var waterKey: String { "mail-\(ref.messageID)" }
+
     var body: some View {
+        content.waterSinkable(embedded || detached ? "" : waterKey)
+    }
+
+    @ViewBuilder private var content: some View {
         VStack(spacing: 0) {
             if !embedded {
                 grabber
@@ -292,11 +299,11 @@ struct MailWindowView: View {
             HStack(spacing: 10) {
                 MailActionBar(disabled: isBusy,
                               archive: {
-                                  Task {
-                                      gmail.note(account: ref.account, forMessageID: ref.threadID)
-                                      await gmail.archiveMessage(ref.summary, appState: appState)
-                                      dismiss()
-                                  }
+                                  // Eerst in het water en weg, daarna pas naar Gmail.
+                                  if !detached { WaterDrop.shared.sink(waterKey) }
+                                  gmail.note(account: ref.account, forMessageID: ref.threadID)
+                                  dismiss()
+                                  Task { await gmail.archiveMessage(ref.summary, appState: appState) }
                               },
                               trash: {
                                   Task {
