@@ -972,8 +972,11 @@ struct EventDetailView: View {
             // Glas: een nieuwe afspraak landt op zijn plek in de agenda.
             if existing == nil {
                 let color = service.calendars.first { $0.id == draft.calendarID }?.color ?? ThingsColor.running
-                SendFlight.land(from: flightSource.view, title: draft.title, start: draft.start, end: draft.end,
-                                color: color, cornerRadius: 12)
+                // De landing laat Plof horen als de afspraak neerkomt; zonder landing meteen.
+                if !SendFlight.land(from: flightSource.view, title: draft.title, start: draft.start, end: draft.end,
+                                    color: color, cornerRadius: 12) {
+                    MailSounds.play(MailSounds.added)
+                }
             }
             onClose()
         } catch {

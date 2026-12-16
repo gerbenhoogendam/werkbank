@@ -13,6 +13,10 @@ enum MailSounds {
     static let sent = "Vouw"
     /// Zo lang na het begin van Vouw valt de plof (`maak.py` in het geluidenvoorstel).
     static let sentThump = 0.2
+    /// Na een nieuwe afspraak (altijd): zakt naar zijn plek en stuitert na; de plof valt `addedThump` na het begin,
+    /// in Glas op het moment dat de afspraak in de agenda landt (`SendFlight.land`).
+    static let added = "Plof"
+    static let addedThump = 0.16
     static let mailDefault = "Kwart"
     static let starDefault = "Lampje"
     /// Per mailbox het geluid ([adres: naam]), het geluid bij ster en of verplaatsen klinkt; gaan mee naar je andere Macs.

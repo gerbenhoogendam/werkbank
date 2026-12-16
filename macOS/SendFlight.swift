@@ -141,6 +141,10 @@ enum SendFlight {
         overlays.append(overlay)
 
         Task { @MainActor in
+            if !calm { try? await Task.sleep(for: .seconds(EventLanding.duur - MailSounds.addedThump)) }
+            MailSounds.play(MailSounds.added)
+        }
+        Task { @MainActor in
             // Het blok staat er zodra de agenda de nieuwe afspraak getekend heeft, en schuift nog mee met de agenda.
             while !calm, CACurrentMediaTime() - began < EventLanding.duur {
                 if let block = EventLanding.shared.frames[key] {
