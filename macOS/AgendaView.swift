@@ -2067,6 +2067,10 @@ private struct AgendaWheel: View {
     @State private var scrolled: CGFloat = 0
     private static let stepWidth: CGFloat = 24
     private static let opacities: [Double] = [0.2, 0.42, 0.75, 0.42, 0.2]
+    /// Staand kort en dicht (in de kop naast Vandaag), liggend ruimer.
+    private var spacing: CGFloat { vertical ? 2.5 : 5.5 }
+    /// Afstand van ribbel tot ribbel: het draaien loopt rond per ribbel.
+    private var pitch: CGFloat { 1.5 + spacing }
 
     var body: some View {
         let stack = vertical ? AnyLayout(VStackLayout(spacing: 1)) : AnyLayout(HStackLayout(spacing: 1))
@@ -2088,7 +2092,7 @@ private struct AgendaWheel: View {
     }
 
     private var ribs: some View {
-        let stack = vertical ? AnyLayout(VStackLayout(spacing: 3.5)) : AnyLayout(HStackLayout(spacing: 3.5))
+        let stack = vertical ? AnyLayout(VStackLayout(spacing: spacing)) : AnyLayout(HStackLayout(spacing: spacing))
         return stack {
             ForEach(0..<5, id: \.self) { i in
                 Capsule()
@@ -2097,7 +2101,7 @@ private struct AgendaWheel: View {
             }
         }
         .offset(x: vertical ? 0 : phase, y: vertical ? phase : 0)
-        .frame(width: vertical ? 18 : 28, height: vertical ? 28 : 18)
+        .frame(width: vertical ? 18 : 38, height: vertical ? 18 : 18)
         .clipped()
         .foregroundStyle(hover ? ThingsColor.running : ThingsColor.textTertiary)
         .contentShape(Rectangle())
@@ -2105,7 +2109,7 @@ private struct AgendaWheel: View {
         .gesture(DragGesture(minimumDistance: 2)
             .onChanged { value in
                 let moved = vertical ? value.translation.height : value.translation.width
-                phase = (phase + moved - dragged).truncatingRemainder(dividingBy: 5)
+                phase = (phase + moved - dragged).truncatingRemainder(dividingBy: pitch)
                 if abs(moved - dragged) >= Self.stepWidth {
                     let steps = Int((moved - dragged) / Self.stepWidth)
                     dragged += CGFloat(steps) * Self.stepWidth
@@ -2127,7 +2131,7 @@ private struct AgendaWheel: View {
         let raw = -(event.scrollingDeltaX + event.scrollingDeltaY)
         // Een muiswiel geeft regels (één tik is één stap), een trackpad punten.
         let delta = event.hasPreciseScrollingDeltas ? raw : raw * Self.stepWidth
-        phase = (phase + delta / 3).truncatingRemainder(dividingBy: 5)
+        phase = (phase + delta / 3).truncatingRemainder(dividingBy: pitch)
         scrolled += delta
         if abs(scrolled) >= Self.stepWidth {
             let steps = Int(scrolled / Self.stepWidth)
@@ -2150,7 +2154,7 @@ private struct WheelArrow: View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.werk(size: 8, weight: .bold))
-                .frame(width: vertical ? 18 : 10, height: vertical ? 10 : 18)
+                .frame(width: vertical ? 18 : 10, height: vertical ? 7 : 18)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
