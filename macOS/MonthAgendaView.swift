@@ -47,7 +47,10 @@ struct MonthAgendaView: View {
                 }
             }
         }
+        .environment(\.inMonthAgenda, true)
+        .onDisappear { EventLanding.shared.monthOpen = false }
         .onAppear {
+            EventLanding.shared.monthOpen = true
             // Eerst dichtgevouwen tonen, dan in de volgende ronde openklappen, zodat de animatie echt loopt.
             DispatchQueue.main.async { isOpen = true }
         }

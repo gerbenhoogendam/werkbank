@@ -1013,6 +1013,11 @@ private struct ScheduleConfirmLayer: View {
 
 // MARK: - Dagkolom
 
+extension EnvironmentValues {
+    /// De dagkolom staat in de maandagenda (voor de landing van een nieuwe afspraak).
+    @Entry var inMonthAgenda = false
+}
+
 struct DayColumn: View {
     let day: Date
     let events: [AgendaEvent]
@@ -1029,6 +1034,7 @@ struct DayColumn: View {
     @Environment(DragCoordinator.self) private var drag
     @Environment(AppState.self) private var appState
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.inMonthAgenda) private var inMonthAgenda
     private let calendar = Calendar.current
     /// Begin van deze dag en van de volgende (één keer, niet per afspraak per weergave).
     private let startOfDay: Date
@@ -1112,7 +1118,7 @@ struct DayColumn: View {
                         EventBlock(event: event)
                             .frame(width: max(0, laneWidth * CGFloat(slot.span) - 3), height: height)
                             .eventLanding(title: event.title, start: event.start, accent: ThingsColor.running,
-                                          radius: AgendaLook.eventRadius)
+                                          radius: AgendaLook.eventRadius, inMonth: inMonthAgenda)
                             .weekSlide(column: (calendar.component(.weekday, from: day) + 5) % 7, seed: event.id.hashValue)
                             .eventHoverCard(event, enabled: eventDrag?.preview == nil && !isOpened(event))
                             .overlay { if isOpened(event) { openedRing } }

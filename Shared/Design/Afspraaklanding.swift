@@ -19,6 +19,14 @@ final class EventLanding {
     @ObservationIgnored private var arrivedAt: CFTimeInterval = 0
     /// Waar de blokken staan (`.global`), per sleutel.
     @ObservationIgnored var frames: [String: CGRect] = [:]
+    /// Mac: de maandagenda ligt over de weekagenda; dan landt een afspraak op zijn blok in de maandagenda.
+    @ObservationIgnored var monthOpen = false
+    @ObservationIgnored var monthFrames: [String: CGRect] = [:]
+
+    /// Het blok waar de afspraak op landt.
+    func target(_ key: String) -> CGRect? {
+        monthOpen ? monthFrames[key] : frames[key]
+    }
 
     static let duur = 0.75
     static let randDuur = 0.45
@@ -63,7 +71,7 @@ final class EventLanding {
 
 extension View {
     /// Op een blok in de agenda: meldt zijn plek en toont de landing van een nieuwe afspraak.
-    func eventLanding(title: String, start: Date, accent: Color, radius: CGFloat) -> some View {
+    func eventLanding(title: String, start: Date, accent: Color, radius: CGFloat, inMonth: Bool = false) -> some View {
         let key = EventLanding.key(title: title, start: start)
         let landing = EventLanding.shared
         return opacity(landing.flyingKey == key ? 0.35 : 1)
@@ -73,8 +81,10 @@ extension View {
                         .allowsHitTesting(false)
                 }
             }
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { landing.frames[key] = $0 }
-            .onDisappear { landing.frames[key] = nil }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                if inMonth { landing.monthFrames[key] = $0 } else { landing.frames[key] = $0 }
+            }
+            .onDisappear { if inMonth { landing.monthFrames[key] = nil } else { landing.frames[key] = nil } }
     }
 }
 

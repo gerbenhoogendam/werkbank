@@ -147,7 +147,7 @@ enum SendFlight {
         Task { @MainActor in
             // Het blok staat er zodra de agenda de nieuwe afspraak getekend heeft, en schuift nog mee met de agenda.
             while !calm, CACurrentMediaTime() - began < EventLanding.duur {
-                if let block = EventLanding.shared.frames[key] {
+                if let block = EventLanding.shared.target(key) {
                     // `.global` is het inhoudsvlak van het hoofdvenster, oorsprong linksboven.
                     let inContent = content.isFlipped ? block
                         : CGRect(x: block.minX, y: content.bounds.height - block.maxY, width: block.width,
