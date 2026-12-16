@@ -25,7 +25,7 @@ final class PreferencesSync {
         FoldSpeed.windowOpen.key, FoldSpeed.windowClose.key, FoldSpeed.mailOpen.key, FoldSpeed.mailClose.key,
         FoldSpeed.send.key, MailModeKeys.storageKey, FollowUpStore.itemsKey,
         FollowUpStore.returnedKey, MailModeStore.bulkRulesKey, MailClientSettings.accountsKey, MailClientSettings.excludedKey,
-        MailNotifier.accountsKey, MailSettings.newFromKey, MailSounds.mailboxKey, MailSounds.starKey, MailSounds.moveKey, MailColumnsStore.starredKey,
+        MailNotifier.accountsKey, MailSettings.newFromKey, MailSounds.mailboxKey, MailSounds.starKey, MailSounds.moveKey, MailColumnsStore.starredKey, MailColumnsStore.foldersKey,
     ]).union(ThemeStore.Key.all)
     private static let calendarColorsKey = "calendar.colors"
     private static let calendarNamesKey = CalendarNames.key

@@ -6,7 +6,9 @@ import WerkbankCore
 
 /// Mail in kolommen: het hele venster toont de inboxen van een paar mailboxen naast elkaar. Klik op een mailbox bovenin
 /// toont alleen die, ⌘-klik zet er een bij of haalt hem weg (wordt onthouden). Een klik kiest een mail, dubbelklik
-/// opent hem als paneel; een mail naar een andere kolom slepen verhuist het gesprek naar die mailbox.
+/// opent hem als paneel; een mail naar een andere kolom slepen verhuist het gesprek naar die mailbox. Met het plusje
+/// naast de mailboxen kies je een map (label) van een mailbox: die blijft als knop staan en is een kolom zoals een inbox
+/// (alleen om te bekijken: er valt geen mail op te laten vallen).
 @MainActor
 @Observable
 final class MailColumnsStore {
@@ -15,8 +17,38 @@ final class MailColumnsStore {
     /// Gesprekken met een ster: alleen in Werkbank (Gmail krijgt geen ster), gaat mee naar je andere Macs.
     nonisolated static let starredKey = "mailColumns.starred"
 
+    /// De vaste mappen: per map "mailbox␟label-id␟naam"; gaat mee naar je andere Macs.
+    static let foldersKey = "mailColumns.folders"
+
+    /// Een map van een mailbox als kolom.
+    struct Folder: Hashable {
+        var account: String
+        var id: String
+        var name: String
+
+        private static let separator = "\u{1F}"
+        /// De sleutel van de kolom (in `chosen`, `lists`, `loading` en `errors`); een mailbox heeft zijn adres.
+        var key: String { ["map", account, id].joined(separator: Self.separator) }
+        var stored: String { [account, id, name].joined(separator: Self.separator) }
+        var title: String { name.split(separator: "/").last.map(String.init) ?? name }
+
+        init(account: String, id: String, name: String) {
+            self.account = account
+            self.id = id
+            self.name = name
+        }
+
+        init?(stored: String) {
+            let parts = stored.components(separatedBy: Self.separator)
+            guard parts.count == 3 else { return nil }
+            self.init(account: parts[0], id: parts[1], name: parts[2])
+        }
+    }
+
     private(set) var isActive = false
-    /// De gekozen mailboxen (leeg: de eerste drie).
+    private(set) var folders: [Folder] = (UserDefaults.standard.stringArray(forKey: MailColumnsStore.foldersKey) ?? [])
+        .compactMap(Folder.init(stored:))
+    /// De gekozen kolommen: mailboxen en mappen (leeg: de eerste drie mailboxen).
     private(set) var chosen: [String] = UserDefaults.standard.stringArray(forKey: MailColumnsStore.accountsKey) ?? []
     private(set) var lists: [String: [GmailMailItem]] = [:]
     private(set) var loading: Set<String> = []
@@ -44,9 +76,41 @@ final class MailColumnsStore {
     /// De kolommen in de gekozen volgorde (⌘3 zet GH, Support, Info, Notify); klikken in de balk sorteert ze weer zoals
     /// de mailboxen.
     var shown: [String] {
-        let all = gmail.accounts
+        let all = allKeys
         let picked = chosen.filter { all.contains($0) }
-        return picked.isEmpty ? Array(all.prefix(3)) : picked
+        return picked.isEmpty ? Array(gmail.accounts.prefix(3)) : picked
+    }
+
+    /// Alles wat een kolom kan zijn, in de volgorde van de knoppen: de mailboxen, dan de vaste mappen.
+    private var allKeys: [String] { gmail.accounts + shownFolders.map(\.key) }
+
+    /// De vaste mappen van de mailboxen die er nu zijn.
+    var shownFolders: [Folder] { folders.filter { gmail.accounts.contains($0.account) } }
+
+    func folder(_ key: String) -> Folder? { folders.first { $0.key == key } }
+
+    /// Een map vastzetten en als kolom erbij zetten.
+    func addFolder(_ folder: Folder) {
+        if !folders.contains(where: { $0.key == folder.key }) {
+            folders.append(folder)
+            UserDefaults.standard.set(folders.map(\.stored), forKey: Self.foldersKey)
+        }
+        let current = shown
+        if !current.contains(folder.key) { show(current + [folder.key]) }
+        Task { await reload(folder.key) }
+    }
+
+    func removeFolder(_ key: String) {
+        let current = shown.filter { $0 != key }
+        folders.removeAll { $0.key == key }
+        UserDefaults.standard.set(folders.map(\.stored), forKey: Self.foldersKey)
+        lists[key] = nil
+        show(current)
+    }
+
+    private func show(_ keys: [String]) {
+        chosen = allKeys.filter { keys.contains($0) }
+        UserDefaults.standard.set(chosen, forKey: Self.accountsKey)
     }
 
     /// De vaste vier van ⌘3, op de korte naam van de mailbox (of het deel voor de @).
@@ -99,8 +163,7 @@ final class MailColumnsStore {
         } else {
             current = [account]
         }
-        chosen = gmail.accounts.filter { current.contains($0) }
-        UserDefaults.standard.set(chosen, forKey: Self.accountsKey)
+        show(current)
         if lists[account] == nil, shown.contains(account) { Task { await reload(account) } }
     }
 
@@ -116,11 +179,14 @@ final class MailColumnsStore {
         loading.insert(account)
         defer { loading.remove(account) }
         do {
-            let items = try await gmail.mailItems(MailSearch.request(text: "", folder: .inbox), account: account,
+            let folder = folder(account)
+            let mailbox = folder?.account ?? account
+            let mailFolder = folder.map { MailFolder.label(account: $0.account, id: $0.id, name: $0.name) } ?? .inbox
+            let items = try await gmail.mailItems(MailSearch.request(text: "", folder: mailFolder), account: mailbox,
                                                   maxResults: 50)
             for item in items {
-                gmail.note(account: account, forMessageID: item.id)
-                gmail.note(account: account, forMessageID: item.threadID)
+                gmail.note(account: mailbox, forMessageID: item.id)
+                gmail.note(account: mailbox, forMessageID: item.threadID)
             }
             lists[account] = items.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
             errors[account] = nil
@@ -131,7 +197,15 @@ final class MailColumnsStore {
 
     /// Gearchiveerd of verplaatst (waar dan ook in de app): uit de kolommen. Een ster gaat mee weg: gearchiveerd is klaar.
     func removeThread(_ threadID: String) {
-        for key in Array(lists.keys) { lists[key]?.removeAll { $0.threadID == threadID } }
+        for key in Array(lists.keys) where folder(key) == nil { lists[key]?.removeAll { $0.threadID == threadID } }
+        // Een map toont wat er echt in zit (gearchiveerd blijft er staan, weggegooid niet): opnieuw ophalen.
+        // shortcut: vaste wachttijd tot Gmail de handeling verwerkt heeft, vervangen als een map achterloopt.
+        for key in shown where folder(key) != nil && lists[key]?.contains(where: { $0.threadID == threadID }) == true {
+            Task {
+                try? await Task.sleep(for: .seconds(2))
+                await reload(key)
+            }
+        }
         if starredThreads.contains(threadID) { setStarred(false, threadIDs: [threadID]) }
     }
 
@@ -146,7 +220,9 @@ final class MailColumnsStore {
     }
 
     func account(of threadID: String) -> String? {
-        lists.first { $0.value.contains { $0.threadID == threadID } }?.key
+        // Eerst de inboxen; staat het gesprek alleen in een map, dan de mailbox van die map.
+        let keys = lists.filter { $0.value.contains { $0.threadID == threadID } }.keys
+        return keys.first { folder($0) == nil } ?? keys.first.flatMap { folder($0)?.account }
     }
 
     // MARK: Kiezen
@@ -265,6 +341,7 @@ struct MailColumnsView: View {
     private let gmail = GmailSession.shared
     private let mailMode = MailModeStore.shared
     @State private var keyMonitor: Any?
+    @State private var pickingFolder = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -357,6 +434,14 @@ struct MailColumnsView: View {
                         }
                         .help("\(account) · ⌘-klik om erbij te zetten of weg te halen")
                     }
+                    ForEach(store.shownFolders, id: \.key) { folder in
+                        MailboxTab(title: folder.title, isOn: store.shown.contains(folder.key), fitsContent: true) {
+                            store.tap(folder.key)
+                        }
+                        .help("\(folder.account) · \(folder.name) · ⌘-klik om erbij te zetten of weg te halen")
+                        .contextMenu { Button("Map weghalen") { store.removeFolder(folder.key) } }
+                    }
+                    addFolderButton
                 }
             }
             Spacer(minLength: 0)
@@ -381,7 +466,88 @@ struct MailColumnsView: View {
     }
 }
 
-/// Eén mailbox: de naam, het aantal ongelezen en de inbox.
+extension MailColumnsView {
+    /// Het plusje achter de mailboxen: een map van een mailbox als vaste kolom erbij.
+    @ViewBuilder fileprivate var addFolderButton: some View {
+        Group {
+            if ThemeStore.shared.look == .glas {
+                MailGlassButton(surface: ThemeStore.shared.rgb(.mailHeader), height: 26, width: 26,
+                                action: { pickingFolder = true }) {
+                    Image(systemName: "plus")
+                }
+            } else {
+                Button { pickingFolder = true } label: {
+                    Image(systemName: "plus")
+                        .font(.werk(size: 12, weight: .semibold))
+                        .frame(width: 26, height: 26)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .help("Map als kolom")
+        .accessibilityLabel("Map als kolom")
+        .popover(isPresented: $pickingFolder, arrowEdge: .bottom) {
+            ColumnFolderPicker { folder in
+                pickingFolder = false
+                store.addFolder(folder)
+            }
+        }
+    }
+}
+
+/// De mappen (labels) van één mailbox; een klik zet de map vast als kolom.
+private struct ColumnFolderPicker: View {
+    let onPick: (MailColumnsStore.Folder) -> Void
+    private let gmail = GmailSession.shared
+    private let mailMode = MailModeStore.shared
+    private let store = MailColumnsStore.shared
+    @State private var account = GmailSession.shared.accounts.first ?? ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 4) {
+                ForEach(gmail.accounts, id: \.self) { each in
+                    MailboxTab(title: gmail.displayName(each), isOn: each == account, fitsContent: true) { account = each }
+                }
+            }
+            .fixedSize()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 1) {
+                    ForEach(mailMode.labelsByAccount[account] ?? []) { label in
+                        let folder = MailColumnsStore.Folder(account: account, id: label.id, name: label.name)
+                        let isSaved = store.folder(folder.key) != nil
+                        Button { onPick(folder) } label: {
+                            HStack(spacing: 7) {
+                                Image(systemName: "folder")
+                                    .font(.werk(size: 12, weight: .medium))
+                                    .foregroundStyle(isSaved ? ThingsColor.accent : ThingsColor.textSecondary)
+                                    .frame(width: 16)
+                                Text(label.leaf)
+                                    .font(.werk(size: 12.5, weight: isSaved ? .semibold : .regular))
+                                    .foregroundStyle(ThingsColor.textPrimary)
+                                    .lineLimit(1)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.leading, 8 + CGFloat(label.depth) * 14)
+                            .padding(.trailing, 8)
+                            .frame(height: 28)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .scrollIndicators(.never)
+            .frame(height: 320)
+        }
+        .padding(14)
+        .frame(minWidth: 260)
+        .task { await mailMode.refreshLabels() }
+    }
+}
+
+/// Eén kolom: de naam, het aantal ongelezen en de inbox van een mailbox of de mails van een map.
 private struct MailColumn: View {
     let account: String
     private let store = MailColumnsStore.shared
@@ -394,7 +560,14 @@ private struct MailColumn: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
-                ThemedHeading(title: gmail.displayName(account))
+                if let folder = store.folder(account) {
+                    ThemedHeading(title: folder.title)
+                    Text(gmail.displayName(folder.account))
+                        .font(.werk(size: 11, weight: .semibold))
+                        .foregroundStyle(ThingsColor.textSecondary)
+                } else {
+                    ThemedHeading(title: gmail.displayName(account))
+                }
                 Spacer(minLength: 6)
                 let unread = items.filter(\.isUnread).count
                 if unread > 0 {
@@ -446,7 +619,8 @@ private struct MailColumn: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: ThingsMetrics.cardRadius, style: .continuous))
         // Verplaatsen, geen kopie: de cursor toont ook verplaatsen (geen groen plusje).
-        .onDrop(of: [.gmailMessage], delegate: ColumnMoveDrop(account: account))
+        // Een map is om te bekijken: daar valt niets op te laten vallen.
+        .onDrop(of: store.folder(account) == nil ? [.gmailMessage] : [], delegate: ColumnMoveDrop(account: account))
     }
 }
 
