@@ -67,7 +67,7 @@ struct ComposeView: View {
     @Environment(\.openWindow) private var openWindow
     private let gmail = GmailSession.shared
 
-    private enum Field { case to, cc, bcc, body }
+    private enum Field { case to, cc, bcc, from, subject, body }
     @FocusState private var focus: Field?
 
     @State private var flightSource = FlightSource()
@@ -236,7 +236,7 @@ struct ComposeView: View {
             if showCc || !ccText.isEmpty { row("Cc") { AddressField(text: $ccText, focus: $focus, field: .cc) } }
             if showBcc || !bccText.isEmpty { row("Bcc") { AddressField(text: $bccText, focus: $focus, field: .bcc) } }
             row("Van") { fromField }
-            row("Onderwerp") { TextField("", text: $subject) }
+            row("Onderwerp") { TextField("", text: $subject).focused($focus, equals: .subject) }
         }
     }
 
@@ -267,8 +267,52 @@ struct ComposeView: View {
             .foregroundStyle(ThingsColor.accent)
     }
 
+    /// Glas: het adres als glazen knop in het accent. Krijgt hij de focus (Tab, ⇧Tab of een klik), dan zwelt hij uit
+    /// tot de lijst met alle adressen: het gekozen adres in het accent, de rest helder glas. ↑ en ↓ kiezen, ↩, spatie
+    /// of Esc gaan door naar het onderwerp; Tab en ⇧Tab lopen gewoon verder.
+    private var fromSelect: some View {
+        let open = focus == .from
+        let surface = ThemeStore.shared.isDark ? ThemeStore.shared.rgb(.surface) : SIMD3<Double>(1, 1, 1)
+        return VStack(alignment: .leading, spacing: 4) {
+            ForEach(open ? gmail.accounts : [fromAccount], id: \.self) { email in
+                MailGlassButton(surface: surface, tinted: email == fromAccount, height: 26, action: {
+                    if open {
+                        fromAccount = email
+                        focus = .subject
+                    } else {
+                        focus = .from
+                    }
+                }) {
+                    Text(fromLabel(email))
+                }
+                .transition(.scale(scale: 0.9, anchor: .topLeading).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(response: 0.25, dampingFraction: 0.8), value: open)
+        .focusable(interactions: .edit)
+        .focusEffectDisabled()
+        .focused($focus, equals: .from)
+        .onKeyPress(.downArrow) { stepFrom(1) }
+        .onKeyPress(.upArrow) { stepFrom(-1) }
+        .onKeyPress(keys: [.return, .space, .escape]) { _ in
+            focus = .subject
+            return .handled
+        }
+        .accessibilityLabel("Van")
+        .accessibilityValue(fromLabel(fromAccount))
+    }
+
+    private func stepFrom(_ delta: Int) -> KeyPress.Result {
+        let all = gmail.accounts
+        guard let index = all.firstIndex(of: fromAccount) else { return .ignored }
+        fromAccount = all[min(max(index + delta, 0), all.count - 1)]
+        return .handled
+    }
+
     @ViewBuilder private var fromField: some View {
-        if gmail.accounts.count > 1 {
+        if gmail.accounts.count > 1, ThemeStore.shared.look == .glas {
+            fromSelect
+        } else if gmail.accounts.count > 1 {
             Menu {
                 ForEach(gmail.accounts, id: \.self) { email in
                     Button(fromLabel(email)) { fromAccount = email }
