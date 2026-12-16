@@ -455,10 +455,10 @@ struct MainView: View {
 
     /// Links in de werkbalk: de vier modi (⌘1–⌘4) en op de zwoegbank het Mail-paneel tonen of verbergen.
     @ToolbarContentBuilder private var navigationItems: some ToolbarContent {
-            ToolbarItem(placement: .navigation) {
-                ModeSwitch(current: addressBookOn ? 3 : columnsOn ? 2 : slidIn ? 1 : 0)
-                    .padding(.trailing, 6)
-            }
+            modeItem(0)
+            modeItem(1)
+            modeItem(2)
+            modeItem(3)
             if !slidIn && !columnsOn && !addressBookOn {
                 ToolbarItem(placement: .navigation) {
                     Button {
@@ -471,6 +471,13 @@ struct MainView: View {
                     .help("Mailpaneel tonen of verbergen (⇧⌘L)")
                 }
             }
+    }
+
+    /// Eén van de vier modi als losse ronde knop, zoals de knoppen rechts; de gekozen oranje.
+    private func modeItem(_ index: Int) -> some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            ModeButton(index: index, current: addressBookOn ? 3 : columnsOn ? 2 : slidIn ? 1 : 0)
+        }
     }
 
     /// De werkbank is te gebruiken: geen mailmodus of kolommen, of de mail is weg (of komt nog terug).
@@ -658,31 +665,27 @@ struct SplitDivider: View {
     }
 }
 
-/// De vier modi naast elkaar, als ⌘1–⌘4 in het menu Weergave: zwoegbank, mail, kolommen, adresboek. De gekozen oranje.
-private struct ModeSwitch: View {
+/// Een van de vier modi, als ⌘1–⌘4 in het menu Weergave: zwoegbank, mail, kolommen, adresboek. De gekozen oranje.
+private struct ModeButton: View {
+    let index: Int
     let current: Int
     private static let modes = [("Zwoegbank", "square.grid.2x2"), ("Mail", "envelope"),
                                 ("Mail in kolommen", "rectangle.split.3x1"), ("Adresboek", "person.crop.rectangle.stack")]
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Self.modes.indices, id: \.self) { index in
-                let on = index == current
-                Button { go(index) } label: {
-                    Image(systemName: Self.modes[index].1)
-                        .font(.werk(size: 13, weight: .semibold))
-                        .foregroundStyle(on ? Color.white : Color.primary)
-                        .frame(width: 42, height: 30)
-                        .background { if on { Capsule().fill(ThingsColor.accent) } }
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Self.modes[index].0)
-                .help("\(Self.modes[index].0) (⌘\(index + 1))")
+        let mode = Self.modes[index]
+        let button = Button { go(index) } label: { Image(systemName: mode.1) }
+            .accessibilityLabel(mode.0)
+            .help("\(mode.0) (⌘\(index + 1))")
+        if index == current {
+            if #available(macOS 26.0, *) {
+                button.buttonStyle(.glassProminent).tint(ThingsColor.accent)
+            } else {
+                button.foregroundStyle(ThingsColor.accent)
             }
+        } else {
+            button
         }
-        .padding(3)
-        .modeGlass()
     }
 
     private func go(_ index: Int) {
@@ -692,17 +695,6 @@ private struct ModeSwitch: View {
         case 1: WindowRouter.show(mail: true)
         case 2: WindowRouter.showColumns()
         default: WindowRouter.showAddressBook()
-        }
-    }
-}
-
-private extension View {
-    /// Hetzelfde glas als de knoppen rechts in de balk (macOS 26); daarvoor het glas van de wisselknoppen.
-    @ViewBuilder func modeGlass() -> some View {
-        if #available(macOS 26.0, *) {
-            glassEffect(.regular, in: Capsule(style: .continuous))
-        } else {
-            background(Capsule(style: .continuous).fill(Puls.glass))
         }
     }
 }
