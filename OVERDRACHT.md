@@ -1706,6 +1706,16 @@ Verbeteringen voor een volgende build verzamelen en als één prompt aan Claude 
   en of de snelle actie bij een koude start het blad opent.
 - Instellingen die per Mac blijven: mailboxen (inloggen), Claude-sleutel (sleutelhanger), sneltoetsen, vensters.
 - `DropInfo.location` gaf in `MailMoveZone` geen bruikbare posities; vandaar per vlak een eigen `onDrop`.
+- **Notitieveld van contacten (voor het adresboek, punt 242): aanvragen door de eigenaar.** macOS geeft de notitie van
+  een contact alleen aan een app met de entitlement `com.apple.developer.contacts.notes`; zonder die voegt de sync een
+  groep met twijfel niet samen. Aanvragen met het Apple-account van het team (dat van `Config/Local.xcconfig`) via
+  developer.apple.com/contact/request/contact-note-field ("Contacts Note Field Access Entitlement"): de app noemen
+  (Zwoegbank, macOS), het bundle-id, en als reden dat bij het samenvoegen van dubbele contacten de afwijkende gegevens
+  (naam, bedrijf, functie) in de notitie bewaard worden in plaats van weggegooid, en dat Outlook-links uit de notitie
+  weg moeten. Apple antwoordt per mail, dat kan weken duren. Daarna: in Certificates, Identifiers & Profiles bij het
+  App ID onder Additional Capabilities "Contacts Notes" aanzetten, `com.apple.developer.contacts.notes` = true in
+  `macOS/Werkbank.entitlements`, bouwen met `-allowProvisioningUpdates`. De code hoeft niet te veranderen:
+  `AddressBookStore` probeert de notitie al te lezen en valt terug als dat niet mag (`notesAvailable`).
 
 ## Ideeën die nog openstaan
 
