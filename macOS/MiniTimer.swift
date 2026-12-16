@@ -10,6 +10,7 @@ enum WindowRouter {
     static var openMain: (() -> Void)?
     static var openMail: ((MailRef) -> Void)?
     static var openCompose: ((DetachedCompose) -> Void)?
+    static var openAddressBook: (() -> Void)?
 
     /// Voorkeuren › Mail › Openen: een mail of opstelblok in een eigen venster in plaats van een paneel. `false`: het
     /// paneel opent zoals altijd.

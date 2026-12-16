@@ -844,6 +844,20 @@ final class GmailSession {
         }
     }
 
+    /// De nieuwste mail van of aan dit adres (in een van de mailboxen), voor de handtekening in het adresboek.
+    func latestMessage(with address: String, sentByThem: Bool = true) async -> (account: String, id: String)? {
+        let q = sentByThem ? "from:\(address)" : "to:\(address)"
+        for account in accounts {
+            guard let list = try? await api("messages", query: [URLQueryItem(name: "q", value: q),
+                                                                 URLQueryItem(name: "maxResults", value: "1")],
+                                            account: account),
+                  let id = GmailAPI.messageRefs(fromListJSON: list).refs.first?.id else { continue }
+            note(account: account, forMessageID: id)
+            return (account, id)
+        }
+        return nil
+    }
+
     // MARK: Verplaatsen naar een andere mailbox
 
     /// Verplaatst een heel gesprek naar een andere gekoppelde mailbox: elke mail wordt daar ingevoegd alsof hij daar

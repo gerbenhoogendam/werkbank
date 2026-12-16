@@ -99,6 +99,7 @@ struct WerkbankApp: App {
     @State private var appState = AppState.shared
     @State private var drag = DragCoordinator()
     @AppStorage(SettingsKey.appearance) private var appearanceRaw = AppearanceSetting.system.rawValue
+    @AppStorage("addressBook.column") private var contactsColumn = true
 
     var body: some Scene {
         Window("Zwoegbank", id: "main") {
@@ -142,6 +143,9 @@ struct WerkbankApp: App {
                     .keyboardShortcut("2", modifiers: .command)
                 Button("Mail in kolommen") { WindowRouter.showColumns() }
                     .keyboardShortcut("3", modifiers: .command)
+                Button("Adresboek") { WindowRouter.openAddressBook?() }
+                    .keyboardShortcut("4", modifiers: .command)
+                Toggle("Contacten onder de mail", isOn: $contactsColumn)
                 Button("Zoeken") { WindowRouter.showMain(); SearchStore.shared.openMode() }
                     .keyboardShortcut("k", modifiers: .command)
                 Divider()
@@ -193,6 +197,15 @@ struct WerkbankApp: App {
                 .environment(appState)
         }
         .defaultSize(width: 1280, height: 800)
+
+        // Adresboek (⌘4): contacten, suggesties uit de mail, bijwerken en synchroniseren.
+        Window("Adresboek", id: "adresboek") {
+            AddressBookWindow()
+                .glasButtons()
+                .frame(minWidth: 980, minHeight: 560)
+                .environment(appState)
+        }
+        .defaultSize(width: 1240, height: 780)
 
         // Snippets bewerken, te openen vanuit Voorkeuren › Mail.
         Window("Snippets", id: "snippets") {

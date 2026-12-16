@@ -19,6 +19,8 @@ struct MainView: View {
     // Gmail-paneel links (standaard verborgen); breedte schuifbaar en bewaard.
     /// Bij het starten dicht (op verzoek van de eigenaar); het knopje links van Mail in de werkbalk opent het.
     @State private var gmailVisible = false
+    @AppStorage("addressBook.column") private var contactsColumn = true
+    @Environment(\.openWindow) private var openWindow
     @AppStorage("gmail.panelWidth") private var gmailWidth = Self.defaultGmailWidth
     @State private var boardDragStart: Double?
     @State private var agendaDragStart: Double?
@@ -44,8 +46,18 @@ struct MainView: View {
         HStack(spacing: 0) {
             if gmailVisible {
                 // Glas: dezelfde lucht langs de rand als de agenda en Tijd schrijven (de titel zat tegen de ronde hoek).
-                GmailPanel()
-                    .themePanel(inset: ThingsColor.mailBackground)
+                // Met de contacten eronder: elk de helft van de kolom.
+                VStack(spacing: 0) {
+                    GmailPanel()
+                        .themePanel(inset: ThingsColor.mailBackground)
+                    if contactsColumn {
+                        Rectangle().fill(dividerFill(ThingsColor.mailBackground))
+                            .frame(height: SplitDivider.thickness)
+                        ContactsColumn()
+                            .frame(maxHeight: .infinity)
+                            .themePanel(inset: ThingsColor.mailBackground)
+                    }
+                }
                     .frame(width: clamp(gmailWidth, Self.gmailRange))
                     .swapSlide(.bank, index: 0, of: 3)
                 SplitDivider(isHorizontalLine: false,
@@ -252,6 +264,8 @@ struct MainView: View {
             SearchStore.shared.context = context
             // Testmodus: `-gmailVisible YES` toont het Mail-paneel.
             if TestMode.isOn, UserDefaults.standard.bool(forKey: "gmailVisible") { gmailVisible = true }
+            // Testmodus: `-adresboek` opent het adresboek (⌘4).
+            if TestMode.isOn, CommandLine.arguments.contains("-adresboek") { openWindow(id: "adresboek") }
             // Testmodus: `-mailMode YES` opent na het starten de mailmodus (met verzonnen mail).
             if TestMode.isOn, UserDefaults.standard.bool(forKey: "mailMode") {
                 Task { try? await Task.sleep(for: .seconds(1)); MailModeStore.shared.open() }
