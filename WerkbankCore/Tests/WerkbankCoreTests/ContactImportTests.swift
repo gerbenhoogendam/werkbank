@@ -52,6 +52,15 @@ final class ContactImportTests: XCTestCase {
         XCTAssertTrue(result.csv.contains(";Els;;Vos;"))
     }
 
+    func testContactIndex() {
+        XCTAssertEqual(ContactIndex.letter(for: "Élise"), "E")
+        XCTAssertEqual(ContactIndex.letter(for: "van Dijk"), "V")
+        XCTAssertEqual(ContactIndex.letter(for: "3M Nederland"), "0")
+        XCTAssertEqual(ContactIndex.letter(for: "'t Hof"), "#")
+        XCTAssertEqual(ContactIndex.letter(for: ""), "#")
+        XCTAssertLessThan(ContactIndex.rank(of: "Zwart"), ContactIndex.rank(of: "1Password"))
+    }
+
     func testVoIPRules() {
         let contacts = [
             ABContact(givenName: "Jan", familyName: "van den Top", organization: "Voorbeeld BV",

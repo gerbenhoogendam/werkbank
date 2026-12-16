@@ -11,10 +11,14 @@ struct ContactenHome: View {
     @State private var open: PhoneContacts.Person?
     @State private var mergeAll = false
 
+    /// Op naam, in de volgorde van het alfabet ernaast: A–Z, dan cijfers, dan de rest.
     private var shown: [PhoneContacts.Person] {
         let words = query.lowercased().split(separator: " ")
-        guard !words.isEmpty else { return contacts.people }
-        return contacts.people.filter { person in words.allSatisfy { person.searchText.contains($0) } }
+        let people = words.isEmpty ? contacts.people
+            : contacts.people.filter { person in words.allSatisfy { person.searchText.contains($0) } }
+        return people.enumerated()
+            .sorted { (ContactIndex.rank(of: $0.element.name), $0.offset) < (ContactIndex.rank(of: $1.element.name), $1.offset) }
+            .map(\.element)
     }
 
     /// Personen met dubbele kaarten in één adresboek die samen kunnen.
@@ -53,18 +57,25 @@ struct ContactenHome: View {
                     .font(Ph.text(PhSize.body)).foregroundStyle(Ph.ink2)
                     .padding(.horizontal, PhSize.pad)
             }
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(shown) { person in
-                        Button { open = person } label: { row(person) }
-                            .buttonStyle(.plain)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(shown) { person in
+                            Button { open = person } label: { row(person) }
+                                .buttonStyle(.plain)
+                        }
+                    }
+                    .phFieldCard()
+                    .padding(.horizontal, PhSize.pad)
+                    .padding(.bottom, 24)
+                }
+                .scrollDismissesKeyboard(.immediately)
+                .overlay(alignment: .trailing) {
+                    if query.isEmpty, shown.count > 20 {
+                        PhContactIndex(first: firstPerson(per: shown)) { proxy.scrollTo($0, anchor: .top) }
                     }
                 }
-                .phFieldCard()
-                .padding(.horizontal, PhSize.pad)
-                .padding(.bottom, 24)
             }
-            .scrollDismissesKeyboard(.immediately)
         }
         .padding(.top, 8)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -76,6 +87,15 @@ struct ContactenHome: View {
         .phPanel(item: Binding(get: { mergeAll ? MergeAllStart() : nil }, set: { if $0 == nil { mergeAll = false } })) { _ in
             MergeAllSheet(people: doubles)
         }
+    }
+
+    /// Per letter de eerste persoon (om naartoe te springen).
+    private func firstPerson(per people: [PhoneContacts.Person]) -> [String: String] {
+        var first: [String: String] = [:]
+        for person in people where first[ContactIndex.letter(for: person.name)] == nil {
+            first[ContactIndex.letter(for: person.name)] = person.id
+        }
+        return first
     }
 
     /// Een veld van één regel, rond, met alleen een vergrootglas.
@@ -120,6 +140,42 @@ struct ContactenHome: View {
 }
 
 private struct MergeAllStart: Identifiable { var id: Int { 0 } }
+
+/// Het alfabet rechts langs de lijst (in de rand van 16): tikken of langs schuiven springt naar die letter; een letter
+/// zonder contacten springt naar de eerstvolgende die er wel is.
+private struct PhContactIndex: View {
+    /// Letter → id van de eerste persoon.
+    let first: [String: String]
+    let jump: (String) -> Void
+    @State private var current: String?
+
+    private let step: CGFloat = 15
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(ContactIndex.letters, id: \.self) { letter in
+                Text(letter)
+                    .font(Ph.text(11, .semibold))
+                    .foregroundStyle(letter == current ? Ph.lime : (first[letter] == nil ? Ph.ink3 : Ph.ink2))
+                    .frame(width: PhSize.pad, height: step)
+            }
+        }
+        .contentShape(Rectangle())
+        .gesture(DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                let index = min(max(Int(value.location.y / step), 0), ContactIndex.letters.count - 1)
+                let letters = ContactIndex.letters
+                guard let target = (letters[index...] + letters[..<index].reversed()).first(where: { first[$0] != nil }),
+                      target != current, let id = first[target] else { return }
+                current = target
+                jump(id)
+            }
+            .onEnded { _ in current = nil })
+        .sensoryFeedback(.selection, trigger: current) { _, new in new != nil }
+        .accessibilityElement()
+        .accessibilityLabel("Alfabet")
+    }
+}
 
 /// Een persoon: adressen en nummers, wat de nieuwste mail toevoegt, en per adresboek de kaarten (met een vinkje: daar
 /// bijwerken en samenvoegen).

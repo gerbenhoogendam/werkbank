@@ -214,10 +214,15 @@ extension EnvironmentValues {
 /// daarna gaat het scherm zonder animatie dicht. Omlaag trekken aan het greepje bovenaan sluit ook.
 struct PhFlipIn<Content: View>: View {
     let closing: Bool
+    /// Glas: het hele blad volgt de vinger omlaag (niet alleen het greepje) en sluit bij genoeg vaart of afstand. Niet
+    /// bij opstelschermen: daar sleep je in de tekst.
+    var pullsDown = false
     let close: () -> Void
     let closed: () -> Void
     @ViewBuilder var content: () -> Content
     @State private var up = false
+    @State private var pull: CGFloat = 0
+    @State private var atTop = true
 
     /// Glas: de kaart groeit uit de knop waarop getikt is (als de popover van liquidglass.onemorethink.dev, maar
     /// vlotter): 0 → 1, met een veer die iets voorbij schiet; de hoeken komen als laatste.
@@ -239,6 +244,12 @@ struct PhFlipIn<Content: View>: View {
                     VStack(spacing: 0) {
                         Spacer(minLength: 8)
                         card(tall: false)
+                            .onPreferenceChange(PhSheetAtTopKey.self) { atTop = $0 }
+                            .scrollDisabled(pull > 0)
+                            .offset(y: pull)
+                            // Ook de lege stukken van de kaart (tussen kop en knoppen) pakken het vegen.
+                            .contentShape(Rectangle())
+                            .simultaneousGesture(pullsDown ? pullGesture : nil)
                             .modifier(PhGrowStyle(glas: true, grow: grow, corners: corners, shown: shown,
                                                   origin: localOrigin, size: card.size))
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
@@ -305,6 +316,25 @@ struct PhFlipIn<Content: View>: View {
             .clipShape(UnevenRoundedRectangle(topLeadingRadius: glas ? PhSize.pane : 14,
                                               topTrailingRadius: glas ? PhSize.pane : 14, style: .continuous))
             .overlay(alignment: .top) { grabber }
+    }
+
+    /// Omlaag vegen waar je ook begint, als de inhoud bovenaan staat; het greepje hoeft niet.
+    private var pullGesture: some Gesture {
+        DragGesture(minimumDistance: 12, coordinateSpace: .global)
+            .onChanged { value in
+                let down = value.translation.height
+                guard atTop || pull > 0, down > 0, pull > 0 || down > abs(value.translation.width) else { return }
+                pull = down
+            }
+            .onEnded { value in
+                guard pull > 0 else { return }
+                // Een lage kaart (bijna leeg) hoeft niet 90 pt omlaag: een derde van zijn hoogte is genoeg.
+                if pull > min(90, card.height / 3) || value.predictedEndTranslation.height > 260 {
+                    close()
+                } else {
+                    withAnimation(PhMotion.open) { pull = 0 }
+                }
+            }
     }
 
     /// De plek van de tik binnen de kaart; zonder tik midden onderaan.
@@ -409,6 +439,7 @@ private struct PhGrowShape: Shape {
 private struct PhFlipCover<Item: Identifiable, CoverContent: View>: ViewModifier {
     @Binding var item: Item?
     var onDismiss: (() -> Void)?
+    var pullsDown = false
     let cover: (Item) -> CoverContent
     @State private var shown: Item?
     @State private var closing = false
@@ -420,7 +451,7 @@ private struct PhFlipCover<Item: Identifiable, CoverContent: View>: ViewModifier
             .fullScreenCover(item: Binding(get: { shown }, set: { value in
                 if value == nil { close() }
             }), onDismiss: onDismiss) { value in
-                PhFlipIn(closing: closing, close: close, closed: finish) {
+                PhFlipIn(closing: closing, pullsDown: pullsDown, close: close, closed: finish) {
                     cover(value)
                         .environment(\.phClose, PhCloseAction(run: close))
                 }
@@ -466,7 +497,7 @@ extension View {
     @ViewBuilder func phPanel<Item: Identifiable, C: View>(item: Binding<Item?>, onDismiss: (() -> Void)? = nil,
                                                            @ViewBuilder content: @escaping (Item) -> C) -> some View {
         if Ph.isGlas {
-            phFlipCover(item: item, onDismiss: onDismiss, content: content)
+            modifier(PhFlipCover(item: item, onDismiss: onDismiss, pullsDown: true, cover: content))
         } else {
             sheet(item: item, onDismiss: onDismiss, content: content)
         }

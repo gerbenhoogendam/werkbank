@@ -912,9 +912,11 @@ extension PhSheetBar where Extra == EmptyView {
 struct PhSheetBody<Content: View>: View {
     var fills = false
     @ViewBuilder var content: () -> Content
-    @State private var height: CGFloat = 0
+    /// nil tot de inhoud gemeten is; een lege inhoud is 0 hoog (dan geen schermvullend leeg vlak).
+    @State private var height: CGFloat?
     /// Hoe hoog het schuifvlak nu is: wat de inhoud daarboven uitkomt past nog niet (zie `PhSheetFrame`).
     @State private var viewport: CGFloat = 0
+    @State private var atTop = true
 
     var body: some View {
         if Ph.isGlas && !fills {
@@ -923,13 +925,26 @@ struct PhSheetBody<Content: View>: View {
             }
             // Altijd een stuitertje: zo voel je dat er niets meer onder zit.
             .scrollBounceBehavior(.always)
-            .frame(maxHeight: height > 0 ? height : nil)
+            .frame(maxHeight: height)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
-            .preference(key: PhSheetOverflowKey.self, value: viewport > 0 ? max(0, height - viewport) : 0)
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y <= -geometry.contentInsets.top + 1
+                    || geometry.contentSize.height <= geometry.containerSize.height
+            } action: {
+                atTop = $1
+            }
+            .preference(key: PhSheetOverflowKey.self, value: viewport > 0 ? max(0, (height ?? 0) - viewport) : 0)
+            .preference(key: PhSheetAtTopKey.self, value: atTop)
         } else {
             ScrollView { content() }
         }
     }
+}
+
+/// De inhoud van een blad staat bovenaan (niet doorgeschoven): omlaag vegen sluit het blad dan (`PhFlipIn`).
+struct PhSheetAtTopKey: PreferenceKey {
+    static let defaultValue = true
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value && nextValue() }
 }
 
 /// Hoeveel van de inhoud van een opstelscherm nog niet past (dan moet het blad hoger).
