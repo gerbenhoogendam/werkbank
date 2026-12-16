@@ -404,14 +404,6 @@ struct MainView: View {
                 .help("Maandagenda: vier werkweken tegelijk (⌥⌘A)")
             }
             ToolbarItem(placement: .primaryAction) {
-                Button {
-                    WindowRouter.showAddressBook()
-                } label: {
-                    Label("Adresboek", systemImage: "person.crop.rectangle.stack")
-                }
-                .help("Adresboek (⌘4)")
-            }
-            ToolbarItem(placement: .primaryAction) {
                 // Verbetering inspreken en aanwijzen; regelt zo nodig spraakmodel, microfoon en schermopname.
                 Button {
                     Dictation.shared.toggleFeedbackMode()
@@ -473,13 +465,14 @@ struct MainView: View {
             }
     }
 
-    /// Links in de werkbalk: wisselen tussen werkbank en mailmodus, en het Mail-paneel tonen of verbergen.
+    /// Links in de werkbalk: de vier modi (⌘1–⌘4) en op de zwoegbank het Mail-paneel tonen of verbergen.
     @ToolbarContentBuilder private var navigationItems: some ToolbarContent {
             ToolbarItem(placement: .navigation) {
-                // Op de zwoegbank het Mail-paneel; in de mail (en de kolommen) de kolommen. Wat ruimte tot het knopje
-                // ernaast.
-                Group {
-                if !slidIn && !columnsOn && !addressBookOn {
+                ModeSwitch(current: addressBookOn ? 3 : columnsOn ? 2 : slidIn ? 1 : 0)
+                    .padding(.trailing, 6)
+            }
+            if !slidIn && !columnsOn && !addressBookOn {
+                ToolbarItem(placement: .navigation) {
                     Button {
                         withAnimation(.easeOut(duration: 0.2)) { gmailVisible.toggle() }
                     } label: {
@@ -489,49 +482,6 @@ struct MainView: View {
                     .accessibilityLabel("Mailpaneel")
                     .keyboardShortcut("l", modifiers: [.command, .shift])
                     .help("Mailpaneel tonen of verbergen (⇧⌘L)")
-                } else {
-                    // In de mail op dezelfde plek: wisselen tussen de mailmodus en Mail in kolommen.
-                    Button {
-                        if columnsOn {
-                            columns.close()
-                            mailMode.open()
-                        } else {
-                            mailMode.close(animated: false)
-                            WindowRouter.showColumns()
-                        }
-                    } label: {
-                        Image(systemName: columnsOn ? "rectangle.split.3x1.fill" : "rectangle.split.3x1")
-                    }
-                    .buttonStyle(ToolbarSwitchStyle())
-                    .accessibilityLabel("Kolommen")
-                    .help(columnsOn ? "Terug naar de mailmodus (⌘2)" : "Mail in kolommen (⌘3)")
-                }
-                }
-                .padding(.trailing, 6)
-            }
-            ToolbarItem(placement: .navigation) {
-                // Wisselen tussen zwoegbank en mailmodus (of de kolommen), rechts van het knopje van het Mail-paneel.
-                if slidIn || columnsOn || addressBookOn {
-                    Button {
-                        if addressBookOn { views.addressBook = nil } else if columnsOn { columns.close() } else { mailMode.close() }
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "chevron.left").font(.werk(size: 10, weight: .semibold))
-                            Text("Zwoegbank")
-                        }
-                    }
-                    .buttonStyle(ToolbarSwitchStyle())
-                    .help("Terug naar de zwoegbank (⌘1 of Esc)")
-                } else {
-                    Button { mailMode.open() } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "envelope")
-                            Text("Mail")
-                            Image(systemName: "chevron.right").font(.werk(size: 10, weight: .semibold))
-                        }
-                    }
-                    .buttonStyle(ToolbarSwitchStyle())
-                    .help("Mailmodus (⌘2)")
                 }
             }
     }
@@ -718,5 +668,43 @@ struct SplitDivider: View {
         )
             .accessibilityLabel(label ?? (isHorizontalLine ? "Schuif de verdeling tussen board en agenda"
                                                            : "Schuif de verdeling tussen agenda en Tijd schrijven"))
+    }
+}
+
+/// De vier modi naast elkaar, als ⌘1–⌘4 in het menu Weergave: zwoegbank, mail, kolommen, adresboek. De gekozen oranje.
+private struct ModeSwitch: View {
+    let current: Int
+    private static let modes = [("Zwoegbank", "square.grid.2x2"), ("Mail", "envelope"),
+                                ("Mail in kolommen", "rectangle.split.3x1"), ("Adresboek", "person.crop.rectangle.stack")]
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Self.modes.indices, id: \.self) { index in
+                let on = index == current
+                Button { go(index) } label: {
+                    Image(systemName: Self.modes[index].1)
+                        .font(.werk(size: 13, weight: .semibold))
+                        .foregroundStyle(on ? Color.white : Color.primary)
+                        .frame(width: 38, height: 26)
+                        .background { if on { Capsule().fill(ThingsColor.accent) } }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Self.modes[index].0)
+                .help("\(Self.modes[index].0) (⌘\(index + 1))")
+            }
+        }
+        .padding(3)
+        .background(Capsule(style: .continuous).fill(Puls.glass))
+    }
+
+    private func go(_ index: Int) {
+        guard index != current else { return }
+        switch index {
+        case 0: WindowRouter.show(mail: false)
+        case 1: WindowRouter.show(mail: true)
+        case 2: WindowRouter.showColumns()
+        default: WindowRouter.showAddressBook()
+        }
     }
 }
