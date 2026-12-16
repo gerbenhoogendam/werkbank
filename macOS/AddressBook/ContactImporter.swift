@@ -336,17 +336,41 @@ private struct ImportReview: View {
 /// Wat je ziet (alle contacten, of het gekozen adresboek) als import voor het VoIP-telefoonboek, in Downloads.
 @MainActor
 enum VoIPExportAction {
-    static func run(_ contacts: [ABContact]) {
-        let result = VoIPExport.make(contacts)
+    /// Regel 10: eerst het huidige VoIP-adresboek kiezen (de export van het platform); wat daarin staat, komt er niet
+    /// opnieuw in.
+    static func runBesideCurrentBook(_ contacts: [ABContact]) {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = ContactFileReader.types
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        Task {
+            do {
+                let book = try await Task.detached(priority: .userInitiated) { try ContactFileReader.read(url) }.value
+                let existing = Set(book.flatMap(VoIPExport.numbers(of:)))
+                guard !existing.isEmpty else {
+                    AppState.shared.announce("Geen nummers gevonden in \(url.lastPathComponent)", seconds: 4)
+                    return
+                }
+                run(contacts, existing: existing)
+            } catch {
+                AppState.shared.announce(error.localizedDescription, seconds: 4)
+            }
+        }
+    }
+
+    static func run(_ contacts: [ABContact], existing: Set<String> = []) {
+        let result = VoIPExport.make(contacts, existing: existing)
         guard let downloads = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first?
             .resolvingSymlinksInPath() else { return }
         do {
             let csv = try write(result.csv, name: "nieuwe_contacten", in: downloads)
             _ = try write(result.skipped, name: "niet_geplaatste_contacten", in: downloads)
             NSWorkspace.shared.activateFileViewerSelecting([csv])
-            let skipped = result.reasons.values.reduce(0, +)
-            AppState.shared.announce("VoIP: \(result.people) personen, \(result.companies) bedrijven, \(skipped) niet geplaatst",
-                                     seconds: 4)
+            let known = result.reasons[VoIPExport.knownReason] ?? 0
+            let skipped = result.reasons.values.reduce(0, +) - known
+            AppState.shared.announce(existing.isEmpty
+                ? "VoIP: \(result.people) personen, \(result.companies) bedrijven, \(skipped) niet geplaatst"
+                : "VoIP: \(result.people + result.companies) nieuw, \(known) al in VoIP, \(skipped) niet geplaatst",
+                seconds: 4)
         } catch {
             AppState.shared.announce("Exporteren mislukt: \(error.localizedDescription)", seconds: 4)
         }

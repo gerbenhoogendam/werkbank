@@ -35,6 +35,23 @@ final class ContactImportTests: XCTestCase {
         XCTAssertEqual(contacts[0].emails.first?.value, "kees@voorbeeld.nl")
     }
 
+    /// Regel 10: wat al in het huidige VoIP-adresboek staat (gelezen uit zijn eigen export) komt er niet opnieuw in.
+    func testVoIPSkipsCurrentBook() {
+        let book = VoIPExport.header + "\nJV;Jan;van den;Top;Voorbeeld BV;;;06 1234 5678;;;;;;;;;;;;;;;;;;;;\n"
+            + ";Voorbeeld BV;;Voorbeeld BV;Voorbeeld BV;;;;;;+31 20 123 4567;;;;;;;;;;;;;;;;;\n"
+        let existing = Set(ContactImport.contacts(table: ContactImport.table(csv: book)).flatMap(VoIPExport.numbers(of:)))
+        XCTAssertEqual(existing, ["0612345678", "0201234567"])
+        let result = VoIPExport.make([
+            ABContact(givenName: "Jan", familyName: "Top", organization: "Voorbeeld BV",
+                      phones: [.init(value: "0612345678"), .init(value: "020 123 4567")]),
+            ABContact(givenName: "Els", familyName: "Vos", phones: [.init(value: "0687654321")]),
+        ], existing: existing)
+        XCTAssertEqual(result.people, 1)
+        XCTAssertEqual(result.companies, 0)
+        XCTAssertEqual(result.reasons, [VoIPExport.knownReason: 1])
+        XCTAssertTrue(result.csv.contains(";Els;;Vos;"))
+    }
+
     func testVoIPRules() {
         let contacts = [
             ABContact(givenName: "Jan", familyName: "van den Top", organization: "Voorbeeld BV",

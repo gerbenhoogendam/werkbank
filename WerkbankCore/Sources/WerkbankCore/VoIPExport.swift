@@ -18,6 +18,17 @@ public enum VoIPExport {
         public var sources = 0
     }
 
+    /// Reden voor een contact waarvan elk nummer al in het huidige VoIP-adresboek staat (regel 10).
+    public static let knownReason = "Staat al in het huidige VoIP-adresboek"
+
+    /// Alle nummers van een contact, alleen cijfers (een veld kan er meer bevatten). Ook om de nummers uit het huidige
+    /// VoIP-adresboek te halen (`existing`).
+    public static func numbers(of contact: ABContact) -> [String] {
+        contact.phones.flatMap { ContactImport.numbers($0.value).isEmpty ? [$0.value] : ContactImport.numbers($0.value) }
+            .map(normalize)
+    }
+
+    /// `existing`: nummers die al in het huidige VoIP-adresboek staan; die worden overgeslagen.
     public static func make(_ contacts: [ABContact], existing: Set<String> = []) -> Result {
         var used = existing
         var lines = [header]
@@ -28,24 +39,24 @@ public enum VoIPExport {
             let given = clean(contact.givenName).isEmpty ? org : clean(contact.givenName)
             let family = surname(clean(contact.familyName)).isEmpty ? org : surname(clean(contact.familyName))
             let email = contact.emails.map { clean($0.value) }.first(where: isValidEmail) ?? ""
-            let numbers = contact.phones.flatMap { ContactImport.numbers($0.value).isEmpty ? [$0.value] : ContactImport.numbers($0.value) }
-                .map(normalize)
+            let numbers = numbers(of: contact)
             var placed = false
             var reason = ""
             func fail(_ text: String) { if reason.isEmpty { reason = text } }
+            func taken(_ number: String) -> String { existing.contains(number) ? knownReason : "Nummer staat al in het adresboek" }
             if numbers.isEmpty { fail("Geen telefoonnummer") }
             if given.isEmpty || family.isEmpty { fail(org.isEmpty && clean(contact.givenName).isEmpty ? "Naam én bedrijfsnaam ontbreken" : "Achternaam en bedrijfsnaam ontbreken") }
             for number in numbers {
                 if isMobile(number) {
                     guard !given.isEmpty, !family.isEmpty else { continue }
-                    guard !used.contains(number) else { fail("Nummer staat al in het adresboek"); continue }
+                    guard !used.contains(number) else { fail(taken(number)); continue }
                     used.insert(number)
                     lines.append(row(given: given, family: family, org: org, email: email, mobile: number))
                     result.people += 1
                     placed = true
                 } else if isLandline(number) {
                     guard !org.isEmpty else { fail("Vast nummer zonder bedrijfsnaam"); continue }
-                    guard !used.contains(number) else { fail("Nummer staat al in het adresboek"); continue }
+                    guard !used.contains(number) else { fail(taken(number)); continue }
                     used.insert(number)
                     lines.append(row(given: org, family: org, org: org, email: "", work: number))
                     result.companies += 1
