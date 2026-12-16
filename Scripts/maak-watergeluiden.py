@@ -1,4 +1,4 @@
-# Maakt Plons (archiveren: de mail zakt in het water), Poef (een mail verdwijnt uit de lijst) en Kaart (een contact
+# Maakt Plons (archiveren: de mail zakt in het water), Poef (een mail verdwijnt uit de lijst: een plopje) en Kaart (een contact
 # bewaard: plons en een zacht belletje) in macOS/Sounds. Zelf gesynthetiseerd, 44,1 kHz mono 16 bit.
 # Draaien: python3 Scripts/maak-watergeluiden.py   (numpy nodig)
 import numpy as np, wave, os
@@ -41,17 +41,14 @@ def plons():
                (INSLAG + 0.29, druppel(700, 1500, 0.06), 0.22), (INSLAG + 0.38, druppel(600, 1300, 0.05), 0.14))
 
 def poef():
-    # een zacht wolkje: lucht die kort opbolt en weg is, met een lage zucht eronder
-    d = 0.32; x = t(d)
-    wolk = ruis(d, 250, 3200) * np.exp(-x * 13) * np.minimum(1, x / 0.012)
-    zucht = glij(220, 120, d, 16, 0)
-    return mix(0.4, (0, wolk, 1.0), (0, zucht, 0.25))
+    # een heel klein belletje dat knapt: kort omhoog glijdend, laag en zacht (gekozen uit vijf voorstellen)
+    return glij(520, 880, 0.09, 55, 2.0)
 
 def kaart():
     # de plons, en daarna twee zachte tonen omhoog: bewaard
     return mix(1.3, (0, plons(), 1.0), (INSLAG + 0.3, toon(1046.5, 0.5, 8), 0.28), (INSLAG + 0.42, toon(1568, 0.7, 6), 0.24))
 
 bewaar("Plons", plons(), 0.5)
-bewaar("Poef", poef(), 0.32)
+bewaar("Poef", poef(), 0.14)
 bewaar("Kaart", kaart(), 0.5)
 print("klaar")
