@@ -231,14 +231,37 @@ struct MailWindowView: View {
             .padding(.top, 8)
             .padding(.bottom, 6)
             .onDrag({
-                MailDragState.shared.begin(account: ref.account ?? gmail.account(for: ref.messageID))
+                MailDragState.shared.begin(account: ref.account ?? gmail.account(for: ref.messageID),
+                                           onLoose: detached ? nil : { loosen(at: $0) })
                 return gmail.dragProvider(for: ref.summary)
             }, preview: { dragChip })
             .onHover { inside in
                 if inside { NSCursor.openHand.set() } else { NSCursor.arrow.set() }
             }
-            .help("Pak vast en sleep naar een kolom, de agenda of het Claude-icoon")
+            .help("Pak vast en sleep naar een kolom, de agenda of het Claude-icoon; ergens anders loslaten: eigen venster (⌘O)")
             .accessibilityLabel("Sleep deze mail")
+    }
+
+    /// De mail als los venster neerzetten waar het greepje is losgelaten (zoals ⌘O, maar op die plek).
+    private func loosen(at point: NSPoint) {
+        var loose = ref
+        loose.analyze = false
+        openWindow(value: loose)
+        dismiss()
+        Task { @MainActor in
+            // Het nieuwe venster bestaat pas een paar beelden later; daarna het greepje onder de muis.
+            for _ in 0..<40 {
+                try? await Task.sleep(for: .milliseconds(25))
+                guard let window = NSApp.keyWindow, window.identifier?.rawValue.hasPrefix("mail") == true else { continue }
+                var origin = NSPoint(x: point.x - window.frame.width / 2, y: point.y + 20 - window.frame.height)
+                if let screen = NSScreen.screens.first(where: { $0.frame.contains(point) })?.visibleFrame {
+                    origin.x = min(max(origin.x, screen.minX), screen.maxX - window.frame.width)
+                    origin.y = min(max(origin.y, screen.minY), screen.maxY - window.frame.height)
+                }
+                window.setFrameOrigin(origin)
+                return
+            }
+        }
     }
 
     private var dragChip: some View {
@@ -293,19 +316,6 @@ struct MailWindowView: View {
 
                 Spacer()
                 if model.isLoading { ProgressView().controlSize(.small) }
-                if !detached {
-                    Button {
-                        var loose = ref
-                        loose.analyze = false
-                        openWindow(value: loose)
-                        dismiss()
-                    } label: {
-                        Image(systemName: "arrow.up.forward.square")
-                    }
-                    .buttonStyle(.borderless)
-                    .help("In een eigen venster (⌘O)")
-                    .accessibilityLabel("In eigen venster")
-                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

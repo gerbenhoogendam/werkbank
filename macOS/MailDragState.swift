@@ -22,12 +22,15 @@ final class MailDragState {
     private(set) var staysInMail = false
     /// Zoveel punten bewegen voordat de richting telt.
     private static let decisionDistance: CGFloat = 12
+    /// Zo ver slepen voordat loslaten naast een doel de mail als los venster neerzet (een schokje telt niet).
+    private static let looseDistance: CGFloat = 40
     /// Een doel heeft de mail aangenomen (kolom, agenda, Claude, andere mailbox).
     @ObservationIgnored private var dropped = false
     /// Telt op per sleepactie, zodat de afloop van een vorige een nieuwe niet beëindigt.
     @ObservationIgnored private var session = 0
 
-    func begin(account: String? = nil) {
+    /// `onLoose`: losgelaten zonder dat iets de mail aannam, minstens `looseDistance` van het begin (schermpunt).
+    func begin(account: String? = nil, onLoose: ((NSPoint) -> Void)? = nil) {
         guard !isDragging else { return }
         isDragging = true
         sourceAccount = account
@@ -58,9 +61,12 @@ final class MailDragState {
                 }
                 try? await Task.sleep(for: .milliseconds(25))
             }
+            let released = NSEvent.mouseLocation
             try? await Task.sleep(for: .milliseconds(450))   // de afhandeling van de drop gaat voor
             guard current == session else { return }
+            let loose = !dropped && hypot(released.x - start.x, released.y - start.y) >= Self.looseDistance
             end(cancelled: !dropped)
+            if loose { onLoose?(released) }
         }
     }
 

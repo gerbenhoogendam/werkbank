@@ -641,6 +641,7 @@ struct ColumnMoveDrop: DropDelegate {
     func performDrop(info: DropInfo) -> Bool {
         MailColumnsStore.shared.dropTarget = nil
         guard let provider = info.itemProviders(for: [.gmailMessage]).first else { return false }
+        MailDragState.shared.noteDropped()
         let target = account
         provider.loadDataRepresentation(forTypeIdentifier: UTType.gmailMessage.identifier) { data, _ in
             guard let data, let payload = try? JSONDecoder().decode(GmailDragPayload.self, from: data) else { return }
