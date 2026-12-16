@@ -12,6 +12,8 @@ struct ReplyTextView: NSViewRepresentable {
     var minHeight: CGFloat = 80
     /// Tab met een actieve suggestie: `true` = afgehandeld.
     var onTab: () -> Bool
+    /// ⇧Tab; `nil` of `false`: zoals het tekstvak het zelf doet.
+    var onBacktab: (() -> Bool)? = nil
     /// De gebruiker typte zelf iets (geen overname van de suggestie).
     var onTyped: () -> Void
     /// Bestanden (geen afbeelding) losgelaten op de tekst: als bijlage. Afbeeldingen komen in de tekst.
@@ -164,6 +166,8 @@ struct ReplyTextView: NSViewRepresentable {
             case #selector(NSResponder.insertTab(_:)):
                 if snippets.begin(in: textView, controller: parent.controller) { return true }
                 return parent.onTab()
+            case #selector(NSResponder.insertBacktab(_:)):
+                return parent.onBacktab?() ?? false
             case #selector(NSResponder.insertNewline(_:)):
                 return parent.controller?.handleNewline() ?? false
             case #selector(NSResponder.deleteBackward(_:)):

@@ -72,6 +72,8 @@ struct ComposeView: View {
 
     @State private var flightSource = FlightSource()
     @State private var fromAccount = ""
+    /// Glas: de lijst met adressen bij Van staat open.
+    @State private var pickingFrom = false
     @State private var toText = ""
     @State private var ccText = ""
     @State private var bccText = ""
@@ -267,39 +269,55 @@ struct ComposeView: View {
             .foregroundStyle(ThingsColor.accent)
     }
 
-    /// Glas: het adres als glazen knop in het accent. Krijgt hij de focus (Tab, ⇧Tab of een klik), dan zwelt hij uit
-    /// tot de lijst met alle adressen: het gekozen adres in het accent, de rest helder glas. ↑ en ↓ kiezen, ↩, spatie
-    /// of Esc gaan door naar het onderwerp; Tab en ⇧Tab lopen gewoon verder.
+    /// Glas: het adres in oranje tekst. Een klik, Tab of ⇧Tab opent de lijst met alle adressen als glazen opties: het
+    /// gekozen adres in het accent, de rest helder glas. ↑ en ↓ kiezen; een klik op een adres, ↩, spatie of Esc gaan
+    /// door naar het onderwerp; Tab en ⇧Tab lopen gewoon verder.
     private var fromSelect: some View {
-        let open = focus == .from
         let surface = ThemeStore.shared.isDark ? ThemeStore.shared.rgb(.surface) : SIMD3<Double>(1, 1, 1)
-        return VStack(alignment: .leading, spacing: 4) {
-            ForEach(open ? gmail.accounts : [fromAccount], id: \.self) { email in
-                MailGlassButton(surface: surface, tinted: email == fromAccount, height: 26, action: {
-                    if open {
-                        fromAccount = email
-                        focus = .subject
-                    } else {
-                        focus = .from
+        return Group {
+            if pickingFrom {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(gmail.accounts, id: \.self) { email in
+                        MailGlassButton(surface: surface, tinted: email == fromAccount, height: 26, action: {
+                            fromAccount = email
+                            closeFrom()
+                        }) {
+                            Text(fromLabel(email))
+                        }
                     }
-                }) {
-                    Text(fromLabel(email))
                 }
                 .transition(.scale(scale: 0.9, anchor: .topLeading).combined(with: .opacity))
+            } else {
+                Text(fromLabel(fromAccount))
+                    .foregroundStyle(ThingsColor.accent)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        pickingFrom = true
+                        focus = .from
+                    }
             }
         }
-        .animation(.spring(response: 0.25, dampingFraction: 0.8), value: open)
+        .animation(.spring(response: 0.25, dampingFraction: 0.8), value: pickingFrom)
         .focusable(interactions: .edit)
         .focusEffectDisabled()
         .focused($focus, equals: .from)
+        // Tab of ⇧Tab naar Van opent de lijst; een ander veld kiezen sluit hem.
+        .onChange(of: focus) { _, new in
+            if new == .from { pickingFrom = true } else if new != nil { pickingFrom = false }
+        }
         .onKeyPress(.downArrow) { stepFrom(1) }
         .onKeyPress(.upArrow) { stepFrom(-1) }
         .onKeyPress(keys: [.return, .space, .escape]) { _ in
-            focus = .subject
+            closeFrom()
             return .handled
         }
         .accessibilityLabel("Van")
         .accessibilityValue(fromLabel(fromAccount))
+    }
+
+    private func closeFrom() {
+        pickingFrom = false
+        focus = .subject
     }
 
     private func stepFrom(_ delta: Int) -> KeyPress.Result {
@@ -362,6 +380,12 @@ struct ComposeView: View {
                           focusOnAppear: isReply,
                           minHeight: ReplyTextView.twoLines,
                           onTab: acceptSuggestion,
+                          onBacktab: {
+                              // ⇧Tab uit de tekst: terug naar het onderwerp.
+                              NSApp.keyWindow?.makeFirstResponder(nil)
+                              focus = .subject
+                              return true
+                          },
                           onTyped: { if activeSuggestion != nil { dismissSuggestion() } },
                           onDropFiles: { addFiles($0) })
                 .padding(.horizontal, 15)
