@@ -11,7 +11,7 @@ import WerkbankCore
 final class AddressBookStore {
     static let shared = AddressBookStore()
 
-    struct Book: Identifiable, Hashable {
+    struct Book: Identifiable, Hashable, Codable {
         let id: String
         let name: String
         var count: Int
@@ -26,7 +26,7 @@ final class AddressBookStore {
         }
     }
 
-    struct Group: Identifiable, Hashable {
+    struct Group: Identifiable, Hashable, Codable {
         let id: String
         let name: String
         let members: Set<String>
@@ -134,17 +134,99 @@ final class AddressBookStore {
             if contacts.isEmpty { applyTestData() }
             return
         }
+        // Eerst wat de vorige keer gelezen is (meteen te zien), daarna vers uit Contacten.
+        if contacts.isEmpty, let cached = await Task.detached(priority: .userInitiated, operation: { Self.readCache() }).value {
+            hasAccess = true
+            use(cached)
+        }
+        if mailCards.isEmpty {
+            let stored = await Task.detached(priority: .utility) { Self.readMailCache() }.value
+            for (key, entry) in stored where mailCards[key] == nil {
+                mailCards[key] = entry.card
+                mailSources[key] = entry.source
+                mailFetched[key] = entry.fetched
+            }
+        }
         guard await ContactBook.access() else {
             hasAccess = false
             return
         }
         hasAccess = true
         let result = await Task.detached(priority: .userInitiated) { Self.readAll() }.value
-        books = result.books
-        groups = result.groups
-        contacts = result.contacts
-        notesAvailable = result.notes
-        systemDefault = result.systemDefault
+        let snapshot = Snapshot(books: result.books, groups: result.groups, contacts: result.contacts, notes: result.notes,
+                                systemDefault: result.systemDefault)
+        use(snapshot)
+        Task.detached(priority: .utility) { Self.writeCache(snapshot) }
+    }
+
+    // MARK: Bewaard op schijf
+
+    /// Wat er de vorige keer uit Contacten kwam, om niet elke keer vanaf nul te beginnen.
+    struct Snapshot: Codable, Sendable {
+        var books: [Book]
+        var groups: [Group]
+        var contacts: [ABContact]
+        var notes: Bool
+        var systemDefault: String?
+    }
+
+    private func use(_ snapshot: Snapshot) {
+        books = snapshot.books
+        groups = snapshot.groups
+        contacts = snapshot.contacts
+        notesAvailable = snapshot.notes
+        systemDefault = snapshot.systemDefault
+    }
+
+    private nonisolated static func cacheFile(_ name: String) -> URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("Werkbank/\(name)")
+    }
+
+    private nonisolated static func readCache() -> Snapshot? {
+        guard let url = cacheFile("Adresboek-cache.json"), let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(Snapshot.self, from: data)
+    }
+
+    private nonisolated static func writeCache(_ snapshot: Snapshot) {
+        guard let url = cacheFile("Adresboek-cache.json"), let data = try? JSONEncoder().encode(snapshot) else { return }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: url, options: [.atomic, .completeFileProtection])
+    }
+
+    struct StoredMailCard: Codable, Sendable {
+        var card: ABContact
+        var source: MailSource?
+        var fetched: Date
+    }
+
+    /// Kaarten uit de mail, twee weken bewaard.
+    private nonisolated static func readMailCache() -> [String: StoredMailCard] {
+        guard let url = cacheFile("Adresboek-mailkaarten.json"), let data = try? Data(contentsOf: url),
+              let stored = try? JSONDecoder().decode([String: StoredMailCard].self, from: data) else { return [:] }
+        let since = Date().addingTimeInterval(-14 * 86_400)
+        return stored.filter { $0.value.fetched > since }
+    }
+
+    @ObservationIgnored private var mailFetched: [String: Date] = [:]
+    @ObservationIgnored private var mailSaveTask: Task<Void, Never>?
+
+    private func saveMailCardsSoon() {
+        guard !TestMode.isOn, readSignatures else { return }
+        mailSaveTask?.cancel()
+        mailSaveTask = Task {
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled else { return }
+            var stored: [String: StoredMailCard] = [:]
+            for (key, card) in mailCards {
+                stored[key] = StoredMailCard(card: card, source: mailSources[key], fetched: mailFetched[key] ?? Date())
+            }
+            Task.detached(priority: .utility) {
+                guard let url = Self.cacheFile("Adresboek-mailkaarten.json"), let data = try? JSONEncoder().encode(stored)
+                else { return }
+                try? data.write(to: url, options: [.atomic, .completeFileProtection])
+            }
+        }
     }
 
     // MARK: Synchroniseren
@@ -395,7 +477,7 @@ final class AddressBookStore {
     // MARK: Uit de mail
 
     /// Waar een kaart uit de mail vandaan kwam: onderwerp en datum van de mail, en of er een handtekening was.
-    struct MailSource: Hashable {
+    struct MailSource: Hashable, Codable {
         var subject = ""
         var date = ""
         var signature = false
@@ -431,7 +513,9 @@ final class AddressBookStore {
         mailCardTasks[key] = task
         let card = await task.value
         mailCards[key] = card
+        mailFetched[key] = Date()
         mailCardTasks[key] = nil
+        saveMailCardsSoon()
         return card
     }
 
@@ -487,6 +571,9 @@ final class AddressBookStore {
 
     /// Het contact met dit adres, of anders (zelfde volledige naam) wie het waarschijnlijk is.
     func match(_ contact: ABContact) -> ABContact? { index.match(contact) }
+
+    /// Alle kaarten van deze persoon, in alle adresboeken.
+    func cards(of contact: ABContact) -> [ABContact] { index.all(contact) }
 
 
     // MARK: Testmodus

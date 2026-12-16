@@ -2,8 +2,8 @@ import Foundation
 
 /// Een contact zoals het adresboek (⌘4) ermee werkt, los van Contacten: om te matchen, samen te voegen en te
 /// synchroniseren. Velden met meer waarden (e-mail, telefoon, website, adres) zijn lijsten; de rest is één waarde.
-public struct ABContact: Equatable, Sendable, Identifiable {
-    public struct Labeled: Equatable, Sendable {
+public struct ABContact: Equatable, Sendable, Identifiable, Codable {
+    public struct Labeled: Equatable, Sendable, Codable {
         public var label: String
         public var value: String
         public init(label: String = "", value: String) {
@@ -12,7 +12,7 @@ public struct ABContact: Equatable, Sendable, Identifiable {
         }
     }
 
-    public struct Address: Equatable, Sendable {
+    public struct Address: Equatable, Sendable, Codable {
         public var label: String
         public var street: String
         public var postalCode: String
@@ -169,12 +169,52 @@ public struct ABIndex: Sendable {
             + (contact.givenName.isEmpty || contact.familyName.isEmpty ? [] : ["n:" + ABMatch.nameKey(contact)])
     }
 
+    /// Alle kaarten die dezelfde persoon zijn, op volgorde van de lijst.
+    public func all(_ contact: ABContact) -> [ABContact] {
+        Set(Self.keys(contact).flatMap { byKey[$0] ?? [] }).sorted().map { contacts[$0] }
+            .filter { ABMatch.samePerson($0, contact) }
+    }
+
     /// Het eerste contact (op volgorde van de lijst) dat dezelfde persoon is; een gedeeld e-mailadres gaat voor.
     public func match(_ contact: ABContact) -> ABContact? {
         let emails = contact.emails.map { "e:" + ABMatch.emailKey($0.value) }
         if let index = emails.compactMap({ byKey[$0]?.first }).min() { return contacts[index] }
         let candidates = Set(Self.keys(contact).flatMap { byKey[$0] ?? [] }).sorted()
         return candidates.lazy.map { contacts[$0] }.first { ABMatch.samePerson($0, contact) }
+    }
+}
+
+/// Een kaart uit de mail in gekozen adresboeken verwerken: per adresboek de kaarten van die persoon eerst tot één
+/// samenvoegen (de eerste blijft, de rest gaat weg), daarna aanvullen met wat de mail zegt.
+public enum ABUpdatePlan {
+    /// Zonder schrijfbare notitie (`notesWritable` false) gaat twijfel niet weg: dan worden kaarten met verschillende
+    /// gegevens niet samengevoegd en alleen elk aangevuld.
+    public static func make(card: ABContact, existing: [ABContact], selected: Set<String>, notesWritable: Bool = true)
+        -> (update: [ABContact], remove: [ABContact]) {
+        var update: [ABContact] = []
+        var remove: [ABContact] = []
+        var order: [String] = []
+        var byBook: [String: [ABContact]] = [:]
+        for contact in existing where selected.contains(contact.id) {
+            if byBook[contact.container] == nil { order.append(contact.container) }
+            byBook[contact.container, default: []].append(contact)
+        }
+        for book in order {
+            guard let group = byBook[book], let merged = ABMerge.merge(group) else { continue }
+            if !notesWritable && merged.note != group[0].note {
+                for contact in group {
+                    var single = ABMerge.merge(contact, with: card)
+                    single.note = contact.note
+                    update.append(single)
+                }
+                continue
+            }
+            var result = ABMerge.merge(merged, with: card)
+            if !notesWritable { result.note = group[0].note }
+            update.append(result)
+            remove += group.dropFirst()
+        }
+        return (update, remove)
     }
 }
 

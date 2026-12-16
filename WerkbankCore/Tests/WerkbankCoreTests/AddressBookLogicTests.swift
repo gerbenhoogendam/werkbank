@@ -135,4 +135,28 @@ struct AddressBookLogicTests {
         #expect(index.match(ABContact(givenName: "Jan", familyName: "Vos", organization: "Bakkerij Zon")) == nil)
         #expect(index.match(ABContact(givenName: "Eva", familyName: "Kok")) == nil)
     }
+
+    @Test func updatePlanMergesDuplicatesPerBook() {
+        let a = ABContact(container: "icloud", givenName: "Jan", familyName: "Vos", emails: [L(value: "jan@voorbeeld.nl")])
+        let b = ABContact(container: "icloud", givenName: "Jan", familyName: "Vos", phones: [L(value: "0612345678")])
+        let c = ABContact(container: "google", givenName: "Jan", familyName: "Vos", emails: [L(value: "jan@voorbeeld.nl")])
+        let card = ABContact(givenName: "Jan", familyName: "Vos", jobTitle: "Hovenier", emails: [L(value: "jan@voorbeeld.nl")])
+        #expect(ABIndex([a, b, c]).all(card).map(\.id) == [a.id, b.id, c.id])
+        let plan = ABUpdatePlan.make(card: card, existing: [a, b, c], selected: [a.id, b.id])
+        #expect(plan.remove.map(\.id) == [b.id])
+        #expect(plan.update.count == 1)
+        #expect(plan.update[0].id == a.id)
+        #expect(plan.update[0].phones.map(\.value) == ["0612345678"])
+        #expect(plan.update[0].jobTitle == "Hovenier")
+        #expect(plan.update[0].emails.count == 1)
+    }
+
+    @Test func updatePlanKeepsDoubtWithoutNotes() {
+        let a = ABContact(container: "icloud", givenName: "Jan", familyName: "Vos", jobTitle: "Eigenaar")
+        let b = ABContact(container: "icloud", givenName: "Jan", familyName: "Vos", jobTitle: "Hovenier")
+        let plan = ABUpdatePlan.make(card: ABContact(givenName: "Jan", familyName: "Vos"), existing: [a, b],
+                                     selected: [a.id, b.id], notesWritable: false)
+        #expect(plan.remove.isEmpty)
+        #expect(plan.update.map(\.jobTitle) == ["Eigenaar", "Hovenier"])
+    }
 }
