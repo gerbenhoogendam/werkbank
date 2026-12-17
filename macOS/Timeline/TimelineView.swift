@@ -79,6 +79,16 @@ struct TimelineWindow: View {
         viewport.center = playhead
     }
 
+    /// Naar nu: een andere dag springt naar vandaag, ingezoomd glijdt wat in beeld is naar nu.
+    private func goToNow() {
+        guard Calendar.current.isDateInToday(date) else {
+            date = Calendar.current.startOfDay(for: .now)
+            return
+        }
+        playhead = min(max(Date.now, model.from), model.to)
+        viewport.fly(to: playhead)
+    }
+
     private func pick(_ time: Date) {
         playhead = min(max(time, model.from), model.to)
         if !viewport.visible.contains(playhead) { viewport.center = playhead }
@@ -226,6 +236,7 @@ struct TimelineWindow: View {
                     .frame(height: CGFloat(lanes.count) * (TimelineLanes.thickness + 6) - 6)
             }
             .overlay { TimelinePlayhead(time: playhead, range: range, vertical: false) }
+            .overlay { TimelineNow(range: range, vertical: false) }
             .overlay { TimelineScrub(range: range, vertical: false, viewport: viewport, onPick: { playhead = $0 }) }
         }
     }
@@ -252,6 +263,7 @@ struct TimelineWindow: View {
                     .overlay { TimelineScrub(range: range, vertical: true, viewport: viewport, onPick: { playhead = $0 }) }
             }
             .overlay { TimelinePlayhead(time: playhead, range: range, vertical: true) }
+            .overlay { TimelineNow(range: range, vertical: true) }
             .frame(maxHeight: .infinity)
         }
     }
@@ -274,6 +286,8 @@ struct TimelineWindow: View {
                 legend("Invoer", input: true)
             }
             .padding(.trailing, 6)
+            ABRoundButton(systemImage: "scope", size: 34, help: "Naar nu", action: goToNow)
+                .accessibilityLabel("Naar nu")
             HStack(spacing: 6) {
                 ABRoundButton(systemImage: "minus", size: 34, help: "Uitzoomen (knijpen, ⌘ en scrollen)") {
                     viewport.step(zoomIn: false, around: playhead)
@@ -576,6 +590,38 @@ private struct TimelineTicks: View {
             }
         }
         .clipped()
+    }
+}
+
+/// Nu: een donkere lijn met "Nu" en de tijd, schuift mee met de klok. Alleen op vandaag (anders valt nu buiten de dag).
+private struct TimelineNow: View {
+    let range: ClosedRange<Date>
+    let vertical: Bool
+
+    var body: some View {
+        SwiftUI.TimelineView(.periodic(from: .now, by: 5)) { _ in
+            GeometryReader { geo in
+                let now = Date.now
+                let length = vertical ? geo.size.height : geo.size.width
+                let fraction = now.timeIntervalSince(range.lowerBound) / range.upperBound.timeIntervalSince(range.lowerBound)
+                if (0...1).contains(fraction) {
+                    let offset = fraction * length
+                    let pill = Text("Nu " + TimelineFormat.time(now))
+                        .font(.werk(size: 11, weight: .bold))
+                        .foregroundStyle(ThingsColor.cardBackground)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(ThingsColor.textPrimary))
+                        .fixedSize()
+                    Capsule().fill(ThingsColor.textPrimary)
+                        .frame(width: vertical ? geo.size.width : 2, height: vertical ? 2 : geo.size.height)
+                        .position(x: vertical ? geo.size.width / 2 : offset, y: vertical ? offset : geo.size.height / 2)
+                    // Onderaan (rechtop: rechts), zodat hij niet onder het oranje tijdstip valt.
+                    pill.position(x: vertical ? geo.size.width - 44 : offset, y: vertical ? offset : geo.size.height - 9)
+                }
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 

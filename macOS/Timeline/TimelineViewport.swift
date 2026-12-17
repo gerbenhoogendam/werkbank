@@ -16,6 +16,7 @@ final class TimelineViewport {
     @ObservationIgnored var length: CGFloat = 1
     @ObservationIgnored var vertical = false
     @ObservationIgnored private var monitor: Any?
+    @ObservationIgnored private var flight: Task<Void, Never>?
 
     /// Tot op de minuut: kleiner dan vijf minuten in beeld heeft geen zin.
     static let minimum: TimeInterval = 5 * 60
@@ -51,6 +52,7 @@ final class TimelineViewport {
 
     /// `factor` > 1 zoomt in. De tijd op `fraction` (onder de muis) blijft op zijn plek.
     func zoom(by factor: Double, at fraction: CGFloat?) {
+        flight?.cancel()
         let range = visible
         let old = visibleLength
         let place = Double(min(max(fraction ?? 0.5, 0), 1))
@@ -62,13 +64,32 @@ final class TimelineViewport {
 
     /// De knoppen: naar de volgende vaste stand, rond `time`.
     func step(zoomIn: Bool, around time: Date) {
+        flight?.cancel()
         let current = visibleLength
         span = zoomIn ? Self.presets.first { $0 < current - 1 } ?? Self.minimum
             : Self.presets.last { $0 > current + 1 }.flatMap { $0 < dayLength ? $0 : nil }
         center = time
     }
 
+    /// Glijdt in een halve seconde naar `time` (de knop Naar nu); zoomen of scrollen onderweg breekt het af.
+    func fly(to time: Date) {
+        flight?.cancel()
+        let from = visible.lowerBound.addingTimeInterval(visibleLength / 2)
+        let distance = time.timeIntervalSince(from)
+        flight = Task { [weak self] in
+            let frames = 30
+            for frame in 1...frames {
+                let t = Double(frame) / Double(frames)
+                let eased = t < 0.5 ? 4 * t * t * t : 1 - pow(2 - 2 * t, 3) / 2
+                self?.center = from.addingTimeInterval(distance * eased)
+                try? await Task.sleep(for: .milliseconds(16))
+                if Task.isCancelled { return }
+            }
+        }
+    }
+
     private func pan(points: CGFloat) {
+        flight?.cancel()
         let length = visibleLength
         center = visible.lowerBound.addingTimeInterval(length / 2 + Double(points / max(self.length, 1)) * length)
     }
