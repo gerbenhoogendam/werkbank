@@ -62,7 +62,7 @@ struct TimelineMorningCard: View {
                 ForEach(proposals) { proposal in row(proposal) }
             }
             HStack(spacing: 8) {
-                ABGlassButton(title: "Tijdlijn", leading: "text.alignleft") { WindowRouter.showTimeline(on: day) }
+                ABGlassButton(title: "Tijdlijn", leading: "calendar.day.timeline.left") { WindowRouter.showTimeline(on: day) }
                 Spacer()
                 Text(hours(chosen))
                     .font(.werk(size: 13, weight: .semibold))

@@ -72,12 +72,12 @@ struct ComposeView: View {
 
     @State private var flightSource = FlightSource()
     @State private var fromAccount = ""
-    /// Glas: de lijst met adressen bij Van staat open.
+    /// Glas: de lijst met adressen bij Van staat open, met dit adres gemarkeerd (↑ ↓; ↩ kiest het).
     @State private var pickingFrom = false
+    @State private var fromHighlight = ""
     @State private var keyMonitor: Any?
-    /// Het venster van dit opstelscherm (vastgelegd als Van de focus krijgt): toetsen uit een ander venster blijven daar.
-    @State private var fromWindow = WeakWindow()
-    final class WeakWindow { weak var window: NSWindow? }
+    /// Het venster van dit opstelscherm: toetsen uit een ander venster blijven daar.
+    @State private var composeWindow: NSWindow?
     @State private var toText = ""
     @State private var ccText = ""
     @State private var bccText = ""
@@ -260,7 +260,7 @@ struct ComposeView: View {
         }
     }
 
-    /// ↑ ↓ ↩ spatie Esc in Van. Via een toetsmonitor: het onzichtbare tekstveld van Van geeft ze anders niet door.
+    /// ↩ spatie ↑ ↓ Esc in Van. Via een toetsmonitor: het onzichtbare tekstveld van Van geeft ze anders niet door.
     private func installKeys() {
         guard keyMonitor == nil else { return }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
@@ -269,14 +269,21 @@ struct ComposeView: View {
     }
 
     private func handleKey(_ event: NSEvent) -> Bool {
-        guard focus == .from, event.window === fromWindow.window,
+        guard focus == .from, event.window === composeWindow,
               event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty else {
             return false
         }
         switch event.keyCode {
-        case 125: return stepFrom(1) == .handled            // ↓
-        case 126: return stepFrom(-1) == .handled           // ↑
-        case 36, 76, 49, 53: closeFrom(); return true       // ↩, spatie, Esc
+        case 36, 76, 49:                                     // ↩, spatie: de lijst openen, of kiezen
+            if pickingFrom { chooseFrom(fromHighlight) } else { openFrom() }
+            return true
+        case 125, 126:                                       // ↓ ↑: alleen in de open lijst
+            guard pickingFrom else { return false }
+            stepFrom(event.keyCode == 125 ? 1 : -1)
+            return true
+        case 53:                                             // Esc: de lijst dicht, niets gekozen
+            pickingFrom = false
+            return true
         default: return false
         }
     }
@@ -314,36 +321,31 @@ struct ComposeView: View {
             .foregroundStyle(ThingsColor.accent)
     }
 
-    /// Glas: het adres in oranje tekst. Een klik, Tab of ⇧Tab opent de lijst met alle adressen als glazen opties: het
-    /// gekozen adres in het accent, de rest helder glas. ↑ en ↓ kiezen; een klik op een adres, ↩, spatie of Esc gaan
-    /// door naar het onderwerp; Tab en ⇧Tab lopen gewoon verder.
+    /// Glas: het adres in oranje tekst. Tab of ⇧Tab naar Van zet het in een glazen bubbel, nog zonder lijst; ↩, spatie
+    /// of een klik opent in die bubbel alle adressen, met het gemarkeerde in oranje. ↑ en ↓ lopen erdoor; ↩, spatie of
+    /// een klik kiest en gaat door naar het onderwerp; Esc sluit de lijst zonder te kiezen; Tab en ⇧Tab lopen verder.
     private var fromSelect: some View {
-        let surface = ThemeStore.shared.isDark ? ThemeStore.shared.rgb(.surface) : SIMD3<Double>(1, 1, 1)
+        let bubble = pickingFrom || focus == .from
+        let marked = pickingFrom ? fromHighlight : fromAccount
         // Eén weergave (geen Group, die zijn modifiers aan elk kind geeft): anders verdwijnt het tekstveld van Van, en
         // daarmee de focus, zodra de lijst opengaat.
-        return ZStack(alignment: .topLeading) {
-            if pickingFrom {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(accounts, id: \.self) { email in
-                        MailGlassButton(surface: surface, tinted: email == fromAccount, height: 26, action: {
-                            fromAccount = email
-                            closeFrom()
-                        }) {
-                            Text(fromLabel(email))
-                        }
-                    }
-                }
-                .transition(.scale(scale: 0.9, anchor: .topLeading).combined(with: .opacity))
-            } else {
-                Text(fromLabel(fromAccount))
-                    .foregroundStyle(ThingsColor.accent)
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(pickingFrom ? accounts : [fromAccount], id: \.self) { email in
+                Text(fromLabel(email))
+                    .foregroundStyle(email == marked ? ThingsColor.accent : ThingsColor.textPrimary)
+                    .lineLimit(1)
+                    .padding(.horizontal, bubble ? 9 : 0)
+                    .padding(.vertical, bubble ? 3 : 0)
                     .contentShape(Rectangle())
-                    .onTapGesture {
-                        pickingFrom = true
-                        focus = .from
-                    }
+                    .onTapGesture { if pickingFrom { chooseFrom(email) } else { openFrom() } }
             }
         }
+        .padding(.vertical, pickingFrom ? 3 : 0)
+        .background {
+            if bubble { Color.clear.abGlass(RoundedRectangle(cornerRadius: 11, style: .continuous)) }
+        }
+        // Het adres blijft (bijna) op zijn plek: de bubbel loopt naar links de ruimte achter "Van:" in.
+        .padding(.leading, bubble ? -6 : 0)
         .animation(.spring(response: 0.25, dampingFraction: 0.8), value: pickingFrom)
         // Een onzichtbaar tekstveld houdt Van in de Tab-volgorde van macOS, die een gewone weergave overslaat (alleen
         // met toetsenbordnavigatie aan in Systeeminstellingen niet). ↑ ↓ ↩ Esc gaan via `handleKey`.
@@ -355,24 +357,31 @@ struct ComposeView: View {
                 .focused($focus, equals: .from)
                 .accessibilityHidden(true)
         }
-        // Tab of ⇧Tab naar Van opent de lijst; een ander veld kiezen sluit hem.
+        // Tab of ⇧Tab naar Van zet er alleen de focus (de lijst opent met ↩); een ander veld kiezen sluit hem.
         .onChange(of: focus) { _, new in
-            if new == .from { pickingFrom = true; fromWindow.window = NSApp.keyWindow } else if new != nil { pickingFrom = false }
+            if new != nil, new != .from { pickingFrom = false }
         }
+        .background(WindowReader(window: $composeWindow))
         .accessibilityLabel("Van")
         .accessibilityValue(fromLabel(fromAccount))
     }
 
-    private func closeFrom() {
+    private func openFrom() {
+        fromHighlight = fromAccount
+        pickingFrom = true
+        focus = .from
+    }
+
+    private func chooseFrom(_ email: String) {
+        if accounts.contains(email) { fromAccount = email }
         pickingFrom = false
         focus = .subject
     }
 
-    private func stepFrom(_ delta: Int) -> KeyPress.Result {
+    private func stepFrom(_ delta: Int) {
         let all = accounts
-        guard let index = all.firstIndex(of: fromAccount) else { return .ignored }
-        fromAccount = all[min(max(index + delta, 0), all.count - 1)]
-        return .handled
+        guard let index = all.firstIndex(of: fromHighlight) else { return }
+        fromHighlight = all[min(max(index + delta, 0), all.count - 1)]
     }
 
     @ViewBuilder private var fromField: some View {
