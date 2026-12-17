@@ -69,6 +69,10 @@ struct AgendaView: View {
     private let calendar = Calendar(identifier: .iso8601)
 
     @State private var offset = 0
+    /// Hoeveel stappen `go` in totaal schoof (weken, in de dagweergave dagen): de dagkolommen en dagkoppen heten "datum
+    /// min zoveel stappen". Een weekstap houdt zo dezelfde kolommen (alleen nieuwe inhoud; nieuwe kolommen maken gaf een
+    /// hapering bij de wissel), een dagstap van het wieltje (`stepDays`) schuift ze op zoals voorheen.
+    @State private var slidSteps = 0
     /// Weekweergave: zoveel werkdagen later beginnen dan maandag (het dagenwieltje), 0 tot het aantal werkdagen.
     @State private var dayShift = 0
     /// Middenklik op het zoomwieltje: de werkdag van 7 tot 17 uur precies in beeld.
@@ -80,7 +84,7 @@ struct AgendaView: View {
     @State private var gridHeight: CGFloat = 1000
     @State private var agendaSize: CGSize = .zero
     @State private var eventDrag = EventDrag()
-    @State private var weekSlide = WeekSlide()
+    @State private var weekSlide = WeekSlideState()
     /// De muis staat boven de agenda: dan gaan ⌘← en ⌘→ per week.
     @State private var hovering = false
     /// Een afspraak van de hele dag die na een vraag weg moet (rechtermuisknop › Verwijderen).
@@ -264,21 +268,27 @@ struct AgendaView: View {
     /// schuift (het wieltje), dan gaat die meteen.
     private func go(_ delta: Int) {
         guard delta != 0 else { return }
-        guard weekSlide.phase == .rest else { offset += delta; return }
+        guard weekSlide.slide.phase == .rest else { offset += delta; slidSteps += delta; return }
         // De nieuwe week alvast ophalen terwijl de oude wegschuift (zelfde periode als `agendaBody` straks vraagt).
         let next = days(offset: offset + delta, dayShift: dayShift)
         if let first = next.first, let last = next.last, let end = calendar.date(byAdding: .day, value: 1, to: last) {
             service.prefetch(from: first, to: end, hiddenCalendarIDs: hiddenIDs)
         }
-        weekSlide = WeekSlide(phase: .out, direction: delta > 0 ? 1 : -1, distance: max(600, agendaSize.width))
+        weekSlide.slide = WeekSlide(phase: .out, direction: delta > 0 ? 1 : -1, distance: max(600, agendaSize.width))
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(WeekSlide.outTotal))
             offset += delta
-            weekSlide.phase = .before
+            slidSteps += delta
+            weekSlide.slide.phase = .before
             // Even laten staan zodat de nieuwe week eerst op zijn beginplek getekend is (anders sprong hij er soms in).
             try? await Task.sleep(for: .milliseconds(40))
-            weekSlide.phase = .rest
+            weekSlide.slide.phase = .rest
         }
+    }
+
+    /// Identiteit van een dagkolom: de datum, teruggerekend over de stappen die `go` schoof (zie `slidSteps`).
+    private func columnID(_ day: Date) -> Date {
+        calendar.date(byAdding: .day, value: -(isDayMode ? 1 : 7) * slidSteps, to: day) ?? day
     }
 
     private func dayEnd(_ day: Date) -> Date {
@@ -370,7 +380,7 @@ struct AgendaView: View {
                         HStack(alignment: .top, spacing: 0) {
                             hourGutter(hourHeight, showsNow: days.contains { calendar.isDateInToday($0) })
                             HStack(alignment: .top, spacing: 0) {
-                            ForEach(days, id: \.self) { day in
+                            ForEach(days.map { (columnID($0), $0) }, id: \.0) { _, day in
                                 DayColumn(
                                     day: day,
                                     events: events(on: day, in: fetched),
@@ -973,7 +983,7 @@ struct AgendaView: View {
                 let start = Self.detailStart(index: index, dayCount: days.count)
                 return start..<(start + 3)
             } ?? 0..<0
-            ForEach(Array(days.enumerated()), id: \.element) { index, day in
+            ForEach(days.enumerated().map { ($0.offset, $0.element, columnID($0.element)) }, id: \.2) { index, day, _ in
                 dayHeader(day, allDay: allDay)
                     .weekSlide(column: index)
                     .opacity(covered.contains(index) && index != opened ? 0.35 : 1)

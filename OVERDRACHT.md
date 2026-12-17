@@ -2013,3 +2013,7 @@ onbekend); plan mijn dag.
    - Een verre week (tijdlijn, Vandaag) stond nog niet in het geheugen en werd op het moment van wisselen op de hoofddraad uit EventKit gehaald. Nu haalt `go` de nieuwe week op de achtergrond op terwijl de oude wegschuift (`CalendarService.prefetch`).
    - De tijdlijn telde per dag alle afspraken van 60 dagen (60 × n datumvergelijkingen), bij elke wissel en elke hover. Nu is het één berekening per afspraak.
    - Nog open: het opbouwen van de nieuwe week zelf (alle afspraken worden nieuw gemaakt), 40–60 ms in de testkopie.
+344. **Agenda: weekwissel hapert minder** (17 dec, vervolg op het vorige punt; gemeten in een testkopie met `-frameMeter log` en een tijdprofiel, niet op de echte agenda gezien). Bij een losse weekstap ging het trage beeld bij de wissel van ongeveer 60 ms naar 25–42 ms. De eerste stap na het openen en Vandaag zitten nog op ongeveer 70 ms.
+   - De dagkolommen en dagkoppen hadden de datum als identiteit, dus bij elke weekstap maakte SwiftUI ze allemaal nieuw (raster, gebaren, sleepvlak). Nu is de identiteit "datum min de stappen die `go` schoof" (`slidSteps`, `columnID`). Een weekstap houdt dezelfde kolommen; een dagstap van het wieltje schuift ze op zoals voorheen (niet opnieuw geprobeerd: geposte scroll komt niet aan).
+   - De stand van de schuifbeweging staat in een los object (`WeekSlideState`), zodat wegschuiven en inschuiven niet meer de hele agenda laten doorrekenen.
+   - Geprobeerd en weer weggelaten: de afspraken op positie in plaats van op id. Dat scheelde bijna niets.

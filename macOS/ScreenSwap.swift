@@ -102,8 +102,15 @@ struct WeekSlide: Equatable {
     static let outTotal = outDuration * 1.15 + ScreenSwap.stagger * 6
 }
 
+/// De stand van de weekbeweging als object in de omgeving: alleen de bewegende onderdelen (`WeekSlideItem`) lezen hem.
+/// Stond hij als waarde in de agenda, dan rekende elke fase (wegschuiven, wissel, inschuiven) de hele agenda opnieuw
+/// door, net op het moment dat een beweging begon.
+@MainActor @Observable final class WeekSlideState {
+    var slide = WeekSlide()
+}
+
 extension EnvironmentValues {
-    @Entry var weekSlide = WeekSlide()
+    @Entry var weekSlide: WeekSlideState? = nil
     /// De mailmodus van dit venster (elk venster heeft er een); zonder venster die van het venster dat voor staat.
     var mailMode: MailModeStore {
         get { self[MailModeKey.self] ?? MainActor.assumeIsolated { MailModeStore.shared } }
@@ -115,10 +122,11 @@ private struct WeekSlideItem: ViewModifier {
     /// Plaats van links naar rechts (de kolom) en een los getal per onderdeel, voor een eigen snelheid.
     let column: Int
     let seed: Int
-    @Environment(\.weekSlide) private var slide
+    @Environment(\.weekSlide) private var state
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
+        let slide = state?.slide ?? WeekSlide()
         let jitter = abs(seed) % 3
         let speed = 0.85 + Double(abs(seed / 3) % 5) * 0.075
         // Wie voorop loopt gaat eerst: vooruit de linkerkant, terug de rechterkant.
