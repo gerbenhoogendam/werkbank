@@ -256,6 +256,12 @@ struct AgendaEventSheet: View {
             } label: { Image(systemName: "calendar") }
             .buttonStyle(PhIconButtonStyle(size: PhSize.row))
             .accessibilityLabel("In Agenda openen")
+            // Een afspraak uit een Google-agenda: dezelfde link als op de Mac (`GoogleCalendarLink`).
+            if let link = event.googleLink {
+                Button { openURL(link) } label: { Image(systemName: "arrow.up.right.square") }
+                    .buttonStyle(PhIconButtonStyle(size: PhSize.row))
+                    .accessibilityLabel("Openen in Google Agenda")
+            }
             if canModify {
                 Button { editor = AgendaEditorStart(mode: .edit(event)) } label: { Image(systemName: "pencil") }
                     .buttonStyle(PhIconButtonStyle(size: PhSize.row))
