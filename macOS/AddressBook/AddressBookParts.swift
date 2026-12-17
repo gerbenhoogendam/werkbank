@@ -362,6 +362,8 @@ struct ABCompleteness: View {
 /// Een contact maken of bewerken (de knoppen + en Bewerken). Alleen de eerste waarde van elk veld; de rest blijft.
 struct ContactEditor: View {
     let original: ABContact?
+    /// Samenvoegen: deze kaarten gaan weg als `original` (de samengevoegde) bewaard wordt.
+    var removing: [ABContact] = []
     let onClose: () -> Void
     @State private var card = ContactCard()
     @State private var book: String?
@@ -371,13 +373,25 @@ struct ContactEditor: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Text(original == nil ? "Nieuw contact" : "Bewerken")
+                Text(original == nil ? "Nieuw contact" : removing.isEmpty ? "Bewerken" : "Samenvoegen")
                     .font(.werk(size: 22, weight: .bold))
                     .tracking(-0.6)
                 Spacer()
                 if original == nil { ABBookPicker(selection: $book).frame(width: 240) }
             }
             ContactFields(card: $card)
+            // Samenvoegen: wat afwijkt staat in de notitie (de editor zelf heeft geen notitieveld).
+            if !removing.isEmpty, let note = original?.note.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    ABLabel("Notitie").frame(width: 80, alignment: .trailing)
+                    Text(note)
+                        .padding(.leading, 12)
+                        .font(.werk(size: 13))
+                        .foregroundStyle(ThingsColor.textSecondary)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
             HStack(spacing: 10) {
                 Spacer()
                 ABRoundButton(systemImage: "xmark", help: "Annuleren", action: onClose)
@@ -390,6 +404,10 @@ struct ContactEditor: View {
                 }
                 .buttonStyle(.plain)
                 .keyboardShortcut(.defaultAction)
+                // Ook ⌘↩ (zoals de pil Samenvoegen): één toets om samen te voegen.
+                .background {
+                    Button("", action: save).keyboardShortcut(.return, modifiers: .command).opacity(0).allowsHitTesting(false)
+                }
                 .disabled(saving || (card.displayName.isEmpty && card.organization.isEmpty && card.email.isEmpty))
             }
         }
@@ -407,7 +425,7 @@ struct ContactEditor: View {
         let result = ContactFields.apply(card, to: original ?? ABContact(container: book ?? store.defaultBook ?? ""))
         Task {
             do {
-                try await store.apply([original == nil ? .create(result) : .update(result)])
+                try await store.apply([original == nil ? .create(result) : .update(result)] + removing.map { .remove($0) })
                 onClose()
             } catch {
                 AppState.shared.announce("Bewaren mislukt: \(error.localizedDescription)", seconds: 4)

@@ -18,6 +18,10 @@ final class AddressBookNavigation {
 
     var tab: Tab = .contacts
     var selectedID: String?
+    /// Met ⌘-klik gekozen om samen te voegen (vanaf twee verschijnt de pil "Samenvoegen").
+    var picked: Set<String> = []
+    /// Samenvoegen: deze kaarten gaan weg zodra de samengevoegde kaart in de editor bewaard is.
+    var mergeRemoving: [ABContact] = []
     /// Links gekozen: een adresboek, een groep, of (beide nil) alle contacten.
     var book: String?
     var group: String?
@@ -57,7 +61,10 @@ struct AddressBookWindow: View {
             }
         }
         .sheet(item: Binding(get: { nav.editing.map { EditorItem(contact: $0) } }, set: { if $0 == nil { nav.editing = nil } })) { item in
-            ContactEditor(original: item.contact) { nav.editing = nil }
+            ContactEditor(original: item.contact, removing: nav.mergeRemoving) {
+                nav.editing = nil
+                nav.mergeRemoving = []
+            }
         }
         .onAppear {
             // Testmodus: `-adresboekTab Synchroniseren` opent op dat tabblad.
@@ -65,6 +72,10 @@ struct AddressBookWindow: View {
                 nav.tab = tab
             }
             store.loadIfNeeded()
+            // Testmodus: `-adresboekKies "Mila Stam"` kiest alle kaarten met die naam, als met ⌘-klik.
+            if TestMode.isOn, let name = UserDefaults.standard.string(forKey: "adresboekKies") {
+                nav.picked = Set(store.contacts.filter { $0.fullName == name }.map(\.id))
+            }
             MailActivityStore.shared.loadIfNeeded()
         }
     }
@@ -270,7 +281,26 @@ struct ContactsList: View {
         }
         .scrollIndicators(.never)
         .frame(maxHeight: .infinity)
+        .overlay(alignment: .bottom) {
+            if nav.picked.count >= 2 {
+                MergePill(count: nav.picked.count, action: mergePicked)
+                    .padding(.bottom, 16)
+                    .transition(.scale(scale: 0.8).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(response: 0.3, dampingFraction: 0.75), value: nav.picked.count >= 2)
         .modifier(PanelIf(on: !compact))
+    }
+
+    /// De gekozen kaarten als één: de volste is de basis, wat afwijkt gaat naar de notitie (`ABMerge`). Opent in de
+    /// editor; bewaren (↩) voegt samen en haalt de andere kaarten weg.
+    private func mergePicked() {
+        let group = store.contacts.filter { nav.picked.contains($0.id) }.sorted { $0.filledFields > $1.filledFields }
+        guard group.count >= 2, let merged = ABMerge.merge(group) else { return }
+        nav.mergeRemoving = Array(group.dropFirst())
+        nav.selectedID = merged.id
+        nav.picked = []
+        nav.editing = .some(merged)
     }
 
     private var sections: [(letter: String, contacts: [ABContact])] {
@@ -295,6 +325,13 @@ struct ContactsList: View {
     private func row(_ contact: ABContact) -> some View {
         let fresh = store.fromMail[contact.id]?.count ?? 0
         return Button {
+            if NSEvent.modifierFlags.contains(.command) {
+                // ⌘-klik: erbij of eraf; de kaart die al gekozen was telt mee.
+                if nav.picked.isEmpty, let current = nav.selectedID, current != contact.id { nav.picked.insert(current) }
+                if nav.picked.contains(contact.id) { nav.picked.remove(contact.id) } else { nav.picked.insert(contact.id) }
+                return
+            }
+            nav.picked = []
             nav.selectedID = contact.id
             onSelect?(contact)
         } label: {
@@ -319,7 +356,7 @@ struct ContactsList: View {
             }
             .padding(.horizontal, compact ? 8 : 10)
             .padding(.vertical, compact ? 7 : 8)
-            .background(nav.selectedID == contact.id ? ThingsColor.selection : .clear,
+            .background(nav.selectedID == contact.id || nav.picked.contains(contact.id) ? ThingsColor.selection : .clear,
                         in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .contentShape(Rectangle())
         }
@@ -1881,6 +1918,28 @@ struct SyncTab: View {
             } catch {
                 AppState.shared.announce("Synchroniseren mislukt: \(error.localizedDescription)", seconds: 4)
             }
+        }
+    }
+}
+
+/// Oranje glazen pil met icoon en tekst, onder de lijst zodra er met ⌘-klik twee of meer kaarten gekozen zijn.
+private struct MergePill: View {
+    let count: Int
+    let action: () -> Void
+
+    var body: some View {
+        let button = Button(action: action) {
+            Label("Samenvoegen (\(count))", systemImage: "arrow.triangle.merge")
+                .font(.werk(size: 14, weight: .semibold))
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+        }
+        .keyboardShortcut(.return, modifiers: .command)
+        .help("Samenvoegen (⌘↩)")
+        if #available(macOS 26.0, *) {
+            button.buttonStyle(.glassProminent).tint(ThingsColor.accent)
+        } else {
+            button.buttonStyle(.borderedProminent).tint(ThingsColor.accent)
         }
     }
 }
