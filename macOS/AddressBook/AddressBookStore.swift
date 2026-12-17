@@ -127,7 +127,20 @@ final class AddressBookStore {
         Task { await reload() }
     }
 
+    /// Een lopende lezing; wie tijdens het lezen opnieuw vraagt, wacht erop en krijgt er nog één ronde achteraan
+    /// (opslaan, Contacten-melding en vastleggen tegelijk lazen anders elk alle contacten).
+    @ObservationIgnored private var loading: Task<Void, Never>?
+    @ObservationIgnored private var loadAgain = false
+
     func reload() async {
+        if let loading { loadAgain = true; await loading.value; return }
+        let task = Task { repeat { loadAgain = false; await load() } while loadAgain }
+        loading = task
+        await task.value
+        loading = nil
+    }
+
+    private func load() async {
         isLoading = true
         defer { isLoading = false }
         if TestMode.isOn {
