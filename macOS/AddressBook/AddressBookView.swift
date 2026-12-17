@@ -1935,6 +1935,7 @@ private struct MergePill: View {
                 .padding(.vertical, 3)
         }
         .keyboardShortcut(.return, modifiers: .command)
+        .buttonBorderShape(.capsule)
         .help("Samenvoegen (⌘↩)")
         if #available(macOS 26.0, *) {
             button.buttonStyle(.glassProminent).tint(ThingsColor.accent)
