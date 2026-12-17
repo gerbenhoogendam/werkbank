@@ -88,6 +88,8 @@ final class MailModeStore {
     private(set) var isLoading = false
     private(set) var loadError: String?
     var selectedID: String?
+    /// Een andere mail van het gekozen gesprek, aangeklikt onder de bovenste regel (rechts open en in beeld).
+    private var earlier: MailThreadRows.Position?
     /// Meer mails tegelijk gekozen (⌘-klik, ⇧-klik); leeg als er één mail gekozen is (`selectedID`).
     private(set) var markedIDs: Set<String> = []
     /// Waar een reeks met ⇧-klik begint: de laatst aangeklikte mail.
@@ -828,6 +830,38 @@ final class MailModeStore {
         markedIDs = []
         markAnchor = item.id
         selectedID = item.id
+        earlier = nil
+    }
+
+    // MARK: Gesprek openklikken
+
+    /// De aangeklikte mail onder de bovenste regel van het gekozen gesprek (nil: de bovenste zelf).
+    var chosenEarlierID: String? {
+        guard !isMarking, let earlier, earlier.head == selectedID, let item = selected,
+              MailThreadRowsStore.shared.isOpen(item.threadID) else { return nil }
+        return earlier.earlier
+    }
+
+    /// Een mail onder de bovenste regel aanklikken: het gesprek is gekozen, rechts staat die mail open.
+    func select(_ item: GmailMailItem, earlier id: String) {
+        select(item)
+        earlier = MailThreadRows.Position(head: item.id, earlier: id)
+    }
+
+    /// Het getal onder het logo: open of dicht. Dichtklappen met een mail eronder gekozen: terug naar de bovenste.
+    func toggleThread(_ item: GmailMailItem) {
+        let rows = MailThreadRowsStore.shared
+        rows.toggle(item.threadID)
+        if !rows.isOpen(item.threadID), earlier?.head == item.id { earlier = nil }
+    }
+
+    /// → en ←: het gekozen gesprek open- of dichtklappen. Niets te klappen: de toets gaat door.
+    func setThreadOpen(_ open: Bool) -> Bool {
+        let rows = MailThreadRowsStore.shared
+        guard !isMarking, let item = selected, rows.count(item.threadID) != nil,
+              rows.isOpen(item.threadID) != open else { return false }
+        toggleThread(item)
+        return true
     }
 
     // MARK: Meer mails tegelijk
@@ -1119,16 +1153,19 @@ final class MailModeStore {
     func selectNext() { step(1) }
     func selectPrevious() { step(-1) }
 
+    /// j/k: de volgende of vorige regel, ook langs de mails onder een opengeklikt gesprek.
     private func step(_ delta: Int) {
+        let current = selectedID.map { MailThreadRows.Position(head: $0, earlier: chosenEarlierID) }
         markedIDs = []
         let order = listed
-        guard !order.isEmpty else { return }
-        guard let current = order.firstIndex(where: { $0.id == selectedID }) else {
-            selectedID = order.first?.id
-            return
+        let rows = MailThreadRowsStore.shared
+        let threads = Dictionary(order.map { ($0.id, $0.threadID) }, uniquingKeysWith: { first, _ in first })
+        let positions = MailThreadRows.positions(heads: order.map(\.id)) { head in
+            threads[head].map { rows.earlier($0, head: head).map(\.id) } ?? []
         }
-        let next = min(max(current + delta, 0), order.count - 1)
-        selectedID = order[next].id
+        guard let next = MailThreadRows.step(current, by: delta, in: positions) else { return }
+        selectedID = next.head
+        earlier = next.earlier.map { MailThreadRows.Position(head: next.head, earlier: $0) }
     }
 
     /// De lijst toont de inbox: archiveren haalt een mail er dan uit.

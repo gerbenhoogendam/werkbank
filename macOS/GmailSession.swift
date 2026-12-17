@@ -1150,9 +1150,11 @@ final class GmailSession {
     }
 
     /// De mails van een gesprek (oudste eerst, zonder concepten): koppen en snippet, nog zonder inhoud.
-    /// Eén lichte aanvraag; de inhoud per mail volgt pas als hij open wordt geklapt.
-    func threadMessages(threadID: String, account: String?) async throws -> [GmailThreadMessage] {
-        if let hit = prefetchedThreads.removeValue(forKey: threadID), Date().timeIntervalSince(hit.date) < 60 {
+    /// Eén lichte aanvraag; de inhoud per mail volgt pas als hij open wordt geklapt. `peek`: een alvast opgehaald gesprek
+    /// laten staan voor wie het opent (de maillijst wil alleen weten wat erin zit).
+    func threadMessages(threadID: String, account: String?, peek: Bool = false) async throws -> [GmailThreadMessage] {
+        if let hit = prefetchedThreads[threadID], Date().timeIntervalSince(hit.date) < 60 {
+            if !peek { prefetchedThreads[threadID] = nil }
             return hit.messages
         }
         note(account: account, forMessageID: threadID)

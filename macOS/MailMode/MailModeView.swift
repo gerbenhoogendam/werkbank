@@ -169,6 +169,8 @@ struct MailModeView: View {
         case .search: store.requestSearchFocus()
         case .next: store.selectNext()
         case .previous: store.selectPrevious()
+        case .expand: return store.setThreadOpen(true)
+        case .collapse: return store.setThreadOpen(false)
         case .unread:
             guard store.selected != nil || store.isMarking else { return false }
             store.toggleUnread(appState: appState)
@@ -533,22 +535,32 @@ private struct MailModeList: View {
     }
 
     private func row(_ item: GmailMailItem, following: Set<String>) -> some View {
-        GmailRow(message: store.rowSummary(item),
-                 isBusy: gmail.busyMessageIDs.contains(item.id),
-                 isSelected: store.isChosen(item),
-                 accountLabel: store.showsAccounts ? gmail.account(for: item.id).map(gmail.displayName) : nil,
-                 tags: tags(for: item, following: following),
-                 onOpen: { store.select(item) },
-                 showsActionsWhenSelected: !store.isMarking,
-                 // ⌘-klik: erbij of eraf; ⇧-klik: een reeks.
-                 onSelect: { store.click(item) },
-                 onArchive: {
-                     // Alleen deze mail, ook als er meer gekozen zijn (daarvoor is de balk boven de lijst).
-                     if store.isMarking { store.unmark(item) } else { store.select(item) }
-                     store.archive(item, announcing: nil, appState: appState)
-                 },
-                 // Laat de mailmodus ook wegzwiepen.
-                 onDragStarted: { MailDragState.shared.begin(account: gmail.account(for: item.id)) })
+        let threads = MailThreadRowsStore.shared
+        let earlier = store.isChosen(item) ? store.chosenEarlierID : nil
+        // Een gesprek openklikken: de andere mails eronder, elk aan te klikken (rechts gaat die mail open).
+        return MailThreadBlock(item: item, chosen: earlier,
+                               onPick: { store.select(item, earlier: $0.id) },
+                               onOpen: { store.select(item, earlier: $0.id) }) {
+            GmailRow(message: store.rowSummary(item),
+                     isBusy: gmail.busyMessageIDs.contains(item.id),
+                     isSelected: store.isChosen(item) && earlier == nil,
+                     accountLabel: store.showsAccounts ? gmail.account(for: item.id).map(gmail.displayName) : nil,
+                     tags: tags(for: item, following: following),
+                     onOpen: { store.select(item) },
+                     showsActionsWhenSelected: !store.isMarking,
+                     threadCount: threads.count(item.threadID),
+                     threadIsOpen: threads.isOpen(item.threadID),
+                     onToggleThread: { store.toggleThread(item) },
+                     // ⌘-klik: erbij of eraf; ⇧-klik: een reeks.
+                     onSelect: { store.click(item) },
+                     onArchive: {
+                         // Alleen deze mail, ook als er meer gekozen zijn (daarvoor is de balk boven de lijst).
+                         if store.isMarking { store.unmark(item) } else { store.select(item) }
+                         store.archive(item, announcing: nil, appState: appState)
+                     },
+                     // Laat de mailmodus ook wegzwiepen.
+                     onDragStarted: { MailDragState.shared.begin(account: gmail.account(for: item.id)) })
+        }
     }
 
     private func tags(for item: GmailMailItem, following: Set<String>) -> [MailRowTag] {
@@ -726,7 +738,7 @@ private struct MailModeReader: View {
                 }
                 Rectangle().fill(ThingsColor.separator).frame(height: 1)
                 // Een concept (Concepten, of als nieuwste in Alle mail) komt in het antwoordblok om verder te schrijven.
-                MailWindowView(ref: MailRef(message: item.summary), embedded: true, trigger: store.replyTrigger,
+                MailWindowView(ref: readerRef(item), embedded: true, trigger: store.replyTrigger,
                                opensDraft: item.labels.contains("DRAFT"),
                                onReplySent: { store.archiveAfterSending(threadID: item.threadID, appState: appState) },
                                onDraftDiscarded: { store.draftDiscarded(threadID: item.threadID) })
@@ -745,6 +757,13 @@ private struct MailModeReader: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    /// Het gesprek rechts, met de mail die onder een opengeklikt gesprek is aangeklikt open en in beeld.
+    private func readerRef(_ item: GmailMailItem) -> MailRef {
+        var ref = MailRef(message: item.summary)
+        ref.focus = store.chosenEarlierID
+        return ref
     }
 
     private func header(_ item: GmailMailItem) -> some View {

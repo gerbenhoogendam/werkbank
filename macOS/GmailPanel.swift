@@ -614,6 +614,10 @@ struct GmailRow: View {
     var showsActionsWhenSelected = true
     /// Kolommen: een knop om een ster te zetten (de mail komt dan bovenin de kolom).
     var onStar: (() -> Void)? = nil
+    /// Gesprekken openklikken (mailmodus, kolommen): het aantal mails onder het logo; klik klapt open of dicht.
+    var threadCount: Int? = nil
+    var threadIsOpen = false
+    var onToggleThread: (() -> Void)? = nil
     let onSelect: () -> Void
     let onArchive: () -> Void
     let onDragStarted: () -> Void
@@ -661,7 +665,12 @@ struct GmailRow: View {
         let radius: CGFloat = look == .principes || look == .sneeuwwitje || look == .rekenmachine ? 14 : (look == .drukproef ? 10 : 12)
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         switch look {
-        case .glas, .standaard, .spark:
+        case .glas:
+            // Afgerond en 6 pt binnen de rand: zo past een open gesprek (de witte kaart) er precies omheen.
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(isSelected ? ThingsColor.selection : (isHovering ? ThingsColor.selection.opacity(0.5) : Color.clear))
+                .padding(.horizontal, 6)
+        case .standaard, .spark:
             isSelected ? ThingsColor.selection : (isHovering ? ThingsColor.selection.opacity(0.5) : Color.clear)
         case .wandklok, .sneeuwwitje, .rekenmachine:
             if isSelected {
@@ -742,7 +751,10 @@ struct GmailRow: View {
         let look = ThemeStore.shared.look
         return HStack(alignment: .top, spacing: showLogos ? 10 : 4) {
             if showLogos {
-                MailSenderIcon(name: message.senderDisplay, address: message.fromAddress ?? "")
+                VStack(spacing: 6) {
+                    MailSenderIcon(name: message.senderDisplay, address: message.fromAddress ?? "")
+                    threadButton
+                }
             }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
@@ -779,6 +791,7 @@ struct GmailRow: View {
                             .padding(.vertical, 1)
                             .background(Capsule().fill(ThingsColor.separator.opacity(0.6)))
                     }
+                    if !showLogos { threadButton }
                     if isBusy {
                         ProgressView().controlSize(.mini)
                     } else if let date = message.date {
@@ -875,6 +888,12 @@ struct GmailRow: View {
         }
     }
 
+    @ViewBuilder private var threadButton: some View {
+        if let threadCount, let onToggleThread {
+            MailThreadCountButton(count: threadCount, isOpen: threadIsOpen, action: onToggleThread)
+        }
+    }
+
     private var hoverActions: some View {
         let glass = ThemeStore.shared.look == .glas
         return HStack(spacing: glass ? 4 : 0) {
@@ -956,7 +975,7 @@ struct GmailRow: View {
         PanelStore.shared.open(.mail(ref))
     }
 
-    private static func dateText(_ date: Date) -> String {
+    static func dateText(_ date: Date) -> String {
         if Calendar.current.isDateInToday(date) {
             return DutchDate.time(date)
         }

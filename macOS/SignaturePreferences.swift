@@ -231,7 +231,7 @@ struct MailModeKeysSection: View {
         defer { stop() }
         if event.keyCode == 53 { return }
         guard let key = MailModeKeys.key(from: event) else {
-            error = "Kies een letter, cijfer, leesteken of Tab, eventueel met ⌘, ⌃, ⌥ of ⇧."
+            error = "Kies een letter, cijfer, leesteken, Tab, ← of →, eventueel met ⌘, ⌃, ⌥ of ⇧."
             return
         }
         if MailModeKeys.reserved.contains(key) {

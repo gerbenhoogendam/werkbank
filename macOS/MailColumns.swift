@@ -56,6 +56,8 @@ final class MailColumnsStore {
     /// De gekozen mails, over alle kolommen. Klik: één mail; ⌘-klik: erbij of eraf (ook in een andere kolom);
     /// ⇧-klik: alles in die kolom tussen de vorige klik en deze.
     private(set) var chosenIDs: Set<String> = []
+    /// Een mail onder de bovenste regel van een opengeklikt gesprek, aangeklikt (de bovenste is dan de gekozen mail).
+    private var earlier: MailThreadRows.Position?
     @ObservationIgnored private var anchor: (id: String, account: String)?
     private(set) var starredThreads: Set<String> = Set(UserDefaults.standard.stringArray(forKey: MailColumnsStore.starredKey) ?? [])
 
@@ -236,6 +238,7 @@ final class MailColumnsStore {
     }
 
     func click(_ item: GmailMailItem, in account: String) {
+        earlier = nil
         let flags = NSEvent.modifierFlags
         if flags.contains(.command) {
             if chosenIDs.contains(item.id) { chosenIDs.remove(item.id) } else { chosenIDs.insert(item.id) }
@@ -257,6 +260,84 @@ final class MailColumnsStore {
     }
 
     func clearChoice() { chosenIDs = [] }
+
+    // MARK: Gesprek openklikken
+
+    /// De aangeklikte mail onder de bovenste regel van `item` (nil: geen, of de bovenste zelf).
+    func chosenEarlier(of item: GmailMailItem) -> String? {
+        guard chosenIDs == [item.id], let earlier, earlier.head == item.id,
+              MailThreadRowsStore.shared.isOpen(item.threadID) else { return nil }
+        return earlier.earlier
+    }
+
+    func pick(earlier id: String, of item: GmailMailItem, in account: String) {
+        chosenIDs = [item.id]
+        anchor = (item.id, account)
+        earlier = MailThreadRows.Position(head: item.id, earlier: id)
+    }
+
+    /// Dubbelklik op een mail eronder: het gesprek als paneel, met die mail open en in beeld.
+    func open(earlier id: String, of item: GmailMailItem, in account: String) {
+        pick(earlier: id, of: item, in: account)
+        var ref = MailRef(message: item.summary)
+        ref.focus = id
+        PanelStore.shared.open(.mail(ref))
+    }
+
+    /// Het getal onder het logo: open of dicht. Dicht met een mail eronder gekozen: terug naar de bovenste.
+    func toggleThread(_ item: GmailMailItem) {
+        let rows = MailThreadRowsStore.shared
+        rows.toggle(item.threadID)
+        if !rows.isOpen(item.threadID), earlier?.head == item.id { earlier = nil }
+    }
+
+    /// De ene gekozen mail en zijn kolom (de toetsen werken alleen met één gekozen mail).
+    private var single: (item: GmailMailItem, account: String)? {
+        guard chosenIDs.count == 1, let id = chosenIDs.first else { return nil }
+        for account in shown {
+            if let item = order(account).first(where: { $0.id == id }) { return (item, account) }
+        }
+        return nil
+    }
+
+    /// → en ←: het gekozen gesprek open- of dichtklappen.
+    func setThreadOpen(_ open: Bool) -> Bool {
+        let rows = MailThreadRowsStore.shared
+        guard let item = single?.item, rows.count(item.threadID) != nil, rows.isOpen(item.threadID) != open else { return false }
+        toggleThread(item)
+        return true
+    }
+
+    /// j/k: de volgende of vorige regel in de kolom van de gekozen mail, ook langs de mails van een open gesprek.
+    func step(_ delta: Int) -> Bool {
+        guard let (item, account) = single else { return false }
+        let items = order(account)
+        let rows = MailThreadRowsStore.shared
+        let threads = Dictionary(items.map { ($0.id, $0.threadID) }, uniquingKeysWith: { first, _ in first })
+        let positions = MailThreadRows.positions(heads: items.map(\.id)) { head in
+            threads[head].map { rows.earlier($0, head: head).map(\.id) } ?? []
+        }
+        let current = MailThreadRows.Position(head: item.id, earlier: chosenEarlier(of: item))
+        guard let next = MailThreadRows.step(current, by: delta, in: positions) else { return false }
+        chosenIDs = [next.head]
+        anchor = (next.head, account)
+        earlier = next.earlier.map { MailThreadRows.Position(head: next.head, earlier: $0) }
+        return true
+    }
+
+    /// E: het gesprek van de gekozen mail archiveren (alles, ook de mails eronder) en de volgende in de kolom kiezen.
+    func archiveSingle() -> Bool {
+        guard let (item, account) = single else { return false }
+        let items = order(account).filter { $0.threadID != item.threadID }
+        let index = order(account).firstIndex { $0.id == item.id } ?? 0
+        archive(item)
+        if !items.isEmpty {
+            chosenIDs = [items[min(index, items.count - 1)].id]
+            anchor = (items[min(index, items.count - 1)].id, account)
+        }
+        earlier = nil
+        return true
+    }
 
     // MARK: Handelingen
 
@@ -404,7 +485,16 @@ struct MailColumnsView: View {
             mailMode.openSheet(.search)
             return true
         }
-        return false
+        // Eén gekozen mail: dezelfde toetsen als in de mailmodus voor open- en dichtklappen, j/k en archiveren.
+        guard !(event.window?.firstResponder is NSText), let action = MailModeKeys.action(for: event) else { return false }
+        switch action {
+        case .expand: return store.setThreadOpen(true)
+        case .collapse: return store.setThreadOpen(false)
+        case .next: return store.step(1)
+        case .previous: return store.step(-1)
+        case .archive: return store.archiveSingle()
+        default: return false
+        }
     }
 
     private var header: some View {
@@ -557,8 +647,31 @@ private struct MailColumn: View {
     private let store = MailColumnsStore.shared
     private let gmail = GmailSession.shared
 
+    private let threads = MailThreadRowsStore.shared
+
     private var items: [GmailMailItem] { store.lists[account] ?? [] }
     private var starred: [GmailMailItem] { items.filter { store.isStarred($0) } }
+
+    /// Een gesprek: de regel van de nieuwste mail en, opengeklikt, de andere mails eronder.
+    private func row(_ item: GmailMailItem) -> some View {
+        let earlier = store.chosenEarlier(of: item)
+        return MailThreadBlock(item: item, chosen: earlier,
+                               onPick: { store.pick(earlier: $0.id, of: item, in: account) },
+                               onOpen: { store.open(earlier: $0.id, of: item, in: account) }) {
+            GmailRow(message: item.summary,
+                     isBusy: gmail.busyMessageIDs.contains(item.id),
+                     isSelected: store.chosenIDs.contains(item.id) && earlier == nil,
+                     showsActionsWhenSelected: store.chosenMails.count <= 1,
+                     onStar: { store.toggleStar(item) },
+                     threadCount: threads.count(item.threadID),
+                     threadIsOpen: threads.isOpen(item.threadID),
+                     onToggleThread: { store.toggleThread(item) },
+                     onSelect: { store.click(item, in: account) },
+                     onArchive: { store.archive(item) },
+                     onDragStarted: {})
+        }
+        .id(item.id)
+    }
     private var others: [GmailMailItem] { items.filter { !store.isStarred($0) } }
 
     var body: some View {
@@ -591,26 +704,26 @@ private struct MailColumn: View {
                     .padding(12)
             }
             if !starred.isEmpty { starredBand }
-            ScrollView {
-                LazyVStack(spacing: MailLook.cardRows ? 2 : 0) {
-                    PoofForEach(others) { item in
-                        GmailRow(message: item.summary,
-                                 isBusy: gmail.busyMessageIDs.contains(item.id),
-                                 isSelected: store.chosenIDs.contains(item.id),
-                                 showsActionsWhenSelected: store.chosenMails.count <= 1,
-                                 onStar: { store.toggleStar(item) },
-                                 onSelect: { store.click(item, in: account) },
-                                 onArchive: { store.archive(item) },
-                                 onDragStarted: {})
-                        if !MailLook.cardRows {
-                            Rectangle().fill(ThingsColor.separator).frame(height: 1).padding(.horizontal, 12)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: MailLook.cardRows ? 2 : 0) {
+                        PoofForEach(others) { item in
+                            row(item)
+                            if !MailLook.cardRows, !threads.isOpen(item.threadID) {
+                                Rectangle().fill(ThingsColor.separator).frame(height: 1).padding(.horizontal, 12)
+                            }
                         }
                     }
+                    .padding(.horizontal, MailLook.cardRows ? 6 : 0)
+                    .padding(.vertical, MailLook.cardRows ? 4 : 0)
                 }
-                .padding(.horizontal, MailLook.cardRows ? 6 : 0)
-                .padding(.vertical, MailLook.cardRows ? 4 : 0)
+                .scrollIndicators(.never)
+                // j/k: de gekozen mail in beeld houden.
+                .onChange(of: store.chosenIDs) { _, ids in
+                    guard ids.count == 1, let id = ids.first, others.contains(where: { $0.id == id }) else { return }
+                    withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(id) }
+                }
             }
-            .scrollIndicators(.never)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(ThingsColor.mailHeaderBackground)

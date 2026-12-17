@@ -15,6 +15,8 @@ struct MailRef: Codable, Hashable {
     var account: String?
     /// Meteen een analyse door Claude starten van deze mail (slepen naar het Claude-icoon, knop in de lijst).
     var analyze = false
+    /// Een andere mail van het gesprek die open moet en in beeld (aangeklikt onder een opengeklikt gesprek in de lijst).
+    var focus: String?
 
     @MainActor
     init(message: GmailMessageSummary) {
@@ -494,6 +496,12 @@ struct MailWindowView: View {
             // De knop Beantwoord op een melding: het gesprek stond er al, of de mail is er net bij gekomen.
             .onChange(of: trigger?.pending?.id, initial: true) { _, _ in openPendingReply(proxy) }
             .onChange(of: model.mails.last?.id) { _, _ in openPendingReply(proxy) }
+            // In de lijst een andere mail van dit gesprek aangeklikt (of weer de bovenste): die open en in beeld.
+            .onChange(of: ref.focus) { _, focus in
+                guard let id = focus ?? model.mails.last?.id, model.mails.contains(where: { $0.id == id }) else { return }
+                model.expand(id)
+                scrollTarget = "mail-\(id)"
+            }
             .onChange(of: scrollTarget) { _, target in
                 guard let target else { return }
                 // Even wachten tot het nieuwe blok in de lijst staat.
@@ -508,7 +516,12 @@ struct MailWindowView: View {
             }
             .onChange(of: model.mails.count) { _, count in
                 guard count > 0 else { return }
-                // Naar de nieuwste mail.
+                // Naar de mail die in de lijst is aangeklikt, anders naar de nieuwste.
+                if let focus = ref.focus, model.mails.contains(where: { $0.id == focus }) {
+                    model.expand(focus)
+                    scrollTarget = "mail-\(focus)"
+                    return
+                }
                 let newest = model.mails.last.map { "mail-\($0.id)" } ?? "reply"
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
                     proxy.scrollTo(newest, anchor: newestAtBottom ? .top : .bottom)

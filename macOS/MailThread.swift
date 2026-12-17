@@ -367,6 +367,12 @@ final class MailThreadModel {
 
     func isExpanded(_ id: String) -> Bool { expanded.contains(id) }
 
+    /// Een mail openklappen die in de lijst is aangeklikt (de inhoud wordt opgehaald).
+    func expand(_ id: String) {
+        guard expanded.insert(id).inserted else { return }
+        Task { await loadContent(id) }
+    }
+
     /// Klik op een mail: open- of dichtklappen (de inhoud wordt bij openen opgehaald).
     func toggle(_ id: String) {
         if expanded.contains(id) {

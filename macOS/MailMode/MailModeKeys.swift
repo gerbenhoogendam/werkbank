@@ -4,7 +4,7 @@ import Foundation
 /// De handelingen in de mailmodus met hun toets (ook een combinatie zoals ⇧⌘R). De toetsen, en welke knoppen in de
 /// mail staan, zijn aan te passen in Voorkeuren › Mail en gaan mee naar je andere Macs.
 enum MailModeAction: String, CaseIterable, Identifiable {
-    case archive, task, time, plan, reply, follow, claude, unread, scope, search, next, previous
+    case archive, task, time, plan, reply, follow, claude, unread, scope, search, next, previous, expand, collapse
 
     var id: String { rawValue }
 
@@ -22,6 +22,8 @@ enum MailModeAction: String, CaseIterable, Identifiable {
         case .search: "Zoeken"
         case .next: "Volgende mail"
         case .previous: "Vorige mail"
+        case .expand: "Gesprek openklappen"
+        case .collapse: "Gesprek dichtklappen"
         }
     }
 
@@ -39,6 +41,8 @@ enum MailModeAction: String, CaseIterable, Identifiable {
         case .search: "/"
         case .next: "J"
         case .previous: "K"
+        case .expand: "→"
+        case .collapse: "←"
         }
     }
 }
@@ -81,12 +85,15 @@ enum MailModeKeys {
 
     /// De toets zoals hij in de voorkeuren staat, uit een toetsaanslag: ⌃, ⌥, ⇧ en ⌘ (in die volgorde) voor de toets
     /// zelf, bijvoorbeeld "⇧⌘R". ⇧ telt alleen naast een van de andere (zonder is een hoofdletter gewoon de letter).
-    /// `nil` voor toetsen die niet kunnen (pijlen, functietoetsen, spatie).
+    /// `nil` voor toetsen die niet kunnen (functietoetsen, spatie, ↑ en ↓); ← en → kunnen wel (gesprek dicht- en
+    /// openklappen).
     static func key(from event: NSEvent) -> String? {
         let flags = event.modifierFlags.intersection([.control, .option, .shift, .command])
         let base: String
         if event.keyCode == 48 {
             base = tab
+        } else if event.keyCode == 123 || event.keyCode == 124 {
+            base = event.keyCode == 123 ? "←" : "→"
         } else {
             guard let characters = event.characters(byApplyingModifiers: []) ?? event.charactersIgnoringModifiers,
                   characters.count == 1, let scalar = characters.unicodeScalars.first,
