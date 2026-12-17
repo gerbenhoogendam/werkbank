@@ -126,6 +126,13 @@ struct AgendaView: View {
                 try? await Task.sleep(for: .seconds(1.5))
             }
         }
+        // Testmodus: `-agendaZoomTest 2` zoomt na vijf seconden ×2 rond het midden, alsof er geknepen wordt.
+        .task {
+            let factor = UserDefaults.standard.double(forKey: "agendaZoomTest")
+            guard TestMode.isOn, factor > 0 else { return }
+            try? await Task.sleep(for: .seconds(5))
+            NotificationCenter.default.post(name: AgendaPinchZoom.testNotification, object: CGFloat(factor))
+        }
         // Karmijn: tekst en lijnen altijd voor een donker vlak; de achtergrond eronder volgt wel licht of donker.
         .darkScheme(ThemeStore.shared.theme.darkAgenda)
         .background(WindowGradient.inner(ThingsColor.agendaBackground))
@@ -235,6 +242,16 @@ struct AgendaView: View {
         let time = String(format: "%02d:%02d", Int(end), end.truncatingRemainder(dividingBy: 1) == 0 ? 0 : 30)
         let hoursText = half == half.rounded() ? "\(Int(half))" : String(format: "%.1f", half).replacingOccurrences(of: ".", with: ",")
         return WheelPreview(main: String(format: "%02d:00 – ", target.from) + time, detail: "\(hoursText) uur in beeld")
+    }
+
+    /// Knijpen of ⌘-scrollen: de zoom (1 tot 3, net als het wieltje) maal `factor`, zonder in stappen te springen.
+    /// Geeft de verhouding nieuw/oud (het uur wordt zoveel hoger), of nil als hij al helemaal in of uit staat.
+    private func pinch(_ factor: CGFloat) -> CGFloat? {
+        let new = min(3, max(1, zoom * factor))
+        guard abs(new - zoom) > 0.0001 else { return nil }
+        let ratio = new / zoom
+        zoom = new
+        return ratio
     }
 
     private func landZoom(_ steps: Int) {
@@ -412,6 +429,8 @@ struct AgendaView: View {
                                                        value: -content.frame(in: .named("agendaScroll")).minY)
                             }
                         }
+                        // Knijpen en ⌘-scrollen: meer of minder uren in beeld, rond de muis.
+                        .background(AgendaPinchZoom(active: { hovering }, onZoom: pinch))
                         .padding(.top, 8)
                         .padding(.trailing, 4)
                         .padding(.bottom, 48)
