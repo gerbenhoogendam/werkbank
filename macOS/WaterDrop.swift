@@ -44,6 +44,14 @@ final class WaterDrop {
                   let image = await DuoWindowFold.imageInBackground(of: window, screenRect: area) else { return nil }
             return Image(decorative: image, scale: window.backingScaleFactor)
         }
+        // De eerste vensteropname van een proces kost ~70 ms (daarna <1 ms): één pixel vooraf, buiten de hoofdthread,
+        // zodat het eerste archiveren of wegzakken geen beelden overslaat.
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3))
+            guard let window = NSApp.mainWindow ?? NSApp.windows.first(where: \.isVisible) else { return }
+            _ = await DuoWindowFold.imageInBackground(of: window,
+                                                      screenRect: CGRect(x: window.frame.midX, y: window.frame.midY, width: 1, height: 1))
+        }
     }
 
     /// `rect` in `.global` als afbeelding van het venster.

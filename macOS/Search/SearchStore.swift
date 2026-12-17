@@ -175,7 +175,14 @@ final class SearchStore {
         case .mail(let ref):
             PanelStore.shared.open(.mail(ref))
         case .contact(let identifier):
-            if let url = URL(string: "addressbook://\(identifier)") { NSWorkspace.shared.open(url) }
+            // In het eigen adresboek (⌘5), niet in Contacten van macOS.
+            let nav = AddressBookNavigation.shared
+            nav.tab = .contacts
+            nav.book = nil
+            nav.group = nil
+            nav.selectedID = identifier
+            AddressBookStore.shared.loadIfNeeded()
+            if WindowViews.shared.addressBook != WindowViews.shared.here { WindowRouter.showAddressBook() }
         case .none:
             AppState.shared.announce("Testmodus: \(hit.title)")
         }

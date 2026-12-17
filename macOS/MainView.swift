@@ -502,7 +502,11 @@ struct MainView: View {
     }
 
     private func toggleMonthAgenda() {
-        if monthShown && monthOpen {
+        // De maand staat in Zwoegbank: vanuit mail, kolommen of adresboek eerst daarheen.
+        if columnsOn || addressBookOn || slidIn {
+            WindowRouter.show(mail: false)
+            monthShown = true
+        } else if monthShown && monthOpen {
             closeMonthAgenda()
         } else if !monthShown {
             monthShown = true   // de weergave zet zelf `monthOpen` aan zodra ze in beeld is
