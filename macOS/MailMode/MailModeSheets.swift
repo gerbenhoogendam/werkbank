@@ -1138,6 +1138,9 @@ private struct MailSearchSheet: View {
     @State private var run = 0
     /// Waar nu naar gezocht is of wordt (niet twee keer hetzelfde vragen).
     @State private var requested: Request?
+    /// Onderaan verder laden: per mailbox waar Gmail verder gaat.
+    @State private var pages: [String?: String] = [:]
+    @State private var loadingMore = false
     @FocusState private var focused: Bool
     /// Het resultaat waarvan het voorbeeld open staat.
     @State private var previewID: String?
@@ -1278,10 +1281,17 @@ private struct MailSearchSheet: View {
             }
             // Het kader van de resultaten: de kaartjes bewegen erbinnen (zakken erin, zwiepen eruit).
             ScrollView {
-                VStack(spacing: 5) {
+                // Lazy: het laadpunt onderaan telt pas als het in beeld komt.
+                LazyVStack(spacing: 5) {
                     ForEach(results) { item in
                         resultRow(item)
                             .transition(cardTransition(item.id))
+                    }
+                    if !pages.isEmpty {
+                        ProgressView().controlSize(.small).opacity(loadingMore ? 1 : 0)
+                            .padding(.vertical, 6)
+                            .onAppear(perform: loadMore)
+                            .id(pages)
                     }
                 }
                 .padding(6)
@@ -1398,6 +1408,7 @@ private struct MailSearchSheet: View {
             isSearching = false
             searched = false
             error = nil
+            pages = [:]
             place([])
             return
         }
@@ -1414,7 +1425,25 @@ private struct MailSearchSheet: View {
             error = found.error
             searched = true
             isSearching = false
+            pages = found.pages
             place(found.items)
+        }
+    }
+
+    /// Onderaan de resultaten: de volgende bladzijde uit elke mailbox die nog meer heeft.
+    private func loadMore() {
+        guard !loadingMore, !pages.isEmpty, !isSearching else { return }
+        loadingMore = true
+        let current = run
+        let snapshot = form
+        let from = pages
+        let shown = results
+        Task {
+            let more = await store.searchPreviewMore(snapshot, pages: from, after: shown)
+            loadingMore = false
+            guard current == run else { return }
+            pages = more.pages
+            place(more.items)
         }
     }
 

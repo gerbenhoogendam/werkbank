@@ -499,7 +499,7 @@ struct MailWindowView: View {
             // In de lijst een andere mail van dit gesprek aangeklikt (of weer de bovenste): die open en in beeld.
             .onChange(of: ref.focus) { _, focus in
                 guard let id = focus ?? model.mails.last?.id, model.mails.contains(where: { $0.id == id }) else { return }
-                model.expand(id)
+                model.focus(id)
                 scrollTarget = "mail-\(id)"
             }
             .onChange(of: scrollTarget) { _, target in

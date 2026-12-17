@@ -295,8 +295,9 @@ final class MailThreadModel {
         do {
             let items = try await gmail.threadMessages(threadID: ref.threadID, account: ref.account)
             if shown == nil, let notBefore { await prefetch(items, until: notBefore) }
-            // Staat er al precies dit, dan niet opnieuw neerzetten (dat tekent het hele gesprek opnieuw).
-            var open = Set(items.filter(\.isUnread).map(\.id))
+            // Staat er al precies dit, dan niet opnieuw neerzetten (dat tekent het hele gesprek opnieuw). Ongelezen
+            // mails gaan open, behalve als in de lijst één mail is aangeklikt: dan alleen die.
+            var open = ref.focus == nil ? Set(items.filter(\.isUnread).map(\.id)) : initiallyOpen(items)
             if items.map(\.id) != shown?.map(\.id) { open.formUnion(present(items)) } else { expanded.formUnion(open) }
             loadError = nil
             isLoading = false
@@ -321,10 +322,7 @@ final class MailThreadModel {
     /// niets in beeld: een WKWebView aanmaken tijdens de vouw laat die haperen. Wat dan nog onderweg is, neemt
     /// `loadContent` over (zonder het opnieuw op te halen).
     private func prefetch(_ items: [GmailThreadMessage], until deadline: ContinuousClock.Instant) async {
-        var ids = Set(items.filter(\.isUnread).map(\.id))
-        if let newest = items.last { ids.insert(newest.id) }
-        if items.contains(where: { $0.id == ref.messageID }) { ids.insert(ref.messageID) }
-        for id in ids where ParsedMailCache.get(id) == nil { _ = parsedTask(id) }
+        for id in initiallyOpen(items) where ParsedMailCache.get(id) == nil { _ = parsedTask(id) }
         try? await Task.sleep(until: deadline, clock: .continuous)
     }
 
@@ -358,10 +356,18 @@ final class MailThreadModel {
             if let cached = ParsedMailCache.get(item.id) { Self.fill(&mail, with: cached) }
             return mail
         }
+        let open = initiallyOpen(items)
+        expanded.formUnion(open)
+        return open
+    }
+
+    /// Wat bij openen open staat: alleen de mail die in de lijst is aangeklikt (`MailRef.focus`), anders de nieuwste,
+    /// de ongelezen en de gekozen.
+    private func initiallyOpen(_ items: [GmailThreadMessage]) -> Set<String> {
+        if let focus = ref.focus, items.contains(where: { $0.id == focus }) { return [focus] }
         var open = Set(items.filter(\.isUnread).map(\.id))
         if let newest = items.last { open.insert(newest.id) }
         if items.contains(where: { $0.id == ref.messageID }) { open.insert(ref.messageID) }
-        expanded.formUnion(open)
         return open
     }
 
@@ -370,6 +376,12 @@ final class MailThreadModel {
     /// Een mail openklappen die in de lijst is aangeklikt (de inhoud wordt opgehaald).
     func expand(_ id: String) {
         guard expanded.insert(id).inserted else { return }
+        Task { await loadContent(id) }
+    }
+
+    /// In de lijst een andere mail van dit gesprek aangeklikt: alleen die open, de rest dicht.
+    func focus(_ id: String) {
+        expanded = [id]
         Task { await loadContent(id) }
     }
 

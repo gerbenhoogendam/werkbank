@@ -101,8 +101,6 @@ struct MailThreadBlock<Head: View>: View {
     var chosen: String?
     /// Klik op een mail eronder.
     let onPick: (GmailThreadMessage) -> Void
-    /// Dubbelklik op een mail eronder.
-    let onOpen: (GmailThreadMessage) -> Void
     @ViewBuilder let head: Head
 
     private let rows = MailThreadRowsStore.shared
@@ -119,7 +117,7 @@ struct MailThreadBlock<Head: View>: View {
             head
             ForEach(Array(earlier.enumerated()), id: \.element.id) { index, mail in
                 MailThreadEarlierRow(mail: mail, isChosen: chosen == mail.id, textX: textX, lineX: lineX,
-                                     onPick: { onPick(mail) }, onOpen: { onOpen(mail) })
+                                     onPick: { onPick(mail) })
                     .transition(.asymmetric(
                         insertion: .opacity.combined(with: .offset(y: -6))
                             .animation(MailThreadRowsStore.opening.delay(0.04 + Double(index) * 0.035)),
@@ -162,7 +160,6 @@ private struct MailThreadEarlierRow: View {
     let textX: CGFloat
     let lineX: CGFloat
     let onPick: () -> Void
-    let onOpen: () -> Void
     @State private var isHovering = false
 
     private var who: String {
@@ -211,8 +208,6 @@ private struct MailThreadEarlierRow: View {
         .padding(.trailing, 12)
         .contentShape(Rectangle())
         .onHover { isHovering = $0 }
-        // Eerst dubbelklik, dan enkele klik: anders wint de enkele klik altijd.
-        .onTapGesture(count: 2, perform: onOpen)
         .onTapGesture(perform: onPick)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)

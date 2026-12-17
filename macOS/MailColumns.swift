@@ -51,6 +51,11 @@ final class MailColumnsStore {
     /// De gekozen kolommen: mailboxen en mappen (leeg: de eerste drie mailboxen).
     private(set) var chosen: [String] = UserDefaults.standard.stringArray(forKey: MailColumnsStore.accountsKey) ?? []
     private(set) var lists: [String: [GmailMailItem]] = [:]
+    /// Per kolom waar Gmail verder gaat (onderaan verder laden); geen sleutel: alles staat er.
+    private(set) var nextPages: [String: String] = [:]
+    /// Kolommen die al verder geladen zijn: verversen laat dat staan.
+    @ObservationIgnored private var pagedFurther: Set<String> = []
+    private(set) var loadingMore: Set<String> = []
     private(set) var loading: Set<String> = []
     private(set) var errors: [String: String] = [:]
     /// De gekozen mails, over alle kolommen. Klik: één mail; ⌘-klik: erbij of eraf (ook in een andere kolom);
@@ -107,6 +112,8 @@ final class MailColumnsStore {
         folders.removeAll { $0.key == key }
         UserDefaults.standard.set(folders.map(\.stored), forKey: Self.foldersKey)
         lists[key] = nil
+        nextPages[key] = nil
+        pagedFurther.remove(key)
         show(current)
     }
 
@@ -183,20 +190,54 @@ final class MailColumnsStore {
         loading.insert(account)
         defer { loading.remove(account) }
         do {
-            let folder = folder(account)
-            let mailbox = folder?.account ?? account
-            let mailFolder = folder.map { MailFolder.label(account: $0.account, id: $0.id, name: $0.name) } ?? .inbox
-            let items = try await gmail.mailItems(MailSearch.request(text: "", folder: mailFolder), account: mailbox,
-                                                  maxResults: 50)
-            for item in items {
-                gmail.note(account: mailbox, forMessageID: item.id)
-                gmail.note(account: mailbox, forMessageID: item.threadID)
+            let (mailbox, request) = source(account)
+            let page = try await gmail.mailPage(request, account: mailbox, maxResults: 50)
+            note(page.items, in: mailbox)
+            var fresh = Self.newestFirst(page.items)
+            if pagedFurther.contains(account), let oldest = fresh.last?.date {
+                // Al verder geladen: wat ouder is dan de eerste bladzijde blijft staan, en ook waar het verder gaat.
+                let threads = Set(fresh.map(\.threadID))
+                fresh += (lists[account] ?? []).filter { ($0.date ?? .distantPast) < oldest && !threads.contains($0.threadID) }
+            } else if nextPages[account] != page.next {
+                nextPages[account] = page.next
             }
-            lists[account] = items.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+            lists[account] = fresh
             errors[account] = nil
         } catch {
             errors[account] = error.localizedDescription
         }
+    }
+
+    /// Onderaan een kolom: de volgende bladzijde van Gmail. Mislukt het, dan opnieuw als het laadpunt weer in beeld komt.
+    func loadMore(_ account: String) async {
+        guard let token = nextPages[account], loadingMore.insert(account).inserted else { return }
+        defer { loadingMore.remove(account) }
+        let (mailbox, request) = source(account)
+        guard let page = try? await gmail.mailPage(request, account: mailbox, maxResults: 50, pageToken: token),
+              nextPages[account] == token else { return }   // mislukt, of intussen een andere kolom
+        note(page.items, in: mailbox)
+        let threads = Set((lists[account] ?? []).map(\.threadID))
+        lists[account] = (lists[account] ?? []) + Self.newestFirst(page.items).filter { !threads.contains($0.threadID) }
+        nextPages[account] = page.next
+        pagedFurther.insert(account)
+    }
+
+    /// Mailbox en vraag van een kolom: Postvak IN van een mailbox, of een map.
+    private func source(_ account: String) -> (mailbox: String, request: MailListRequest) {
+        let folder = folder(account)
+        let mailFolder = folder.map { MailFolder.label(account: $0.account, id: $0.id, name: $0.name) } ?? .inbox
+        return (folder?.account ?? account, MailSearch.request(text: "", folder: mailFolder))
+    }
+
+    private func note(_ items: [GmailMailItem], in mailbox: String) {
+        for item in items {
+            gmail.note(account: mailbox, forMessageID: item.id)
+            gmail.note(account: mailbox, forMessageID: item.threadID)
+        }
+    }
+
+    private static func newestFirst(_ items: [GmailMailItem]) -> [GmailMailItem] {
+        items.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
     }
 
     /// Gearchiveerd of verplaatst (waar dan ook in de app): uit de kolommen. Een ster gaat mee weg: gearchiveerd is klaar.
@@ -270,15 +311,12 @@ final class MailColumnsStore {
         return earlier.earlier
     }
 
-    func pick(earlier id: String, of item: GmailMailItem, in account: String) {
+    /// Klik op een regel van een opengeklapt gesprek (de bovenste of een mail eronder): het gesprek als paneel, met
+    /// alleen die mail open en in beeld; de andere mails staan dicht.
+    func open(_ id: String, of item: GmailMailItem, in account: String) {
         chosenIDs = [item.id]
         anchor = (item.id, account)
-        earlier = MailThreadRows.Position(head: item.id, earlier: id)
-    }
-
-    /// Dubbelklik op een mail eronder: het gesprek als paneel, met die mail open en in beeld.
-    func open(earlier id: String, of item: GmailMailItem, in account: String) {
-        pick(earlier: id, of: item, in: account)
+        earlier = id == item.id ? nil : MailThreadRows.Position(head: item.id, earlier: id)
         var ref = MailRef(message: item.summary)
         ref.focus = id
         PanelStore.shared.open(.mail(ref))
@@ -655,9 +693,7 @@ private struct MailColumn: View {
     /// Een gesprek: de regel van de nieuwste mail en, opengeklikt, de andere mails eronder.
     private func row(_ item: GmailMailItem) -> some View {
         let earlier = store.chosenEarlier(of: item)
-        return MailThreadBlock(item: item, chosen: earlier,
-                               onPick: { store.pick(earlier: $0.id, of: item, in: account) },
-                               onOpen: { store.open(earlier: $0.id, of: item, in: account) }) {
+        return MailThreadBlock(item: item, chosen: earlier, onPick: { store.open($0.id, of: item, in: account) }) {
             GmailRow(message: item.summary,
                      isBusy: gmail.busyMessageIDs.contains(item.id),
                      isSelected: store.chosenIDs.contains(item.id) && earlier == nil,
@@ -666,7 +702,14 @@ private struct MailColumn: View {
                      threadCount: threads.count(item.threadID),
                      threadIsOpen: threads.isOpen(item.threadID),
                      onToggleThread: { store.toggleThread(item) },
-                     onSelect: { store.click(item, in: account) },
+                     onSelect: {
+                         // Opengeklapt gesprek: de bovenste mail opent het gesprek (⌘- en ⇧-klik kiezen zoals altijd).
+                         if threads.isOpen(item.threadID), NSEvent.modifierFlags.intersection([.command, .shift]).isEmpty {
+                             store.open(item.id, of: item, in: account)
+                         } else {
+                             store.click(item, in: account)
+                         }
+                     },
                      onArchive: { store.archive(item) },
                      onDragStarted: {})
         }
@@ -712,6 +755,13 @@ private struct MailColumn: View {
                             if !MailLook.cardRows, !threads.isOpen(item.threadID) {
                                 Rectangle().fill(ThingsColor.separator).frame(height: 1).padding(.horizontal, 12)
                             }
+                        }
+                        // Onderaan: de volgende bladzijde van Gmail, zodra dit in beeld komt; na elke bladzijde opnieuw.
+                        if let next = store.nextPages[account] {
+                            ProgressView().controlSize(.small).opacity(store.loadingMore.contains(account) ? 1 : 0)
+                                .frame(maxWidth: .infinity).padding(.vertical, 12)
+                                .onAppear { Task { await store.loadMore(account) } }
+                                .id(next)
                         }
                     }
                     .padding(.horizontal, MailLook.cardRows ? 6 : 0)

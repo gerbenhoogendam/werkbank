@@ -545,9 +545,7 @@ private struct MailModeList: View {
         let threads = MailThreadRowsStore.shared
         let earlier = store.isChosen(item) ? store.chosenEarlierID : nil
         // Een gesprek openklikken: de andere mails eronder, elk aan te klikken (rechts gaat die mail open).
-        return MailThreadBlock(item: item, chosen: earlier,
-                               onPick: { store.select(item, earlier: $0.id) },
-                               onOpen: { store.select(item, earlier: $0.id) }) {
+        return MailThreadBlock(item: item, chosen: earlier, onPick: { store.select(item, earlier: $0.id) }) {
             GmailRow(message: store.rowSummary(item),
                      isBusy: gmail.busyMessageIDs.contains(item.id),
                      isSelected: store.isChosen(item) && earlier == nil,

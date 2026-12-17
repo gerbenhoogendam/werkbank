@@ -673,30 +673,36 @@ final class MailModeStore {
         guard !isLoadingMore, let current = paging, current.key == listKey, !current.next.isEmpty else { return }
         isLoadingMore = true
         defer { isLoadingMore = false }
+        let more = await fetchNext(current.request, pages: current.next)
+        guard paging?.key == current.key else { return }   // intussen een andere lijst
+        paging?.next = more.next
+        paging?.loadedMore = true
+        // Alles mislukt (dezelfde bladzijden): niet meteen opnieuw, pas als het laadpunt weer in beeld komt.
+        if more.next != current.next { nextPage = more.next.isEmpty ? 0 : nextPage + 1 }
+        items = Self.newestFirst(items + more.items)
+    }
+
+    /// De volgende bladzijde uit elke mailbox in `pages`. Mislukt er een, dan staat daar dezelfde bladzijde weer.
+    private func fetchNext(_ request: MailListRequest, pages: [String?: String], maxResults: Int = 50)
+        async -> (items: [GmailMailItem], next: [String?: String]) {
         var found: [GmailMailItem] = []
         var next: [String?: String] = [:]
         var activityChanged = false
         await withTaskGroup(of: (String?, String, (items: [GmailMailItem], next: String?)?).self) { group in
-            for (account, page) in current.next {
+            for (account, page) in pages {
                 group.addTask { [gmail] in
-                    (account, page, try? await gmail.mailPage(current.request, account: account, pageToken: page))
+                    (account, page, try? await gmail.mailPage(request, account: account, maxResults: maxResults, pageToken: page))
                 }
             }
             for await (account, page, result) in group {
-                // Mislukt: dezelfde bladzijde de volgende keer opnieuw.
                 guard let result else { next[account] = page; continue }
                 found += result.items
                 if let more = result.next { next[account] = more }
                 if MailActivityStore.shared.add(result.items, account: account) { activityChanged = true }
             }
         }
-        guard paging?.key == current.key else { return }   // intussen een andere lijst
-        paging?.next = next
-        paging?.loadedMore = true
-        // Alles mislukt (dezelfde bladzijden): niet meteen opnieuw, pas als het laadpunt weer in beeld komt.
-        if next != current.next { nextPage = next.isEmpty ? 0 : nextPage + 1 }
-        items = Self.newestFirst(items + found)
         if activityChanged { refreshRanking() }
+        return (found, next)
     }
 
     /// Nieuwste eerst, één mail per gesprek.
@@ -1499,11 +1505,19 @@ final class MailModeStore {
     var searchAccountChoice: [String] { searchAccounts ?? MailClientSettings.preferred }
 
     /// De resultaten in het zoekvenster zelf, zonder de lijst te veranderen: nieuwste eerst, één per gesprek.
-    func searchPreview(_ form: MailSearchForm, mailboxes: [String]) async -> (items: [GmailMailItem], error: String?) {
+    func searchPreview(_ form: MailSearchForm, mailboxes: [String])
+        async -> (items: [GmailMailItem], error: String?, pages: [String?: String]) {
         let request = MailSearch.request(text: form.query(), folder: .inbox)
         let result = await fetchAll(request, accounts: mailboxes.map { $0 }, maxResults: 40)
         if result.activityChanged { refreshRanking() }
-        return (result.items, result.error)
+        return (result.items, result.error, result.pages)
+    }
+
+    /// De volgende bladzijde van dat voorbeeld (onderaan de resultaten), samen met wat er al stond.
+    func searchPreviewMore(_ form: MailSearchForm, pages: [String?: String], after shown: [GmailMailItem])
+        async -> (items: [GmailMailItem], pages: [String?: String]) {
+        let more = await fetchNext(MailSearch.request(text: form.query(), folder: .inbox), pages: pages, maxResults: 40)
+        return (Self.newestFirst(shown + more.items), more.next)
     }
 
     /// Het kruisje (in het zoekveld en op het knopje van de mailboxen): de zoekopdracht helemaal weg. De tekst, de
