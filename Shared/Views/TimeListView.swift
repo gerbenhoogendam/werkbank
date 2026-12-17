@@ -101,19 +101,15 @@ struct TimeListView: View {
                         }
                     }
                     .animation(ThingsMotion.reorder, value: toWrite.map(\.id))
-                    // Glas: de regels op een licht glazen vlak, zodat het raster niet door de tekst loopt.
-                    .padding(.vertical, look == .glas ? 4 : 0)
+                    // Glas: de regels op een licht glazen kaart, zodat het raster niet door de tekst loopt. De kaart
+                    // komt onderaan uit een sneetje in het papier.
+                    .padding(.top, look == .glas ? 4 : 0)
+                    .padding(.bottom, look == .glas ? 10 : 0)
                     .padding(.horizontal, look == .glas ? 12 : 0)
-                    .background {
-                        if look == .glas {
-                            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                .fill(ThemeStore.shared.isDark ? Color.white.opacity(0.06) : Color.white.opacity(0.78))
-                                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .strokeBorder(ThemeStore.shared.isDark ? Color.white.opacity(0.08) : Color.black.opacity(0.05)))
-                        }
-                    }
+                    .background { if look == .glas { SlitCard() } }
                     .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
+                    .padding(.top, 8)
+                    .padding(.bottom, look == .glas ? 16 : 8)
                 }
                 #if os(macOS)
                 // Een tijdregel gekozen in het zoeken: erheen scrollen (bij een geschreven regel eerst die lijst open).
@@ -161,6 +157,63 @@ struct TimeListView: View {
 }
 
 /// "Al geschreven" opengeklapt: de kop en de regels, met een eigen vraag aan de database (alleen als hij open staat).
+/// Glas: de kaart met tijdregels, die onderaan door een flinterdun sneetje uit het papier erachter komt (ontwerp
+/// "Werkbank tijdkaart"): een haarlijn met een lichtrand eronder, de kaart die naar het sneetje toe donkerder wordt,
+/// een zachte schaduw achter de kaart die bij het sneetje verdwijnt en een flauwe schaduw onder de opgetilde onderlip.
+private struct SlitCard: View {
+    private var dark: Bool { ThemeStore.shared.isDark }
+
+    var body: some View {
+        let card = UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14, style: .continuous)
+        card.fill(dark ? Color.white.opacity(0.06) : Color.white.opacity(0.78))
+            .overlay(alignment: .bottom) {
+                LinearGradient(stops: [.init(color: .black.opacity(0), location: 0),
+                                       .init(color: .black.opacity(dark ? 0.10 : 0.04), location: 0.55),
+                                       .init(color: .black.opacity(dark ? 0.24 : 0.12), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                    .frame(height: 28)
+            }
+            .overlay(card.strokeBorder(dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05)))
+            .background {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(.black.opacity(dark ? 0.30 : 0.10))
+                    .padding(.horizontal, -3)
+                    .padding(.top, 4)
+                    .padding(.bottom, 10)
+                    .blur(radius: 9)
+                    .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.55),
+                                                 .init(color: .clear, location: 1)],
+                                         startPoint: .top, endPoint: .bottom))
+            }
+            .overlay(alignment: .bottom) { slit }
+    }
+
+    /// Het sneetje zelf, op de onderrand van de kaart en aan beide kanten 7 punten breder.
+    private var slit: some View {
+        VStack(spacing: 0) {
+            taper(dark ? .black.opacity(0.55) : Color(red: 20 / 255, green: 20 / 255, blue: 26 / 255).opacity(0.28), edge: 0.08)
+                .frame(height: 1)
+            taper(dark ? .white.opacity(0.10) : .white.opacity(0.9), edge: 0.06)
+                .frame(height: 1)
+            // De onderlip, die door de kaart erachter een fractie wordt opgetild.
+            LinearGradient(colors: [.black.opacity(dark ? 0.14 : 0.05), .black.opacity(0)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 9)
+                .mask(taper(.black, edge: 0.12))
+                .padding(.horizontal, 9)
+        }
+        .padding(.horizontal, -7)
+        .offset(y: 10.5)
+        .frame(height: 0, alignment: .bottom)
+        .allowsHitTesting(false)
+    }
+
+    private func taper(_ color: Color, edge: Double) -> LinearGradient {
+        LinearGradient(stops: [.init(color: color.opacity(0), location: 0), .init(color: color, location: edge),
+                               .init(color: color, location: 1 - edge), .init(color: color.opacity(0), location: 1)],
+                       startPoint: .leading, endPoint: .trailing)
+    }
+}
+
 private struct WrittenTimeEntries: View {
     static let predicate = #Predicate<TimeEntry> { $0.isWritten && $0.statusRaw != "running" }
 
