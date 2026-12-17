@@ -10,6 +10,9 @@ struct TimelineWindow: View {
     @Environment(\.modelContext) private var context
     @Environment(AppState.self) private var appState
     @AppStorage("timeline.vertical") private var vertical = false
+    /// Appgebruik opengeklapt: een rij per app (de zes meest gebruikte, met Meer alle).
+    @AppStorage("timeline.apps") private var appsOpen = false
+    @State private var allApps = false
     @State private var date = Calendar.current.startOfDay(for: .now)
     @State private var model = TimelineModel(from: .now, to: .now.addingTimeInterval(3600))
     /// Het gekozen tijdstip (de oranje lijn).
@@ -34,13 +37,14 @@ struct TimelineWindow: View {
                 }
                 .frame(maxHeight: .infinity)
             } else {
-                panel
+                // Met de apps open krijgen de banen de ruimte (en scrollen ze), de kaarten onderaan houden 150.
+                panel.layoutPriority(appsOpen ? 1 : 0)
                 HStack(alignment: .top, spacing: 12) {
                     windowCard
                     clipsCard
                     writtenCard
                 }
-                .frame(maxHeight: .infinity, alignment: .top)
+                .frame(minHeight: appsOpen ? 150 : nil, maxHeight: .infinity, alignment: .top)
             }
         }
         .padding(14)
@@ -56,6 +60,7 @@ struct TimelineWindow: View {
         }
         .onChange(of: store.requestedDate) { openRequestedDate() }
         .onDisappear { viewport.stopMonitor() }
+        .onChange(of: appsOpen, initial: true) { viewport.listScrolls = appsOpen }
         .onChange(of: date) { rebuild(resetPlayhead: true) }
         // Vandaag groeit terwijl je kijkt.
         .onChange(of: store.today) { if Calendar.current.isDateInToday(date) { rebuild(resetPlayhead: false) } }
@@ -231,9 +236,67 @@ struct TimelineWindow: View {
     // MARK: Banen
 
     private var lanes: [TimelineLane] {
-        var lanes: [TimelineLane] = [.windows, .teamViewer]
+        var lanes: [TimelineLane] = [.windows]
+        if appsOpen {
+            // Rechtop is er geen ruimte voor meer dan zes kolommen.
+            let apps = allApps && !vertical ? model.apps : Array(model.apps.prefix(6))
+            lanes += apps.map { .app($0.name) }
+            if !vertical, model.apps.count > 6 { lanes.append(.more) }
+        }
+        lanes.append(.teamViewer)
         if !model.calls.isEmpty { lanes.append(.calls) }
         return lanes + [.clips, .agenda, .written]
+    }
+
+    /// De naam voor een baan; Appgebruik klapt open, Meer toont alle apps.
+    @ViewBuilder private func laneLabel(_ lane: TimelineLane) -> some View {
+        switch lane {
+        case .windows:
+            let label = appsOpen ? "Apps verbergen" : "Apps tonen"
+            Button { withAnimation(.spring(duration: 0.3)) { appsOpen.toggle() } } label: {
+                HStack(spacing: 4) {
+                    ABLabel(lane.title).lineLimit(1)
+                    Image(systemName: "chevron.right")
+                        .font(.werk(size: 9, weight: .bold))
+                        .foregroundStyle(Color.fieldLabel)
+                        .rotationEffect(.degrees(appsOpen ? 90 : 0))
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(label)
+            .accessibilityLabel(label)
+        case .app(let name):
+            let usage = model.apps.first { $0.name == name }
+            HStack(spacing: 6) {
+                TimelineAppIcon(name: name, bundleID: usage?.bundleID ?? "")
+                // Rechtop zijn de kolommen te smal voor de naam: alleen het icoon.
+                if !vertical {
+                    Text(name)
+                        .font(.werk(size: 12, weight: .semibold))
+                        .foregroundStyle(ThingsColor.textSecondary)
+                        .lineLimit(1)
+                }
+            }
+            .padding(.leading, 4)
+            .help(name + " · " + TimelineFormat.duration(usage?.total ?? 0))
+        case .more:
+            let label = allApps ? "Minder" : "\(model.apps.count - 6) meer"
+            Button { withAnimation(.spring(duration: 0.3)) { allApps.toggle() } } label: {
+                Text(label)
+                    .font(.werk(size: 11.5, weight: .semibold))
+                    .foregroundStyle(ThingsColor.textSecondary)
+                    .padding(.horizontal, 9)
+                    .frame(height: 20)
+                    .background(Capsule().fill(ThingsColor.textPrimary.opacity(0.06)))
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .padding(.leading, 4)
+            .accessibilityLabel(label)
+        default:
+            ABLabel(lane.title).lineLimit(1)
+        }
     }
 
     private var panel: some View {
@@ -247,24 +310,40 @@ struct TimelineWindow: View {
 
     private var horizontalLanes: some View {
         let range = viewport.visible
-        return HStack(alignment: .top, spacing: 12) {
+        let lanes = self.lanes
+        let height = lanes.reduce(0) { $0 + $1.height } + CGFloat(max(lanes.count - 1, 0)) * 6
+        let rows = HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(lanes, id: \.self) { lane in
-                    ABLabel(lane.title).frame(height: TimelineLanes.thickness)
+                    laneLabel(lane).frame(height: lane.height)
                 }
             }
-            .padding(.top, 24)
             .frame(width: 96, alignment: .leading)
-            VStack(spacing: 6) {
+            TimelineLanes(model: model, lanes: lanes, range: range, vertical: false)
+                .equatable()
+                .frame(height: height)
+                .overlay { TimelineScrub(range: range, vertical: false, viewport: viewport, onPick: { playhead = $0 }) }
+        }
+        return VStack(spacing: 6) {
+            HStack(spacing: 12) {
+                Color.clear.frame(width: 96, height: 1)
                 TimelineTicks(range: range, step: viewport.tickStep, vertical: false)
                     .frame(height: 18)
-                TimelineLanes(model: model, lanes: lanes, range: range, vertical: false)
-                    .equatable()
-                    .frame(height: CGFloat(lanes.count) * (TimelineLanes.thickness + 6) - 6)
             }
-            .overlay { TimelinePlayhead(time: playhead, range: range, vertical: false) }
-            .overlay { TimelineNow(range: range, vertical: false) }
-            .overlay { TimelineScrub(range: range, vertical: false, viewport: viewport, onPick: { playhead = $0 }) }
+            // Met de apps open scrollen de banen onder de uren door (de uren blijven staan).
+            if appsOpen {
+                ScrollView(.vertical) { rows }
+                    .frame(maxHeight: height)
+            } else {
+                rows
+            }
+        }
+        .overlay {
+            ZStack {
+                TimelinePlayhead(time: playhead, range: range, vertical: false)
+                TimelineNow(range: range, vertical: false)
+            }
+            .padding(.leading, 108)
         }
     }
 
@@ -277,7 +356,7 @@ struct TimelineWindow: View {
                 HStack(spacing: 6) {
                     Color.clear.frame(width: 52)
                     ForEach(Array(lanes.enumerated()), id: \.element) { index, lane in
-                        ABLabel(lane.title).lineLimit(1).frame(width: widths[index], alignment: .leading)
+                        laneLabel(lane).frame(width: widths[index], alignment: .leading)
                     }
                 }
             }
@@ -505,10 +584,14 @@ struct TimelineWindow: View {
 
 enum TimelineLane: Hashable {
     case windows, teamViewer, calls, clips, agenda, written
+    /// Onder Appgebruik: één app (bij een browser met de tabbladen), en de rij met Meer of Minder.
+    case app(String), more
 
     var title: String {
         switch self {
-        case .windows: "Vensters"
+        case .windows: "Appgebruik"
+        case .app(let name): name
+        case .more: "Meer"
         case .teamViewer: "TeamViewer"
         case .calls: "Bellen"
         case .clips: "Gekopieerd"
@@ -524,6 +607,15 @@ enum TimelineLane: Hashable {
         case .clips: 1.6
         case .agenda: 0.9
         default: 1
+        }
+    }
+
+    /// Hoogte liggend: de rijen van de apps iets smaller.
+    var height: CGFloat {
+        switch self {
+        case .app: 26
+        case .more: 22
+        default: TimelineLanes.thickness
         }
     }
 }
@@ -673,6 +765,33 @@ private struct TimelineNow: View {
             }
         }
         .allowsHitTesting(false)
+    }
+}
+
+/// Het icoon van een app (uit het systeem), of de eerste letter als de app niet gevonden wordt.
+private struct TimelineAppIcon: View {
+    let name: String
+    let bundleID: String
+    @MainActor private static var cache: [String: NSImage?] = [:]
+
+    var body: some View {
+        if let image = Self.image(bundleID) {
+            Image(nsImage: image).resizable().interpolation(.high).frame(width: 16, height: 16)
+        } else {
+            Text(String(name.prefix(1)))
+                .font(.werk(size: 9, weight: .bold))
+                .foregroundStyle(ThingsColor.textSecondary)
+                .frame(width: 16, height: 16)
+                .background(Circle().fill(ThingsColor.textPrimary.opacity(0.08)))
+        }
+    }
+
+    @MainActor private static func image(_ id: String) -> NSImage? {
+        guard !id.isEmpty else { return nil }
+        if let known = cache[id] { return known }
+        let found = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id).map { NSWorkspace.shared.icon(forFile: $0.path) }
+        cache[id] = found
+        return found
     }
 }
 

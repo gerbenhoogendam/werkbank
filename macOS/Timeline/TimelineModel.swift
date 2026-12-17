@@ -20,6 +20,13 @@ struct TimelineBlock {
     var inputDuration: TimeInterval { input.reduce(0) { $0 + $1.upperBound.timeIntervalSince($1.lowerBound) } }
 }
 
+/// Een app van de dag, met hoe lang hij vooraan stond (voor de rijen onder Appgebruik).
+struct TimelineAppUsage: Equatable {
+    let name: String
+    let bundleID: String
+    let total: TimeInterval
+}
+
 /// Een sessie van langer dan tien minuten: een kaart bovenaan.
 struct TimelineCard: Identifiable {
     let id: Int
@@ -40,6 +47,9 @@ struct TimelineModel {
     var from: Date
     var to: Date
     var windows: [TimelineBlock] = []
+    /// Apps van de dag, de meest gebruikte eerst, en per app zijn vensters (bij een browser: de tabbladen).
+    var apps: [TimelineAppUsage] = []
+    var appBlocks: [String: [TimelineBlock]] = [:]
     var teamViewer: [TimelineBlock] = []
     var calls: [TimelineBlock] = []
     var agenda: [TimelineBlock] = []
@@ -182,6 +192,20 @@ struct TimelineModel {
         var model = TimelineModel(from: start.addingTimeInterval(Double(fromHour) * 3600),
                                   to: start.addingTimeInterval(Double(toHour) * 3600))
         model.windows = windows
+        var totals: [String: (bundleID: String, total: TimeInterval)] = [:]
+        for span in day.windows where !span.app.isEmpty {
+            totals[span.app, default: (span.bundleID, 0)].total += span.duration
+        }
+        model.apps = totals.map { TimelineAppUsage(name: $0.key, bundleID: $0.value.bundleID, total: $0.value.total) }
+            .sorted { $0.total > $1.total }
+        // In de rij van een app staat de titel (het tabblad), niet nog eens de app.
+        model.appBlocks = Dictionary(grouping: windows.filter { !$0.away }, by: \.app).mapValues { blocks in
+            blocks.map { block in
+                var block = block
+                block.label = block.title.isEmpty ? block.app : block.title
+                return block
+            }
+        }
         model.teamViewer = teamViewer
         model.calls = calls
         model.agenda = agenda

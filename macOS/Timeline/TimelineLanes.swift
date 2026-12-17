@@ -29,7 +29,11 @@ struct TimelineLanes: View, Equatable {
         } else {
             VStack(spacing: 6) {
                 ForEach(lanes, id: \.self) { lane in
-                    canvas(lane).frame(height: Self.thickness)
+                    if lane == .more {
+                        Color.clear.frame(height: lane.height)
+                    } else {
+                        canvas(lane).frame(height: lane.height)
+                    }
                 }
             }
         }
@@ -43,6 +47,8 @@ struct TimelineLanes: View, Equatable {
             context.clip(to: track)
             switch lane {
             case .windows: draw(model.windows, in: &context, size: size, showsInput: true)
+            case .app(let name): draw(model.appBlocks[name] ?? [], in: &context, size: size, showsInput: true)
+            case .more: break
             case .teamViewer: draw(model.teamViewer, in: &context, size: size)
             case .calls: draw(model.calls, in: &context, size: size)
             case .agenda: draw(model.agenda, in: &context, size: size)
@@ -146,6 +152,13 @@ struct TimelineLanes: View, Equatable {
         let font = Font.werk(size: 11.5, weight: .semibold)
         if vertical {
             guard box.height >= 18, box.width > 24 else { return }
+            // Smalle kolom (een app): één regel met …, niet letter voor letter afbreken.
+            if box.width < 80 {
+                if let line = fitted(text, width: box.width - 12, font: font, color: color, context: context) {
+                    context.draw(line, at: CGPoint(x: box.minX + 6, y: box.minY + 10), anchor: .leading)
+                }
+                return
+            }
             let resolved = context.resolve(Text(text).font(font).foregroundStyle(color))
             context.drawLayer { layer in
                 layer.clip(to: Path(box))

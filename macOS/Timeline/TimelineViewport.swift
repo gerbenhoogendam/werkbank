@@ -15,6 +15,8 @@ final class TimelineViewport {
     /// Lengte van de banen in punten (voor schuiven met het scrollwiel).
     @ObservationIgnored var length: CGFloat = 1
     @ObservationIgnored var vertical = false
+    /// De banen staan in een lijst die op en neer scrolt (Appgebruik open).
+    @ObservationIgnored var listScrolls = false
     @ObservationIgnored private var monitor: Any?
     @ObservationIgnored private var flight: Task<Void, Never>?
 
@@ -128,6 +130,8 @@ final class TimelineViewport {
         }
         guard span != nil else { return false }
         let dx = event.scrollingDeltaX, dy = event.scrollingDeltaY
+        // Met de apps open: op het trackpad scrolt op en neer langs de banen, opzij door de dag.
+        if listScrolls, !vertical, event.hasPreciseScrollingDeltas, abs(dy) > abs(dx) { return false }
         pan(points: -(vertical || abs(dy) > abs(dx) ? dy : dx) * (precise ? 1 : 12))
         return true
     }

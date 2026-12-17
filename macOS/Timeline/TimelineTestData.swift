@@ -16,7 +16,9 @@ enum TimelineTestData {
             ("09:05", "09:52", "TeamViewer", "com.teamviewer.TeamViewer", "Kassa-pc Bakkerij Zon"),
             ("09:52", "10:00", "Zwoegbank", "nl.voorbeeld.zwoegbank", "Zwoegbank"),
             ("10:00", "10:30", "Microsoft Teams", "com.microsoft.teams2", "Weekstart"),
-            ("10:30", "11:22", "Safari", "com.apple.Safari", "Microsoft 365-beheer – Studio Licht"),
+            ("10:30", "10:52", "Safari", "com.apple.Safari", "Microsoft 365-beheer – Studio Licht"),
+            ("10:52", "10:58", "Safari", "com.apple.Safari", "Licenties vergelijken – Microsoft 365"),
+            ("10:58", "11:22", "Safari", "com.apple.Safari", "Microsoft 365-beheer – Studio Licht"),
             ("11:22", "11:40", "Zwoegbank", "nl.voorbeeld.zwoegbank", "Opstellen: Offerte werkplekken Helpdesk Noord"),
             ("11:40", "12:30", "TeamViewer", "com.teamviewer.TeamViewer", "Laptop Mila"),
             ("13:15", "14:08", "Word", "com.microsoft.Word", "Offerte werkplekken Helpdesk Noord.docx"),
@@ -25,6 +27,8 @@ enum TimelineTestData {
             ("15:45", "16:30", "Zwoegbank", "nl.voorbeeld.zwoegbank", "Zwoegbank"),
             ("16:30", "17:05", "Google Chrome", "com.google.Chrome", "Google Admin – janvos.voorbeeld.nl"),
             ("17:05", "17:40", "Mail", "com.apple.mail", "Postvak IN"),
+            ("17:40", "17:47", "Brave Browser", "com.brave.Browser", "Storingen – provider.voorbeeld.nl"),
+            ("17:47", "17:55", "Brave Browser", "com.brave.Browser", "Pakket volgen – voorbeeld.nl"),
         ]
         // Invoer: per venster een deel van elk blokje van een paar minuten (zoals in het ontwerp).
         let share = [0.55, 0.7, 0.8, 0.25, 0.5, 0.85, 0.6, 0.45, 0.3, 0.4, 0.7, 0.5, 0.6]
@@ -37,8 +41,8 @@ enum TimelineTestData {
             while cursor < to {
                 let length = min(chunks[chunk % chunks.count] * 60, to.timeIntervalSince(cursor))
                 chunk += 1
-                let begin = cursor.addingTimeInterval((length * (1 - share[index]) * 0.3).rounded())
-                input.append(begin...min(to, begin.addingTimeInterval(max(60, length * share[index]))))
+                let begin = cursor.addingTimeInterval((length * (1 - share[index % share.count]) * 0.3).rounded())
+                input.append(begin...min(to, begin.addingTimeInterval(max(60, length * share[index % share.count]))))
                 cursor = cursor.addingTimeInterval(length)
             }
             day.windows.append(TimelineSpan(start: from, end: to, app: window.2, bundleID: window.3, title: window.4,
