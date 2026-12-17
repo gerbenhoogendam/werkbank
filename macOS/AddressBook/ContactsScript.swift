@@ -149,6 +149,8 @@ nonisolated enum ContactsScript {
         end weghalenAlle
         """
 
+    private nonisolated static let queue = DispatchQueue(label: "ContactsScript", qos: .userInitiated)
+
     private nonisolated static func run(_ handler: String, _ arguments: [NSAppleEventDescriptor], count: Int) throws {
         let event = NSAppleEventDescriptor(eventClass: AEEventClass(kASAppleScriptSuite), eventID: AEEventID(kASSubroutineEvent),
                                            targetDescriptor: .currentProcess(), returnID: AEReturnID(kAutoGenerateReturnID),
@@ -157,8 +159,9 @@ nonisolated enum ContactsScript {
         let list = NSAppleEventDescriptor.list()
         for (index, argument) in arguments.enumerated() { list.insert(argument, at: index + 1) }
         event.setParam(list, forKeyword: keyDirectObject)
-        // NSAppleScript hoort op de hoofdthread; het schrijven loopt los daarvan (`AddressBookStore.apply`).
-        let message: String? = Thread.isMainThread ? execute(event, count: count) : DispatchQueue.main.sync { execute(event, count: count) }
+        // Buiten de hoofdthread (een grote reeks zette het scherm seconden stil), één tegelijk: elke uitvoering maakt
+        // een eigen NSAppleScript, en die zijn niet geschikt om tegelijk te draaien.
+        let message: String? = queue.sync { execute(event, count: count) }
         if let message { throw ScriptError(message: message) }
     }
 

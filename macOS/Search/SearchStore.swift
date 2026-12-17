@@ -322,6 +322,14 @@ final class SearchStore {
             contacts = TestSearchData.contacts
             return TestSearchData.contacts
         }
+        // Heeft het adresboek ze al in het geheugen, dan niet nog eens alle contacten uit Contacten lezen.
+        let book = AddressBookStore.shared.contacts
+        if !book.isEmpty {
+            return book.map {
+                ContactEntry(id: $0.id, name: $0.fullName.isEmpty ? $0.organization : $0.fullName, organization: $0.organization,
+                             email: $0.emails.first?.value ?? "", phone: $0.phones.first?.value ?? "")
+            }
+        }
         guard await ContactBook.access() else { contacts = []; return [] }
         let list = await Task.detached { ContactEntry.loadAll() }.value
         contacts = list
