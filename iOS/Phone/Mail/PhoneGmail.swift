@@ -248,14 +248,21 @@ final class PhoneGmail {
     /// Mails volgens een zoekopdracht, één per gesprek.
     func list(query text: String, labels: [String] = [], account: String, max: Int = 50,
               includeSpamTrash: Bool = false) async throws -> [GmailMailItem] {
+        try await listPage(query: text, labels: labels, account: account, max: max, includeSpamTrash: includeSpamTrash).items
+    }
+
+    /// Eén bladzijde daarvan; `next` haalt de bladzijde erna (nil: er is niets meer).
+    func listPage(query text: String, labels: [String] = [], account: String, max: Int = 50,
+                  includeSpamTrash: Bool = false, pageToken: String? = nil) async throws -> (items: [GmailMailItem], next: String?) {
         var query = [URLQueryItem(name: "maxResults", value: String(max))]
         if !text.isEmpty { query.append(URLQueryItem(name: "q", value: text)) }
         query += labels.map { URLQueryItem(name: "labelIds", value: $0) }
         if includeSpamTrash { query.append(URLQueryItem(name: "includeSpamTrash", value: "true")) }
-        let list = try await api("messages", query: query, account: account)
+        if let pageToken { query.append(URLQueryItem(name: "pageToken", value: pageToken)) }
+        let page = GmailAPI.messageRefs(fromListJSON: try await api("messages", query: query, account: account))
         var seen = Set<String>()
-        let refs = GmailAPI.messageRefs(fromListJSON: list).refs.filter { seen.insert($0.threadID).inserted }
-        return await items(ids: refs.map(\.id), account: account)
+        let refs = page.refs.filter { seen.insert($0.threadID).inserted }
+        return (await items(ids: refs.map(\.id), account: account), page.nextPageToken)
     }
 
     /// Loopt er al een (de app komt in beeld en de mail opent tegelijk), dan wacht deze daarop.
@@ -289,17 +296,32 @@ final class PhoneGmail {
 
     /// Zoeken in meer mailboxen tegelijk; nieuwste eerst.
     func search(_ text: String, accounts chosen: [String], max: Int = 40) async -> [(account: String, item: GmailMailItem)] {
+        await searchPage(text, from: chosen.map { ($0, nil) }, max: max).results
+    }
+
+    /// Eén bladzijde zoekresultaten per mailbox (`token` nil: de eerste), nieuwste eerst. `next`: per mailbox waar
+    /// het verder gaat; mislukt een mailbox, dan staat daar dezelfde bladzijde weer (de volgende keer opnieuw).
+    func searchPage(_ text: String, from pages: [(account: String, token: String?)], max: Int = 40)
+        async -> (results: [(account: String, item: GmailMailItem)], next: [String: String]) {
         var results: [(account: String, item: GmailMailItem)] = []
-        await withTaskGroup(of: [(account: String, item: GmailMailItem)].self) { group in
-            for account in chosen {
+        var next: [String: String] = [:]
+        await withTaskGroup(of: (String, [GmailMailItem], String?).self) { group in
+            for (account, token) in pages {
                 group.addTask {
-                    let items = (try? await self.list(query: text, account: account, max: max)) ?? []
-                    return items.map { (account: account, item: $0) }
+                    do {
+                        let page = try await self.listPage(query: text, account: account, max: max, pageToken: token)
+                        return (account, page.items, page.next)
+                    } catch {
+                        return (account, [], token)
+                    }
                 }
             }
-            for await part in group { results += part }
+            for await (account, items, token) in group {
+                results += items.map { (account: account, item: $0) }
+                if let token { next[account] = token }
+            }
         }
-        return results.sorted { ($0.item.date ?? .distantPast) > ($1.item.date ?? .distantPast) }
+        return (results.sorted { ($0.item.date ?? .distantPast) > ($1.item.date ?? .distantPast) }, next)
     }
 
     func thread(_ threadID: String, account: String) async throws -> [GmailThreadMessage] {

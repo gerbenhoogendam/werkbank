@@ -27,6 +27,10 @@ struct PhoneSearchView: View {
 
     @State private var results: [PhoneMail]?
     @State private var searching = false
+    /// Verder laden onderaan de resultaten: de zoekvraag en per mailbox waar het verder gaat.
+    @State private var searched = ""
+    @State private var nextPages: [String: String] = [:]
+    @State private var loadingMore = false
     @State private var previewID: String?
     @State private var opened: PhoneMail?
     @AppStorage("phone.search.recent") private var recentRaw = ""
@@ -221,7 +225,8 @@ struct PhoneSearchView: View {
     // MARK: Resultaten
 
     private func resultsList(_ list: [PhoneMail]) -> some View {
-        VStack(spacing: 8) {
+        // Lazy: het laadpunt onderaan telt pas als het in beeld komt.
+        LazyVStack(spacing: 8) {
             if list.isEmpty {
                 Text("0").font(Ph.poster(80)).foregroundStyle(Ph.ink).frame(maxWidth: .infinity)
             }
@@ -265,6 +270,13 @@ struct PhoneSearchView: View {
                     }
                 }
                 .modifier(PhResultCard(isOpen: isOpen))
+            }
+            // Onderaan: de volgende bladzijde van Gmail, zodra dit in beeld komt; na elke bladzijde opnieuw.
+            if !nextPages.isEmpty {
+                ProgressView().tint(Ph.ink).opacity(loadingMore ? 1 : 0)
+                    .padding(.vertical, 8)
+                    .onAppear { Task { await loadMore() } }
+                    .id(nextPages)
             }
         }
     }
@@ -315,14 +327,33 @@ struct PhoneSearchView: View {
         searching = true
         defer { searching = false }
         let chosen = gmail.accounts.filter { boxes.contains($0) }
-        var found = await gmail.search(query, accounts: chosen).map { PhoneMail(item: $0.item, account: $0.account) }
+        let page = await gmail.searchPage(query, from: chosen.map { ($0, nil) })
+        var found = page.results.map { PhoneMail(item: $0.item, account: $0.account) }
         if starred { found = found.filter { stars.contains($0.item.threadID) } }
+        searched = query
+        nextPages = page.next
         results = found
         previewID = found.first?.id
         let trimmed = words.trimmingCharacters(in: .whitespaces)
         if !trimmed.isEmpty {
             recentRaw = ([trimmed] + recent.filter { $0 != trimmed }).prefix(8).joined(separator: "\n")
         }
+    }
+
+    /// Onderaan de resultaten: de volgende bladzijde uit elke mailbox die nog meer heeft.
+    private func loadMore() async {
+        guard !loadingMore, !nextPages.isEmpty, results != nil else { return }
+        loadingMore = true
+        defer { loadingMore = false }
+        let page = await gmail.searchPage(searched, from: nextPages.map { ($0.key, $0.value) })
+        guard let current = results else { return }   // intussen terug naar de zoekvelden
+        var found = page.results.map { PhoneMail(item: $0.item, account: $0.account) }
+        if starred { found = found.filter { stars.contains($0.item.threadID) } }
+        // Een gesprek dat al in de lijst staat (met een nieuwere mail) niet nog eens.
+        let known = Set(current.map { $0.account + "/" + $0.item.threadID })
+        found = found.filter { !known.contains($0.account + "/" + $0.item.threadID) }
+        nextPages = page.next
+        results = (current + found).sorted { ($0.item.date ?? .distantPast) > ($1.item.date ?? .distantPast) }
     }
 
     private func reset() {

@@ -139,6 +139,19 @@ final class MailModeStore {
     @ObservationIgnored private var returnTask: Task<Void, Never>?
     @ObservationIgnored private var escapeMonitor: Any?
     @ObservationIgnored private var loadToken = 0
+    /// Verder laden onderaan de lijst: welke lijst (`listKey`) met welke vraag, en per mailbox de volgende bladzijde
+    /// van Gmail. `loadedMore`: er is al verder geladen (verversen laat dat dan staan).
+    private struct Paging {
+        var key: String
+        var request: MailListRequest
+        var next: [String?: String]
+        var loadedMore = false
+    }
+    @ObservationIgnored private var paging: Paging?
+    private(set) var isLoadingMore = false
+    /// 0: er is niets meer te laden. Anders telt het op met elke bladzijde, zodat het laadpunt onderaan de lijst
+    /// opnieuw verschijnt (ook als de nieuwe mails hoger in de lijst vallen).
+    private(set) var nextPage = 0
     /// Wanneer de lijst het laatst is opgevraagd (gelukt of niet) en wanneer het laden begon.
     @ObservationIgnored private var lastAttempt: Date?
     @ObservationIgnored private var loadStarted: Date?
@@ -552,18 +565,23 @@ final class MailModeStore {
             return
         }
         var result: (items: [GmailMailItem], error: String?, activityChanged: Bool)
+        var request: MailListRequest?
+        var pages: [String?: String] = [:]
         if filters.contains(.waiting) {
             result = (Self.newestFirst(await waitingItems()), nil, false)
         } else {
-            let request = MailSearch.request(text: query, folder: folder, attachment: filters.contains(.attachment),
-                                             unread: filters.contains(.unread), clientDomains: domains)
+            let search = MailSearch.request(text: query, folder: folder, attachment: filters.contains(.attachment),
+                                            unread: filters.contains(.unread), clientDomains: domains)
             var targets: [String?] = client != nil ? accounts(of: .all) : (folder.account.map { [$0] } ?? accounts(of: scope))
             if let searchAccounts, client == nil { targets = searchAccounts.map { $0 } }
-            result = await fetchAll(request, accounts: targets) { [weak self] partial in
+            let fetched = await fetchAll(search, accounts: targets) { [weak self] partial in
                 guard let self, growsWhileLoading, token == self.loadToken else { return }
                 self.items = partial
                 if self.selectedID == nil { self.selectedID = self.listed.first?.id }
             }
+            result = (fetched.items, fetched.error, fetched.activityChanged)
+            request = search
+            pages = fetched.pages
         }
         // Afgebroken (een nieuwe zoekopdracht of lijst): geen fout, de nieuwe laadbeurt neemt het over.
         guard token == loadToken else { return }
@@ -576,9 +594,21 @@ final class MailModeStore {
             return
         }
         reportedFailure = false
+        var fresh = result.items
+        if let paging, paging.key == key, paging.loadedMore {
+            // Al verder geladen: wat ouder is dan de eerste bladzijde blijft staan, en ook waar het verder gaat.
+            if result.error == nil, let oldest = fresh.last?.date {
+                let threads = Set(fresh.map(\.threadID))
+                fresh += items.filter { ($0.date ?? .distantPast) < oldest && !threads.contains($0.threadID) }
+            }
+        } else {
+            paging = request.map { Paging(key: key, request: $0, next: pages) }
+            let mark = paging?.next.isEmpty == false ? max(nextPage, 1) : 0
+            if nextPage != mark { nextPage = mark }
+        }
         // Alleen toewijzen als er iets veranderde: elke twee minuten verversen tekent anders de hele lijst opnieuw.
-        if items != result.items {
-            items = result.items
+        if items != fresh {
+            items = fresh
             keepMarks(in: items)
         }
         if result.error == nil { MailListCache.shared.store(result.items, for: key, isSearch: listIsSearch) }
@@ -605,15 +635,16 @@ final class MailModeStore {
     /// Haalt een lijst uit meerdere mailboxen tegelijk. `progress` krijgt na elke mailbox wat er tot dan toe binnen is.
     private func fetchAll(_ request: MailListRequest, accounts targets: [String?], maxResults: Int = 50,
                           progress: (([GmailMailItem]) -> Void)? = nil) async
-        -> (items: [GmailMailItem], error: String?, activityChanged: Bool) {
+        -> (items: [GmailMailItem], error: String?, activityChanged: Bool, pages: [String?: String]) {
         var found: [GmailMailItem] = []
         var failure: String?
         var activityChanged = false
-        await withTaskGroup(of: (String?, Result<[GmailMailItem], Error>).self) { group in
+        var pages: [String?: String] = [:]
+        await withTaskGroup(of: (String?, Result<(items: [GmailMailItem], next: String?), Error>).self) { group in
             for account in targets {
                 group.addTask { [gmail] in
                     do {
-                        return (account, .success(try await gmail.mailItems(request, account: account, maxResults: maxResults)))
+                        return (account, .success(try await gmail.mailPage(request, account: account, maxResults: maxResults)))
                     } catch {
                         return (account, .failure(error))
                     }
@@ -621,16 +652,51 @@ final class MailModeStore {
             }
             for await (account, outcome) in group {
                 switch outcome {
-                case .success(let items):
-                    found += items
-                    if MailActivityStore.shared.add(items, account: account) { activityChanged = true }
+                case .success(let page):
+                    found += page.items
+                    if let next = page.next { pages[account] = next }
+                    if MailActivityStore.shared.add(page.items, account: account) { activityChanged = true }
                     progress?(Self.newestFirst(found))
                 case .failure(let error):
                     failure = failure ?? error.localizedDescription
                 }
             }
         }
-        return (Self.newestFirst(found), found.isEmpty ? failure : nil, activityChanged)
+        return (Self.newestFirst(found), found.isEmpty ? failure : nil, activityChanged, pages)
+    }
+
+    /// Onderaan de lijst: de volgende bladzijde uit elke mailbox die nog meer heeft. Zo is een zoekopdracht of map
+    /// niet beperkt tot de nieuwste vijftig.
+    /// shortcut: bij meer mailboxen kan een volgende bladzijde mails tussen de al getoonde zetten (de lijst blijft op
+    /// datum); per mailbox bijhouden tot welke datum alles binnen is als dat stoort.
+    func loadMore() async {
+        guard !isLoadingMore, let current = paging, current.key == listKey, !current.next.isEmpty else { return }
+        isLoadingMore = true
+        defer { isLoadingMore = false }
+        var found: [GmailMailItem] = []
+        var next: [String?: String] = [:]
+        var activityChanged = false
+        await withTaskGroup(of: (String?, String, (items: [GmailMailItem], next: String?)?).self) { group in
+            for (account, page) in current.next {
+                group.addTask { [gmail] in
+                    (account, page, try? await gmail.mailPage(current.request, account: account, pageToken: page))
+                }
+            }
+            for await (account, page, result) in group {
+                // Mislukt: dezelfde bladzijde de volgende keer opnieuw.
+                guard let result else { next[account] = page; continue }
+                found += result.items
+                if let more = result.next { next[account] = more }
+                if MailActivityStore.shared.add(result.items, account: account) { activityChanged = true }
+            }
+        }
+        guard paging?.key == current.key else { return }   // intussen een andere lijst
+        paging?.next = next
+        paging?.loadedMore = true
+        // Alles mislukt (dezelfde bladzijden): niet meteen opnieuw, pas als het laadpunt weer in beeld komt.
+        if next != current.next { nextPage = next.isEmpty ? 0 : nextPage + 1 }
+        items = Self.newestFirst(items + found)
+        if activityChanged { refreshRanking() }
     }
 
     /// Nieuwste eerst, één mail per gesprek.

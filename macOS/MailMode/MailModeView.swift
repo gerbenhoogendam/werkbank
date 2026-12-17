@@ -444,6 +444,13 @@ private struct MailModeList: View {
                                     .id(item.id)
                             }
                         }
+                        // Onderaan: de volgende bladzijde van Gmail, zodra dit in beeld komt.
+                        if store.nextPage > 0 {
+                            ProgressView().controlSize(.small).opacity(store.isLoadingMore ? 1 : 0)
+                                .frame(maxWidth: .infinity).padding(.vertical, 12)
+                                .onAppear { Task { await store.loadMore() } }
+                                .id(store.nextPage)
+                        }
                     }
                     .padding(.horizontal, MailLook.cardRows ? 8 : 0)
                     .padding(.bottom, 12)

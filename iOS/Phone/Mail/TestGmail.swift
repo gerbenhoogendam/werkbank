@@ -74,7 +74,7 @@ final class TestGmail {
         switch (method, parts.first ?? "", parts.count) {
         case ("GET", "messages", 1):
             return list(account: account, labels: query.filter { $0.name == "labelIds" }.compactMap(\.value),
-                        text: value("q") ?? "", max: Int(value("maxResults") ?? "") ?? 50)
+                        text: value("q") ?? "", max: Int(value("maxResults") ?? "") ?? 50, after: value("pageToken"))
         case ("GET", "messages", 2):
             guard let message = messages.first(where: { $0.id == parts[1] }) else { return json([:]) }
             return value("format") == "raw" ? json(["raw": Base64URL.encode(raw(message))]) : json(metadata(message))
@@ -125,7 +125,7 @@ final class TestGmail {
         ("Label_klanten", "Klanten", false), ("Label_facturen", "Klanten/Facturen", false),
     ]
 
-    private func list(account: String, labels: [String], text: String, max: Int) -> Data {
+    private func list(account: String, labels: [String], text: String, max: Int, after token: String?) -> Data {
         // Zoeken op Message-ID (verplaatsen controleert of een mail er al staat): op de kop van de mail.
         if text.hasPrefix("rfc822msgid:") {
             let wanted = "<" + text.dropFirst("rfc822msgid:".count) + ">"
@@ -144,8 +144,11 @@ final class TestGmail {
             }
             .sorted { $0.date > $1.date }
             .filter { seen.insert($0.threadID).inserted }
-            .prefix(max)
-        return json(["messages": found.map { ["id": $0.id, "threadId": $0.threadID] }])
+        // Bladzijden zoals bij Gmail: de sleutel is hier waar de volgende begint.
+        let start = Int(token ?? "") ?? 0
+        var page: [String: Any] = ["messages": found.dropFirst(start).prefix(max).map { ["id": $0.id, "threadId": $0.threadID] }]
+        if start + max < found.count { page["nextPageToken"] = String(start + max) }
+        return json(page)
     }
 
     private func metadata(_ message: Message) -> [String: Any] {

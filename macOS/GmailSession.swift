@@ -674,14 +674,21 @@ final class GmailSession {
     /// Mails voor de mailmodus uit één mailbox: een map en/of zoektekst in de zoektaal van Gmail, nieuwste eerst, één
     /// per gesprek.
     func mailItems(_ request: MailListRequest, account: String?, maxResults: Int = 50) async throws -> [GmailMailItem] {
+        try await mailPage(request, account: account, maxResults: maxResults).items
+    }
+
+    /// Eén bladzijde van zo'n lijst; `next` haalt de bladzijde erna (nil: er is niets meer).
+    func mailPage(_ request: MailListRequest, account: String?, maxResults: Int = 50,
+                  pageToken: String? = nil) async throws -> (items: [GmailMailItem], next: String?) {
         var query = [URLQueryItem(name: "maxResults", value: String(maxResults))]
         if !request.query.isEmpty { query.append(URLQueryItem(name: "q", value: request.query)) }
         query += request.labelIDs.map { URLQueryItem(name: "labelIds", value: $0) }
         if request.includeSpamTrash { query.append(URLQueryItem(name: "includeSpamTrash", value: "true")) }
-        let list = try await api("messages", query: query, account: account)
+        if let pageToken { query.append(URLQueryItem(name: "pageToken", value: pageToken)) }
+        let page = GmailAPI.messageRefs(fromListJSON: try await api("messages", query: query, account: account))
         var seenThreads = Set<String>()
-        let refs = GmailAPI.messageRefs(fromListJSON: list).refs.filter { seenThreads.insert($0.threadID).inserted }
-        return await mailItems(ids: refs.map(\.id), account: account, headers: GmailAPI.mailItemHeaders)
+        let refs = page.refs.filter { seenThreads.insert($0.threadID).inserted }
+        return (await mailItems(ids: refs.map(\.id), account: account, headers: GmailAPI.mailItemHeaders), page.nextPageToken)
     }
 
     /// Ongelezen mail in de inbox van één mailbox, nieuwste eerst en één per gesprek (hooguit 50), met de koppen die
