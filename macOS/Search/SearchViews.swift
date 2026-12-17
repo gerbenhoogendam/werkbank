@@ -35,8 +35,9 @@ final class SearchKeys {
         switch event.keyCode {
         case 125: store.moveSelection(1); return true            // ↓
         case 126: store.moveSelection(-1); return true           // ↑
-        case 48:                                                 // Tab: volgend onderdeel (⇧Tab vorig), je blijft in het veld
-            store.cycleSection(event.modifierFlags.contains(.shift) ? -1 : 1)
+        case 48:                                                 // Tab: de klantsuggestie, anders volgend onderdeel (⇧Tab vorig)
+            let shift = event.modifierFlags.contains(.shift)
+            if shift || !store.acceptClient(prefixOnly: false) { store.cycleSection(shift ? -1 : 1) }
             store.focusField()
             return true
         case 53: store.cancel(); return true                     // Esc
@@ -48,10 +49,18 @@ final class SearchKeys {
                 store.open(hit)
             }
             return true
-        case 51:                                                 // Backspace: in een leeg veld laat Mail of de chip los
-            guard store.text.isEmpty, store.mailOnly || store.filter != nil else { return false }
-            store.mailOnly = false
-            store.filter = nil
+        case 49:                                                 // Spatie: na een klantnaam wordt het de klant
+            return !command && store.acceptClient(prefixOnly: true)
+        case 51:                                                 // Backspace: in een leeg veld laat de chip los, dan de klant
+            guard store.text.isEmpty else { return false }
+            if store.mailOnly || store.filter != nil {
+                store.mailOnly = false
+                store.filter = nil
+            } else if store.client != nil {
+                store.client = nil
+            } else {
+                return false
+            }
             return true
         default:
             return false
@@ -193,6 +202,17 @@ private struct SearchFieldRow: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: size, weight: .medium))
                 .foregroundStyle(ThingsColor.textSecondary)
+            if let client = store.client {
+                HStack(spacing: 5) {
+                    ClientLogo(name: client.name, size: size * 0.9)
+                    Text(client.name).font(.werk(size: size * 0.9, weight: .semibold)).lineLimit(1)
+                }
+                .foregroundStyle(ThingsColor.textPrimary)
+                .padding(.horizontal, 8)
+                .frame(height: size * 1.6)
+                .background(Capsule().fill(ThingsColor.accent.opacity(0.14)))
+                .fixedSize()
+            }
             if store.mailOnly || store.filter != nil {
                 let kind = store.mailOnly ? SearchKind.mail : store.filter!
                 HStack(spacing: 4) {
@@ -210,7 +230,7 @@ private struct SearchFieldRow: View {
                 .focused(focused)
                 .accessibilityLabel("Zoeken")
             // Eén kruisje wist alles: de tekst, de gekozen soort en Mail.
-            if !text.isEmpty || store.mailOnly || store.filter != nil {
+            if !text.isEmpty || store.mailOnly || store.filter != nil || store.client != nil {
                 Button { store.clear() } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(ThingsColor.textTertiary)
                 }
@@ -230,6 +250,7 @@ struct SearchDropdown: View {
         let store = SearchStore.shared
         let hits = Array(store.hits.prefix(8))
         VStack(alignment: .leading, spacing: 2) {
+            ClientSuggestions()
             SearchChips(counts: false)
                 .padding(.bottom, 4)
             if hits.isEmpty {
@@ -254,8 +275,19 @@ private struct SearchChips: View {
     let counts: Bool
 
     var body: some View {
-        let store = SearchStore.shared
-        if !store.mailOnly {
+        @Bindable var store = SearchStore.shared
+        if store.mailOnly {
+            HStack(spacing: 6) {
+                ForEach(SearchStore.MailDirection.allCases, id: \.self) { direction in
+                    let (title, symbol): (String, String?) = switch direction {
+                    case .all: ("Alles", nil)
+                    case .from: ("Van", "arrow.down.left")
+                    case .to: ("Naar", "arrow.up.right")
+                    }
+                    chip(title: title, symbol: symbol, on: store.mailDirection == direction) { store.mailDirection = direction }
+                }
+            }
+        } else {
             HStack(spacing: 6) {
                 chip(title: counts ? "Alles \(store.totalCount)" : "Alles", symbol: nil, on: store.filter == nil) {
                     store.filter = nil
@@ -286,6 +318,42 @@ private struct SearchChips: View {
             .overlay(Capsule().strokeBorder(on ? Color.clear : ThingsColor.separator, lineWidth: 0.5))
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Klanten bij het eerste woord: Tab of een spatie neemt de eerste, klikken een andere.
+private struct ClientSuggestions: View {
+    var big = false
+
+    var body: some View {
+        let store = SearchStore.shared
+        let list = store.clientSuggestions
+        if !list.isEmpty {
+            HStack(spacing: 6) {
+                ForEach(Array(list.enumerated()), id: \.element) { index, record in
+                    Button {
+                        store.text = ""
+                        store.client = record
+                        store.focusField()
+                    } label: {
+                        HStack(spacing: 6) {
+                            ClientLogo(name: record.name, size: big ? 18 : 15)
+                            Text(record.name).font(.werk(size: big ? 14 : 12.5, weight: .semibold)).lineLimit(1)
+                        }
+                        .foregroundStyle(ThingsColor.textPrimary)
+                        .padding(.horizontal, 10)
+                        .frame(height: big ? 32 : 26)
+                        .fixedSize()
+                        .background(Capsule().fill(index == 0 ? ThingsColor.accent.opacity(0.14) : ThingsColor.textPrimary.opacity(0.05)))
+                        .overlay(Capsule().strokeBorder(index == 0 ? ThingsColor.accent.opacity(0.6) : ThingsColor.separator,
+                                                        lineWidth: index == 0 ? 1 : 0.5))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Klant \(record.name)")
+                }
+            }
+            .padding(.bottom, big ? 0 : 6)
+        }
     }
 }
 
@@ -335,7 +403,7 @@ private struct SearchKeyFooter: View {
         let store = SearchStore.shared
         HStack(spacing: 18) {
             Spacer()
-            key("⇥", store.mailOnly ? "Terug naar alles" : "Zoeken in mail")
+            key("⇥", store.clientSuggestions.isEmpty ? "Volgend onderdeel" : "Klant")
             key("↩", "Openen")
             if !big { key("⌘↩", store.mailOnly ? "In de mailmodus" : "Alles in de zoekmodus") }
             if big { key("esc", "Terug") }
@@ -377,7 +445,8 @@ struct SearchModeView: View {
                 SearchFieldRow(text: $store.text, focused: $focused, size: 22)
                     .frame(width: 760, height: 56)
                     .background(GlasSheen(shape: Capsule()))
-                if !store.query.isEmpty { SearchChips(counts: true) }
+                ClientSuggestions(big: true)
+                if store.isSearching { SearchChips(counts: true) }
                 ScrollView {
                     if store.mailOnly || store.filter != nil {
                         let kind = store.mailOnly ? SearchKind.mail : store.filter!
@@ -396,6 +465,10 @@ struct SearchModeView: View {
                         }
                     }
                 }
+                // Ruimte binnen de scrollweergave, anders snijdt die de schaduwen van de kaarten recht af.
+                .contentMargins(.horizontal, 24, for: .scrollContent)
+                .contentMargins(.bottom, 24, for: .scrollContent)
+                .padding(.horizontal, -24)
                 .scrollIndicators(.never)
                 SearchKeyFooter(big: true)
                     .frame(maxWidth: 760)
@@ -440,7 +513,8 @@ struct SearchModeView: View {
             }
             .padding(.bottom, 4)
             if list.isEmpty {
-                Text("Zoeken…").font(.werk(size: 13)).foregroundStyle(ThingsColor.textTertiary).padding(.horizontal, 10)
+                Text(kind == .mail && SearchStore.shared.mailLoading ? "Zoeken…" : "Niets gevonden")
+                    .font(.werk(size: 13)).foregroundStyle(ThingsColor.textTertiary).padding(.horizontal, 10)
             }
             ForEach(list.prefix(limit)) { hit in
                 SearchHitRow(hit: hit, selected: hit.id == selected, compact: true)
@@ -459,7 +533,7 @@ struct SearchOverlay: View {
     var body: some View {
         let store = SearchStore.shared
         // Zodra er tekst staat (de focus in de werkbalk van macOS is niet altijd te volgen).
-        let dropdown = !store.query.isEmpty && !store.modeOpen
+        let dropdown = store.isSearching && !store.modeOpen
         ZStack(alignment: .top) {
             if dropdown {
                 SearchDropdown()
@@ -474,7 +548,7 @@ struct SearchOverlay: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(.spring(response: 0.32, dampingFraction: 0.85), value: dropdown)
         .animation(.easeOut(duration: 0.2), value: store.modeOpen)
-        .onChange(of: store.fieldActive || store.modeOpen || !store.query.isEmpty, initial: true) { _, active in
+        .onChange(of: store.fieldActive || store.modeOpen || store.isSearching, initial: true) { _, active in
             SearchKeys.shared.update(active: active)
         }
     }

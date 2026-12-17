@@ -86,7 +86,12 @@ final class SearchStore {
     /// Eén soort (een chip), of alles.
     var filter: SearchKind? { didSet { selection = nil } }
     /// Tab: alleen mail, met de Gmail-zoektaal.
-    var mailOnly = false { didSet { if mailOnly != oldValue { filter = nil; schedule() } } }
+    var mailOnly = false { didSet { if mailOnly != oldValue { filter = nil; if !mailOnly { mailDirection = .all }; schedule() } } }
+    /// Eerst een klant (zoals bij Tijd schrijven, met Tab of een spatie): alleen wat bij die klant hoort.
+    var client: ClientRecord? { didSet { if client != oldValue { schedule() } } }
+    /// Boven de mail: alles, alleen van of alleen naar (de klant, of anders het zoekwoord).
+    var mailDirection: MailDirection = .all { didSet { if mailDirection != oldValue { schedule() } } }
+    enum MailDirection: CaseIterable { case all, from, to }
     /// Het veld in de balk heeft de focus.
     var fieldActive = false
     /// De zoekmodus over het hele venster.
@@ -110,6 +115,27 @@ final class SearchStore {
 
     var query: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    /// Er wordt gezocht: een zoekwoord of een gekozen klant.
+    var isSearching: Bool { !query.isEmpty || client != nil }
+
+    /// Klanten bij het eerste woord dat je tikt (nog geen klant gekozen, nog geen spatie).
+    var clientSuggestions: [ClientRecord] {
+        guard client == nil, query.count >= 2, !query.contains(" ") else { return [] }
+        return ClientDirectory.shared.suggestions(for: query, known: [], limit: 3)
+    }
+
+    /// Tab (altijd) of spatie (alleen als een woord van de naam zo begint): de eerste suggestie wordt de klant en het
+    /// veld is leeg voor het zoekwoord.
+    @discardableResult
+    func acceptClient(prefixOnly: Bool) -> Bool {
+        guard let first = clientSuggestions.first else { return false }
+        let typed = query.lowercased()
+        if prefixOnly, !first.name.lowercased().split(separator: " ").contains(where: { $0.hasPrefix(typed) }) { return false }
+        text = ""
+        client = first
+        return true
+    }
+
     /// Alles op volgorde van treffer, met het filter toegepast.
     var hits: [SearchHit] {
         let all = mailOnly ? mailHits : (localHits + mailHits).sorted { $0.score > $1.score }
@@ -128,7 +154,7 @@ final class SearchStore {
     func openMode() {
         modeOpen = true
         focusRequest += 1
-        if !query.isEmpty { schedule() }
+        if isSearching { schedule() }
     }
 
     func closeMode() {
@@ -141,6 +167,8 @@ final class SearchStore {
         text = ""
         mailOnly = false
         filter = nil
+        client = nil
+        mailDirection = .all
     }
 
     func focusField() { focusRequest += 1 }
@@ -150,6 +178,8 @@ final class SearchStore {
         text = ""
         mailOnly = false
         filter = nil
+        client = nil
+        mailDirection = .all
     }
 
     func moveSelection(_ step: Int) {
@@ -199,14 +229,18 @@ final class SearchStore {
         text = ""
         mailOnly = false
         filter = nil
+        client = nil
+        mailDirection = .all
         fieldActive = false
     }
 
     /// ⌘↩ met mail alleen: de zoekopdracht in de mailmodus.
     func openInMailMode() {
-        let q = query
+        var q = query
+        if let client { q = (q + " " + Self.clientTerms(client)).trimmingCharacters(in: .whitespaces) }
         closeMode()
         text = ""
+        client = nil
         mailOnly = false
         WindowRouter.show(mail: true)
         MailModeStore.shared.setQuery(q)
@@ -219,7 +253,8 @@ final class SearchStore {
         mailTask?.cancel()
         selection = nil
         let q = query
-        guard !q.isEmpty else {
+        let client = client, direction = mailDirection
+        guard !q.isEmpty || client != nil else {
             localHits = []
             mailHits = []
             mailLoading = false
@@ -228,40 +263,52 @@ final class SearchStore {
         localTask = Task {
             try? await Task.sleep(for: .milliseconds(90))
             guard !Task.isCancelled else { return }
-            if !mailOnly { localHits = await searchLocal(q) } else { localHits = [] }
+            if !mailOnly { localHits = await searchLocal(q, client: client) } else { localHits = [] }
         }
         mailLoading = true
         mailTask = Task {
             try? await Task.sleep(for: .milliseconds(TestMode.isOn ? 120 : 450))
             guard !Task.isCancelled else { return }
-            let found = await searchMail(q, limit: mailOnly ? 40 : (modeOpen ? 12 : 6))
+            let found = await searchMail(q, client: client, direction: direction, limit: mailOnly ? 40 : (modeOpen ? 12 : 6))
             guard !Task.isCancelled else { return }
             mailHits = found
             mailLoading = false
         }
     }
 
-    private func searchLocal(_ q: String) async -> [SearchHit] {
+    /// Zonder zoekwoord (alleen een klant) telt alles van die klant even zwaar.
+    private func match(_ q: String, title: String, other: [String]) -> Int? {
+        q.isEmpty ? 0 : FuzzyMatch.best(q, title: title, other: other)
+    }
+
+    private func searchLocal(_ q: String, client: ClientRecord?) async -> [SearchHit] {
         var hits: [SearchHit] = []
+        let name = client?.name.lowercased()
+        func belongs(_ label: String?) -> Bool { name == nil || label?.lowercased() == name }
+        func mentions(_ texts: String?...) -> Bool {
+            guard let name else { return true }
+            return texts.contains { $0?.lowercased().contains(name) == true }
+        }
         if let context {
             let cards = (try? context.fetch(FetchDescriptor<TodoCard>())) ?? []
             let titles = Dictionary(cards.map { ($0.id, $0.title) }, uniquingKeysWith: { a, _ in a })
-            for card in cards {
-                guard let score = FuzzyMatch.best(q, title: card.title,
+            let clientOf = Dictionary(cards.map { ($0.id, $0.clientLabel) }, uniquingKeysWith: { a, _ in a })
+            for card in cards where belongs(card.clientLabel) {
+                guard let score = match(q, title: card.title,
                                                   other: [card.clientLabel ?? "", card.notes, card.senderLine ?? ""]) else { continue }
                 let place = card.completedAt != nil ? "Afgerond" : card.column.title
                 let detail = [place, card.clientLabel].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
                 hits.append(SearchHit(id: "card-\(card.id)", kind: .task, title: card.title, detail: detail,
                                       score: score - (card.completedAt != nil ? 300 : 0), action: .card(card.id)))
             }
-            for subtask in (try? context.fetch(FetchDescriptor<Subtask>())) ?? [] {
-                guard let score = FuzzyMatch.score(q, in: subtask.title), let parent = titles[subtask.cardID] else { continue }
+            for subtask in (try? context.fetch(FetchDescriptor<Subtask>())) ?? [] where belongs(clientOf[subtask.cardID] ?? nil) {
+                guard let score = q.isEmpty ? 0 : FuzzyMatch.score(q, in: subtask.title), let parent = titles[subtask.cardID] else { continue }
                 hits.append(SearchHit(id: "sub-\(subtask.id)", kind: .subtask, title: subtask.title,
                                       detail: "in \(parent)", score: score - (subtask.isDone ? 200 : 0),
                                       action: .card(subtask.cardID)))
             }
-            for entry in (try? context.fetch(FetchDescriptor<TimeEntry>())) ?? [] {
-                guard let score = FuzzyMatch.best(q, title: entry.title, other: [entry.client, entry.workDescription]) else { continue }
+            for entry in (try? context.fetch(FetchDescriptor<TimeEntry>())) ?? [] where belongs(entry.client) {
+                guard let score = match(q, title: entry.title, other: [entry.client, entry.workDescription]) else { continue }
                 let date = (entry.firstStart ?? entry.createdAt).formatted(.dateTime.day().month(.abbreviated)
                     .locale(Locale(identifier: "nl_NL")))
                 hits.append(SearchHit(id: "time-\(entry.id)", kind: .time, title: entry.title,
@@ -273,8 +320,8 @@ final class SearchStore {
         let now = Date()
         let events = CalendarService.shared.events(from: now.addingTimeInterval(-120 * 86400),
                                                    to: now.addingTimeInterval(180 * 86400), hiddenCalendarIDs: [])
-        for event in events {
-            guard let score = FuzzyMatch.best(q, title: event.title, other: [event.location ?? ""]) else { continue }
+        for event in events where mentions(event.title, event.location) {
+            guard let score = match(q, title: event.title, other: [event.location ?? ""]) else { continue }
             let when = event.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)
                 .locale(Locale(identifier: "nl_NL")))
             let time = event.isAllDay ? "hele dag" : DutchDate.range(event.start, event.end)
@@ -283,8 +330,11 @@ final class SearchStore {
             hits.append(SearchHit(id: "event-\(event.id)", kind: .event, title: event.title,
                                   detail: "\(when) · \(time)", score: score - 100 - distance, action: .event(event)))
         }
+        let domains = Set(client?.domains.map { $0.lowercased() } ?? [])
         for contact in await loadContacts() {
-            guard let score = FuzzyMatch.best(q, title: contact.name, other: [contact.organization, contact.email]) else { continue }
+            let domain = contact.email.split(separator: "@").last.map { $0.lowercased() } ?? ""
+            guard belongs(contact.organization) || domains.contains(domain) else { continue }
+            guard let score = match(q, title: contact.name, other: [contact.organization, contact.email]) else { continue }
             let detail = [contact.organization, contact.email.isEmpty ? contact.phone : contact.email]
                 .filter { !$0.isEmpty }.joined(separator: " · ")
             hits.append(SearchHit(id: "contact-\(contact.id)", kind: .contact, title: contact.name, detail: detail,
@@ -298,17 +348,39 @@ final class SearchStore {
         }
     }
 
-    private func searchMail(_ q: String, limit: Int) async -> [SearchHit] {
+    /// Gmail-zoektaal voor "van of aan de klant": de domeinen, of anders de naam.
+    static func clientTerms(_ client: ClientRecord) -> String {
+        let domains = client.domains.filter { !$0.isEmpty && !$0.contains(" ") }
+        guard !domains.isEmpty else { return "\"\(client.name)\"" }
+        return "{" + ["from", "to", "cc"].flatMap { field in domains.map { "\(field):\($0)" } }.joined(separator: " ") + "}"
+    }
+
+    private func searchMail(_ q: String, client: ClientRecord?, direction: MailDirection, limit: Int) async -> [SearchHit] {
         let items: [GmailMailItem]
         if TestMode.isOn {
-            items = TestSearchData.mail.filter {
-                FuzzyMatch.best(q, title: $0.subject, other: [$0.fromName ?? "", $0.snippet]) != nil
+            // Testmail heeft geen ontvangers: Naar vindt niets, Van kijkt naar de afzender.
+            items = TestSearchData.mail.filter { item in
+                let sender = item.fromName ?? ""
+                if let client, !"\(sender) \(item.subject) \(item.snippet)".localizedCaseInsensitiveContains(client.name) { return false }
+                switch direction {
+                case .to: return false
+                case .from where client == nil: return q.isEmpty || sender.localizedCaseInsensitiveContains(q)
+                default: return q.isEmpty || FuzzyMatch.best(q, title: item.subject, other: [sender, item.snippet]) != nil
+                }
             }
         } else {
             let gmail = GmailSession.shared
             guard !gmail.accounts.isEmpty else { return [] }
             var form = MailSearchForm()
-            form.words = q
+            let domains = (client?.domains ?? []).filter { !$0.isEmpty && !$0.contains(" ") }.joined(separator: ", ")
+            switch (direction, client) {
+            case (.all, let client?): form.words = q + " " + Self.clientTerms(client)
+            case (.all, nil): form.words = q
+            case (.from, let client?): form.words = q; if domains.isEmpty { form.words += " \"\(client.name)\"" } else { form.from = domains }
+            case (.to, let client?): form.words = q; if domains.isEmpty { form.words += " \"\(client.name)\"" } else { form.to = domains }
+            case (.from, nil): form.from = q
+            case (.to, nil): form.to = q
+            }
             items = await MailModeStore.shared.searchPreview(form, mailboxes: gmail.accounts).items
         }
         let gmail = GmailSession.shared
