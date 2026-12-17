@@ -8,6 +8,7 @@ import WerkbankCore
 /// gekozen tijdstip voor stond.
 struct TimelineWindow: View {
     @Environment(\.modelContext) private var context
+    @Environment(AppState.self) private var appState
     @AppStorage("timeline.vertical") private var vertical = false
     @State private var date = Calendar.current.startOfDay(for: .now)
     @State private var model = TimelineModel(from: .now, to: .now.addingTimeInterval(3600))
@@ -49,9 +50,11 @@ struct TimelineWindow: View {
         }
         .onAppear {
             AddressBookStore.shared.loadIfNeeded()
+            openRequestedDate()
             rebuild(resetPlayhead: true)
             viewport.startMonitor()
         }
+        .onChange(of: store.requestedDate) { openRequestedDate() }
         .onDisappear { viewport.stopMonitor() }
         .onChange(of: date) { rebuild(resetPlayhead: true) }
         // Vandaag groeit terwijl je kijkt.
@@ -77,6 +80,24 @@ struct TimelineWindow: View {
         }
         playhead = min(max(start, model.from), model.to.addingTimeInterval(-60))
         viewport.center = playhead
+    }
+
+    /// Vanuit Tijd schrijven: de dag van de voorstellen.
+    private func openRequestedDate() {
+        guard let requested = store.requestedDate else { return }
+        store.requestedDate = nil
+        date = Calendar.current.startOfDay(for: requested)
+    }
+
+    private func write(_ proposals: [TimelineProposal]) {
+        let count = TimelineWriter.write(proposals, context: context)
+        if count > 0 { appState.announce(TimelineWriter.message(written: count)) }
+        rebuild(resetPlayhead: false)
+    }
+
+    private func skip(_ proposal: TimelineProposal) {
+        TimelineWriter.skip([proposal], on: date)
+        rebuild(resetPlayhead: false)
     }
 
     /// Naar nu: een andere dag springt naar vandaag, ingezoomd glijdt wat in beeld is naar nu.
@@ -131,8 +152,14 @@ struct TimelineWindow: View {
                 stat("Op de Mac", TimelineFormat.duration(model.onMac))
                 stat("Invoer", TimelineFormat.duration(model.input))
                 stat("Geschreven", Billing.formatHours(model.writtenHours) + " u")
+                if !model.proposals.isEmpty {
+                    stat("Voorgesteld", Billing.formatHours(model.proposedHours) + " u", color: Color.fieldLabel)
+                }
             }
             .padding(.trailing, 8)
+            if !model.proposals.isEmpty {
+                ABGlassButton(title: "Alles schrijven") { write(model.proposals) }
+            }
             ABRoundButton(systemImage: "xmark", help: "Sluiten (esc)") { WindowViews.shared.timeline = nil }
         }
         .padding(.horizontal, 10)
@@ -174,10 +201,10 @@ struct TimelineWindow: View {
         .help(label)
     }
 
-    private func stat(_ label: String, _ value: String) -> some View {
+    private func stat(_ label: String, _ value: String, color: Color = ThingsColor.textPrimary) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             ABLabel(label)
-            Text(value).font(.werk(size: 17, weight: .semibold)).foregroundStyle(ThingsColor.textPrimary)
+            Text(value).font(.werk(size: 17, weight: .semibold)).foregroundStyle(color)
         }
     }
 
@@ -411,33 +438,37 @@ struct TimelineWindow: View {
         .timelineCard()
     }
 
+    /// Rechts (of onder): het voorstel op het tijdstip, anders de tijdregel die er al staat.
     private var writtenCard: some View {
-        let entry = model.written.last { $0.contains(playhead) }
-        let tint = TimelineTint.colors(entry?.client)
+        let proposal = model.proposals.first { $0.contains(playhead) }
+        let entry = proposal == nil ? model.written.last { $0.contains(playhead) } : nil
         return VStack(alignment: .leading, spacing: 12) {
-            ABLabel("Geschreven" + (entry.map { " · " + TimelineFormat.range($0.start, $0.end) } ?? ""))
-            if let entry {
-                HStack(spacing: 10) {
-                    Text(String((entry.client ?? "–").prefix(1)))
-                        .font(.werk(size: 12, weight: .bold))
-                        .foregroundStyle(tint.fg)
-                        .frame(width: 28, height: 28)
-                        .background(Circle().fill(tint.bg))
-                    Text(entry.client ?? "Geen klant")
-                        .font(.werk(size: 17, weight: .bold))
-                        .foregroundStyle(ThingsColor.textPrimary)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                    Text(entry.label)
-                        .font(.werk(size: 22, weight: .bold))
-                        .tracking(-0.5)
-                        .foregroundStyle(ThingsColor.textPrimary)
+            if let proposal {
+                ABLabel("Voorstel · " + TimelineFormat.range(proposal.start, proposal.end))
+                clientLine(proposal.client, hours: Billing.formatHours(TimelineModel.hours(proposal)) + " u")
+                Text(proposal.what)
+                    .font(.werk(size: 14))
+                    .foregroundStyle(ThingsColor.textPrimary)
+                    .lineLimit(3)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(ThingsColor.backgroundSidebar))
+                Spacer(minLength: 0)
+                HStack(spacing: 8) {
+                    Spacer()
+                    ABRoundButton(systemImage: "xmark", size: 40, help: "Overslaan") { skip(proposal) }
+                    TimelineWriteButton { write([proposal]) }
                 }
+            } else if let entry {
+                ABLabel("Geschreven · " + TimelineFormat.range(entry.start, entry.end))
+                clientLine(entry.client, hours: entry.label)
                 Text(entry.detail)
                     .font(.werk(size: 14))
                     .foregroundStyle(ThingsColor.textSecondary)
                     .lineLimit(3)
             } else {
+                ABLabel("Voorstel")
                 Text("–").font(.werk(size: 14)).foregroundStyle(ThingsColor.textSecondary)
             }
         }
@@ -446,6 +477,26 @@ struct TimelineWindow: View {
         .background {
             RoundedRectangle(cornerRadius: 22, style: .continuous).fill(ThingsColor.cardBackground)
                 .shadow(color: .black.opacity(0.05), radius: 10, y: 4)
+        }
+    }
+
+    private func clientLine(_ client: String?, hours: String) -> some View {
+        let tint = TimelineTint.colors(client)
+        return HStack(spacing: 10) {
+            Text(String((client ?? "–").prefix(1)))
+                .font(.werk(size: 12, weight: .bold))
+                .foregroundStyle(tint.fg)
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(tint.bg))
+            Text(client ?? "Geen klant")
+                .font(.werk(size: 17, weight: .bold))
+                .foregroundStyle(ThingsColor.textPrimary)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            Text(hours)
+                .font(.werk(size: 22, weight: .bold))
+                .tracking(-0.5)
+                .foregroundStyle(ThingsColor.textPrimary)
         }
     }
 }

@@ -73,6 +73,14 @@ struct TimeListView: View {
             } else {
                 ScrollViewReader { proxy in
                 ScrollView {
+                    #if os(macOS)
+                    // Voorstellen van de tijdlijn van de vorige werkdag (niet in de klantversie).
+                    if !Klantversie.aan {
+                        TimelineMorningCard(trigger: entries.count)
+                            .padding(.horizontal, 12)
+                            .padding(.top, 8)
+                    }
+                    #endif
                     LazyVStack(spacing: 0) {
                         // Eigen id: hetzelfde id als de rij eronder hield na stoppen de lopende rij vast.
                         ForEach(running, id: \.id) { entry in

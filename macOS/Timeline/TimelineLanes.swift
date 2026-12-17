@@ -46,7 +46,9 @@ struct TimelineLanes: View, Equatable {
             case .teamViewer: draw(model.teamViewer, in: &context, size: size)
             case .calls: draw(model.calls, in: &context, size: size)
             case .agenda: draw(model.agenda, in: &context, size: size)
-            case .written: draw(model.written, in: &context, size: size)
+            case .written:
+                draw(model.written, in: &context, size: size)
+                drawProposals(in: &context, size: size)
             case .clips: drawClips(in: &context, size: size)
             }
         }
@@ -102,8 +104,22 @@ struct TimelineLanes: View, Equatable {
         }
     }
 
-    /// Weg van de Mac: schuine streepjes.
-    private func hatch(_ path: Path, _ box: CGRect, in context: inout GraphicsContext) {
+    /// Voorstellen: oranje gestreept met een rand, "0,75 u ?".
+    private func drawProposals(in context: inout GraphicsContext, size: CGSize) {
+        for proposal in model.proposals where proposal.end > range.lowerBound && proposal.start < range.upperBound {
+            let box = rect(proposal.start, proposal.end, size)
+            let path = shape(box)
+            context.fill(path, with: .color(ThingsColor.accent.opacity(0.05)))
+            hatch(path, box, color: ThingsColor.accent.opacity(0.16), in: &context)
+            context.stroke(shape(box.insetBy(dx: 0.5, dy: 0.5)), with: .color(ThingsColor.accent.opacity(0.55)), lineWidth: 1)
+            label(Billing.formatHours(TimelineModel.hours(proposal)) + " u ?", in: box, color: Color.fieldLabel,
+                  context: &context)
+        }
+    }
+
+    /// Weg van de Mac (en voorstellen): schuine streepjes.
+    private func hatch(_ path: Path, _ box: CGRect, color: Color = ThingsColor.textPrimary.opacity(0.06),
+                       in context: inout GraphicsContext) {
         context.drawLayer { layer in
             layer.clip(to: path)
             var stripes = Path()
@@ -122,7 +138,7 @@ struct TimelineLanes: View, Equatable {
                     y += 10
                 }
             }
-            layer.stroke(stripes, with: .color(ThingsColor.textPrimary.opacity(0.06)), lineWidth: 5)
+            layer.stroke(stripes, with: .color(color), lineWidth: 5)
         }
     }
 

@@ -174,15 +174,59 @@ final class TimelineStore {
         canReadClipboard = Self.clipboardAllowed
     }
 
+    // MARK: Voorstellen
+
+    /// Overgeslagen voorstellen (`TimelineProposal.id`) per dag, in Tijdlijn/overgeslagen.json (testmodus: alleen in
+    /// het geheugen). Twee weken bewaard.
+    private(set) var skipped: [String: Set<String>] = TimelineStore.loadSkipped()
+    /// De tijdlijn openen op deze dag (de knop Tijdlijn in Tijd schrijven).
+    var requestedDate: Date?
+
+    func skipped(on date: Date) -> Set<String> { skipped[Self.dayKey(date)] ?? [] }
+
+    func skip(_ ids: [String], on date: Date) {
+        guard !ids.isEmpty else { return }
+        skipped[Self.dayKey(date), default: []].formUnion(ids)
+        let oldest = Self.dayKey(Calendar.current.date(byAdding: .day, value: -14, to: .now) ?? .now)
+        skipped = skipped.filter { $0.key >= oldest }
+        saveSkipped()
+    }
+
+    func unskip(_ ids: [String], on date: Date) {
+        skipped[Self.dayKey(date)]?.subtract(ids)
+        saveSkipped()
+    }
+
+    private static var skippedFile: URL? { folder?.appendingPathComponent("overgeslagen.json") }
+
+    private static func loadSkipped() -> [String: Set<String>] {
+        guard !TestMode.isOn, let data = skippedFile.flatMap({ try? Data(contentsOf: $0) }),
+              let stored = try? JSONDecoder().decode([String: [String]].self, from: data) else { return [:] }
+        return stored.mapValues(Set.init)
+    }
+
+    private func saveSkipped() {
+        guard !TestMode.isOn, let file = Self.skippedFile,
+              let data = try? JSONEncoder().encode(skipped.mapValues { $0.sorted() }) else { return }
+        try? data.write(to: file, options: .atomic)
+    }
+
     // MARK: Bewaren
 
-    private static func file(for day: Date) -> URL? {
+    private static var folder: URL? {
         guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
         let folder = base.appendingPathComponent("Werkbank/Tijdlijn", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let parts = Calendar.current.dateComponents([.year, .month, .day], from: day)
-        return folder.appendingPathComponent(String(format: "%04d-%02d-%02d.json", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0))
+        return folder
     }
+
+    /// jjjj-mm-dd in de tijdzone van de Mac (niet in UTC: dan klopt de dag 's avonds en 's nachts niet).
+    private static func dayKey(_ day: Date) -> String {
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: day)
+        return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
+    private static func file(for day: Date) -> URL? { folder?.appendingPathComponent(dayKey(day) + ".json") }
 
     /// `now`: meteen schrijven (bij afsluiten); anders buiten de hoofddraad.
     func save(now: Bool = false) {

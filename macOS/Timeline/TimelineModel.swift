@@ -49,10 +49,18 @@ struct TimelineModel {
     var onMac: TimeInterval = 0
     var input: TimeInterval = 0
     var writtenHours: Double = 0
+    /// Werk voor een klant dat nog niet in Tijd schrijven staat (stap 2: Voorgesteld, Alles schrijven, Tijd schrijven).
+    var proposals: [TimelineProposal] = []
+    var proposedHours: Double { proposals.reduce(0) { $0 + Self.hours($1) } }
     /// Telt op bij elke nieuwe berekening (de banen tekenen alleen dan opnieuw).
     var revision = 0
 
     static let minimumSession: TimeInterval = 600
+
+    /// Uren van een voorstel, afgerond zoals Tijd schrijven afrondt.
+    static func hours(_ proposal: TimelineProposal) -> Double {
+        Billing.billedHours(seconds: proposal.seconds, unitMinutes: AppSettings.roundingMinutes)
+    }
 
     @MainActor
     static func build(day: TimelineDay, date: Date, context: ModelContext, revision: Int) -> TimelineModel {
@@ -128,8 +136,16 @@ struct TimelineModel {
             return hours.isEmpty ? nil : hours.reduce(0, +)
         }
         var cards: [(Date, TimelineCard)] = []
+        // Voor de voorstellen: sessies en gesprekken met een klant.
+        var activities: [TimelineActivity] = calls.compactMap { call in
+            call.client.map { TimelineActivity(start: call.start, end: call.end, kind: .call, name: call.title, client: $0) }
+        }
         for session in Timeline.sessions(day.windows.filter { !isTeamViewer($0) }, minimum: minimumSession) {
             let found = session.title.isEmpty ? nil : guess(session.title)
+            if let client = found?.client {
+                activities.append(TimelineActivity(start: session.start, end: session.end, kind: .window,
+                                                   name: session.title, client: client))
+            }
             let kind = session.app == "Zwoegbank" && session.title.hasPrefix("Opstellen") ? "Opstellen"
                 : Timeline.kind(app: session.app, title: session.title)
             cards.append((session.start, TimelineCard(
@@ -140,6 +156,10 @@ struct TimelineModel {
         }
         for session in Timeline.sessions(day.teamViewer, minimum: minimumSession) {
             let found = guess(session.title, loose: true, via: "TeamViewer-naam")
+            if let client = found?.client {
+                activities.append(TimelineActivity(start: session.start, end: session.end, kind: .teamViewer,
+                                                   name: session.title, client: client))
+            }
             let input = day.windows.filter { isTeamViewer($0) && $0.title == session.title && $0.start < session.end && $0.end > session.start }
                 .reduce(0) { $0 + $1.inputDuration }
             cards.append((session.start, TimelineCard(
@@ -175,6 +195,8 @@ struct TimelineModel {
         model.onMac = day.windows.reduce(0) { $0 + $1.duration }
         model.input = day.windows.reduce(0) { $0 + $1.inputDuration }
         model.writtenHours = entries.reduce(0) { $0 + TimerService.billedHours($1) }
+        model.proposals = Timeline.proposals(activities, booked: written.map { $0.start...$0.end },
+                                             skipped: TimelineStore.shared.skipped(on: start))
         model.revision = revision
         return model
     }
