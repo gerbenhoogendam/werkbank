@@ -699,7 +699,7 @@ private struct ModeButton: View {
     let current: Int
     private static let modes = [("Zwoegbank", "square.grid.2x2"), ("Mail", "envelope"),
                                 ("Mail in kolommen", "rectangle.split.3x1"), ("Adresboek", "person.crop.rectangle.stack"),
-                                ("Tijdlijn", "timeline.selection")]
+                                ("Tijdlijn", "clock.badge.questionmark")]
 
     var body: some View {
         let mode = Self.modes[index]
