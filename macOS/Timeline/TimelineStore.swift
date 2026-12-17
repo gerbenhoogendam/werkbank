@@ -1,0 +1,197 @@
+import AppKit
+import CoreGraphics
+import WerkbankCore
+
+/// De tijdlijn (⌘6): welk venster voor stond, TeamViewer-sessies en wat je kopieerde, per dag. Neemt op zolang
+/// Zwoegbank draait, behalve in de klantversie en de testmodus (daar verzonnen dagen). Alles blijft op deze Mac, in
+/// Application Support/Werkbank/Tijdlijn (niet in iCloud).
+@MainActor
+@Observable
+final class TimelineStore {
+    static let shared = TimelineStore()
+
+    /// Vandaag tot nu toe.
+    private(set) var today = TimelineDay()
+    @ObservationIgnored private(set) var todayDate = Calendar.current.startOfDay(for: .now)
+    /// Vensternamen van andere apps (toestemming Schermopname); zonder die alleen de app.
+    private(set) var hasWindowNames = CGPreflightScreenCaptureAccess()
+    /// Wat je kopieert mag gelezen worden (Privacy › Plakken uit andere apps: Sta toe); anders alleen dat het gebeurde.
+    private(set) var canReadClipboard = TimelineStore.clipboardAllowed
+
+    @ObservationIgnored private var loaded: [Date: TimelineDay] = [:]
+    @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var dirty = false
+    @ObservationIgnored private var away = false
+    @ObservationIgnored private var clipCount = NSPasteboard.general.changeCount
+    /// Laatste meting: voor de bron van wat je daarna kopieert.
+    @ObservationIgnored private var lastFront: (pid: pid_t, title: String)?
+
+    static let interval: TimeInterval = 5
+    /// Zo lang niets aangeraakt: weg van de Mac (de minuten ervoor tellen dan ook niet).
+    static let awayAfter: TimeInterval = 300
+
+    // MARK: Lezen
+
+    func day(_ date: Date) -> TimelineDay {
+        let start = Calendar.current.startOfDay(for: date)
+        if TestMode.isOn { return TimelineTestData.day(start) }
+        if start == todayDate { return today }
+        if let cached = loaded[start] { return cached }
+        let day = Self.load(start)
+        loaded[start] = day
+        return day
+    }
+
+    private static func load(_ start: Date) -> TimelineDay {
+        file(for: start).flatMap { try? Data(contentsOf: $0) }
+            .flatMap { try? JSONDecoder().decode(TimelineDay.self, from: $0) } ?? TimelineDay()
+    }
+
+    // MARK: Opnemen
+
+    func start() {
+        guard task == nil, !TestMode.isOn, !Klantversie.aan else { return }
+        // Wat er vandaag al was (eerder gestart): verder opnemen, niet overschrijven.
+        today = Self.load(todayDate)
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil,
+                                               queue: .main) { _ in
+            MainActor.assumeIsolated { TimelineStore.shared.save(now: true) }
+        }
+        task = Task { [weak self] in
+            var tick = 0
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self else { return }
+                self.checkClipboard()
+                tick += 1
+                if tick % Int(Self.interval) == 0 { await self.sample() }
+                if tick % 60 == 0 { self.save() }
+            }
+        }
+    }
+
+    private func sample() async {
+        let now = Date.now
+        if !Calendar.current.isDate(now, inSameDayAs: todayDate) {
+            save()
+            loaded[todayDate] = today
+            todayDate = Calendar.current.startOfDay(for: now)
+            today = TimelineDay()
+        }
+        let idle = IdleWatcher.secondsIdle
+        if idle >= Self.awayAfter {
+            if !away {
+                away = true
+                let since = now.addingTimeInterval(-idle)
+                Timeline.cut(&today.windows, after: since)
+                Timeline.cut(&today.teamViewer, after: since)
+                dirty = true
+            }
+            return
+        }
+        away = false
+        guard let app = NSWorkspace.shared.frontmostApplication else { return }
+        let pid = app.processIdentifier
+        // De vensterlijst van het hele systeem kost tientallen milliseconden: buiten de hoofddraad.
+        let (title, sessions) = await Task.detached { Self.windows(front: pid) }.value
+        let bundleID = app.bundleIdentifier ?? ""
+        let clean = Timeline.cleanTitle(title, bundleID: bundleID)
+        lastFront = (pid, clean)
+        Timeline.record(app: app.localizedName ?? bundleID, bundleID: bundleID, title: clean, at: now,
+                        input: idle < Self.interval, interval: Self.interval, into: &today.windows)
+        for name in sessions {
+            Timeline.record(app: "TeamViewer", title: name, at: now, input: false, interval: Self.interval,
+                            concurrent: true, into: &today.teamViewer)
+        }
+        let names = CGPreflightScreenCaptureAccess()
+        if names != hasWindowNames { hasWindowNames = names }
+        dirty = true
+    }
+
+    /// De titel van het voorste venster van `front` en de namen van open TeamViewer-sessies, uit één vensterlijst.
+    private nonisolated static func windows(front: pid_t) -> (String, [String]) {
+        let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        // De lijst staat van voor naar achter: het eerste gewone venster met een naam is het voorste.
+        let title = list.first { window in
+            (window[kCGWindowOwnerPID as String] as? Int).map(pid_t.init) == front
+                && (window[kCGWindowLayer as String] as? Int) == 0
+                && (window[kCGWindowIsOnscreen as String] as? Bool) == true
+                && !((window[kCGWindowName as String] as? String) ?? "").isEmpty
+        }?[kCGWindowName as String] as? String
+        return (title ?? "", Array(Set(TeamViewerWatcher.sessionWindows(in: list).values)).sorted())
+    }
+
+    // MARK: Klembord
+
+    private static var clipboardAllowed: Bool {
+        if #available(macOS 15.4, *) { return NSPasteboard.general.accessBehavior == .alwaysAllow }
+        return true
+    }
+
+    private func checkClipboard() {
+        let board = NSPasteboard.general
+        guard board.changeCount != clipCount else { return }
+        clipCount = board.changeCount
+        let allowed = Self.clipboardAllowed
+        if allowed != canReadClipboard { canReadClipboard = allowed }
+        let types = board.types?.map(\.rawValue) ?? []
+        let kind = Timeline.clipKind(types: types)
+        guard kind != .skip, !types.isEmpty else { return }
+        // De inhoud alleen lezen als dat zonder vraag mag: anders vraagt macOS het bij elke keer kopiëren.
+        var text: String?
+        if kind == .normal, allowed {
+            if let files = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],
+               !files.isEmpty {
+                text = files.map(\.lastPathComponent).joined(separator: ", ")
+            } else if let string = board.string(forType: .string) {
+                text = Timeline.preview(string)
+            } else if types.contains(where: { $0.hasPrefix("public.") && ($0.contains("image") || $0.contains("png") || $0.contains("tiff")) }) {
+                text = "Afbeelding"
+            }
+        }
+        let app = NSWorkspace.shared.frontmostApplication
+        let title = lastFront?.pid == app?.processIdentifier ? lastFront?.title ?? "" : ""
+        today.clips.append(TimelineClip(time: .now, text: text, concealed: kind == .concealed,
+                                        app: app?.localizedName ?? "", title: title))
+        dirty = true
+    }
+
+    // MARK: Toegang
+
+    /// Vensternamen: de eerste keer vraagt macOS het zelf; daarna alleen nog via Systeeminstellingen.
+    func askWindowNames() {
+        if !CGRequestScreenCaptureAccess() {
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
+        }
+        hasWindowNames = CGPreflightScreenCaptureAccess()
+    }
+
+    /// Klembord: één keer lezen laat macOS de vraag stellen en zet Zwoegbank in de lijst Plakken uit andere apps; daar
+    /// kies je Sta toe.
+    func askClipboard() {
+        _ = NSPasteboard.general.string(forType: .string)
+        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Pasteboard")!)
+        canReadClipboard = Self.clipboardAllowed
+    }
+
+    // MARK: Bewaren
+
+    private static func file(for day: Date) -> URL? {
+        guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
+        let folder = base.appendingPathComponent("Werkbank/Tijdlijn", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let parts = Calendar.current.dateComponents([.year, .month, .day], from: day)
+        return folder.appendingPathComponent(String(format: "%04d-%02d-%02d.json", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0))
+    }
+
+    /// `now`: meteen schrijven (bij afsluiten); anders buiten de hoofddraad.
+    func save(now: Bool = false) {
+        guard dirty, let file = Self.file(for: todayDate) else { return }
+        dirty = false
+        let snapshot = today
+        let write = { @Sendable in
+            if let data = try? JSONEncoder().encode(snapshot) { try? data.write(to: file, options: .atomic) }
+        }
+        if now { write() } else { Task.detached(priority: .utility, operation: write) }
+    }
+}

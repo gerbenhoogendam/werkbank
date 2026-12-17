@@ -48,6 +48,7 @@ struct MainView: View {
     /// Mail in kolommen staat in dit venster.
     private var columnsOn: Bool { views.mail == windowID && columns.isActive }
     private var addressBookOn: Bool { views.addressBook == windowID }
+    private var timelineOn: Bool { views.timeline == windowID }
     /// Panelen, zoeken en meldingen staan alleen in het venster dat het laatst voor stond.
     // shortcut: een open mailpaneel springt mee naar het venster dat je aanklikt; eigen panelen per venster als dat stoort.
     private var isFront: Bool { views.front == windowID }
@@ -199,8 +200,15 @@ struct MainView: View {
                             .mailModePanel()
                             .transition(.opacity)
                     }
+                    // Tijdlijn (⌘6): net als het adresboek over het hele venster.
+                    if timelineOn {
+                        TimelineWindow()
+                            .mailModePanel()
+                            .transition(.opacity)
+                    }
                 }
                 .animation(.easeOut(duration: 0.2), value: addressBookOn)
+                .animation(.easeOut(duration: 0.2), value: timelineOn)
                 .clipped()
                 .environment(\.swapDistance, proxy.size.width + 40)
             }
@@ -274,6 +282,8 @@ struct MainView: View {
             Button("") {
                 if addressBookOn {
                     views.addressBook = nil
+                } else if timelineOn {
+                    views.timeline = nil
                 } else if mailMode.isReceded {
                     mailMode.restore()
                 } else if drag.draft != nil {
@@ -320,6 +330,8 @@ struct MainView: View {
             AddressBookStore.shared.loadIfNeeded()
             // Testmodus: `-adresboek` opent het adresboek (⌘5), `-venster` nog een venster (⌥⌘N).
             if TestMode.isOn, CommandLine.arguments.contains("-adresboek") { views.addressBook = "main" }
+            // Testmodus: `-tijdlijn` opent de tijdlijn (⌘6).
+            if TestMode.isOn, CommandLine.arguments.contains("-tijdlijn") { views.timeline = "main" }
             if TestMode.isOn, CommandLine.arguments.contains("-venster") { openWindow(id: "venster", value: UUID()) }
             // Testmodus: `-contactWater` toont een verzonnen contactkaartje en bewaart het (de waterlanding).
             if TestMode.isOn, CommandLine.arguments.contains("-contactWater") {
@@ -453,7 +465,7 @@ struct MainView: View {
                 .accessibilityLabel("Mailpaneel")
                 .keyboardShortcut("l", modifiers: [.command, .shift])
                 .help("Mailpaneel tonen of verbergen (⇧⌘L)")
-                .disabled(slidIn || columnsOn || addressBookOn)
+                .disabled(slidIn || columnsOn || addressBookOn || timelineOn)
                 .toolbarGap()
             }
             modeItem(0)
@@ -474,18 +486,19 @@ struct MainView: View {
                 .toolbarGap()
             }
             modeItem(3)
+            if !Klantversie.aan { modeItem(4) }
     }
 
     /// Eén van de vier modi als losse ronde knop, zoals de knoppen rechts; de gekozen oranje.
     private func modeItem(_ index: Int) -> some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            ModeButton(index: index, current: monthOn ? -1 : addressBookOn ? 3 : columnsOn ? 2 : slidIn ? 1 : 0)
+            ModeButton(index: index, current: monthOn ? -1 : timelineOn ? 4 : addressBookOn ? 3 : columnsOn ? 2 : slidIn ? 1 : 0)
         }
     }
 
     /// De werkbank is te gebruiken: geen mailmodus of kolommen, of de mail is weg (of komt nog terug).
     private var workbenchLive: Bool {
-        (!slidIn || mailMode.isReceded || mailMode.isReturning) && !columnsOn && !addressBookOn
+        (!slidIn || mailMode.isReceded || mailMode.isReturning) && !columnsOn && !addressBookOn && !timelineOn
     }
 
     /// Wegzwiepen: na een klein optillen versnellend naar beneden. Terug: veerkrachtig omhoog, licht doorschietend.
@@ -511,7 +524,7 @@ struct MainView: View {
 
     /// ⌘4: de maand is een onderdeel zoals de andere (`WindowViews.month`); een ander onderdeel kiezen sluit hem.
     private func toggleMonthAgenda() {
-        if monthOn, !(columnsOn || addressBookOn || slidIn) {
+        if monthOn, !(columnsOn || addressBookOn || timelineOn || slidIn) {
             closeMonthAgenda()
         } else {
             // De maand staat over Zwoegbank: vanuit mail, kolommen of adresboek eerst daarheen.
@@ -674,7 +687,8 @@ struct SplitDivider: View {
     }
 }
 
-/// Een van de vier modi, als in het menu Weergave: zwoegbank, mail, kolommen (⌘1–⌘3), adresboek (⌘5). De gekozen oranje.
+/// Een van de modi, als in het menu Weergave: zwoegbank, mail, kolommen (⌘1–⌘3), adresboek (⌘5), tijdlijn (⌘6). De
+/// gekozen oranje.
 private extension View {
     /// Ruimte buiten het glas van een knop in de balk: zonder gedeeld vlak zet macOS de knoppen tegen elkaar aan.
     func toolbarGap() -> some View { padding(.horizontal, 3) }
@@ -684,13 +698,14 @@ private struct ModeButton: View {
     let index: Int
     let current: Int
     private static let modes = [("Zwoegbank", "square.grid.2x2"), ("Mail", "envelope"),
-                                ("Mail in kolommen", "rectangle.split.3x1"), ("Adresboek", "person.crop.rectangle.stack")]
+                                ("Mail in kolommen", "rectangle.split.3x1"), ("Adresboek", "person.crop.rectangle.stack"),
+                                ("Tijdlijn", "timeline.selection")]
 
     var body: some View {
         let mode = Self.modes[index]
         let button = Button { go(index) } label: { Image(systemName: mode.1) }
             .accessibilityLabel(mode.0)
-            .help("\(mode.0) (⌘\(index == 3 ? 5 : index + 1))")
+            .help("\(mode.0) (⌘\(index >= 3 ? index + 2 : index + 1))")
         Group {
             if index == current {
                 if #available(macOS 26.0, *) {
@@ -711,7 +726,8 @@ private struct ModeButton: View {
         case 0: WindowRouter.show(mail: false)
         case 1: WindowRouter.show(mail: true)
         case 2: WindowRouter.showColumns()
-        default: WindowRouter.showAddressBook()
+        case 3: WindowRouter.showAddressBook()
+        default: WindowRouter.showTimeline()
         }
     }
 }

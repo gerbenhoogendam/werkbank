@@ -1,0 +1,137 @@
+import XCTest
+@testable import WerkbankCore
+
+final class TimelineTests: XCTestCase {
+    private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+    private func at(_ seconds: TimeInterval) -> Date { t0.addingTimeInterval(seconds) }
+
+    func testSamplesOfOneWindowMergeAndSwitchStartsNewSpan() {
+        var spans: [TimelineSpan] = []
+        for s in stride(from: 0.0, through: 20, by: 5) {
+            Timeline.record(app: "Mail", title: "Re: kassa", at: at(s), input: s == 10 || s == 15, interval: 5, into: &spans)
+        }
+        Timeline.record(app: "Safari", title: "Beheer", at: at(25), input: true, interval: 5, into: &spans)
+        XCTAssertEqual(spans.count, 2)
+        XCTAssertEqual(spans[0].start, at(0))
+        XCTAssertEqual(spans[0].end, at(20))
+        XCTAssertEqual(spans[0].input, [at(5)...at(15)])
+        // Het nieuwe venster sluit aan op het vorige.
+        XCTAssertEqual(spans[1].start, at(20))
+        XCTAssertEqual(spans[1].input, [at(20)...at(25)])
+    }
+
+    func testLongGapStartsNewSpanOfSameWindow() {
+        var spans: [TimelineSpan] = []
+        Timeline.record(app: "Mail", title: "A", at: at(0), input: false, interval: 5, into: &spans)
+        Timeline.record(app: "Mail", title: "A", at: at(60), input: false, interval: 5, into: &spans)
+        XCTAssertEqual(spans.map(\.start), [at(0), at(60)])
+    }
+
+    func testConcurrentSessionsEachExtend() {
+        var spans: [TimelineSpan] = []
+        for s in stride(from: 0.0, through: 10, by: 5) {
+            Timeline.record(app: "TeamViewer", title: "Kassa-pc", at: at(s), input: false, interval: 5, concurrent: true, into: &spans)
+            Timeline.record(app: "TeamViewer", title: "Laptop Mila", at: at(s), input: false, interval: 5, concurrent: true, into: &spans)
+        }
+        XCTAssertEqual(spans.count, 2)
+        XCTAssertEqual(spans.map(\.end), [at(10), at(10)])
+    }
+
+    func testCutRemovesTimeAway() {
+        var spans = [TimelineSpan(start: at(0), end: at(100), app: "Mail", title: "A", input: [at(0)...at(20), at(80)...at(100)]),
+                     TimelineSpan(start: at(100), end: at(200), app: "Mail", title: "B")]
+        Timeline.cut(&spans, after: at(50))
+        XCTAssertEqual(spans.count, 1)
+        XCTAssertEqual(spans[0].end, at(50))
+        XCTAssertEqual(spans[0].input, [at(0)...at(20)])
+    }
+
+    func testSessionsBridgeShortInterruptions() {
+        let spans = [
+            TimelineSpan(start: at(0), end: at(400), app: "TeamViewer", title: "Kassa-pc", input: [at(0)...at(100)]),
+            TimelineSpan(start: at(400), end: at(500), app: "Mail", title: "Re: kassa"),
+            TimelineSpan(start: at(500), end: at(900), app: "TeamViewer", title: "Kassa-pc", input: [at(600)...at(650)]),
+            TimelineSpan(start: at(900), end: at(1000), app: "Mail", title: "Re: kassa"),
+            TimelineSpan(start: at(2000), end: at(2300), app: "TeamViewer", title: "Kassa-pc"),
+        ]
+        let sessions = Timeline.sessions(spans, minimum: 600, bridge: 180)
+        XCTAssertEqual(sessions.count, 1)
+        XCTAssertEqual(sessions[0].start, at(0))
+        XCTAssertEqual(sessions[0].end, at(900))
+        XCTAssertEqual(sessions[0].input, 150)
+        XCTAssertEqual(sessions[0].title, "Kassa-pc")
+    }
+
+    private let clients = [ClientRecord(name: "Bakkerij Zon", domains: ["bakkerijzon.voorbeeld.nl"]),
+                           ClientRecord(name: "Studio Licht", domains: ["studiolicht.voorbeeld.nl"]),
+                           ClientRecord(name: "Oud BV", status: "FAILLIET")]
+    private let contacts = [ABContact(givenName: "Mila", familyName: "Stam", organization: "Hoveniers Vos"),
+                            ABContact(givenName: "Mila", familyName: "Stam", phones: [.init(value: "0612345678")]),
+                            ABContact(givenName: "Lotte", familyName: "de Vries", organization: "bakkerij zon",
+                                      phones: [.init(value: "06 98 76 54 32")]),
+                            ABContact(givenName: "Jan", familyName: "Vos", organization: "Hoveniers Vos"),
+                            ABContact(givenName: "Jan", familyName: "Bakker", organization: "Bakker Elektro")]
+
+    private func guess(_ text: String, loose: Bool = false) -> TimelineGuess? {
+        TimelineClients(clients: clients, domainMap: ClientList.domainMap(clients), contacts: contacts)
+            .guess(text, looseNames: loose)
+    }
+
+    func testGuessByDomainInTitleOrAddress() {
+        XCTAssertEqual(guess("Google Admin – mail.bakkerijzon.voorbeeld.nl")?.client, "Bakkerij Zon")
+        XCTAssertEqual(guess("licenties@studiolicht.voorbeeld.nl – Postvak IN")?.via, "domein studiolicht.voorbeeld.nl")
+        XCTAssertNil(guess("Offerte werkplekken.docx"))
+    }
+
+    func testGuessByClientNameAsWholeWord() {
+        XCTAssertEqual(guess("Microsoft 365-beheer – Studio Licht")?.client, "Studio Licht")
+        XCTAssertNil(guess("Studio Lichtenberg"))
+        XCTAssertNil(guess("Oud BV administratie"))
+    }
+
+    func testGuessByContactNameMapsOrganizationToClient() {
+        XCTAssertEqual(guess("Gesprek met Lotte de Vries"), TimelineGuess(client: "Bakkerij Zon", via: "adresboek: Lotte de Vries"))
+        // Alleen een voornaam: alleen bij een TeamViewer-naam, en alleen als die voornaam bij één bedrijf hoort.
+        XCTAssertNil(guess("Laptop Mila"))
+        XCTAssertEqual(guess("Laptop Mila", loose: true), TimelineGuess(client: "Hoveniers Vos", via: "adresboek: Mila Stam"))
+        XCTAssertNil(guess("Laptop Jan", loose: true))
+    }
+
+    func testGuessByPhoneNumber() {
+        let index = TimelineClients(clients: clients, domainMap: [:], contacts: contacts)
+        XCTAssertEqual(index.guess(number: "+31 6 98765432"), TimelineGuess(client: "Bakkerij Zon", via: "nummer van Lotte de Vries"))
+        XCTAssertNil(index.guess(number: "0612345678"))
+    }
+
+    func testClipKinds() {
+        XCTAssertEqual(Timeline.clipKind(types: ["public.utf8-plain-text", "org.nspasteboard.ConcealedType"]), .concealed)
+        XCTAssertEqual(Timeline.clipKind(types: ["public.utf8-plain-text", "org.nspasteboard.TransientType"]), .skip)
+        XCTAssertEqual(Timeline.clipKind(types: ["public.utf8-plain-text"]), .normal)
+    }
+
+    func testPreviewTakesFirstLineAndShortens() {
+        XCTAssertEqual(Timeline.preview("\n  192.168.10.20  \nnog iets"), "192.168.10.20")
+        XCTAssertEqual(Timeline.preview(String(repeating: "a", count: 200))?.count, 120)
+        XCTAssertNil(Timeline.preview(" \n "))
+    }
+
+    func testCleanTitle() {
+        XCTAssertEqual(Timeline.cleanTitle("Offerte.docx — Bewerkt", bundleID: "com.microsoft.Word"), "Offerte.docx")
+        XCTAssertEqual(Timeline.cleanTitle("Notities*", bundleID: ""), "Notities")
+        XCTAssertEqual(Timeline.cleanTitle("Postvak IN (3 berichten)", bundleID: "com.apple.mail"), "Postvak IN")
+        XCTAssertEqual(Timeline.cleanTitle("Postvak IN (3 berichten)", bundleID: "com.apple.Safari"), "Postvak IN (3 berichten)")
+    }
+
+    func testKindAndStableColor() {
+        XCTAssertEqual(Timeline.kind(app: "Safari", title: "Microsoft 365 admin center"), "Microsoft 365")
+        XCTAssertEqual(Timeline.kind(app: "Chrome", title: "Google Admin – Gebruikers"), "Google Workspace")
+        XCTAssertEqual(Timeline.kind(app: "Word", title: "Offerte"), "Word")
+        XCTAssertEqual(Timeline.colorIndex(for: "Studio Licht", count: 6), Timeline.colorIndex(for: "studio licht", count: 6))
+    }
+
+    func testDayRoundTripsThroughJSON() throws {
+        let day = TimelineDay(windows: [TimelineSpan(start: at(0), end: at(5), app: "Mail", title: "A", input: [at(0)...at(5)])],
+                              clips: [TimelineClip(time: at(3), text: nil, concealed: true, app: "1Password")])
+        XCTAssertEqual(try JSONDecoder().decode(TimelineDay.self, from: JSONEncoder().encode(day)), day)
+    }
+}

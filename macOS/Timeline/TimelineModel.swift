@@ -1,0 +1,266 @@
+import SwiftData
+import SwiftUI
+import WerkbankCore
+
+/// Een blok op een baan van de tijdlijn.
+struct TimelineBlock {
+    var start: Date
+    var end: Date
+    var label: String
+    var client: String?
+    var via = ""
+    var input: [ClosedRange<Date>] = []
+    var away = false
+    var app = ""
+    var title = ""
+    /// Bij een tijdregel: wat er gedaan is.
+    var detail = ""
+
+    func contains(_ time: Date) -> Bool { start <= time && time < end }
+    var inputDuration: TimeInterval { input.reduce(0) { $0 + $1.upperBound.timeIntervalSince($1.lowerBound) } }
+}
+
+/// Een sessie van langer dan tien minuten: een kaart bovenaan.
+struct TimelineCard: Identifiable {
+    let id: Int
+    let kind: String
+    let icon: String
+    let name: String
+    let start: Date
+    let end: Date
+    let input: TimeInterval?
+    let client: String?
+    let via: String
+    /// Uren van tijdregels die met de sessie overlappen; nil als er geen zijn.
+    let written: Double?
+}
+
+/// Alles wat de tijdlijn van één dag toont, één keer berekend (niet bij elke beweging van de muis).
+struct TimelineModel {
+    var from: Date
+    var to: Date
+    var windows: [TimelineBlock] = []
+    var teamViewer: [TimelineBlock] = []
+    var calls: [TimelineBlock] = []
+    var agenda: [TimelineBlock] = []
+    var written: [TimelineBlock] = []
+    var clips: [TimelineClip] = []
+    var cards: [TimelineCard] = []
+    var onMac: TimeInterval = 0
+    var input: TimeInterval = 0
+    var writtenHours: Double = 0
+    /// Telt op bij elke nieuwe berekening (de banen tekenen alleen dan opnieuw).
+    var revision = 0
+
+    static let minimumSession: TimeInterval = 600
+
+    @MainActor
+    static func build(day: TimelineDay, date: Date, context: ModelContext, revision: Int) -> TimelineModel {
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: date)
+        let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86400)
+        let defaults = UserDefaults.standard
+        let startHour = defaults.object(forKey: SettingsKey.startHour) as? Int ?? 8
+        let endHour = defaults.object(forKey: SettingsKey.endHour) as? Int ?? 18
+
+        let clients = TimelineClientCache.current()
+        var guesses: [String: TimelineGuess?] = [:]
+        func guess(_ text: String, loose: Bool = false, via: String = "venstertitel") -> TimelineGuess? {
+            let key = "\(loose)|\(via)|\(text)"
+            if let known = guesses[key] { return known }
+            let found = clients.guess(text, looseNames: loose, nameVia: via)
+            guesses[key] = found
+            return found
+        }
+
+        let isTeamViewer: (TimelineSpan) -> Bool = { $0.app == "TeamViewer" || $0.bundleID.hasPrefix("com.teamviewer") }
+        // Vensters, met de tijd weg van de Mac als eigen blok. Een TeamViewer-venster raadt zoals de TeamViewer-baan.
+        var windows: [TimelineBlock] = []
+        var previousEnd: Date?
+        for span in day.windows.sorted(by: { $0.start < $1.start }) {
+            if let previousEnd, span.start.timeIntervalSince(previousEnd) >= TimelineStore.awayAfter {
+                windows.append(TimelineBlock(start: previousEnd, end: span.start, label: "Weg van de Mac", away: true,
+                                             app: "Weg van de Mac"))
+            }
+            let found = span.title.isEmpty ? nil
+                : isTeamViewer(span) ? guess(span.title, loose: true, via: "TeamViewer-naam") : guess(span.title)
+            windows.append(TimelineBlock(start: span.start, end: span.end,
+                                         label: span.title.isEmpty ? span.app : span.app + " · " + span.title,
+                                         client: found?.client, via: found?.via ?? "", input: span.input,
+                                         app: span.app, title: span.title))
+            previousEnd = max(previousEnd ?? span.end, span.end)
+        }
+        let teamViewer = day.teamViewer.map { span in
+            let found = guess(span.title, loose: true, via: "TeamViewer-naam")
+            return TimelineBlock(start: span.start, end: span.end, label: span.title, client: found?.client,
+                                 via: found?.via ?? "", app: "TeamViewer", title: span.title)
+        }
+        let calls = day.calls.map { span in
+            let isNumber = span.title.filter(\.isNumber).count >= 9
+            let found = isNumber ? clients.guess(number: span.title) : guess(span.title, via: "naam")
+            return TimelineBlock(start: span.start, end: span.end, label: span.title, client: found?.client,
+                                 via: found?.via ?? "", app: "Bellen", title: span.title)
+        }
+
+        // Agenda en Tijd schrijven van die dag.
+        let hidden = AppSettings.parseHidden(defaults.string(forKey: SettingsKey.hiddenCalendars))
+            .union(AppSettings.parseHidden(defaults.string(forKey: SettingsKey.agendaHidden)))
+        let agenda = CalendarService.shared.events(from: start, to: end, hiddenCalendarIDs: hidden)
+            .filter { !$0.isAllDay }
+            .map { TimelineBlock(start: $0.start, end: $0.end, label: $0.title, client: guess($0.title)?.client) }
+        let descriptor = FetchDescriptor<TimeEntry>(predicate: #Predicate {
+            ($0.firstStart ?? $0.createdAt) >= start && ($0.firstStart ?? $0.createdAt) < end
+        })
+        let entries = (try? context.fetch(descriptor)) ?? []
+        let written = entries.map { entry in
+            let begin = entry.firstStart ?? entry.createdAt
+            let finish = entry.status == .running ? Date.now : (entry.finishedAt ?? begin.addingTimeInterval(entry.elapsed()))
+            let hours = TimerService.billedHours(entry)
+            return TimelineBlock(start: begin, end: max(finish, begin.addingTimeInterval(60)),
+                                 label: Billing.formatHours(hours) + " u", client: entry.client.isEmpty ? nil : entry.client,
+                                 title: entry.title, detail: entry.workDescription.isEmpty ? entry.title : entry.workDescription)
+        }
+        let hoursPerEntry = Dictionary(uniqueKeysWithValues: zip(written.indices, entries.map(TimerService.billedHours)))
+
+        // Kaarten: vensters, TeamViewer-sessies en gesprekken van minstens tien minuten.
+        func writtenHours(_ from: Date, _ to: Date) -> Double? {
+            let hours = written.indices.filter { written[$0].start < to && written[$0].end > from }.compactMap { hoursPerEntry[$0] }
+            return hours.isEmpty ? nil : hours.reduce(0, +)
+        }
+        var cards: [(Date, TimelineCard)] = []
+        for session in Timeline.sessions(day.windows.filter { !isTeamViewer($0) }, minimum: minimumSession) {
+            let found = session.title.isEmpty ? nil : guess(session.title)
+            let kind = session.app == "Zwoegbank" && session.title.hasPrefix("Opstellen") ? "Opstellen"
+                : Timeline.kind(app: session.app, title: session.title)
+            cards.append((session.start, TimelineCard(
+                id: cards.count, kind: kind, icon: icon(kind: kind, app: session.app),
+                name: session.title.isEmpty ? session.app : session.title, start: session.start, end: session.end,
+                input: session.input, client: found?.client, via: found?.via ?? "",
+                written: writtenHours(session.start, session.end))))
+        }
+        for session in Timeline.sessions(day.teamViewer, minimum: minimumSession) {
+            let found = guess(session.title, loose: true, via: "TeamViewer-naam")
+            let input = day.windows.filter { isTeamViewer($0) && $0.title == session.title && $0.start < session.end && $0.end > session.start }
+                .reduce(0) { $0 + $1.inputDuration }
+            cards.append((session.start, TimelineCard(
+                id: cards.count, kind: "TeamViewer", icon: "arrow.left.arrow.right", name: session.title,
+                start: session.start, end: session.end, input: input > 0 ? input : nil, client: found?.client,
+                via: found?.via ?? "", written: writtenHours(session.start, session.end))))
+        }
+        for call in calls where call.end.timeIntervalSince(call.start) >= minimumSession {
+            cards.append((call.start, TimelineCard(
+                id: cards.count, kind: "Bellen", icon: "phone", name: call.title, start: call.start, end: call.end,
+                input: nil, client: call.client, via: call.via, written: writtenHours(call.start, call.end))))
+        }
+
+        // Van het begin van de werkdag (of eerder) tot het einde (of later), op hele uren.
+        let times = (windows + teamViewer + calls + written).flatMap { [$0.start, $0.end] }
+        let first = times.min().map { calendar.component(.hour, from: $0) } ?? startHour
+        let last = times.max().map { calendar.component(.hour, from: $0) + 1 } ?? endHour
+        let fromHour = min(startHour, first), toHour = max(endHour, min(24, last), fromHour + 1)
+
+        var model = TimelineModel(from: start.addingTimeInterval(Double(fromHour) * 3600),
+                                  to: start.addingTimeInterval(Double(toHour) * 3600))
+        model.windows = windows
+        model.teamViewer = teamViewer
+        model.calls = calls
+        model.agenda = agenda
+        model.written = written
+        model.clips = day.clips.sorted { $0.time < $1.time }
+        model.cards = cards.sorted { $0.0 < $1.0 }.enumerated().map { index, item in
+            let card = item.1
+            return TimelineCard(id: index, kind: card.kind, icon: card.icon, name: card.name, start: card.start,
+                                end: card.end, input: card.input, client: card.client, via: card.via, written: card.written)
+        }
+        model.onMac = day.windows.reduce(0) { $0 + $1.duration }
+        model.input = day.windows.reduce(0) { $0 + $1.inputDuration }
+        model.writtenHours = entries.reduce(0) { $0 + TimerService.billedHours($1) }
+        model.revision = revision
+        return model
+    }
+
+    private static func icon(kind: String, app: String) -> String {
+        switch kind {
+        case "Microsoft 365", "Google Workspace": "globe"
+        case "Opstellen": "square.and.pencil"
+        default: ["Mail", "Outlook", "Zwoegbank"].contains(app) ? "envelope" : "macwindow"
+        }
+    }
+}
+
+/// De index voor het raden van klanten: alleen opnieuw opbouwen als de klantenlijst of het adresboek veranderde.
+@MainActor
+enum TimelineClientCache {
+    private static var key = ""
+    private static var cached: TimelineClients?
+
+    static func current() -> TimelineClients {
+        let directory = ClientDirectory.shared
+        let book = AddressBookStore.shared
+        let now = "\(directory.records.count)|\(directory.domainMap.count)|\(book.version)|\(book.contacts.count)"
+        if let cached, now == key { return cached }
+        let built = TimelineClients(clients: directory.records, domainMap: directory.domainMap, contacts: book.contacts)
+        key = now
+        cached = built
+        return built
+    }
+}
+
+/// Kleuren per klant (vast per naam), zoals op het ontwerp; zonder klant grijs.
+enum TimelineTint {
+    private static let pairs: [(bg: (UInt32, UInt32), fg: (UInt32, UInt32))] = [
+        ((0xDCE7FB, 0x1E2B45), (0x1F4FA8, 0x9DB8F0)),
+        ((0xE7DFFA, 0x2C2445), (0x5536A6, 0xC1B0F2)),
+        ((0xD6F0E2, 0x17352A), (0x1D7148, 0x8ED6B0)),
+        ((0xD4ECF0, 0x15333A), (0x196B76, 0x8CCFD8)),
+        ((0xF8DDE6, 0x3D1E2A), (0x9C2F55, 0xF0A6BE)),
+        ((0xF6E6C8, 0x3A2E17), (0x875500, 0xE9C27A)),
+    ]
+    private static let none = (bg: (UInt32(0xE4E4E8), UInt32(0x26272B)), fg: (UInt32(0x4E4E56), UInt32(0xB4B5BC)))
+
+    static func colors(_ client: String?) -> (bg: Color, fg: Color) {
+        let pair = client.map { pairs[Timeline.colorIndex(for: $0, count: pairs.count)] } ?? none
+        return (Color.dynamic(light: pair.bg.0, dark: pair.bg.1), Color.dynamic(light: pair.fg.0, dark: pair.fg.1))
+    }
+
+    /// Voor de uitleg van Open en Invoer onder de banen: het blauw van het ontwerp.
+    static var legend: (bg: Color, fg: Color) {
+        (Color.dynamic(light: pairs[0].bg.0, dark: pairs[0].bg.1), Color.dynamic(light: pairs[0].fg.0, dark: pairs[0].fg.1))
+    }
+
+    /// Groen van "geschreven".
+    static let done = Color.dynamic(light: 0x1D7148, dark: 0x8ED6B0)
+}
+
+/// Tijden en duur zoals in de rest van de app.
+enum TimelineFormat {
+    private static let clock: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "nl_NL")
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+    private static let weekday: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "nl_NL")
+        formatter.dateFormat = "EEEE d MMMM"
+        return formatter
+    }()
+
+    static func time(_ date: Date) -> String { clock.string(from: date) }
+    static func range(_ from: Date, _ to: Date) -> String { time(from) + "–" + time(to) }
+
+    static func duration(_ seconds: TimeInterval) -> String {
+        let minutes = Int((seconds / 60).rounded())
+        if minutes < 60 { return "\(minutes) min" }
+        return "\(minutes / 60) u" + (minutes % 60 == 0 ? "" : " \(minutes % 60) min")
+    }
+
+    static func day(_ date: Date) -> String {
+        let calendar = Calendar.current
+        let name = weekday.string(from: date)
+        if calendar.isDateInToday(date) { return "Vandaag · " + name }
+        if calendar.isDateInYesterday(date) { return "Gisteren · " + name }
+        return name.prefix(1).uppercased() + name.dropFirst()
+    }
+}

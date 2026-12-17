@@ -1,0 +1,650 @@
+import AppKit
+import SwiftData
+import SwiftUI
+import WerkbankCore
+
+/// De tijdlijn (⌘6) over het hele venster, naar het ontwerp "Werkbank tijdlijn": kop, sessies van langer dan tien
+/// minuten als kaarten, de banen van de dag (horizontaal of rechtop, te zoomen tot op de minuut) en wat er op het
+/// gekozen tijdstip voor stond.
+struct TimelineWindow: View {
+    @Environment(\.modelContext) private var context
+    @AppStorage("timeline.vertical") private var vertical = false
+    @State private var date = Calendar.current.startOfDay(for: .now)
+    @State private var model = TimelineModel(from: .now, to: .now.addingTimeInterval(3600))
+    /// Het gekozen tijdstip (de oranje lijn).
+    @State private var playhead = Date.now
+    @State private var viewport = TimelineViewport()
+    @State private var revision = 0
+    private let store = TimelineStore.shared
+
+    var body: some View {
+        VStack(spacing: 12) {
+            header
+            cards
+            if vertical {
+                HStack(spacing: 12) {
+                    panel
+                    VStack(spacing: 12) {
+                        windowCard
+                        clipsCard.frame(maxHeight: .infinity, alignment: .top)
+                        writtenCard
+                    }
+                    .frame(width: 420)
+                }
+                .frame(maxHeight: .infinity)
+            } else {
+                panel
+                HStack(alignment: .top, spacing: 12) {
+                    windowCard
+                    clipsCard
+                    writtenCard
+                }
+                .frame(maxHeight: .infinity, alignment: .top)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background {
+            WindowGradientView(gradient: WindowGradient.current).ignoresSafeArea()
+        }
+        .onAppear {
+            AddressBookStore.shared.loadIfNeeded()
+            rebuild(resetPlayhead: true)
+            viewport.startMonitor()
+        }
+        .onDisappear { viewport.stopMonitor() }
+        .onChange(of: date) { rebuild(resetPlayhead: true) }
+        // Vandaag groeit terwijl je kijkt.
+        .onChange(of: store.today) { if Calendar.current.isDateInToday(date) { rebuild(resetPlayhead: false) } }
+        .onChange(of: AddressBookStore.shared.version) { rebuild(resetPlayhead: false) }
+    }
+
+    private func rebuild(resetPlayhead: Bool) {
+        revision += 1
+        model = TimelineModel.build(day: store.day(date), date: date, context: context, revision: revision)
+        viewport.day = model.from...model.to
+        guard resetPlayhead else { return }
+        // Vandaag: nu; een andere dag: het begin van de eerste sessie (of van de eerste activiteit).
+        var start = Calendar.current.isDateInToday(date) ? Date.now
+            : model.cards.first.map { $0.start.addingTimeInterval(60) } ?? model.windows.first?.start ?? model.from
+        // Testmodus: `-tijdlijnTijd 09:14` kiest dat tijdstip, `-tijdlijnZoom 15` zoveel minuten in beeld.
+        if TestMode.isOn, let clock = UserDefaults.standard.string(forKey: "tijdlijnTijd") {
+            let parts = clock.split(separator: ":").compactMap { Double($0) }
+            if parts.count == 2 { start = date.addingTimeInterval(parts[0] * 3600 + parts[1] * 60) }
+        }
+        if TestMode.isOn, UserDefaults.standard.integer(forKey: "tijdlijnZoom") > 0 {
+            viewport.span = TimeInterval(UserDefaults.standard.integer(forKey: "tijdlijnZoom") * 60)
+        }
+        playhead = min(max(start, model.from), model.to.addingTimeInterval(-60))
+        viewport.center = playhead
+    }
+
+    private func pick(_ time: Date) {
+        playhead = min(max(time, model.from), model.to)
+        if !viewport.visible.contains(playhead) { viewport.center = playhead }
+    }
+
+    // MARK: Kop
+
+    private var header: some View {
+        HStack(spacing: 14) {
+            Text("Tijdlijn")
+                .font(.werk(size: 34, weight: .bold))
+                .tracking(-1.2)
+                .foregroundStyle(ThingsColor.textPrimary)
+            HStack(spacing: 4) {
+                dayButton("chevron.left", label: "Vorige dag", step: -1)
+                Text(TimelineFormat.day(date))
+                    .font(.werk(size: 13, weight: .semibold))
+                    .foregroundStyle(ThingsColor.textPrimary)
+                    .padding(.horizontal, 6)
+                dayButton("chevron.right", label: "Volgende dag", step: 1)
+                    .disabled(Calendar.current.isDateInToday(date))
+            }
+            .padding(3)
+            .abGlass(Capsule())
+            .padding(.leading, 8)
+            HStack(spacing: 6) {
+                orientationButton(vertical: false, symbol: "text.alignleft", label: "Horizontaal")
+                orientationButton(vertical: true, symbol: "chart.bar", label: "Verticaal")
+            }
+            Spacer(minLength: 0)
+            if !TestMode.isOn {
+                if !store.hasWindowNames {
+                    ABGlassButton(title: "Vensternamen", leading: "macwindow") { store.askWindowNames() }
+                }
+                if !store.canReadClipboard {
+                    ABGlassButton(title: "Klembord", leading: "doc.on.clipboard") { store.askClipboard() }
+                }
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 22) {
+                stat("Op de Mac", TimelineFormat.duration(model.onMac))
+                stat("Invoer", TimelineFormat.duration(model.input))
+                stat("Geschreven", Billing.formatHours(model.writtenHours) + " u")
+            }
+            .padding(.trailing, 8)
+            ABRoundButton(systemImage: "xmark", help: "Sluiten (esc)") { WindowViews.shared.timeline = nil }
+        }
+        .padding(.horizontal, 10)
+        .padding(.top, 6)
+    }
+
+    private func dayButton(_ symbol: String, label: String, step: Int) -> some View {
+        Button {
+            date = Calendar.current.date(byAdding: .day, value: step, to: date) ?? date
+        } label: {
+            Image(systemName: symbol)
+                .font(.werk(size: 12, weight: .bold))
+                .foregroundStyle(ThingsColor.textPrimary)
+                .frame(width: 32, height: 32)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .help(label)
+    }
+
+    private func orientationButton(vertical on: Bool, symbol: String, label: String) -> some View {
+        let chosen = vertical == on
+        return Button { withAnimation(.spring(duration: 0.3)) { vertical = on } } label: {
+            Image(systemName: symbol)
+                .font(.werk(size: 13, weight: .semibold))
+                .foregroundStyle(chosen ? ThingsColor.onAccent : ThingsColor.textPrimary)
+                .frame(width: 34, height: 34)
+                .background {
+                    if chosen {
+                        Circle().fill(ThingsColor.accent).shadow(color: ThingsColor.accent.opacity(0.35), radius: 4, y: 2)
+                    }
+                }
+                .modifier(OptionalGlass(on: !chosen))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .help(label)
+    }
+
+    private func stat(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            ABLabel(label)
+            Text(value).font(.werk(size: 17, weight: .semibold)).foregroundStyle(ThingsColor.textPrimary)
+        }
+    }
+
+    // MARK: Kaarten
+
+    @ViewBuilder private var cards: some View {
+        if !model.cards.isEmpty {
+            ScrollView(.horizontal) {
+                HStack(spacing: 10) {
+                    ForEach(model.cards) { card in
+                        TimelineCardView(card: card, isOn: card.start <= playhead && playhead < card.end) {
+                            playhead = card.start.addingTimeInterval(60)
+                            viewport.center = card.start.addingTimeInterval(card.end.timeIntervalSince(card.start) / 2)
+                        }
+                    }
+                }
+                .padding(.vertical, 4)
+                .padding(.horizontal, 2)
+            }
+            .scrollIndicators(.never)
+        }
+    }
+
+    // MARK: Banen
+
+    private var lanes: [TimelineLane] {
+        var lanes: [TimelineLane] = [.windows, .teamViewer]
+        if !model.calls.isEmpty { lanes.append(.calls) }
+        return lanes + [.clips, .agenda, .written]
+    }
+
+    private var panel: some View {
+        VStack(spacing: 6) {
+            if vertical { verticalLanes } else { horizontalLanes }
+            bottomBar
+        }
+        .padding(EdgeInsets(top: 12, leading: 18, bottom: 10, trailing: 18))
+        .background(RoundedRectangle(cornerRadius: 26, style: .continuous).fill(ThingsColor.cardBackground.opacity(0.62)))
+    }
+
+    private var horizontalLanes: some View {
+        let range = viewport.visible
+        return HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(lanes, id: \.self) { lane in
+                    ABLabel(lane.title).frame(height: TimelineLanes.thickness)
+                }
+            }
+            .padding(.top, 24)
+            .frame(width: 96, alignment: .leading)
+            VStack(spacing: 6) {
+                TimelineTicks(range: range, step: viewport.tickStep, vertical: false)
+                    .frame(height: 18)
+                TimelineLanes(model: model, lanes: lanes, range: range, vertical: false)
+                    .equatable()
+                    .frame(height: CGFloat(lanes.count) * (TimelineLanes.thickness + 6) - 6)
+            }
+            .overlay { TimelinePlayhead(time: playhead, range: range, vertical: false) }
+            .overlay { TimelineScrub(range: range, vertical: false, viewport: viewport, onPick: { playhead = $0 }) }
+        }
+    }
+
+    private var verticalLanes: some View {
+        let range = viewport.visible
+        let weights = lanes.map(\.weight)
+        return VStack(spacing: 6) {
+            GeometryReader { geo in
+                let widths = Self.widths(weights, total: geo.size.width - 52 - CGFloat(lanes.count) * 6)
+                HStack(spacing: 6) {
+                    Color.clear.frame(width: 52)
+                    ForEach(Array(lanes.enumerated()), id: \.element) { index, lane in
+                        ABLabel(lane.title).lineLimit(1).frame(width: widths[index], alignment: .leading)
+                    }
+                }
+            }
+            .frame(height: 22)
+            HStack(spacing: 6) {
+                TimelineTicks(range: range, step: viewport.tickStep, vertical: true)
+                    .frame(width: 52)
+                TimelineLanes(model: model, lanes: lanes, range: range, vertical: true)
+                    .equatable()
+                    .overlay { TimelineScrub(range: range, vertical: true, viewport: viewport, onPick: { playhead = $0 }) }
+            }
+            .overlay { TimelinePlayhead(time: playhead, range: range, vertical: true) }
+            .frame(maxHeight: .infinity)
+        }
+    }
+
+    static func widths(_ weights: [CGFloat], total: CGFloat) -> [CGFloat] {
+        let sum = weights.reduce(0, +)
+        return weights.map { max(0, total * $0 / max(sum, 1)) }
+    }
+
+    private var bottomBar: some View {
+        HStack(spacing: 12) {
+            ABLabel("Tijdstip").frame(width: vertical ? nil : 96, alignment: .leading)
+            Slider(value: Binding(get: { playhead.timeIntervalSince(model.from) },
+                                  set: { pick(model.from.addingTimeInterval($0)) }),
+                   in: 0...max(60, model.to.timeIntervalSince(model.from) - 60))
+                .tint(ThingsColor.accent)
+                .controlSize(.small)
+            HStack(spacing: 12) {
+                legend("Open", input: false)
+                legend("Invoer", input: true)
+            }
+            .padding(.trailing, 6)
+            HStack(spacing: 6) {
+                ABRoundButton(systemImage: "minus", size: 34, help: "Uitzoomen (knijpen, ⌘ en scrollen)") {
+                    viewport.step(zoomIn: false, around: playhead)
+                }
+                .opacity(viewport.canZoomOut ? 1 : 0.4)
+                Text(viewport.name)
+                    .font(.werk(size: 12.5, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(ThingsColor.textPrimary)
+                    .frame(minWidth: 56)
+                ABRoundButton(systemImage: "plus", size: 34, help: "Inzoomen (knijpen, ⌘ en scrollen)") {
+                    viewport.step(zoomIn: true, around: playhead)
+                }
+                .opacity(viewport.canZoomIn ? 1 : 0.4)
+            }
+        }
+    }
+
+    private func legend(_ title: String, input: Bool) -> some View {
+        let tint = TimelineTint.legend
+        return HStack(spacing: 6) {
+            ZStack {
+                Capsule().fill(tint.bg.opacity(0.45))
+                if input { Capsule().fill(tint.fg.opacity(0.28)).background(Capsule().fill(tint.bg)) }
+            }
+            .frame(width: 22, height: 10)
+            Text(title).font(.werk(size: 12, weight: .semibold)).foregroundStyle(ThingsColor.textSecondary)
+        }
+    }
+
+    // MARK: Op het tijdstip
+
+    private var currentWindow: TimelineBlock? { model.windows.last { $0.contains(playhead) } }
+
+    private var windowCard: some View {
+        let window = currentWindow
+        let tint = TimelineTint.colors(window?.client)
+        return VStack(alignment: .leading, spacing: 10) {
+            ABLabel("Venster · " + (window.map { TimelineFormat.range($0.start, $0.end) } ?? "–"))
+            HStack(spacing: 12) {
+                Text(window.map { String($0.app.prefix(1)) } ?? "")
+                    .font(.werk(size: 17, weight: .bold))
+                    .foregroundStyle(tint.fg)
+                    .frame(width: 42, height: 42)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(tint.bg))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(window.map { $0.title.isEmpty ? $0.app : $0.title } ?? "Buiten werktijd")
+                        .font(.werk(size: vertical ? 17 : 18, weight: .bold))
+                        .tracking(-0.3)
+                        .foregroundStyle(ThingsColor.textPrimary)
+                        .lineLimit(2)
+                    if let window, !window.away {
+                        Text(window.app + " · open " + TimelineFormat.duration(window.end.timeIntervalSince(window.start))
+                             + " · invoer " + TimelineFormat.duration(window.inputDuration))
+                            .font(.werk(size: 13))
+                            .foregroundStyle(ThingsColor.textSecondary)
+                            .lineLimit(1)
+                    }
+                }
+                if vertical {
+                    Spacer(minLength: 0)
+                    clientChip(window)
+                }
+            }
+            if !vertical { clientChip(window) }
+        }
+        .padding(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20))
+        .frame(maxWidth: .infinity, maxHeight: vertical ? nil : .infinity, alignment: .topLeading)
+        .timelineCard()
+    }
+
+    @ViewBuilder private func clientChip(_ window: TimelineBlock?) -> some View {
+        if let window, !window.away {
+            let tint = TimelineTint.colors(window.client)
+            Text(window.client ?? "Geen klant")
+                .font(.werk(size: 12.5, weight: .semibold))
+                .foregroundStyle(tint.fg)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(tint.bg))
+                .help(window.via.isEmpty ? "" : "via " + window.via)
+        }
+    }
+
+    private var clipsCard: some View {
+        let window = currentWindow
+        let here = window.map { block in model.clips.filter { block.contains($0.time) } } ?? []
+        return VStack(alignment: .leading, spacing: 10) {
+            ABLabel("Klembord in dit venster")
+            if here.isEmpty {
+                Text("–").font(.werk(size: 13)).foregroundStyle(ThingsColor.textSecondary)
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(here.enumerated()), id: \.offset) { _, clip in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(clip.concealed ? "•••••••• verborgen" : clip.text ?? "•••••••• niet gelezen")
+                                .font(.werk(size: 13, weight: .medium, design: .monospaced))
+                                .foregroundStyle(ThingsColor.textPrimary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 5)
+                                .background(Capsule().fill(ThingsColor.backgroundSidebar))
+                                .textSelection(.enabled)
+                            Text("\(TimelineFormat.time(clip.time)) gekopieerd · " + ([clip.app, clip.title].filter { !$0.isEmpty }.joined(separator: " · ")))
+                                .font(.werk(size: 12.5))
+                                .foregroundStyle(ThingsColor.textSecondary)
+                                .lineLimit(1)
+                        }
+                        .padding(.bottom, 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .overlay(alignment: .bottom) { Rectangle().fill(ThingsColor.separator).frame(height: 1) }
+                    }
+                }
+            }
+            .scrollIndicators(.never)
+        }
+        .padding(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .timelineCard()
+    }
+
+    private var writtenCard: some View {
+        let entry = model.written.last { $0.contains(playhead) }
+        let tint = TimelineTint.colors(entry?.client)
+        return VStack(alignment: .leading, spacing: 12) {
+            ABLabel("Geschreven" + (entry.map { " · " + TimelineFormat.range($0.start, $0.end) } ?? ""))
+            if let entry {
+                HStack(spacing: 10) {
+                    Text(String((entry.client ?? "–").prefix(1)))
+                        .font(.werk(size: 12, weight: .bold))
+                        .foregroundStyle(tint.fg)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(tint.bg))
+                    Text(entry.client ?? "Geen klant")
+                        .font(.werk(size: 17, weight: .bold))
+                        .foregroundStyle(ThingsColor.textPrimary)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text(entry.label)
+                        .font(.werk(size: 22, weight: .bold))
+                        .tracking(-0.5)
+                        .foregroundStyle(ThingsColor.textPrimary)
+                }
+                Text(entry.detail)
+                    .font(.werk(size: 14))
+                    .foregroundStyle(ThingsColor.textSecondary)
+                    .lineLimit(3)
+            } else {
+                Text("–").font(.werk(size: 14)).foregroundStyle(ThingsColor.textSecondary)
+            }
+        }
+        .padding(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20))
+        .frame(maxWidth: .infinity, maxHeight: vertical ? nil : .infinity, alignment: .topLeading)
+        .background {
+            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(ThingsColor.cardBackground)
+                .shadow(color: .black.opacity(0.05), radius: 10, y: 4)
+        }
+    }
+}
+
+// MARK: - Onderdelen
+
+enum TimelineLane: Hashable {
+    case windows, teamViewer, calls, clips, agenda, written
+
+    var title: String {
+        switch self {
+        case .windows: "Vensters"
+        case .teamViewer: "TeamViewer"
+        case .calls: "Bellen"
+        case .clips: "Gekopieerd"
+        case .agenda: "Agenda"
+        case .written: "Geschreven"
+        }
+    }
+
+    /// Breedte rechtop, zoals op het ontwerp.
+    var weight: CGFloat {
+        switch self {
+        case .windows: 2.4
+        case .clips: 1.6
+        case .agenda: 0.9
+        default: 1
+        }
+    }
+}
+
+private struct OptionalGlass: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on { content.abGlass(Circle()) } else { content }
+    }
+}
+
+private extension View {
+    /// Een kaart van het ontwerp: wit op 78 %, ronding 22.
+    func timelineCard() -> some View {
+        background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(ThingsColor.cardBackground.opacity(0.78)))
+    }
+}
+
+/// Een sessie bovenaan: wat, hoe lang, welke klant en of er al tijd voor geschreven is.
+private struct TimelineCardView: View {
+    let card: TimelineCard
+    let isOn: Bool
+    let action: () -> Void
+
+    var body: some View {
+        let tint = TimelineTint.colors(card.client)
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 9) {
+                    Image(systemName: card.icon)
+                        .font(.werk(size: 13, weight: .semibold))
+                        .foregroundStyle(ThingsColor.textPrimary)
+                        .frame(width: 30, height: 30)
+                        .background(Circle().fill(ThingsColor.backgroundContent))
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(card.name).font(.werk(size: 14, weight: .semibold)).foregroundStyle(ThingsColor.textPrimary)
+                        Text(card.kind + " · " + TimelineFormat.range(card.start, card.end))
+                            .font(.werk(size: 12)).foregroundStyle(ThingsColor.textSecondary)
+                    }
+                    .lineLimit(1)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    Text(TimelineFormat.duration(card.end.timeIntervalSince(card.start)))
+                        .font(.werk(size: 22, weight: .bold))
+                        .tracking(-0.6)
+                        .foregroundStyle(ThingsColor.textPrimary)
+                    if let input = card.input {
+                        Text(TimelineFormat.duration(input) + " invoer")
+                            .font(.werk(size: 12.5, weight: .semibold))
+                            .foregroundStyle(ThingsColor.textSecondary)
+                    }
+                }
+                HStack(spacing: 7) {
+                    Text(String((card.client ?? "–").prefix(1)))
+                        .font(.werk(size: 10, weight: .bold))
+                        .foregroundStyle(tint.fg)
+                        .frame(width: 20, height: 20)
+                        .background(Circle().fill(tint.bg))
+                    Text(card.client ?? "Geen klant")
+                        .font(.werk(size: 12.5, weight: .semibold))
+                        .foregroundStyle(ThingsColor.textPrimary)
+                        .lineLimit(1)
+                }
+                Text(card.via.isEmpty ? " " : "via " + card.via)
+                    .font(.werk(size: 11.5))
+                    .foregroundStyle(ThingsColor.textSecondary)
+                    .lineLimit(1)
+                let state = card.written.map { Billing.formatHours($0) + " u geschreven" } ?? "Niet geschreven"
+                let color = card.written == nil ? Color.fieldLabel : TimelineTint.done
+                HStack(spacing: 6) {
+                    Circle().fill(color).frame(width: 8, height: 8)
+                    Text(state).font(.werk(size: 12, weight: .semibold)).foregroundStyle(color)
+                }
+            }
+            .padding(EdgeInsets(top: 14, leading: 14, bottom: 12, trailing: 14))
+            .frame(width: 196, alignment: .leading)
+            .background {
+                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(ThingsColor.cardBackground.opacity(0.78))
+                    .shadow(color: .black.opacity(0.06), radius: 1, y: 1)
+                    .shadow(color: .black.opacity(0.06), radius: 7, y: 4)
+            }
+            .overlay {
+                if isOn {
+                    RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(ThingsColor.accent, lineWidth: 2)
+                }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Uren (of kwartieren, minuten) langs de tijdlijn.
+private struct TimelineTicks: View {
+    let range: ClosedRange<Date>
+    let step: TimeInterval
+    let vertical: Bool
+
+    var body: some View {
+        GeometryReader { geo in
+            let length = vertical ? geo.size.height : geo.size.width
+            let span = range.upperBound.timeIntervalSince(range.lowerBound)
+            let first = (range.lowerBound.timeIntervalSinceReferenceDate / step).rounded(.up) * step
+            let times = stride(from: first, through: range.upperBound.timeIntervalSinceReferenceDate, by: step)
+                .map { Date(timeIntervalSinceReferenceDate: $0) }
+            ForEach(times, id: \.self) { time in
+                let offset = time.timeIntervalSince(range.lowerBound) / span * length
+                Text(TimelineFormat.time(time))
+                    .font(.werk(size: 11, weight: .medium))
+                    .foregroundStyle(ThingsColor.textSecondary)
+                    .fixedSize()
+                    // Binnen de randen: het eerste en laatste uur vallen niet half weg.
+                    .position(x: vertical ? geo.size.width - 6 - 16 : min(max(offset, 18), geo.size.width - 18),
+                              y: vertical ? min(max(offset, 7), geo.size.height - 7) : 9)
+            }
+        }
+        .clipped()
+    }
+}
+
+/// De oranje lijn met het tijdstip.
+private struct TimelinePlayhead: View {
+    let time: Date
+    let range: ClosedRange<Date>
+    let vertical: Bool
+
+    var body: some View {
+        GeometryReader { geo in
+            let length = vertical ? geo.size.height : geo.size.width
+            let fraction = time.timeIntervalSince(range.lowerBound) / range.upperBound.timeIntervalSince(range.lowerBound)
+            if (0...1).contains(fraction) {
+                let offset = fraction * length
+                ZStack(alignment: vertical ? .leading : .top) {
+                    Capsule().fill(ThingsColor.accent)
+                        .frame(width: vertical ? geo.size.width : 2, height: vertical ? 2 : geo.size.height)
+                    Text(TimelineFormat.time(time))
+                        .font(.werk(size: 11, weight: .semibold))
+                        .foregroundStyle(ThingsColor.onAccent)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
+                        .background(Capsule().fill(ThingsColor.accent))
+                        .fixedSize()
+                        .offset(y: vertical ? 0 : -2)
+                }
+                .frame(width: vertical ? geo.size.width : 60, height: vertical ? 22 : geo.size.height)
+                .position(x: vertical ? geo.size.width / 2 : offset, y: vertical ? offset : geo.size.height / 2)
+            }
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+/// Muis over de banen: het tijdstip loopt mee. Klikken en slepen ook. Knijpen en ⌘-scrollen zoomen hier
+/// (`TimelineViewport`), rond de muis.
+private struct TimelineScrub: View {
+    let range: ClosedRange<Date>
+    let vertical: Bool
+    let viewport: TimelineViewport
+    let onPick: (Date) -> Void
+
+    var body: some View {
+        GeometryReader { geo in
+            let length = vertical ? geo.size.height : geo.size.width
+            let pick: (CGPoint) -> Void = { point in
+                let fraction = min(max((vertical ? point.y : point.x) / max(length, 1), 0), 1)
+                viewport.hover = fraction
+                viewport.length = length
+                viewport.vertical = vertical
+                let seconds = range.upperBound.timeIntervalSince(range.lowerBound) * fraction
+                // Op hele minuten.
+                let time = range.lowerBound.addingTimeInterval(seconds)
+                onPick(Date(timeIntervalSinceReferenceDate: (time.timeIntervalSinceReferenceDate / 60).rounded(.down) * 60))
+            }
+            Color.clear
+                .contentShape(Rectangle())
+                .onContinuousHover { phase in
+                    switch phase {
+                    case .active(let point):
+                        (vertical ? NSCursor.resizeUpDown : .resizeLeftRight).set()
+                        pick(point)
+                    case .ended:
+                        viewport.hover = nil
+                        NSCursor.arrow.set()
+                    }
+                }
+                .gesture(DragGesture(minimumDistance: 0).onChanged { pick($0.location) })
+        }
+    }
+}

@@ -44,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !Klantversie.aan {
             IdleWatcher.shared.start()
             TeamViewerWatcher.shared.start()
+            TimelineStore.shared.start()
             WerkbankSync.start()
             Dictation.shared.start()
         }
@@ -163,6 +164,10 @@ struct WerkbankApp: App {
                     .keyboardShortcut("3", modifiers: .command)
                 Button("Adresboek") { WindowRouter.showAddressBook() }
                     .keyboardShortcut("5", modifiers: .command)
+                if !Klantversie.aan {
+                    Button("Tijdlijn") { WindowRouter.showTimeline() }
+                        .keyboardShortcut("6", modifiers: .command)
+                }
                 Toggle("Contacten onder de mail", isOn: $contactsColumn)
                 Button("Zoeken") { WindowRouter.showMain(); SearchStore.shared.openMode() }
                     .keyboardShortcut("k", modifiers: .command)

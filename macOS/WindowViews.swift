@@ -17,6 +17,8 @@ final class WindowViews {
     var addressBook: String?
     /// Het venster met de maandagenda (⌘4); nil als die dicht is. Een ander onderdeel kiezen sluit hem.
     var month: String?
+    /// Het venster met de tijdlijn (⌘6); nil als hij dicht is.
+    var timeline: String?
 
     /// Waar iets dat je nu opent moet komen.
     var here: String { current ?? front }
@@ -39,6 +41,7 @@ final class WindowViews {
             mail = "main"
         }
         if addressBook == id { addressBook = nil }
+        if timeline == id { timeline = nil }
         if current == id { current = nil }
         if front == id { front = "main" }
     }

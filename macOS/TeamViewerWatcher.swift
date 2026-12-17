@@ -39,7 +39,11 @@ final class TeamViewerWatcher {
     /// shortcut: vensternamen van andere apps zijn alleen leesbaar met toestemming voor schermopname (die de
     /// feedback-screenshots al vragen); zonder die toestemming ziet dit niets.
     private nonisolated static func sessionWindows() -> [Int: String] {
-        let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        sessionWindows(in: CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? [])
+    }
+
+    /// Dezelfde vensters uit een vensterlijst die er al is (de tijdlijn vraagt de lijst zelf al op).
+    nonisolated static func sessionWindows(in list: [[String: Any]]) -> [Int: String] {
         var result: [Int: String] = [:]
         for window in list {
             guard (window[kCGWindowOwnerName as String] as? String) == "TeamViewer",

@@ -29,8 +29,8 @@ final class IdleWatcher {
         }
     }
 
-    /// Seconden sinds de laatste muis- of toetsenbordactie.
-    private static var secondsIdle: TimeInterval {
+    /// Seconden sinds de laatste muis- of toetsenbordactie (ook voor de tijdlijn).
+    static var secondsIdle: TimeInterval {
         let types: [CGEventType] = [.mouseMoved, .leftMouseDown, .rightMouseDown, .scrollWheel, .keyDown, .flagsChanged]
         return types.map { CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0) }.min() ?? 0
     }
