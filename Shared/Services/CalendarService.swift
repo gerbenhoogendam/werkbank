@@ -245,6 +245,20 @@ final class CalendarService {
         }
     }
 
+    /// Een periode alvast buiten de hoofdthread ophalen: de agenda doet dit terwijl de oude week wegschuift, zodat een
+    /// verre week (tijdlijn, Vandaag) bij het wisselen al in het geheugen staat en EventKit de wissel niet ophoudt.
+    func prefetch(from start: Date, to end: Date, hiddenCalendarIDs: Set<String>) {
+        let key = EventQuery(start: start, end: end, hidden: hiddenCalendarIDs)
+        guard hasAccess, eventCache[key] == nil else { return }
+        let revisionAtStart = revision
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            let found = await self.fetchEventsInBackground(from: start, to: end, hiddenCalendarIDs: hiddenCalendarIDs)
+            guard self.revision == revisionAtStart, self.eventCache[key] == nil else { return }
+            self.remember(key, found)
+        }
+    }
+
     private func fetchEvents(from start: Date, to end: Date, hiddenCalendarIDs: Set<String>) -> [AgendaEvent] {
         if TestMode.isOn {
             return testEvents

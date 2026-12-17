@@ -265,6 +265,11 @@ struct AgendaView: View {
     private func go(_ delta: Int) {
         guard delta != 0 else { return }
         guard weekSlide.phase == .rest else { offset += delta; return }
+        // De nieuwe week alvast ophalen terwijl de oude wegschuift (zelfde periode als `agendaBody` straks vraagt).
+        let next = days(offset: offset + delta, dayShift: dayShift)
+        if let first = next.first, let last = next.last, let end = calendar.date(byAdding: .day, value: 1, to: last) {
+            service.prefetch(from: first, to: end, hiddenCalendarIDs: hiddenIDs)
+        }
         weekSlide = WeekSlide(phase: .out, direction: delta > 0 ? 1 : -1, distance: max(600, agendaSize.width))
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(WeekSlide.outTotal))
@@ -2534,8 +2539,13 @@ private struct AgendaTimeline: View {
         _ = service.revision
         guard let first = days.first, let last = days.last,
               let end = Calendar.current.date(byAdding: .day, value: 1, to: last) else { return [] }
-        let events = service.events(from: first, to: end, hiddenCalendarIDs: hidden).filter { !$0.isAllDay }
-        return days.map { day in events.filter { Calendar.current.isDate($0.start, inSameDayAs: day) }.count }
+        // Eén datumberekening per afspraak, niet 60: dit loopt bij elke weekwissel en elke hover (het haperde mee).
+        var counts = Array(repeating: 0, count: days.count)
+        for event in service.events(from: first, to: end, hiddenCalendarIDs: hidden) where !event.isAllDay {
+            if let i = Calendar.current.dateComponents([.day], from: first, to: Calendar.current.startOfDay(for: event.start)).day,
+               counts.indices.contains(i) { counts[i] += 1 }
+        }
+        return counts
     }
 
     /// Als het Dock: groot onder de muis, aflopend over drie buren.
