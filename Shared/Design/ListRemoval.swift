@@ -30,7 +30,8 @@ struct SinkAwayEffect: ViewModifier {
     let active: Bool
     /// Op de Mac staan in een regel AppKit-onderdelen die SwiftUI niet in stroken kan tekenen: daar valt een opname van
     /// het venster op die plek (`WaterDrop`). Zonder (iPhone) zakt de inhoud zelf.
-    @MainActor static var snapshot: ((CGRect) -> Image?)?
+    /// Async: de opname gebeurt buiten de hoofdthread; tot ze er is blijft de regel gewoon staan.
+    @MainActor static var snapshot: ((CGRect) async -> Image?)?
     /// Het kader van de regel, in een doosje: scrollen schrijft het bij elke stap, zonder dat de regel opnieuw tekent.
     @State private var frame = FrameBox()
     @State private var image: Image?
@@ -44,7 +45,9 @@ struct SinkAwayEffect: ViewModifier {
             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { frame.rect = $0 }
             .onChange(of: active) { _, now in
                 // Vastleggen zolang de regel nog zichtbaar is.
-                image = now ? Self.snapshot?(frame.rect) : nil
+                guard now, let snapshot = Self.snapshot else { image = nil; return }
+                let rect = frame.rect
+                Task { image = await snapshot(rect) }
             }
             .overlay {
                 if hidden {

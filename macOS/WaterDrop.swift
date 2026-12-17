@@ -40,17 +40,23 @@ final class WaterDrop {
     /// AppKit-onderdelen die SwiftUI niet in stroken kan tekenen.
     static func installRowSnapshot() {
         SinkAwayEffect.snapshot = { rect in
-            guard let window = NSApp.keyWindow ?? NSApp.mainWindow, let image = image(rect, in: window) else { return nil }
+            guard let window = NSApp.keyWindow ?? NSApp.mainWindow, let area = screenRect(rect, in: window),
+                  let image = await DuoWindowFold.imageInBackground(of: window, screenRect: area) else { return nil }
             return Image(decorative: image, scale: window.backingScaleFactor)
         }
     }
 
     /// `rect` in `.global` als afbeelding van het venster.
     static func image(_ rect: CGRect, in window: NSWindow) -> CGImage? {
+        screenRect(rect, in: window).flatMap { DuoWindowFold.image(of: window, screenRect: $0) }
+    }
+
+    /// `rect` in `.global` als rechthoek op het scherm.
+    static func screenRect(_ rect: CGRect, in window: NSWindow) -> CGRect? {
         guard let content = window.contentView, rect.width > 1, rect.height > 1 else { return nil }
         let local = content.isFlipped ? rect
             : CGRect(x: rect.minX, y: content.bounds.height - rect.maxY, width: rect.width, height: rect.height)
-        return DuoWindowFold.image(of: window, screenRect: window.convertToScreen(content.convert(local, to: nil)).integral)
+        return window.convertToScreen(content.convert(local, to: nil)).integral
     }
 }
 
