@@ -162,6 +162,15 @@ final class SearchStore {
     /// Tab: wisselen tussen alles en alleen mail.
     func toggleMail() { mailOnly.toggle() }
 
+    /// Tab: Alles → Mail → Contacten → Afspraken → Tijd schrijven → Alles; ⇧Tab terug.
+    func cycleSection(_ step: Int) {
+        let order: [SearchKind?] = [nil, .mail, .contact, .event, .time]
+        let index = order.firstIndex(of: mailOnly ? .mail : filter) ?? 0
+        let next = order[(index + step + order.count) % order.count]
+        mailOnly = next == .mail
+        filter = next == .mail ? nil : next
+    }
+
     func open(_ hit: SearchHit) {
         switch hit.action {
         case .card(let id):

@@ -149,6 +149,9 @@ struct WerkbankApp: App {
                 Toggle("Contacten onder de mail", isOn: $contactsColumn)
                 Button("Zoeken") { WindowRouter.showMain(); SearchStore.shared.openMode() }
                     .keyboardShortcut("k", modifiers: .command)
+                // Op verzoek van de eigenaar ook ⇧⌘F: overal in de app, meteen schermvullend.
+                Button("Overal zoeken") { WindowRouter.showMain(); SearchStore.shared.openMode() }
+                    .keyboardShortcut("f", modifiers: [.command, .shift])
                 Divider()
             }
         }

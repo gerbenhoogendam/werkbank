@@ -35,8 +35,8 @@ final class SearchKeys {
         switch event.keyCode {
         case 125: store.moveSelection(1); return true            // ↓
         case 126: store.moveSelection(-1); return true           // ↑
-        case 48:                                                 // Tab: alleen Mail aan of uit, je blijft in het veld
-            store.toggleMail()
+        case 48:                                                 // Tab: volgend onderdeel (⇧Tab vorig), je blijft in het veld
+            store.cycleSection(event.modifierFlags.contains(.shift) ? -1 : 1)
             store.focusField()
             return true
         case 53: store.cancel(); return true                     // Esc
