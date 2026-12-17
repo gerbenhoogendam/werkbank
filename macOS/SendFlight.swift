@@ -85,7 +85,7 @@ enum SendFlight {
                 // De golf vervormt een afbeelding van wat er nu ligt; die wordt bijgehouden zolang de golf loopt.
                 // Verschuift of verandert het venster, dan stopt het effect meteen.
                 while CACurrentMediaTime() - start < Verzendpad.duur, main.isVisible, main.frame == mainFrame {
-                    images.plek = DuoWindowFold.image(of: main, screenRect: patch)
+                    images.plek = await DuoWindowFold.imageInBackground(of: main, screenRect: patch)
                     try? await Task.sleep(for: .milliseconds(100))
                 }
             }

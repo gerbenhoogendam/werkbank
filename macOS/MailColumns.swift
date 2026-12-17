@@ -453,7 +453,8 @@ struct MailColumnsView: View {
                 Image(systemName: "arrow.clockwise")
             }
             .buttonStyle(.borderless)
-            .keyboardShortcut("r", modifiers: .command)
+            // Met een geopende mail is ⌘R allen beantwoorden (`MailWindow`).
+            .keyboardShortcut(PanelStore.shared.hasFocusPanels ? nil : KeyboardShortcut("r", modifiers: .command))
             .help("Verversen (⌘R)")
             Button {
                 DefaultMailApp.composeNew()

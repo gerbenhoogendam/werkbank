@@ -297,7 +297,7 @@ struct CardView: View {
             // Het vinkje is even te zien voordat de kaart van het board verdwijnt.
             try? await Task.sleep(for: .milliseconds(350))
             BoardService.complete(card, in: context)
-            appState.showToast("\"\(title)\" afgerond; te vinden in het archief")
+            appState.showToast("\"\(title)\" afgerond")
         }
     }
 

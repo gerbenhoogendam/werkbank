@@ -3,7 +3,7 @@ import Foundation
 import Observation
 import WerkbankCore
 
-/// Het adresboek (⌘4 en de contactenkolom): alle adresboeken die macOS kent (iCloud, en Google of Exchange als die in
+/// Het adresboek (⌘5 en de contactenkolom): alle adresboeken die macOS kent (iCloud, en Google of Exchange als die in
 /// Systeeminstellingen › Internetaccounts met Contacten aan staan), elk met zijn eigen kaarten. Lezen gebeurt buiten
 /// de hoofdthread; schrijven gaat per kaart via `CNSaveRequest`. In de testmodus verzonnen adresboeken in het geheugen.
 @MainActor

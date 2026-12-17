@@ -75,6 +75,9 @@ struct ComposeView: View {
     /// Glas: de lijst met adressen bij Van staat open.
     @State private var pickingFrom = false
     @State private var keyMonitor: Any?
+    /// Het venster van dit opstelscherm (vastgelegd als Van de focus krijgt): toetsen uit een ander venster blijven daar.
+    @State private var fromWindow = WeakWindow()
+    final class WeakWindow { weak var window: NSWindow? }
     @State private var toText = ""
     @State private var ccText = ""
     @State private var bccText = ""
@@ -266,7 +269,8 @@ struct ComposeView: View {
     }
 
     private func handleKey(_ event: NSEvent) -> Bool {
-        guard focus == .from, event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty else {
+        guard focus == .from, event.window === fromWindow.window,
+              event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty else {
             return false
         }
         switch event.keyCode {
@@ -353,7 +357,7 @@ struct ComposeView: View {
         }
         // Tab of ⇧Tab naar Van opent de lijst; een ander veld kiezen sluit hem.
         .onChange(of: focus) { _, new in
-            if new == .from { pickingFrom = true } else if new != nil { pickingFrom = false }
+            if new == .from { pickingFrom = true; fromWindow.window = NSApp.keyWindow } else if new != nil { pickingFrom = false }
         }
         .accessibilityLabel("Van")
         .accessibilityValue(fromLabel(fromAccount))

@@ -73,20 +73,20 @@ final class CompanyNameFromDomainTests: XCTestCase {
     }
 
     func testSplitsIntoWords() {
-        XCTAssertEqual(name("drukkerijnoord.nl"), "Drukkerij Noord")
-        XCTAssertEqual(name("bakkerijzon.nl"), "Bakkerij Zon")
-        XCTAssertEqual(name("mail.hoveniersvos.nl"), "Hoveniers Vos")
-        XCTAssertEqual(name("reclamepunt.nl"), "Reclame Punt")
+        XCTAssertEqual(name("drukkerijnoord.example"), "Drukkerij Noord")
+        XCTAssertEqual(name("bakkerijzon.example"), "Bakkerij Zon")
+        XCTAssertEqual(name("mail.hoveniersvos.example"), "Hoveniers Vos")
+        XCTAssertEqual(name("reclamepunt.example"), "Reclame Punt")
     }
 
     func testAbbreviationsAndHyphens() {
-        XCTAssertEqual(name("ict-beheer.nl"), "ICT Beheer")
-        XCTAssertEqual(name("ab-xy.nl"), "AB-XY")
+        XCTAssertEqual(name("ict-beheer.example"), "ICT Beheer")
+        XCTAssertEqual(name("ab-xy.example"), "AB-XY")
         XCTAssertEqual(name("abc.co.uk"), "ABC")
     }
 
     func testUnknownStaysOneWord() {
-        XCTAssertEqual(name("qwerk.nl"), "Qwerk")
-        XCTAssertEqual(name("it4you.nl"), "It4you")
+        XCTAssertEqual(name("qwerk.example"), "Qwerk")
+        XCTAssertEqual(name("werk4u.example"), "Werk4u")
     }
 }

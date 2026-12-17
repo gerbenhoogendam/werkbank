@@ -145,7 +145,7 @@ struct WerkbankApp: App {
                 Button("Mail in kolommen") { WindowRouter.showColumns() }
                     .keyboardShortcut("3", modifiers: .command)
                 Button("Adresboek") { WindowRouter.showAddressBook() }
-                    .keyboardShortcut("4", modifiers: .command)
+                    .keyboardShortcut("5", modifiers: .command)
                 Toggle("Contacten onder de mail", isOn: $contactsColumn)
                 Button("Zoeken") { WindowRouter.showMain(); SearchStore.shared.openMode() }
                     .keyboardShortcut("k", modifiers: .command)

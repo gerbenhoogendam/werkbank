@@ -3,7 +3,7 @@ import Contacts
 import SwiftUI
 import WerkbankCore
 
-// Onderdelen van het adresboek (⌘4) en de contactenkolom, naar het ontwerp "Werkbank adresboek".
+// Onderdelen van het adresboek (⌘5) en de contactenkolom, naar het ontwerp "Werkbank adresboek".
 
 enum ABLook {
     /// De stip van een adresboek: iCloud blauw, Google groen.
@@ -91,9 +91,15 @@ extension View {
 
     /// Een grijs vlak (#ECECEE) of een witte kaart, met de ronding van het ontwerp.
     func abPanel(white: Bool = false, radius: CGFloat = 22) -> some View {
-        background(white ? ThingsColor.cardBackground : ThingsColor.backgroundContent,
-                   in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .shadow(color: .black.opacity(white ? 0.05 : 0), radius: 10, y: 4)
+        // De schaduw op de vorm, niet op de inhoud: anders telt elke scrollstap een vervaging over het hele paneel.
+        background {
+            let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+            if white {
+                shape.fill(ThingsColor.cardBackground).shadow(color: .black.opacity(0.05), radius: 10, y: 4)
+            } else {
+                shape.fill(ThingsColor.backgroundContent)
+            }
+        }
     }
 }
 

@@ -28,7 +28,7 @@ final class AddressBookNavigation {
     var gridDrafts: [String: ContactCard] = [:]
 }
 
-// MARK: - Venster (⌘4)
+// MARK: - Venster (⌘5)
 
 struct AddressBookWindow: View {
     @Bindable private var nav = AddressBookNavigation.shared

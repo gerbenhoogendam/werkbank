@@ -40,7 +40,7 @@ struct ContactenHome: View {
                             .overlay(alignment: .topTrailing) {
                                 Text("\(doubles.count)")
                                     .font(Ph.text(11, .semibold)).monospacedDigit()
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(Ph.onAccent)
                                     .padding(.horizontal, 5)
                                     .frame(minWidth: 18, minHeight: 18)
                                     .background(Capsule().fill(Ph.lime))

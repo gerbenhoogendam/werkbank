@@ -7,7 +7,6 @@ struct MainView: View {
     /// "main" voor het hoofdvenster, anders een venster van ⌥⌘N.
     var windowID = "main"
     @Environment(\.modelContext) private var context
-    @Environment(\.controlActiveState) private var activeState
     @Environment(AppState.self) private var appState
     @Environment(DragCoordinator.self) private var drag
     @Environment(\.undoManager) private var undoManager
@@ -189,7 +188,7 @@ struct MainView: View {
                             .background(ThingsColor.window)
                             .transition(.opacity)
                     }
-                    // Adresboek (⌘4): over het hele venster, ook over de mail.
+                    // Adresboek (⌘5): over het hele venster, ook over de mail.
                     if addressBookOn {
                         AddressBookWindow()
                             .mailModePanel()
@@ -314,7 +313,7 @@ struct MainView: View {
             // De bedrijfsnamen uit het adresboek horen bij de suggesties (Tijd schrijven, agenda), ook als het
             // adresboek nog niet open was.
             AddressBookStore.shared.loadIfNeeded()
-            // Testmodus: `-adresboek` opent het adresboek (⌘4), `-venster` nog een venster (⌥⌘N).
+            // Testmodus: `-adresboek` opent het adresboek (⌘5), `-venster` nog een venster (⌥⌘N).
             if TestMode.isOn, CommandLine.arguments.contains("-adresboek") { views.addressBook = "main" }
             if TestMode.isOn, CommandLine.arguments.contains("-venster") { openWindow(id: "venster", value: UUID()) }
             // Testmodus: `-contactWater` toont een verzonnen contactkaartje en bewaart het (de waterlanding).
@@ -334,15 +333,7 @@ struct MainView: View {
         // Openen en sluiten met de Duo-vouw.
         .background(DuoWindowHook(isMain: isMain).frame(width: 0, height: 0))
         .environment(\.mailMode, mailMode)
-        // Welk venster voor staat: daar komt wat je opent (mail, adresboek), en daar gaat ⌘Z heen.
-        .onChange(of: activeState, initial: true) { _, state in
-            if state == .key {
-                views.becameKey(windowID)
-                UndoCenter.shared.manager = undoManager
-            } else {
-                views.resignedKey(windowID)
-            }
-        }
+        .background(WindowKeyWatcher(windowID: windowID).frame(width: 0, height: 0))
         .onDisappear { if !isMain { views.closed(windowID) } }
         // ⌘Z voor handelingen in de app loopt via de UndoManager van dit venster.
         .onChange(of: undoManager, initial: true) { _, manager in if isMain { UndoCenter.shared.manager = manager } }
@@ -442,8 +433,8 @@ struct MainView: View {
     }
 
     /// Links in de werkbalk: naast de verkeerslichten het Mail-paneel tonen of verbergen (alleen op de zwoegbank;
-    /// elders uitgeschakeld, zodat de modi niet verspringen), daarna de vier modi (⌘1–⌘4), met de maandagenda (⌘5)
-    /// tussen Kolommen en Adresboek.
+    /// elders uitgeschakeld, zodat de modi niet verspringen), daarna de modi op volgorde van hun toets: zwoegbank,
+    /// mail, kolommen (⌘1–⌘3), de maandagenda (⌘4) en het adresboek (⌘5).
     @ToolbarContentBuilder private var navigationItems: some ToolbarContent {
             ToolbarItem(placement: .navigation) {
                 Button {
@@ -463,8 +454,8 @@ struct MainView: View {
             ToolbarItem(placement: .navigation) {
                 let month = Button { toggleMonthAgenda() } label: { Image(systemName: "calendar") }
                     .accessibilityLabel("Maandagenda")
-                    .keyboardShortcut("5", modifiers: .command)
-                    .help("Maandagenda (⌘5)")
+                    .keyboardShortcut("4", modifiers: .command)
+                    .help("Maandagenda (⌘4)")
                 Group {
                     if monthShown, #available(macOS 26.0, *) {
                         month.buttonStyle(.glassProminent).tint(ThingsColor.accent)
@@ -669,7 +660,7 @@ struct SplitDivider: View {
     }
 }
 
-/// Een van de vier modi, als ⌘1–⌘4 in het menu Weergave: zwoegbank, mail, kolommen, adresboek. De gekozen oranje.
+/// Een van de vier modi, als in het menu Weergave: zwoegbank, mail, kolommen (⌘1–⌘3), adresboek (⌘5). De gekozen oranje.
 private extension View {
     /// Ruimte buiten het glas van een knop in de balk: zonder gedeeld vlak zet macOS de knoppen tegen elkaar aan.
     func toolbarGap() -> some View { padding(.horizontal, 3) }
@@ -685,7 +676,7 @@ private struct ModeButton: View {
         let mode = Self.modes[index]
         let button = Button { go(index) } label: { Image(systemName: mode.1) }
             .accessibilityLabel(mode.0)
-            .help("\(mode.0) (⌘\(index + 1))")
+            .help("\(mode.0) (⌘\(index == 3 ? 5 : index + 1))")
         Group {
             if index == current {
                 if #available(macOS 26.0, *) {
@@ -708,5 +699,25 @@ private struct ModeButton: View {
         case 2: WindowRouter.showColumns()
         default: WindowRouter.showAddressBook()
         }
+    }
+}
+
+/// Welk venster voor staat: daar komt wat je opent (mail, adresboek), en daar gaat ⌘Z heen. Een los onderdeel, zodat
+/// een wissel van focus (elke appwissel) niet het hele venster opnieuw laat tekenen.
+private struct WindowKeyWatcher: View {
+    let windowID: String
+    @Environment(\.controlActiveState) private var activeState
+    @Environment(\.undoManager) private var undoManager
+
+    var body: some View {
+        Color.clear
+            .onChange(of: activeState, initial: true) { _, state in
+                if state == .key {
+                    WindowViews.shared.becameKey(windowID)
+                    UndoCenter.shared.manager = undoManager
+                } else {
+                    WindowViews.shared.resignedKey(windowID)
+                }
+            }
     }
 }

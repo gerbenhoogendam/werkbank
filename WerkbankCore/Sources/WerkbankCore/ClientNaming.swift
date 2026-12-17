@@ -64,7 +64,7 @@ public enum ClientNaming {
         return words.joined(separator: " ")
     }
 
-    /// Een bedrijfsnaam uit een domein, in losse woorden: `drukkerijnoord.nl` → "Drukkerij Noord", `ict-beheer.nl`
+    /// Een bedrijfsnaam uit een domein, in losse woorden: `drukkerijnoord.example` → "Drukkerij Noord", `ict-beheer.example`
     /// → "ICT Beheer". Een stuk zonder streepje wordt opgedeeld in zo min mogelijk woorden die `isWord` kent (de
     /// woordenlijst van het systeem); lukt dat niet, dan blijft het één woord. Een los stuk van hoogstens drie letters
     /// is een afkorting (hoofdletters); met cijfers wordt er niets opgedeeld.

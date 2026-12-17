@@ -2267,7 +2267,7 @@ private struct AgendaWheel: View {
         .gesture(DragGesture(minimumDistance: 2)
             .onChanged { value in
                 let moved = vertical ? value.translation.height : value.translation.width
-                phase = (phase + moved - dragged).truncatingRemainder(dividingBy: pitch)
+                phase = (moved - dragged).truncatingRemainder(dividingBy: pitch)
                 if abs(moved - dragged) >= Self.stepWidth {
                     let steps = Int((moved - dragged) / Self.stepWidth)
                     dragged += CGFloat(steps) * Self.stepWidth
@@ -2279,7 +2279,7 @@ private struct AgendaWheel: View {
                 withAnimation(.easeOut(duration: 0.2)) { phase = 0 }
                 land()
             })
-        .help("\(label); klik: \(center)")
+        .help(label)
         .accessibilityLabel(center)
         .accessibilityAddTraits(.isButton)
         .accessibilityAdjustableAction { direction in
@@ -2350,8 +2350,10 @@ private struct AgendaWheel: View {
             scrolled = 0
             withAnimation(.easeOut(duration: 0.2)) { phase = 0 }
             land()
+        } else if event.phase.isEmpty {
+            arm()   // geen vingerfase: landen na een halve seconde stil
         } else {
-            arm()
+            landing?.cancel()   // vingers liggen nog: wachten op loslaten
         }
     }
 }

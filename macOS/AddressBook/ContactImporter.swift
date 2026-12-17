@@ -530,7 +530,8 @@ struct ContactsGrid: View {
     }
 
     var body: some View {
-        let rows = contacts.filter { replaced.contains($0.id) || matches(value($0)) }
+        // Zonder zoektekst niets doorrekenen: dit loopt bij elke letter in een cel.
+        let rows = find.isEmpty ? contacts : contacts.filter { replaced.contains($0.id) || matches(value($0)) }
         VStack(spacing: 10) {
             toolbar(rows)
                 .onChange(of: find) { replaced = [] }

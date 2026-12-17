@@ -161,13 +161,14 @@ final class GlassMotion: ObservableObject {
 }
 
 enum GlassButtonSize {
-    case sm, md, lg, xl
+    /// `xs`: zo hoog als de ronde knopjes op een kaart (de plus in een kolomkop).
+    case xs, sm, md, lg, xl
 
-    var height: CGFloat { switch self { case .sm: 32; case .md: 40; case .lg: 48; case .xl: 64 } }
-    var padding: CGFloat { switch self { case .sm: 16; case .md: 20; case .lg: 24; case .xl: 32 } }
-    var font: CGFloat { switch self { case .sm: 13; case .md: 14; case .lg: 15; case .xl: 18 } }
-    var gap: CGFloat { switch self { case .sm: 6; case .md: 8; case .lg: 8; case .xl: 10 } }
-    var icon: CGFloat { switch self { case .sm: 14; case .md: 16; case .lg: 18; case .xl: 20 } }
+    var height: CGFloat { switch self { case .xs: 26; case .sm: 32; case .md: 40; case .lg: 48; case .xl: 64 } }
+    var padding: CGFloat { switch self { case .xs: 12; case .sm: 16; case .md: 20; case .lg: 24; case .xl: 32 } }
+    var font: CGFloat { switch self { case .xs: 12; case .sm: 13; case .md: 14; case .lg: 15; case .xl: 18 } }
+    var gap: CGFloat { switch self { case .xs: 4; case .sm: 6; case .md: 8; case .lg: 8; case .xl: 10 } }
+    var icon: CGFloat { switch self { case .xs: 12; case .sm: 14; case .md: 16; case .lg: 18; case .xl: 20 } }
 }
 
 /// Een glazen knop. Helder glas buigt het vlak eronder; getint glas heeft een eigen kleur (`tint`).

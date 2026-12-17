@@ -19,9 +19,10 @@ final class WindowViews {
     /// Waar iets dat je nu opent moet komen.
     var here: String { current ?? front }
 
+    /// Alleen schrijven als het verandert: elk schrijven laat wie `front` leest opnieuw tekenen.
     func becameKey(_ id: String) {
-        current = id
-        front = id
+        if current != id { current = id }
+        if front != id { front = id }
     }
 
     func resignedKey(_ id: String) {

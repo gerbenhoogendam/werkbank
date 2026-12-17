@@ -316,10 +316,11 @@ struct BoardView: View {
 
                 // Nieuwe kaart direct in deze kolom; de titel staat meteen in bewerkmodus.
                 if look == .glas {
-                    // Glas: een grote blauwe glazen knop die opbolt zodra de muis boven de kolom staat.
+                    // Glas: een blauwe glazen knop (zo hoog als de knopjes op een kaart) die opbolt zodra de muis boven
+                    // de kolom staat.
                     ZStack {
                         if showButtons {
-                            GlassButton(icon: .add, material: .tinted(GlassPalette.blueRGB), size: .md, width: 40) {
+                            GlassButton(icon: .add, material: .tinted(GlassPalette.blueRGB), size: .xs, width: 26) {
                                 addCard(to: column)
                             }
                             // Glas heeft een vlak nodig (`GlassPointer`); zonder crashte de app bij de muis op een kolom.
@@ -328,7 +329,7 @@ struct BoardView: View {
                             .transition(.scale(scale: 0.3).combined(with: .opacity))
                         }
                     }
-                    .frame(width: 40, height: 40)
+                    .frame(width: 26, height: 26)
                     .animation(.spring(response: 0.32, dampingFraction: 0.6), value: showButtons)
                 } else {
                     Button {
@@ -727,7 +728,7 @@ private struct BoardCardCell: View {
             Button("Openen…", action: onEdit)
             Button("Afronden") {
                 BoardService.complete(card, in: context)
-                appState.showToast("\"\(card.title)\" afgerond; te vinden in het archief")
+                appState.showToast("\"\(card.title)\" afgerond")
             }
             Button("Verwijderen", role: .destructive, action: onDelete)
         }

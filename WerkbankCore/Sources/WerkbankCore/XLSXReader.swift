@@ -22,7 +22,8 @@ public enum XLSXReader {
         var files: [String: Data] = [:]
         var at = u32(end + 16)
         for _ in 0..<u16(end + 10) {
-            guard u32(at) == 0x0201_4B50 else { break }
+            // Een kapot of vijandig bestand: niet buiten de bytes lezen.
+            guard at + 46 <= bytes.count, u32(at) == 0x0201_4B50 else { break }
             let method = u16(at + 10), packed = u32(at + 20), size = u32(at + 24)
             let nameLength = u16(at + 28), extra = u16(at + 30), comment = u16(at + 32), local = u32(at + 42)
             let name = String(decoding: bytes[(at + 46)..<min(bytes.count, at + 46 + nameLength)], as: UTF8.self)
@@ -32,7 +33,7 @@ public enum XLSXReader {
             let body = Array(bytes[start..<(start + packed)])
             if method == 0 {
                 files[name] = Data(body)
-            } else if method == 8, size > 0 {
+            } else if method == 8, size > 0, size <= 200_000_000 {   // niet blind gigabytes reserveren
                 var out = [UInt8](repeating: 0, count: size)
                 let written = compression_decode_buffer(&out, size, body, body.count, nil, COMPRESSION_ZLIB)
                 if written == size { files[name] = Data(out) }
@@ -89,8 +90,10 @@ public enum XLSXReader {
 
         /// "C12" → 2.
         static func column(_ reference: String) -> Int {
-            reference.prefix { $0.isLetter }.uppercased().unicodeScalars
-                .reduce(0) { $0 * 26 + Int($1.value) - 64 } - 1
+            // Excel gaat tot XFD (drie letters); meer of andere letters: geen geldige cel.
+            let letters = reference.prefix { $0.isASCII && $0.isLetter }
+            guard letters.count <= 3 else { return -1 }
+            return letters.uppercased().unicodeScalars.reduce(0) { $0 * 26 + Int($1.value) - 64 } - 1
         }
 
         func parser(_ parser: XMLParser, didStartElement name: String, namespaceURI: String?, qualifiedName: String?,

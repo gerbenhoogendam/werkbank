@@ -374,12 +374,27 @@ final class DuoWindowFold {
     /// Een stuk van het venster (`screenRect` in schermcoördinaten, y omhoog) zoals het nu getekend is; vensters
     /// erboven tellen niet mee.
     static func image(of window: NSWindow, screenRect: CGRect) -> CGImage? {
+        guard let (id, bounds) = captureArea(window, screenRect) else { return nil }
+        return capture(id, bounds)
+    }
+
+    /// Als `image(of:screenRect:)`, met de rondgang naar de windowserver buiten de hoofdthread: een animatie die
+    /// ondertussen loopt (de verzendgolf) hapert dan niet.
+    static func imageInBackground(of window: NSWindow, screenRect: CGRect) async -> CGImage? {
+        guard let (id, bounds) = captureArea(window, screenRect) else { return nil }
+        return await Task.detached(priority: .userInitiated) { capture(id, bounds) }.value
+    }
+
+    private static func captureArea(_ window: NSWindow, _ screenRect: CGRect) -> (CGWindowID, CGRect)? {
+        guard window.windowNumber > 0, let primary = NSScreen.screens.first else { return nil }
+        return (CGWindowID(window.windowNumber), CGRect(x: screenRect.minX, y: primary.frame.maxY - screenRect.maxY,
+                                                         width: screenRect.width, height: screenRect.height))
+    }
+
+    private nonisolated static func capture(_ id: CGWindowID, _ bounds: CGRect) -> CGImage? {
         let options: CGWindowImageOption = [.boundsIgnoreFraming, .bestResolution]
-        guard let createWindowImage, window.windowNumber > 0, let primary = NSScreen.screens.first else { return nil }
-        let bounds = CGRect(x: screenRect.minX, y: primary.frame.maxY - screenRect.maxY, width: screenRect.width,
-                            height: screenRect.height)
-        guard let raw = createWindowImage(bounds, CGWindowListOption.optionIncludingWindow.rawValue,
-                                          CGWindowID(window.windowNumber), options.rawValue) else { return nil }
+        guard let createWindowImage, let raw = createWindowImage(bounds, CGWindowListOption.optionIncludingWindow.rawValue,
+                                                                 id, options.rawValue) else { return nil }
         let image = Unmanaged<CGImage>.fromOpaque(raw).takeRetainedValue()
         return image.width > 1 && image.height > 1 ? image : nil
     }

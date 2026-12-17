@@ -2,7 +2,7 @@ import SwiftUI
 import WerkbankCore
 
 /// De contacten onder de mail in de werkbank (de onderste helft van de linkerkolom). Een klik opent het contact in
-/// het adresboek (⌘4).
+/// het adresboek (⌘5).
 struct ContactsColumn: View {
     private let store = AddressBookStore.shared
     @Bindable private var nav = AddressBookNavigation.shared

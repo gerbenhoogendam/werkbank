@@ -36,8 +36,6 @@ struct TimeListView: View {
     #if os(macOS)
     @State private var showDayClose = false
     #endif
-    /// Het plusje in de kop staat er alleen als de muis op de kop staat.
-    @State private var headerHover = false
 
     /// De regels in één keer verdeeld (niet per onderdeel van de weergave opnieuw filteren en sorteren).
     @MainActor
@@ -232,7 +230,9 @@ private extension TimeListView {
         return days
     }
 
+    /// Het plusje in de kop staat er alleen als de muis op de kop staat (`HeaderHover`: alleen de kop tekent opnieuw).
     private func header(outstanding: Double, count: Int) -> some View {
+        HeaderHover { headerHover in
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             switch ThemeStore.shared.look {
             case .standaard:
@@ -355,9 +355,20 @@ private extension TimeListView {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .contentShape(Rectangle())
-        .onHover { inside in withAnimation(.easeOut(duration: 0.15)) { headerHover = inside } }
+        }
     }
 
+}
+
+/// Houdt de muis op de kop bij zonder dat de hele lijst (met de telling in de database) opnieuw tekent.
+private struct HeaderHover<Content: View>: View {
+    @ViewBuilder let content: (Bool) -> Content
+    @State private var hover = false
+
+    var body: some View {
+        content(hover)
+            .onHover { inside in withAnimation(.easeOut(duration: 0.15)) { hover = inside } }
+    }
 }
 
 struct ThingsEmptyStateSymbol: View {

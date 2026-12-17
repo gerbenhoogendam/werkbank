@@ -76,7 +76,7 @@ enum WindowRouter {
         if views.current == nil { focusMain() }
     }
 
-    /// ⌘4: het adresboek in het venster dat voor staat (nog eens: dicht).
+    /// ⌘5: het adresboek in het venster dat voor staat (nog eens: dicht).
     static func showAddressBook() {
         let views = WindowViews.shared
         views.addressBook = views.addressBook == views.here ? nil : views.here

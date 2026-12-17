@@ -156,7 +156,11 @@ final class ContactCapture {
             for row in proposal.fields { card[keyPath: row.path] = draft[keyPath: row.path] }
             do {
                 // Testmodus: nooit in de echte Contacten.
-                if !TestMode.isOn { try ContactBook.save(card, into: nil) }
+                if !TestMode.isOn {
+                    try ContactBook.save(card, into: nil)
+                    // Het adresboek weet het meteen: dezelfde afzender nog eens vastleggen is dan bijwerken, geen dubbele.
+                    Task { await AddressBookStore.shared.reload() }
+                }
                 isFlying = true
             } catch {
                 self.error = "Bewaren mislukt: \(error.localizedDescription)"
