@@ -49,7 +49,7 @@ struct ScheduleConfirmView: View {
     }
 
     private var title: String {
-        Scheduling.eventTitle(choice: choice, start: start, todoTitle: todoTitle)
+        Klantversie.aan ? todoTitle : Scheduling.eventTitle(choice: choice, start: start, todoTitle: todoTitle)
     }
 
     var body: some View {
@@ -69,26 +69,28 @@ struct ScheduleConfirmView: View {
                     .lineLimit(3)
             }
 
-            VStack(alignment: .leading, spacing: 5) {
-                caption("Na \"GH:\"")
-                HStack(spacing: 6) {
-                    ForEach(PrefixChoice.allCases) { option in
-                        let selected = option == choice
-                        Button {
-                            choice = option
-                        } label: {
-                            Text(Scheduling.prefixText(option, start: start))
-                                .thingsFont(.tag)
-                                .foregroundStyle(selected ? Color.white : ThingsColor.textPrimary)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 5)
-                                .background(
-                                    RoundedRectangle(cornerRadius: ThingsMetrics.tagRadius + 2, style: .continuous)
-                                        .fill(selected ? ThingsColor.accent : ThingsColor.tagBackground)
-                                )
+            if !Klantversie.aan {
+                VStack(alignment: .leading, spacing: 5) {
+                    caption("Na \"GH:\"")
+                    HStack(spacing: 6) {
+                        ForEach(PrefixChoice.allCases) { option in
+                            let selected = option == choice
+                            Button {
+                                choice = option
+                            } label: {
+                                Text(Scheduling.prefixText(option, start: start))
+                                    .thingsFont(.tag)
+                                    .foregroundStyle(selected ? Color.white : ThingsColor.textPrimary)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: ThingsMetrics.tagRadius + 2, style: .continuous)
+                                            .fill(selected ? ThingsColor.accent : ThingsColor.tagBackground)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(selected ? .isSelected : [])
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(selected ? .isSelected : [])
                     }
                 }
             }

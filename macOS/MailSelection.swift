@@ -65,6 +65,8 @@ enum MailSettings {
     @MainActor static var newMailAccount: String? {
         let accounts = GmailSession.shared.accounts
         if let chosen = UserDefaults.standard.string(forKey: newFromKey), accounts.contains(chosen) { return chosen }
+        // Klantversie: geen vaste mailboxen van de eigenaar.
+        if Klantversie.aan { return nil }
         return accounts.first { $0.lowercased().hasPrefix("support@") }
     }
 }

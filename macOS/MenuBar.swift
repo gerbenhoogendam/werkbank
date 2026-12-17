@@ -13,13 +13,21 @@ struct MenuBarLabel: View {
         Image(systemName: running.isEmpty ? "clock" : "clock.fill")
             // Dit label leeft zolang de app draait: bewaar hier hoe het hoofdvenster geopend wordt.
             .onAppear {
-                WindowRouter.openMain = { openWindow(id: "main") }
-                WindowRouter.openMail = { openWindow(value: $0) }
-                WindowRouter.openCompose = { openWindow(value: $0) }
-                WindowRouter.openWindow = { openWindow(id: "venster", value: UUID()); NSApp.activate(ignoringOtherApps: true) }
+                WindowRouter.install(openWindow)
                 // Testen: `-glasconcept` opent het glasconcept bij het starten.
                 if CommandLine.arguments.contains("-glasconcept") { openWindow(id: "glas") }
             }
+    }
+}
+
+extension WindowRouter {
+    /// Bewaart hoe vensters geopend worden; vanuit een view die blijft zolang de app draait (de menubalk, of in de
+    /// klantversie `LicentiePoort`).
+    @MainActor static func install(_ open: OpenWindowAction) {
+        openMain = { open(id: "main") }
+        openMail = { open(value: $0) }
+        openCompose = { open(value: $0) }
+        openWindow = { open(id: "venster", value: UUID()); NSApp.activate(ignoringOtherApps: true) }
     }
 }
 

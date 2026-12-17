@@ -12,6 +12,8 @@ let package = Package(
     ],
     targets: [
         .target(name: "WerkbankCore"),
+        // Licentiesleutels voor de klantversie maken, op de Mac van de eigenaar (`Scripts/licentie.sh`).
+        .executableTarget(name: "licentie", dependencies: ["WerkbankCore"]),
         .testTarget(name: "WerkbankCoreTests", dependencies: ["WerkbankCore"]),
     ]
 )

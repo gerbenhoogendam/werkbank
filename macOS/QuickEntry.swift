@@ -117,25 +117,28 @@ struct QuickEntryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                if ThemeStore.shared.look == .glas {
-                    GlassTabs(options: [(Mode.time, "Tijd schrijven"), (Mode.task, "Taak")], selection: $mode, size: .md)
+            // Klantversie: alleen een taak (geen tijd schrijven).
+            if !Klantversie.aan {
+                HStack {
+                    if ThemeStore.shared.look == .glas {
+                        GlassTabs(options: [(Mode.time, "Tijd schrijven"), (Mode.task, "Taak")], selection: $mode, size: .md)
+                            .fixedSize()
+                            .glassSurface(ThemeStore.shared.rgb(.surface))
+                    } else {
+                        Picker("Soort", selection: $mode) {
+                            Text("Tijd schrijven").tag(Mode.time)
+                            Text("Taak").tag(Mode.task)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
                         .fixedSize()
-                        .glassSurface(ThemeStore.shared.rgb(.surface))
-                } else {
-                    Picker("Soort", selection: $mode) {
-                        Text("Tijd schrijven").tag(Mode.time)
-                        Text("Taak").tag(Mode.task)
                     }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
+                    Spacer()
                 }
-                Spacer()
+                .padding(.horizontal, 18)
+                .padding(.top, 14)
+                .padding(.bottom, mode == .time ? 6 : 0)
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 14)
-            .padding(.bottom, mode == .time ? 6 : 0)
 
             switch mode {
             case .time:
@@ -161,7 +164,7 @@ struct QuickEntryView: View {
         })
         .onPreferenceChange(QuickEntryHeightKey.self) { onResize($0) }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .onAppear { if startWithTask { mode = .task } }
+        .onAppear { if startWithTask || Klantversie.aan { mode = .task } }
         .onChange(of: mode) { _, new in
             if new == .task {
                 Task {

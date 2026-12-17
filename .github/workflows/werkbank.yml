@@ -66,6 +66,19 @@ jobs:
           sleep 12
           screencapture -x dist/macos-screenshot.png
           pkill Zwoegbank || true
+      # De klantversie (configuratie Klant, vlag KLANT) moet ook blijven bouwen.
+      - name: Klantversie bouwen
+        if: matrix.scheme == 'Werkbank-macOS'
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Werkbank.xcodeproj \
+            -scheme Werkbank-macOS \
+            -configuration Klant \
+            -destination "platform=macOS" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee -a build.log
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.scheme }}

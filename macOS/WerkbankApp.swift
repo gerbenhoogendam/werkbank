@@ -36,13 +36,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DockIcon.applyStored()
         ScrollBarHider.start()
         BoardService.ensureColumns(in: Persistence.container.mainContext)
+        // Ook in de klantversie: het zwevende paneel toont de meldingen van `AppState.announce`.
         MiniTimerController.shared.start()
         WaitingWatcher.shared.start()
         FollowUpStore.shared.start()
-        IdleWatcher.shared.start()
-        TeamViewerWatcher.shared.start()
-        WerkbankSync.start()
-        Dictation.shared.start()
+        // Klantversie: geen tijd schrijven, TeamViewer, iCloud Drive of inspreken.
+        if !Klantversie.aan {
+            IdleWatcher.shared.start()
+            TeamViewerWatcher.shared.start()
+            WerkbankSync.start()
+            Dictation.shared.start()
+        }
         MailNotifier.shared.start()
         ScheduledSend.shared.start()
         MailCommands.start()
@@ -64,8 +68,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         KeyboardShortcuts.onKeyUp(for: .quickEntry) {
             Task { @MainActor in QuickEntryController.shared.toggle() }
         }
-        KeyboardShortcuts.onKeyUp(for: .quickEntryAlt) {
-            Task { @MainActor in QuickEntryController.shared.toggle() }
+        if !Klantversie.aan {
+            KeyboardShortcuts.onKeyUp(for: .quickEntryAlt) {
+                Task { @MainActor in QuickEntryController.shared.toggle() }
+            }
         }
     }
 
@@ -101,9 +107,18 @@ struct WerkbankApp: App {
     @AppStorage(SettingsKey.appearance) private var appearanceRaw = AppearanceSetting.system.rawValue
     @AppStorage("addressBook.column") private var contactsColumn = true
 
+    /// Klantversie: een hoofdvenster opent pas met een geldige licentie (`LicentiePoort`).
+    @ViewBuilder private func hoofdvenster(@ViewBuilder _ inhoud: @escaping () -> some View) -> some View {
+        #if KLANT
+        LicentiePoort(inhoud: inhoud)
+        #else
+        inhoud()
+        #endif
+    }
+
     var body: some Scene {
         Window("Zwoegbank", id: "main") {
-            MainView()
+            hoofdvenster { MainView() }
                 .glasButtons()
                 .environment(appState)
                 .environment(drag)
@@ -122,7 +137,9 @@ struct WerkbankApp: App {
             CommandGroup(after: .windowSize) {
                 Button("Volledig scherm") { FullScreenSupport.shared.toggle() }
                     .keyboardShortcut("f", modifiers: [.control, .command])
+                #if !KLANT
                 GlassConceptMenuItem()
+                #endif
             }
             // Weergave: wisselen tussen de werkbank en de mailmodus.
             CommandGroup(after: .toolbar) {
@@ -157,7 +174,7 @@ struct WerkbankApp: App {
         }
 
         WindowGroup("Zwoegbank", id: "venster", for: UUID.self) { $id in
-            MainView(windowID: id.uuidString)
+            hoofdvenster { MainView(windowID: id.uuidString) }
                 .glasButtons()
                 .environment(appState)
                 .environment(drag)
@@ -168,6 +185,8 @@ struct WerkbankApp: App {
         }
         .defaultSize(width: 1440, height: 900)
 
+        // Klantversie: geen timer in de menubalk; de vensters krijgen hun opener dan van `LicentiePoort`.
+        #if !KLANT
         MenuBarExtra {
             MenuBarPanel()
                 .glasButtons()
@@ -179,6 +198,7 @@ struct WerkbankApp: App {
                 .modelContainer(Persistence.container)
         }
         .menuBarExtraStyle(.window)
+        #endif
 
         // Losgehaalde mails (⌘O in een mailpaneel of de mailmodus).
         WindowGroup("Mail", id: "mail", for: MailRef.self) { $ref in
@@ -225,11 +245,13 @@ struct WerkbankApp: App {
         .defaultSize(width: 1120, height: 640)
 
         // Concept: de componenten van Liquid Glass UI in SwiftUI (verzonnen gegevens).
+        #if !KLANT
         Window("Glasconcept", id: "glas") {
             GlassConceptView()
                 .frame(minWidth: 1100, minHeight: 760)
         }
         .defaultSize(width: 1440, height: 900)
+        #endif
 
         Settings {
             PreferencesView()

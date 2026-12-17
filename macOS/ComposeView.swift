@@ -674,19 +674,21 @@ struct ComposeView: View {
                 Toggle("Handtekening", isOn: $useSignature)
                     .toggleStyle(ThemedCheckboxStyle())
                     .disabled(signaturePreview == nil)
-                Button {
-                    reviewer.run(draft: bodyText, subject: subject, original: original)
-                } label: {
-                    HStack(spacing: 5) {
-                        ClaudeSpark().frame(width: 13, height: 13)
-                        if !glas { Text("Controleer") }
+                if !Klantversie.aan {
+                    Button {
+                        reviewer.run(draft: bodyText, subject: subject, original: original)
+                    } label: {
+                        HStack(spacing: 5) {
+                            ClaudeSpark().frame(width: 13, height: 13)
+                            if !glas { Text("Controleer") }
+                        }
                     }
+                    .accessibilityLabel("Controleer")
+                    .disabled(bodyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || reviewer.phase == .running)
+                    .keyboardShortcut("k", modifiers: [.command, .shift])
+                    .help("Taal en inhoud laten controleren (⇧⌘K)")
                 }
-                .accessibilityLabel("Controleer")
-                .disabled(bodyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || reviewer.phase == .running)
-                .keyboardShortcut("k", modifiers: [.command, .shift])
-                .help("Taal en inhoud laten controleren (⇧⌘K)")
-                if let source = ref.source, ref.mode != .forward {
+                if !Klantversie.aan, let source = ref.source, ref.mode != .forward {
                     MailTimerButton(threadID: source.threadID, subject: source.subject, senders: senders(of: source))
                 }
                 if !detached {

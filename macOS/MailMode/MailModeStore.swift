@@ -1607,7 +1607,7 @@ enum MailClientSettings {
     /// anders alle.
     static var preferred: [String] {
         let gmail = GmailSession.shared
-        let names: Set<String> = ["gh", "support", "info"]
+        let names: Set<String> = Klantversie.aan ? [] : ["gh", "support", "info"]
         let found = gmail.accounts.filter { account in
             let local = account.lowercased().split(separator: "@").first.map(String.init) ?? ""
             return names.contains(local) || names.contains(gmail.displayName(account).lowercased())

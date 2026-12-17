@@ -851,10 +851,12 @@ struct GmailRow: View {
             .contextMenu {
                 Button("Openen") { open() }
                 Button("Openen in mailmodus") { MailModeStore.shared.open(selecting: message) }
-                Button("Analyseer met Claude") { analyze() }
-                Button("Losse analyse (eigen venster)") {
-                    ClaudeAnalyzer.shared.analyze(messageID: message.id, subject: message.subject)
-                    PanelStore.shared.open(.claude)
+                if !Klantversie.aan {
+                    Button("Analyseer met Claude") { analyze() }
+                    Button("Losse analyse (eigen venster)") {
+                        ClaudeAnalyzer.shared.analyze(messageID: message.id, subject: message.subject)
+                        PanelStore.shared.open(.claude)
+                    }
                 }
                 let source = GmailSession.shared.account(for: message.id)
                 let targets = GmailSession.shared.accounts.filter { $0 != source }
@@ -914,13 +916,15 @@ struct GmailRow: View {
             }
             .help("Aantekening toevoegen")
             .accessibilityLabel("Aantekening bij mail van \(message.senderDisplay)")
-            hoverButton(analyze) {
-                ClaudeSpark()
-                    .frame(width: 17, height: 17)
+            if !Klantversie.aan {
+                hoverButton(analyze) {
+                    ClaudeSpark()
+                        .frame(width: 17, height: 17)
+                }
+                .disabled(isBusy)
+                .help("Laat Claude deze mail analyseren")
+                .accessibilityLabel("Analyseer mail van \(message.senderDisplay) met Claude")
             }
-            .disabled(isBusy)
-            .help("Laat Claude deze mail analyseren")
-            .accessibilityLabel("Analyseer mail van \(message.senderDisplay) met Claude")
             hoverButton({ ContactCapture.run(MailRef(message: message)) }) {
                 Image(systemName: "person.crop.circle.badge.plus")
                     .font(.werk(size: 14.5))

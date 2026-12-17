@@ -1331,7 +1331,9 @@ struct DayColumn: View {
                                 if EventDetailStore.shared.presented == nil { onTapEvent(event) }
                             }
                             .contextMenu {
-                                Button("Toevoegen aan Tijd schrijven") { addToTimeList(event) }
+                                if !Klantversie.aan {
+                                    Button("Toevoegen aan Tijd schrijven") { addToTimeList(event) }
+                                }
                                 moveMenu(for: event)
                                 if EventDeletion.canDelete(event) {
                                     Divider()
@@ -1844,7 +1846,7 @@ private struct DraftBlock: View {
                 .strokeBorder(ThingsColor.accent, lineWidth: 2)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text("GH: \(draft.todoTitle)")
+                Text(Klantversie.aan ? draft.todoTitle : "GH: \(draft.todoTitle)")
                     .thingsFont(.tag)
                     .foregroundStyle(ThingsColor.textPrimary)
                     .lineLimit(2)

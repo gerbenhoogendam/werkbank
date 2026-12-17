@@ -185,7 +185,7 @@ struct MailModeKeysSection: View {
 
     var body: some View {
         Section("Sneltoetsen in de mailmodus") {
-            ForEach(MailModeAction.allCases) { action in
+            ForEach(MailModeAction.available) { action in
                 LabeledContent {
                     keyButton(action)
                 } label: {

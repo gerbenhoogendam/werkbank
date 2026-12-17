@@ -36,6 +36,8 @@ final class ClientDirectory {
     /// Leest de lijst uit de database (snel genoeg om bij elke weergave van het klantveld te doen) en voegt dubbelen
     /// samen, bijvoorbeeld als twee Macs dezelfde lijst tegelijk inlazen.
     func refresh() async {
+        // Klantversie: geen klanten (geen klantenlijst, koppeltabel of logo's van klanten).
+        guard !Klantversie.aan else { return }
         let context = Persistence.container.mainContext
         await importOldFilesIfNeeded()
         let all = (try? context.fetch(FetchDescriptor<Client>())) ?? []

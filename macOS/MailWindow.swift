@@ -697,26 +697,28 @@ private struct ThreadMailCard: View {
                 action("Beantwoorden", "arrowshape.turn.up.left") { onReply(.reply) }
                 action("Allen", "arrowshape.turn.up.left.2") { onReply(.replyAll) }
                 action("Doorsturen", "arrowshape.turn.up.right") { onReply(.forward) }
-                Group {
-                    if glass {
-                        MailGlassButton(surface: paperRGB, action: onAnalyze) {
-                            HStack(spacing: 5) {
-                                ClaudeSpark().frame(width: 12, height: 12)
-                                Text("Analyse")
+                if !Klantversie.aan {
+                    Group {
+                        if glass {
+                            MailGlassButton(surface: paperRGB, action: onAnalyze) {
+                                HStack(spacing: 5) {
+                                    ClaudeSpark().frame(width: 12, height: 12)
+                                    Text("Analyse")
+                                }
                             }
-                        }
-                    } else {
-                        Button(action: onAnalyze) {
-                            HStack(spacing: 4) {
-                                ClaudeSpark().frame(width: 12, height: 12)
-                                Text("Analyse").thingsFont(.metadata)
+                        } else {
+                            Button(action: onAnalyze) {
+                                HStack(spacing: 4) {
+                                    ClaudeSpark().frame(width: 12, height: 12)
+                                    Text("Analyse").thingsFont(.metadata)
+                                }
                             }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(ThingsColor.textSecondary)
                         }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(ThingsColor.textSecondary)
                     }
+                    .help("Laat Claude deze mail analyseren, met het hele gesprek als context")
                 }
-                .help("Laat Claude deze mail analyseren, met het hele gesprek als context")
                 Spacer()
             }
         }
@@ -1336,8 +1338,10 @@ struct MailActionBar: View {
             replyGroup
             icon("Aantekening", action: note) { Image(systemName: "note.text") }
             icon("Taak", help: "Taak maken", key: .task, action: task) { Image(systemName: "checkmark.circle") }
-            icon("Claude", help: "Laat Claude het gesprek analyseren", action: claude) {
-                ClaudeSpark().frame(width: 13, height: 13)
+            if !Klantversie.aan {
+                icon("Claude", help: "Laat Claude het gesprek analyseren", action: claude) {
+                    ClaudeSpark().frame(width: 13, height: 13)
+                }
             }
             icon("Contact toevoegen", action: contact) { Image(systemName: "person.crop.circle.badge.plus") }
         }

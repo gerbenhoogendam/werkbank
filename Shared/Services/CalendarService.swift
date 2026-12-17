@@ -42,7 +42,7 @@ struct AgendaEvent: Identifiable, Hashable {
     /// Een afspraak in de agenda "Vrije dagen" die vóór 7 uur begint (notities voor 's nachts en vroeg): de agenda
     /// laat die weg, de rest van de dag staat er gewoon.
     var isEarlyDayOff: Bool {
-        !isAllDay && calendarTitle.caseInsensitiveCompare("Vrije dagen") == .orderedSame
+        !Klantversie.aan && !isAllDay && calendarTitle.caseInsensitiveCompare("Vrije dagen") == .orderedSame
             && Calendar.current.component(.hour, from: start) < 7
     }
 }
@@ -173,7 +173,7 @@ final class CalendarService {
                 .map { AgendaCalendar(id: $0.calendarIdentifier, title: $0.title,
                                       color: CalendarColors.color(for: $0.calendarIdentifier) ?? Color(cgColor: $0.cgColor), allowsModifications: $0.allowsContentModifications) }
         }
-        calendars = source
+        let named = source
             .map { calendar in
                 var named = calendar
                 named.originalTitle = calendar.title
@@ -181,6 +181,8 @@ final class CalendarService {
                 return named
             }
             .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        let order = (UserDefaults.standard.string(forKey: SettingsKey.agendaOrder) ?? "").split(separator: ",").map(String.init)
+        calendars = ColumnOrdering.ordered(named, saved: order, key: \.id)
     }
 
     // MARK: Lezen

@@ -375,8 +375,10 @@ struct EventDetailView: View {
     @ViewBuilder private var readerFooter: some View {
         Rectangle().fill(ThingsColor.separator).frame(height: 1)
         HStack {
-            Button(action: addToTimesheet) {
-                Label("Toevoegen aan Tijd schrijven", systemImage: "clock.badge.checkmark")
+            if !Klantversie.aan {
+                Button(action: addToTimesheet) {
+                    Label("Toevoegen aan Tijd schrijven", systemImage: "clock.badge.checkmark")
+                }
             }
             if let link = event.googleLink {
                 Button { NSWorkspace.shared.open(link) } label: {
@@ -405,7 +407,7 @@ struct EventDetailView: View {
     // MARK: Bewerken
 
     /// Een nieuwe afspraak begint zo; weghalen mag.
-    private static let titlePrefix = "GH: "
+    private static let titlePrefix = Klantversie.aan ? "" : "GH: "
 
     private enum EditorField: Hashable { case title, location, notes }
 
@@ -479,12 +481,14 @@ struct EventDetailView: View {
                         .buttonStyle(.plain)
                         .foregroundStyle(ThingsColor.textSecondary)
                         .help("Verwijderen")
-                        Button(action: addToTimesheet) {
-                            Image(systemName: "clock.badge.checkmark")
+                        if !Klantversie.aan {
+                            Button(action: addToTimesheet) {
+                                Image(systemName: "clock.badge.checkmark")
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(ThingsColor.textSecondary)
+                            .help("Toevoegen aan Tijd schrijven")
                         }
-                        .buttonStyle(.plain)
-                        .foregroundStyle(ThingsColor.textSecondary)
-                        .help("Toevoegen aan Tijd schrijven")
                     }
                     if let link = existing?.googleLink {
                         Button { NSWorkspace.shared.open(link) } label: {

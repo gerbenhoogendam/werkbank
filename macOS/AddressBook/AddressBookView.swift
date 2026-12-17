@@ -156,22 +156,25 @@ private struct ContactsTab: View {
             .frame(minWidth: 140, maxWidth: 280)
             .frame(height: 38)
             .abGlass(Capsule())
-            Menu {
-                Button("Alleen wat nog niet in VoIP staat…") { VoIPExportAction.runBesideCurrentBook(list) }
-                Button("Alles") { VoIPExportAction.run(list) }
-            } label: {
-                Image(systemName: "phone.arrow.up.right")
-                    .font(.werk(size: 38 * 0.38, weight: .semibold))
-                    .foregroundStyle(ThingsColor.textPrimary)
-                    .frame(width: 38, height: 38)
-                    .abGlass(Circle())
-                    .contentShape(Circle())
+            // Export naar het VoIP-platform van de eigenaar; niet in de klantversie.
+            if !Klantversie.aan {
+                Menu {
+                    Button("Alleen wat nog niet in VoIP staat…") { VoIPExportAction.runBesideCurrentBook(list) }
+                    Button("Alles") { VoIPExportAction.run(list) }
+                } label: {
+                    Image(systemName: "phone.arrow.up.right")
+                        .font(.werk(size: 38 * 0.38, weight: .semibold))
+                        .foregroundStyle(ThingsColor.textPrimary)
+                        .frame(width: 38, height: 38)
+                        .abGlass(Circle())
+                        .contentShape(Circle())
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help("VoIP-telefoonboek naar Downloads")
             }
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .help("VoIP-telefoonboek naar Downloads")
             ABRoundButton(systemImage: nav.grid ? "list.bullet" : "tablecells", help: nav.grid ? "Lijst" : "Raster") {
                 nav.grid.toggle()
             }

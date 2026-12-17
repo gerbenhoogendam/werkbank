@@ -69,6 +69,8 @@ enum ClaudeKeychain {
     }
 
     static func read() -> String? {
+        // Klantversie: geen Claude (elke aanroep loopt via deze sleutel).
+        guard !Klantversie.aan else { return nil }
         var q = query()
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne

@@ -111,7 +111,7 @@ struct CardView: View {
     private var fullCard: some View {
         VStack(alignment: .leading, spacing: 5) {
             titleRow
-            if editing { minutesRow }
+            if editing && !Klantversie.aan { minutesRow }
             if let sender = senderName {
                 Group {
                     // Tischsuper: "Van: naam" zoals de voetregel van het RT 20-blad.
@@ -896,7 +896,8 @@ struct TimerButton: View {
     var action: () -> Void
 
     var body: some View {
-        if ThemeStore.shared.look == .glas { glass } else { plain }
+        // Klantversie: geen tijd schrijven, dus geen timers op kaarten.
+        if Klantversie.aan { EmptyView() } else if ThemeStore.shared.look == .glas { glass } else { plain }
     }
 
     /// Glas: helder met een blauw icoon; loopt de timer, dan oranje getint glas.

@@ -120,9 +120,12 @@ struct MainView: View {
                                      onReset: { agendaFraction = Self.defaultAgendaFraction })
                             .swapSlide(.bank, index: 1, of: 3)
                             .zIndex(1)
-                        TimeListView()
-                            .themePanel(inset: ThingsColor.timeListBackground)
-                            .swapSlide(.bank, index: 2, of: 3)
+                        // Klantversie: geen Tijd schrijven; daar staan de agenda's.
+                        Group {
+                            if Klantversie.aan { AgendaLijst() } else { TimeListView() }
+                        }
+                        .themePanel(inset: ThingsColor.timeListBackground)
+                        .swapSlide(.bank, index: 2, of: 3)
                     }
                 }
                 // Vergroot (de knop in de agendakop) groeit de agenda over het board en Tijd schrijven heen: linksonder
@@ -395,15 +398,18 @@ struct MainView: View {
             if !ScheduledSend.shared.items.isEmpty {
                 ToolbarItem(placement: .primaryAction) { ScheduledSendButton().toolbarGap() }
             }
-            ToolbarItem(placement: .primaryAction) {
-                // Verbetering inspreken en aanwijzen; regelt zo nodig spraakmodel, microfoon en schermopname.
-                Button {
-                    Dictation.shared.toggleFeedbackMode()
-                } label: {
-                    Label("Verbetering", systemImage: Dictation.shared.isFeedbackActive ? "lightbulb.fill" : "lightbulb")
+            // Klantversie: geen feedbackfunctie.
+            if !Klantversie.aan {
+                ToolbarItem(placement: .primaryAction) {
+                    // Verbetering inspreken en aanwijzen; regelt zo nodig spraakmodel, microfoon en schermopname.
+                    Button {
+                        Dictation.shared.toggleFeedbackMode()
+                    } label: {
+                        Label("Verbetering", systemImage: Dictation.shared.isFeedbackActive ? "lightbulb.fill" : "lightbulb")
+                    }
+                    .help("Verbetering inspreken en aanwijzen (F18)")
+                    .toolbarGap()
                 }
-                .help("Verbetering inspreken en aanwijzen (F18)")
-                .toolbarGap()
             }
             ToolbarItem(placement: .primaryAction) {
                 // Licht of donker voor de hele app (ook in het menu Weergave).

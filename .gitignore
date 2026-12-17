@@ -1,6 +1,8 @@
 Werkbank.xcodeproj/
 */Info.plist
 *.entitlements
+# Rechten van de klantversie: vast bestand, niet door XcodeGen gemaakt.
+!macOS/Klant.entitlements
 .build/
 .swiftpm/
 xcuserdata/
@@ -15,3 +17,6 @@ xcodegen.zip
 build-sim/
 build-device/
 build/
+
+# Klantversie (Scripts/klantversie.sh).
+build-klant/

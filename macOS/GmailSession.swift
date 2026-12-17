@@ -330,6 +330,13 @@ final class GmailSession {
             guard let email = try await profileEmail(accessToken: tokens.accessToken) else {
                 throw GmailError.signInFailed("het e-mailadres van het account is onbekend")
             }
+            #if KLANT
+            // Klantversie: alleen accounts van het domein van de licentie.
+            guard let domains = KlantLicentie.domeinen, License.allows(email: email, domains: domains) else {
+                Self.revoke(refresh)
+                throw GmailError.signInFailed("\(email) hoort niet bij de licentie")
+            }
+            #endif
             // Zelfde account nogmaals toevoegen vervangt alleen de token.
             Keychain.write(refresh, account: Self.tokenAccount(email))
             if !accounts.contains(email) { accounts.append(email) }
@@ -392,18 +399,20 @@ final class GmailSession {
         await reload()
     }
 
+    /// Trekt de toegang bij Google in (best effort).
+    private static func revoke(_ refresh: String) {
+        Task.detached {
+            var request = URLRequest(url: URL(string: "https://oauth2.googleapis.com/revoke")!)
+            request.httpMethod = "POST"
+            request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+            request.httpBody = Data("token=\(Self.formEncode(refresh))".utf8)
+            _ = try? await Self.http.data(for: request)
+        }
+    }
+
     /// Koppelt een mailbox los (en trekt de toegang bij Google in).
     func removeAccount(_ email: String) {
-        if let refresh = Keychain.read(Self.tokenAccount(email)) {
-            // Best effort: trek de toegang bij Google ook in.
-            Task.detached {
-                var request = URLRequest(url: URL(string: "https://oauth2.googleapis.com/revoke")!)
-                request.httpMethod = "POST"
-                request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-                request.httpBody = Data("token=\(Self.formEncode(refresh))".utf8)
-                _ = try? await Self.http.data(for: request)
-            }
-        }
+        if let refresh = Keychain.read(Self.tokenAccount(email)) { Self.revoke(refresh) }
         Keychain.delete(Self.tokenAccount(email))
         accounts.removeAll { $0 == email }
         messageCache[email] = nil

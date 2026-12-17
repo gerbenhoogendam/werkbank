@@ -17,4 +17,12 @@ public enum ColumnOrdering {
     public static func insertionIndex(draggedMidX: Double, otherMidXs: [Double]) -> Int {
         otherMidXs.filter { $0 < draggedMidX }.count
     }
+
+    /// `items` in de bewaarde volgorde (`saved`, sleutels); wat daar niet in staat (nieuw) komt erachter, in de
+    /// volgorde waarin het binnenkwam.
+    public static func ordered<T>(_ items: [T], saved: [String], key: (T) -> String) -> [T] {
+        var seen = Set<String>()
+        let known = saved.compactMap { k in seen.insert(k).inserted ? items.first { key($0) == k } : nil }
+        return known + items.filter { !seen.contains(key($0)) }
+    }
 }

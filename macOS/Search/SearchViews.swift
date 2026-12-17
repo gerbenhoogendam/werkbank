@@ -292,7 +292,8 @@ private struct SearchChips: View {
                 chip(title: counts ? "Alles \(store.totalCount)" : "Alles", symbol: nil, on: store.filter == nil) {
                     store.filter = nil
                 }
-                ForEach(SearchKind.allCases) { kind in
+                // Klantversie: geen tijd schrijven, dus geen filter Tijd.
+                ForEach(SearchKind.allCases.filter { !Klantversie.aan || $0 != .time }) { kind in
                     let n = store.count(kind)
                     if !counts || n > 0 {
                         chip(title: counts ? "\(kind.plural) \(n)" : kind.plural, symbol: kind.symbol, on: store.filter == kind) {

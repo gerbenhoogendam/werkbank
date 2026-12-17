@@ -59,7 +59,7 @@ struct MailModeView: View {
                     .mailTile()
                     .frame(minWidth: 320, maxWidth: .infinity)
                     .swapSlide(.mail, index: 2, of: 4)
-                if showsClients {
+                if showsClients && !Klantversie.aan {
                     ColumnResizer(onChanged: { clientsWidth = resized(clientsWidth, by: -$0, Self.clientsRange) },
                                   onEnded: { dragStart = nil },
                                   onReset: { clientsWidth = Self.defaultClients })
@@ -274,7 +274,7 @@ private struct MailModeToolbar: View {
             .foregroundStyle(ThingsColor.textSecondary)
             .help("Verversen")
             .accessibilityLabel("Verversen")
-            if !showsClients {
+            if !showsClients && !Klantversie.aan {
                 // De klantenkolom is weggeklikt: een blauw rondje haalt hem terug.
                 Button { showsClients = true } label: {
                     Image(systemName: "person.2.fill")

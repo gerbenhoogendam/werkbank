@@ -344,7 +344,10 @@ enum Persistence {
         }
         #endif
 
-        let local = ModelConfiguration(schema: schema, cloudKitDatabase: .none)
+        // Klantversie: een eigen bestand, zodat een proef op de Mac van de eigenaar (zelfde bundle-id) nooit zijn
+        // gesynchroniseerde database opent.
+        let local = Klantversie.aan ? ModelConfiguration("Klant", schema: schema, cloudKitDatabase: .none)
+            : ModelConfiguration(schema: schema, cloudKitDatabase: .none)
         if let container = try? ModelContainer(for: schema, configurations: local) {
             return container
         }

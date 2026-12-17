@@ -9,9 +9,15 @@ options:
     iOS: "17.0"
 # Bundle-id (APP_BUNDLE_ID) en Team (DEVELOPMENT_TEAM) komen uit Config/Base.xcconfig, dat een eigen,
 # niet-gecommit Config/Local.xcconfig inleest. Zo blijven ze staan bij elke `xcodegen generate`.
+configs:
+  Debug: debug
+  Release: release
+  # Klantversie van de Mac-app (`Scripts/klantversie.sh`): vlag KLANT, geen iCloud, licentie op een Google-domein.
+  Klant: release
 configFiles:
   Debug: Config/Base.xcconfig
   Release: Config/Base.xcconfig
+  Klant: Config/Base.xcconfig
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -73,6 +79,11 @@ targets:
         CODE_SIGN_ENTITLEMENTS: macOS/Werkbank.entitlements
         # De bouwstap hieronder leest .git en schrijft in de Info.plist van de build.
         ENABLE_USER_SCRIPT_SANDBOXING: "NO"
+      configs:
+        # Klantversie: zonder ICLOUD (geen sync, geen iCloud Drive). De rechten (macOS/Klant.entitlements: geen iCloud,
+        # geen microfoon) geeft `Scripts/klantversie.sh` mee: XcodeGen zet hier altijd het pad van `entitlements`.
+        Klant:
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) KLANT"
     # Het commit waaruit gebouwd is, in de Info.plist van de build (Over Zwoegbank, `BuildStamp`).
     postBuildScripts:
       - name: Bouwversie
@@ -96,6 +107,8 @@ targets:
         NSCalendarsFullAccessUsageDescription: Zwoegbank toont je agenda naast het board en plant to-do's in als afspraak.
         NSCalendarsUsageDescription: Zwoegbank toont je agenda naast het board en plant to-do's in als afspraak.
         GoogleClientID: $(GOOGLE_CLIENT_ID)
+        # Klantversie: de publieke sleutel van de licenties (`Scripts/licentie.sh`), uit Config/Local.xcconfig.
+        LicentieSleutel: $(LICENTIE_SLEUTEL)
         NSMicrophoneUsageDescription: Zwoegbank zet wat je inspreekt (F17) om naar een tijdregel, op deze Mac.
         NSContactsUsageDescription: Zwoegbank zet de afzender van een mail, met de gegevens uit de handtekening, in Contacten, en vult bij het opstellen adressen aan uit Contacten.
         NSAppleEventsUsageDescription: Zwoegbank werkt kaarten met een notitie bij via Contacten; macOS staat dat een app zelf niet toe.

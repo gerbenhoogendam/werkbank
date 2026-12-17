@@ -18,6 +18,8 @@ enum SettingsKey {
     static let hiddenCalendars  = "hiddenCalendarIDs"
     /// Agenda's die boven de agenda tijdelijk zijn uitgevinkt (alleen uit te vinken uit wat Voorkeuren toestaat).
     static let agendaHidden     = "agendaHiddenCalendarIDs"
+    /// Volgorde van de agenda's (komma-gescheiden ids; klantversie: gesleept in de lijst rechtsonder).
+    static let agendaOrder      = "agendaCalendarOrder"
     static let googleAPIKey     = "googleAPIKey"
     static let googleCX         = "googleSearchEngineID"
     static let longRunMinutes   = "longRunWarningMinutes"
@@ -37,7 +39,7 @@ enum SettingsKey {
 enum AppSettings {
     private static let d = UserDefaults.standard
 
-    static let defaultOfficeAddress = "Anthonie Fokkerstraat 57, 3772 MP Barneveld"
+    static let defaultOfficeAddress = Klantversie.aan ? "" : "Anthonie Fokkerstraat 57, 3772 MP Barneveld"
 
     static var roundingMinutes: Int {
         let v = d.integer(forKey: SettingsKey.roundingMinutes)

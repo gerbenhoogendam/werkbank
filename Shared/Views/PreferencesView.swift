@@ -44,7 +44,8 @@ enum PreferencesPane: String, CaseIterable, Identifiable {
 
     static var available: [PreferencesPane] {
         #if os(macOS)
-        allCases
+        // Klantversie: zonder Claude (Integraties) en zonder Overig (klanten, facturatie, iCloud, inspreken).
+        Klantversie.aan ? allCases.filter { $0 != .integrations && $0 != .other } : allCases
         #else
         [.display, .other]
         #endif
@@ -143,11 +144,13 @@ private struct ShortcutPreferences: View {
         Form {
             Section("Snelle invoer") {
                 KeyboardShortcuts.Recorder("Sneltoets", name: .quickEntry)
-                KeyboardShortcuts.Recorder("Tweede sneltoets", name: .quickEntryAlt)
+                if !Klantversie.aan { KeyboardShortcuts.Recorder("Tweede sneltoets", name: .quickEntryAlt) }
             }
-            Section("Inspreken") {
-                KeyboardShortcuts.Recorder("Sneltoets", name: .dictate)
-                KeyboardShortcuts.Recorder("Sneltoets verbetering", name: .dictateFeedback)
+            if !Klantversie.aan {
+                Section("Inspreken") {
+                    KeyboardShortcuts.Recorder("Sneltoets", name: .dictate)
+                    KeyboardShortcuts.Recorder("Sneltoets verbetering", name: .dictateFeedback)
+                }
             }
             MailModeKeysSection()
         }
@@ -384,11 +387,13 @@ private struct DisplayPreferences: View {
             }
             }
 
-            Section {
-                WerkSegmented(title: "Grootte", selection: $miniTimerSize,
-                              options: MiniTimerSize.allCases.map { ($0.rawValue, $0.title) })
-            } header: {
-                Text("Minitimer")
+            if !Klantversie.aan {
+                Section {
+                    WerkSegmented(title: "Grootte", selection: $miniTimerSize,
+                                  options: MiniTimerSize.allCases.map { ($0.rawValue, $0.title) })
+                } header: {
+                    Text("Minitimer")
+                }
             }
 
             Section("Mail") {

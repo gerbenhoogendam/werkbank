@@ -27,4 +27,11 @@ final class ColumnOrderingTests: XCTestCase {
         XCTAssertEqual(ColumnOrdering.insertionIndex(draggedMidX: 900, otherMidXs: others), 3)
         XCTAssertEqual(ColumnOrdering.insertionIndex(draggedMidX: 10, otherMidXs: []), 0)
     }
+
+    func testOrderedBySavedKeysNewOnesLast() {
+        XCTAssertEqual(ColumnOrdering.ordered(keys, saved: ["c", "a"], key: { $0 }), ["c", "a", "b", "d"])
+        // Verdwenen en dubbele sleutels tellen niet mee; zonder bewaarde volgorde blijft alles staan.
+        XCTAssertEqual(ColumnOrdering.ordered(keys, saved: ["x", "d", "d"], key: { $0 }), ["d", "a", "b", "c"])
+        XCTAssertEqual(ColumnOrdering.ordered(keys, saved: [], key: { $0 }), keys)
+    }
 }

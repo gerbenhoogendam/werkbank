@@ -123,7 +123,7 @@ final class MailColumnsStore {
     }
 
     /// De vaste vier van ⌘3, op de korte naam van de mailbox (of het deel voor de @).
-    static let defaultColumns = ["gh", "support", "info", "notify"]
+    static let defaultColumns = Klantversie.aan ? [] : ["gh", "support", "info", "notify"]
 
     /// ⌘3: de kolommen GH, Support, Info en Notify openen; een naam die niet bestaat valt weg. Vindt hij er geen, dan
     /// blijven de kolommen zoals ze waren.

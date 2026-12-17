@@ -8,6 +8,9 @@ enum MailModeAction: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    /// De handelingen van deze build: de klantversie heeft geen tijd schrijven en geen Claude.
+    static var available: [MailModeAction] { Klantversie.aan ? allCases.filter { $0 != .time && $0 != .claude } : allCases }
+
     var title: String {
         switch self {
         case .archive: "Archiveren"
@@ -75,7 +78,7 @@ enum MailModeKeys {
 
     /// De handeling die al op `key` staat (behalve `action` zelf).
     static func conflict(_ key: String, excluding action: MailModeAction) -> MailModeAction? {
-        MailModeAction.allCases.first { $0 != action && self.key(for: $0) == key }
+        MailModeAction.available.first { $0 != action && self.key(for: $0) == key }
     }
 
     /// Met ⌘, ⌃ of ⌥: werkt ook terwijl je typt (een losse letter is dan voor het tekstveld).
@@ -113,6 +116,6 @@ enum MailModeKeys {
     /// De handeling bij een toetsaanslag (met of zonder ⌘, ⌃, ⌥).
     static func action(for event: NSEvent) -> MailModeAction? {
         guard let key = key(from: event) else { return nil }
-        return MailModeAction.allCases.first { self.key(for: $0) == key }
+        return MailModeAction.available.first { self.key(for: $0) == key }
     }
 }

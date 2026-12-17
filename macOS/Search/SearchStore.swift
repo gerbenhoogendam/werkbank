@@ -120,7 +120,8 @@ final class SearchStore {
 
     /// Klanten bij het eerste woord dat je tikt (nog geen klant gekozen, nog geen spatie).
     var clientSuggestions: [ClientRecord] {
-        guard client == nil, query.count >= 2, !query.contains(" ") else { return [] }
+        // Klantversie: geen klanten.
+        guard !Klantversie.aan, client == nil, query.count >= 2, !query.contains(" ") else { return [] }
         return ClientDirectory.shared.suggestions(for: query, known: [], limit: 3)
     }
 
@@ -194,7 +195,8 @@ final class SearchStore {
 
     /// Tab: Alles → Mail → Contacten → Afspraken → Tijd schrijven → Alles; ⇧Tab terug.
     func cycleSection(_ step: Int) {
-        let order: [SearchKind?] = [nil, .mail, .contact, .event, .time]
+        // Klantversie: geen Tijd schrijven.
+        let order: [SearchKind?] = [nil, .mail, .contact, .event] + (Klantversie.aan ? [] : [.time])
         let index = order.firstIndex(of: mailOnly ? .mail : filter) ?? 0
         let next = order[(index + step + order.count) % order.count]
         mailOnly = next == .mail
@@ -307,7 +309,9 @@ final class SearchStore {
                                       detail: "in \(parent)", score: score - (subtask.isDone ? 200 : 0),
                                       action: .card(subtask.cardID)))
             }
-            for entry in (try? context.fetch(FetchDescriptor<TimeEntry>())) ?? [] where belongs(entry.client) {
+            // Klantversie: geen Tijd schrijven.
+            let entries = Klantversie.aan ? [] : (try? context.fetch(FetchDescriptor<TimeEntry>())) ?? []
+            for entry in entries where belongs(entry.client) {
                 guard let score = match(q, title: entry.title, other: [entry.client, entry.workDescription]) else { continue }
                 let date = (entry.firstStart ?? entry.createdAt).formatted(.dateTime.day().month(.abbreviated)
                     .locale(Locale(identifier: "nl_NL")))
