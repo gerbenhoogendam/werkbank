@@ -201,6 +201,9 @@ struct AgendaView: View {
     // MARK: Zoomwieltje
 
     /// Zoom na `steps` stappen van het zoomwieltje (een kwart per stap, van 1 tot 3).
+    /// Zo laag mag een uur worden als alles in beeld moet: ook in een klein venster past 07–17 dan helemaal (was 46).
+    static let minHourHeight: CGFloat = 22
+
     private func zoom(after steps: Int) -> CGFloat { min(3, max(1, zoom + CGFloat(steps) * 0.25)) }
 
     /// Niet verder dan helemaal in- of uitgezoomd.
@@ -212,7 +215,7 @@ struct AgendaView: View {
     private func zoomTarget(_ steps: Int) -> (zoom: CGFloat, from: Int, span: Double) {
         let target = zoom(after: steps)
         let room = max(1, gridHeight - 56)
-        let base = max(46, room / CGFloat(hours))
+        let base = max(Self.minHourHeight, room / CGFloat(hours))
         let span = Double(room / (base * target))
         let middle = Double(startHour) + Double(max(0, scrollTop.value) / (base * zoom)) + Double(room / (base * zoom)) / 2
         let latest = max(Double(startHour), Double(endHour) - span)
@@ -354,7 +357,7 @@ struct AgendaView: View {
 
             GeometryReader { geo in
                 // 8 pt boven, 48 pt onder (ruimte voor het "Eind … Volgende"-label bij een afspraak tot einde dag).
-                let hourHeight = max(46, (geo.size.height - 56) / CGFloat(hours)) * zoom
+                let hourHeight = max(Self.minHourHeight, (geo.size.height - 56) / CGFloat(hours)) * zoom
                 let config = AgendaConfig(hourHeight: hourHeight, startHour: startHour, endHour: endHour)
 
                 ScrollViewReader { proxy in
@@ -441,7 +444,7 @@ struct AgendaView: View {
                         let from = min(max(7, startHour), endHour - 1)
                         let to = max(min(17, endHour), from + 1)
                         let room = geo.size.height - 56
-                        let base = max(46, room / CGFloat(hours))
+                        let base = max(Self.minHourHeight, room / CGFloat(hours))
                         withAnimation(.easeOut(duration: 0.25)) { zoom = min(3, max(1, room / CGFloat(to - from) / base)) }
                         scrollHour = from
                         Task { @MainActor in

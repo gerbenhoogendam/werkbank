@@ -57,6 +57,7 @@ enum WindowRouter {
         let views = WindowViews.shared
         let here = views.here
         if views.addressBook == here { views.addressBook = nil }
+        if views.month == here { views.month = nil }
         let store = MailModeStore.store(for: here)
         if views.mail == here { MailColumnsStore.shared.close() }
         if mail {
@@ -71,6 +72,7 @@ enum WindowRouter {
     static func showColumns() {
         let views = WindowViews.shared
         if views.addressBook == views.here { views.addressBook = nil }
+        if views.month == views.here { views.month = nil }
         if views.mail != views.here { moveMail() }
         MailColumnsStore.shared.showDefaultColumns()
         if views.current == nil { focusMain() }
@@ -79,6 +81,7 @@ enum WindowRouter {
     /// ⌘5: het adresboek in het venster dat voor staat (nog eens: dicht).
     static func showAddressBook() {
         let views = WindowViews.shared
+        if views.month == views.here { views.month = nil }
         views.addressBook = views.addressBook == views.here ? nil : views.here
         if views.current == nil { focusMain() }
     }

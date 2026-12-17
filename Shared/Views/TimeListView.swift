@@ -596,6 +596,9 @@ struct TimeEntryRow: View {
             if entry.status == .finished { expandButton }
 
             trailingTimeView
+                // "1,25 u" blijft op één regel, ook in een smal paneel.
+                .lineLimit(1)
+                .fixedSize()
                 .contentShape(Rectangle())
                 .modifier(gestures(.hours))
 

@@ -146,6 +146,8 @@ struct MainView: View {
                     .transition(.identity)
             }
         }
+        // De weergave zet zelf `monthOpen` aan zodra ze in beeld is.
+        .onChange(of: monthOn) { _, on in if on { monthShown = true } else if monthShown { closeMonthAgenda() } }
     }
 
     var body: some View {
@@ -471,7 +473,7 @@ struct MainView: View {
     /// Eén van de vier modi als losse ronde knop, zoals de knoppen rechts; de gekozen oranje.
     private func modeItem(_ index: Int) -> some ToolbarContent {
         ToolbarItem(placement: .navigation) {
-            ModeButton(index: index, current: addressBookOn ? 3 : columnsOn ? 2 : slidIn ? 1 : 0)
+            ModeButton(index: index, current: monthOn ? -1 : addressBookOn ? 3 : columnsOn ? 2 : slidIn ? 1 : 0)
         }
     }
 
@@ -501,24 +503,26 @@ struct MainView: View {
         return PanelStore.shared.hasFocusPanels && !beside && !MailDragState.shared.isDragging && isFront
     }
 
+    /// ⌘4: de maand is een onderdeel zoals de andere (`WindowViews.month`); een ander onderdeel kiezen sluit hem.
     private func toggleMonthAgenda() {
-        // De maand staat in Zwoegbank: vanuit mail, kolommen of adresboek eerst daarheen.
-        if columnsOn || addressBookOn || slidIn {
-            WindowRouter.show(mail: false)
-            monthShown = true
-        } else if monthShown && monthOpen {
+        if monthOn, !(columnsOn || addressBookOn || slidIn) {
             closeMonthAgenda()
-        } else if !monthShown {
-            monthShown = true   // de weergave zet zelf `monthOpen` aan zodra ze in beeld is
+        } else {
+            // De maand staat over Zwoegbank: vanuit mail, kolommen of adresboek eerst daarheen.
+            WindowRouter.show(mail: false)
+            views.month = windowID
         }
     }
 
+    private var monthOn: Bool { views.month == windowID }
+
     private func closeMonthAgenda() {
+        if views.month == windowID { views.month = nil }
         monthOpen = false
         // Pas weghalen als het dichtvouwen klaar is (langste vertraging 0,25 s + 0,2 s).
         Task {
             try? await Task.sleep(for: .milliseconds(600))
-            if !monthOpen { monthShown = false }
+            if !monthOpen, !monthOn { monthShown = false }
         }
     }
 
