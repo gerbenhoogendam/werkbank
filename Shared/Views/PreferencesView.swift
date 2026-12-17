@@ -163,6 +163,7 @@ private struct ShortcutPreferences: View {
 
 private struct CalendarsPreferences: View {
     @AppStorage(SettingsKey.hiddenCalendars) private var hiddenRaw = ""
+    @AppStorage(SettingsKey.timelineIgnored) private var timelineIgnoredRaw = ""
     @AppStorage(SettingsKey.defaultCalendar) private var defaultCalendar = ""
     @AppStorage(SettingsKey.officeAddress) private var officeAddress = AppSettings.defaultOfficeAddress
     @AppStorage(SettingsKey.homeAddress) private var homeAddress = ""
@@ -237,6 +238,22 @@ private struct CalendarsPreferences: View {
                     Text("Zichtbare agenda's")
                 }
 
+                #if os(macOS)
+                // De tijdlijn onder de agenda: welke agenda's meetellen voor druk of rustig.
+                Section("Tijdlijn") {
+                    ForEach(service.calendars.filter { !AppSettings.parseHidden(hiddenRaw).contains($0.id) }) { calendar in
+                        Toggle(isOn: countsBinding(calendar.id)) {
+                            Label {
+                                Text(calendar.title)
+                            } icon: {
+                                Image(systemName: "circle.fill").foregroundStyle(calendar.color)
+                            }
+                        }
+                        .werkCheckbox()
+                    }
+                }
+                #endif
+
                 Section("Standaard agenda") {
                     Picker("Nieuwe afspraken in", selection: $defaultCalendar) {
                         Text("Automatisch (\"Werk\" of eerste)").tag("")
@@ -277,6 +294,17 @@ private struct CalendarsPreferences: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    private func countsBinding(_ id: String) -> Binding<Bool> {
+        Binding(
+            get: { !AppSettings.parseHidden(timelineIgnoredRaw).contains(id) },
+            set: { counts in
+                var ignored = AppSettings.parseHidden(timelineIgnoredRaw)
+                if counts { ignored.remove(id) } else { ignored.insert(id) }
+                timelineIgnoredRaw = ignored.sorted().joined(separator: ",")
+            }
+        )
     }
 
     private func visibleBinding(_ id: String) -> Binding<Bool> {

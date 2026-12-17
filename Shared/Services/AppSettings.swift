@@ -18,6 +18,8 @@ enum SettingsKey {
     static let hiddenCalendars  = "hiddenCalendarIDs"
     /// Agenda's die boven de agenda tijdelijk zijn uitgevinkt (alleen uit te vinken uit wat Voorkeuren toestaat).
     static let agendaHidden     = "agendaHiddenCalendarIDs"
+    /// Agenda's die niet meetellen voor druk of rustig in de tijdlijn onder de agenda (komma-gescheiden ids).
+    static let timelineIgnored  = "timelineIgnoredCalendarIDs"
     /// Volgorde van de agenda's (komma-gescheiden ids; klantversie: gesleept in de lijst rechtsonder).
     static let agendaOrder      = "agendaCalendarOrder"
     static let googleAPIKey     = "googleAPIKey"

@@ -2464,13 +2464,15 @@ private struct AgendaTimeline: View {
     let shown: [Date]
     let onPick: (Date) -> Void
     @State private var hover: Int?
+    /// Voorkeuren › Agenda › Tijdlijn: agenda's die niet meetellen voor druk of rustig.
+    @AppStorage(SettingsKey.timelineIgnored) private var ignoredRaw = ""
     private let service = CalendarService.shared
     private let calendar = Calendar.current
 
     var body: some View {
         let today = calendar.startOfDay(for: .now)
         let days = (0..<60).compactMap { calendar.date(byAdding: .day, value: $0, to: today) }
-        let counts = Self.counts(days, service: service, hidden: hiddenIDs)
+        let counts = Self.counts(days, service: service, hidden: hiddenIDs.union(AppSettings.parseHidden(ignoredRaw)))
         let visible = Set(shown.map { calendar.startOfDay(for: $0) })
         return HStack(alignment: .bottom, spacing: 0) {
             ForEach(Array(days.enumerated()), id: \.offset) { i, day in
@@ -2517,8 +2519,11 @@ private struct AgendaTimeline: View {
             Circle().strokeBorder(ThingsColor.running, lineWidth: 1.5).frame(width: 6, height: 6)
         } else if calendar.isDateInWeekend(day) {
             Circle().fill(ThingsColor.textTertiary.opacity(0.3)).frame(width: 2.5, height: 2.5)
-        } else if count <= 1 {
-            Circle().fill(color).frame(width: 3, height: 3).opacity(count == 0 ? 0.45 : 1)
+        } else if count == 0 {
+            // Een lege werkdag: een leeg rondje; één afspraak is een puntje.
+            Circle().strokeBorder(color, lineWidth: 1).frame(width: 4.5, height: 4.5)
+        } else if count == 1 {
+            Circle().fill(color).frame(width: 3, height: 3)
         } else {
             Capsule().fill(color).frame(width: 2.5, height: min(13, 4 + CGFloat(count - 2) * 1.8))
         }

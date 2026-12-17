@@ -2006,3 +2006,6 @@ onbekend); plan mijn dag.
    - De app opent pas met een Gmail-account van zo'n domein (`LicentiePoort`: label, de domeinen, Inloggen bij Google). Een ander account weigert `GmailSession.signIn`.
    - Weg: de ondertekende sleutel, het hulpprogramma `licentie` en `Scripts/licentie.sh`. `Scripts/klantversie.sh` stopt als KLANT_DOMEINEN ontbreekt.
    - Het echte klantdomein staat alleen in Local.xcconfig, nooit in deze openbare repo.
+342. **Tijdlijn af: lege dag een rondje, zelf kiezen welke agenda's meetellen** (17 dec, in een testkopie op de Mac gezien; hover en klikken op de tijdlijn nog steeds niet, want geposte muis komt niet aan). De laatste twee wensen van 13 dec.
+   - Een werkdag zonder afspraken is een leeg oranje rondje, één afspraak een puntje, drukker een hoger streepje. Het weekend blijft een grijs bolletje en vandaag de grotere ring.
+   - Voorkeuren › Agenda › Tijdlijn: per agenda een vinkje of hij meetelt voor druk of rustig (`SettingsKey.timelineIgnored`). Standaard tellen alle zichtbare agenda's mee. Gezien met Werk uitgevinkt: dan telt alleen Privé.
