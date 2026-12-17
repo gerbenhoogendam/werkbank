@@ -2,16 +2,16 @@
 # Klantversie van Zwoegbank (Mac): archiveren in configuratie Klant, exporteren met Developer ID, notariseren en
 # nieten. Alleen op de Mac van de eigenaar: ondertekenen gaat met het Developer ID-certificaat in zijn sleutelhanger,
 # notariseren met een opgeslagen notarytool-profiel. Eenmalig vooraf:
-#   ./Scripts/licentie.sh sleutelpaar      en de getoonde regel LICENTIE_SLEUTEL in Config/Local.xcconfig zetten
+#   in Config/Local.xcconfig (niet in git): KLANT_DOMEINEN = klant.example  (de Google-domeinen die mogen inloggen)
 #   xcrun notarytool store-credentials zwoegbank-notaris --apple-id <apple-id> --team-id <team>
-# Uit: build-klant/Zwoegbank.zip (genotariseerd en geniet), om naar de klant te sturen met de licentiesleutel.
+# Uit: build-klant/Zwoegbank.zip (genotariseerd en geniet), om naar de klant te sturen.
 set -euo pipefail
 cd "${0:A:h}/.."
 PROFIEL="${NOTARIS_PROFIEL:-zwoegbank-notaris}"
 UIT=build-klant
 
-grep -Eq '^LICENTIE_SLEUTEL *= *[A-Za-z0-9_-]{43} *$' Config/Local.xcconfig || {
-    echo "LICENTIE_SLEUTEL ontbreekt in Config/Local.xcconfig: eerst ./Scripts/licentie.sh sleutelpaar" >&2; exit 1; }
+grep -Eq '^KLANT_DOMEINEN *= *[a-z0-9.-]+\.[a-z]+' Config/Local.xcconfig || {
+    echo "KLANT_DOMEINEN ontbreekt in Config/Local.xcconfig (bijvoorbeeld: KLANT_DOMEINEN = klant.example)" >&2; exit 1; }
 TEAM=$(sed -nE 's/^DEVELOPMENT_TEAM *= *([A-Z0-9]+).*/\1/p' Config/Local.xcconfig)
 [[ -n "$TEAM" ]] || { echo "DEVELOPMENT_TEAM ontbreekt in Config/Local.xcconfig" >&2; exit 1; }
 # De verbeteringen van main moeten mee (zonder netwerk slaat de controle over).
@@ -41,12 +41,12 @@ xcodebuild -exportArchive -archivePath "$UIT/Zwoegbank.xcarchive" -exportPath "$
     -exportOptionsPlist "$UIT/ExportOptions.plist" -allowProvisioningUpdates -quiet
 APP="$UIT/export/Zwoegbank.app"
 
-# Controles vóór het notariseren: Developer ID, geldige handtekening, geen iCloud-rechten, licentiesleutel aanwezig.
+# Controles vóór het notariseren: Developer ID, geldige handtekening, geen iCloud-rechten, domeinen aanwezig.
 codesign --verify --strict --deep "$APP"
 codesign -dv "$APP" 2>&1 | grep -q 'Authority=Developer ID Application' || { echo "Niet met Developer ID ondertekend" >&2; exit 1; }
 if codesign -d --entitlements - "$APP" 2>/dev/null | grep -qi icloud; then echo "iCloud-rechten in de klantversie" >&2; exit 1; fi
-[[ -n "$(/usr/libexec/PlistBuddy -c 'Print :LicentieSleutel' "$APP/Contents/Info.plist" 2>/dev/null)" ]] || {
-    echo "Geen LicentieSleutel in de Info.plist" >&2; exit 1; }
+[[ -n "$(/usr/libexec/PlistBuddy -c 'Print :KlantDomeinen' "$APP/Contents/Info.plist" 2>/dev/null)" ]] || {
+    echo "Geen KlantDomeinen in de Info.plist" >&2; exit 1; }
 
 ditto -c -k --keepParent "$APP" "$UIT/notariseren.zip"
 xcrun notarytool submit "$UIT/notariseren.zip" --keychain-profile "$PROFIEL" --wait

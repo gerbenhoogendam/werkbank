@@ -107,7 +107,7 @@ struct WerkbankApp: App {
     @AppStorage(SettingsKey.appearance) private var appearanceRaw = AppearanceSetting.system.rawValue
     @AppStorage("addressBook.column") private var contactsColumn = true
 
-    /// Klantversie: een hoofdvenster opent pas met een geldige licentie (`LicentiePoort`).
+    /// Klantversie: een hoofdvenster opent pas met een Google-account van de domeinen in de build (`LicentiePoort`).
     @ViewBuilder private func hoofdvenster(@ViewBuilder _ inhoud: @escaping () -> some View) -> some View {
         #if KLANT
         LicentiePoort(inhoud: inhoud)

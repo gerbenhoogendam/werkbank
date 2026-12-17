@@ -12,7 +12,7 @@ options:
 configs:
   Debug: debug
   Release: release
-  # Klantversie van de Mac-app (`Scripts/klantversie.sh`): vlag KLANT, geen iCloud, licentie op een Google-domein.
+  # Klantversie van de Mac-app (`Scripts/klantversie.sh`): vlag KLANT, geen iCloud, alleen Google-accounts van de domeinen in KLANT_DOMEINEN.
   Klant: release
 configFiles:
   Debug: Config/Base.xcconfig
@@ -107,8 +107,8 @@ targets:
         NSCalendarsFullAccessUsageDescription: Zwoegbank toont je agenda naast het board en plant to-do's in als afspraak.
         NSCalendarsUsageDescription: Zwoegbank toont je agenda naast het board en plant to-do's in als afspraak.
         GoogleClientID: $(GOOGLE_CLIENT_ID)
-        # Klantversie: de publieke sleutel van de licenties (`Scripts/licentie.sh`), uit Config/Local.xcconfig.
-        LicentieSleutel: $(LICENTIE_SLEUTEL)
+        # Klantversie: de Google-domeinen die mogen inloggen, uit Config/Local.xcconfig (KLANT_DOMEINEN, niet in git).
+        KlantDomeinen: $(KLANT_DOMEINEN)
         NSMicrophoneUsageDescription: Zwoegbank zet wat je inspreekt (F17) om naar een tijdregel, op deze Mac.
         NSContactsUsageDescription: Zwoegbank zet de afzender van een mail, met de gegevens uit de handtekening, in Contacten, en vult bij het opstellen adressen aan uit Contacten.
         NSAppleEventsUsageDescription: Zwoegbank werkt kaarten met een notitie bij via Contacten; macOS staat dat een app zelf niet toe.

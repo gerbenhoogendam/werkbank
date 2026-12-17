@@ -331,10 +331,10 @@ final class GmailSession {
                 throw GmailError.signInFailed("het e-mailadres van het account is onbekend")
             }
             #if KLANT
-            // Klantversie: alleen accounts van het domein van de licentie.
-            guard let domains = KlantLicentie.domeinen, License.allows(email: email, domains: domains) else {
+            // Klantversie: alleen accounts van de domeinen in de build.
+            guard License.allows(email: email, domains: KlantLicentie.domeinen) else {
                 Self.revoke(refresh)
-                throw GmailError.signInFailed("\(email) hoort niet bij de licentie")
+                throw GmailError.signInFailed("\(email) mag deze versie niet gebruiken")
             }
             #endif
             // Zelfde account nogmaals toevoegen vervangt alleen de token.

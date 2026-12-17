@@ -2,27 +2,17 @@
 import SwiftUI
 import WerkbankCore
 
-/// Klantversie: de licentie is een sleutel op het Google-domein van de klant (`License` in WerkbankCore, te maken met
-/// `Scripts/licentie.sh`). De app opent pas met een geldige sleutel en een Gmail-account van dat domein; een account van
-/// een ander domein weigert `GmailSession.signIn`.
+/// Klantversie: alleen Google-accounts van de domeinen in de build (`KLANT_DOMEINEN` in Config/Local.xcconfig, in de
+/// Info.plist als KlantDomeinen). De app opent pas met zo'n account; een account van een ander domein weigert
+/// `GmailSession.signIn`.
 enum KlantLicentie {
-    static let opslag = "klant.licentie"
-
-    /// De domeinen van `sleutel` als die klopt bij de publieke sleutel in de app (LICENTIE_SLEUTEL, Info.plist).
-    static func domeinen(_ sleutel: String) -> [String]? {
-        License.domains(fromKey: sleutel, publicKey: Bundle.main.object(forInfoDictionaryKey: "LicentieSleutel") as? String ?? "")
-    }
-
-    static var domeinen: [String]? { domeinen(UserDefaults.standard.string(forKey: opslag) ?? "") }
+    static let domeinen = License.domains(Bundle.main.object(forInfoDictionaryKey: "KlantDomeinen") as? String ?? "")
 }
 
-/// Toont `inhoud` pas met een geldige licentie en een Gmail-account van het domein (in de testmodus volstaat de sleutel:
-/// die heeft op de Mac geen Gmail).
+/// Toont `inhoud` pas met een Gmail-account van een toegestaan domein (in de testmodus meteen: die heeft op de Mac geen
+/// Gmail).
 struct LicentiePoort<Inhoud: View>: View {
     private let inhoud: () -> Inhoud
-    @AppStorage(KlantLicentie.opslag) private var sleutel = ""
-    @State private var invoer = ""
-    @State private var fout: String?
     @Environment(\.openWindow) private var openWindow
     private let gmail = GmailSession.shared
 
@@ -33,39 +23,19 @@ struct LicentiePoort<Inhoud: View>: View {
     }
 
     @ViewBuilder private var poort: some View {
-        if let domeinen = KlantLicentie.domeinen(sleutel) {
-            if TestMode.isOn || gmail.accounts.contains(where: { License.allows(email: $0, domains: domeinen) }) {
-                inhoud()
-            } else {
-                scherm {
-                    label("Licentie")
-                    Text(domeinen.joined(separator: ", ")).font(.werk(size: 15, weight: .semibold)).foregroundStyle(ThingsColor.textPrimary)
-                    knop("Inloggen bij Google") { Task { await gmail.signIn() } }
-                        .disabled(gmail.state == .signingIn)
-                    if let error = gmail.lastError { melding(error) }
-                }
-            }
+        if TestMode.isOn || gmail.accounts.contains(where: { License.allows(email: $0, domains: KlantLicentie.domeinen) }) {
+            inhoud()
         } else {
             scherm {
-                label("Licentie")
-                TextField("", text: $invoer)
-                    .entryField()
-                    .onSubmit(controleer)
-                knop("Openen", actie: controleer)
-                    .disabled(invoer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                if let fout { melding(fout) }
+                label("Google-account")
+                Text(KlantLicentie.domeinen.joined(separator: ", "))
+                    .font(.werk(size: 15, weight: .semibold))
+                    .foregroundStyle(ThingsColor.textPrimary)
+                knop("Inloggen bij Google") { Task { await gmail.signIn() } }
+                    .disabled(gmail.state == .signingIn || KlantLicentie.domeinen.isEmpty)
+                if let error = gmail.lastError { melding(error) }
             }
         }
-    }
-
-    private func controleer() {
-        let tekst = invoer.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard KlantLicentie.domeinen(tekst) != nil else {
-            fout = "Deze licentie klopt niet."
-            return
-        }
-        fout = nil
-        sleutel = tekst
     }
 
     private func scherm(@ViewBuilder _ regels: () -> some View) -> some View {
