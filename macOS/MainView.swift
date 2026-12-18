@@ -130,17 +130,22 @@ struct MainView: View {
                     }
                 }
                 // Vergroot (de knop in de agendakop) groeit de agenda over het board en Tijd schrijven heen: linksonder
-                // blijft staan, rechtsboven schiet snel naar de hoek van het venster en veert een klein beetje na.
+                // blijft staan, rechtsboven schiet snel naar de hoek van het venster en veert een klein beetje na. Dat
+                // groeien doet een afbeelding (`AgendaResize`); de agenda zelf staat meteen op zijn nieuwe maat.
                 .overlay(alignment: .bottomLeading) {
                     let expanded = EventDetailStore.shared.isExpanded
+                    let small = CGSize(width: agendaWidth, height: max(0, geo.size.height - boardHeight - SplitDivider.thickness))
                     AgendaView()
                         .themePanel(inset: ThingsColor.agendaBackground)
-                        .frame(width: expanded ? geo.size.width : agendaWidth,
-                               height: expanded ? geo.size.height : max(0, geo.size.height - boardHeight - SplitDivider.thickness))
+                        .frame(width: expanded ? geo.size.width : small.width,
+                               height: expanded ? geo.size.height : small.height)
                         .shadow(color: .black.opacity(expanded ? 0.18 : 0), radius: 16, y: 4)
-                        .animation(.spring(response: 0.24, dampingFraction: 0.8), value: expanded)
+                        .opacity(AgendaResize.shared.flying ? 0.001 : 1)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { AgendaResize.shared.panel = $0 }
+                        .onChange(of: small, initial: true) { _, new in AgendaResize.shared.smallSize = new }
                         .swapSlide(.bank, index: 1, of: 3)
                 }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { AgendaResize.shared.area = $0 }
             }
         }
         // Over het hele venster, ook over het Gmail-paneel.

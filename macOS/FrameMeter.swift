@@ -55,10 +55,17 @@ final class FrameMeter: NSObject {
     private func lookRound() async {
         try? await Task.sleep(for: .seconds(12))
         // `-frameMeterAlleen agenda`: alleen tien keer de agenda groot en klein (om één ding nauwkeurig te meten).
-        if UserDefaults.standard.string(forKey: "frameMeterAlleen") == "agenda" {
-            for _ in 0..<10 {
-                write("ronde agenda vergroten of verkleinen")
-                EventDetailStore.shared.enlarged.toggle()
+        // `-frameMeterAlleen week`: vijf weken vooruit en vijf terug.
+        let only = UserDefaults.standard.string(forKey: "frameMeterAlleen")
+        if only == "agenda" || only == "week" {
+            for i in 0..<10 {
+                if only == "agenda" {
+                    write("ronde agenda vergroten of verkleinen")
+                    AgendaResize.shared.toggle()
+                } else {
+                    write("ronde agenda week \(i < 5 ? 1 : -1)")
+                    NotificationCenter.default.post(name: Self.weekStep, object: i < 5 ? 1 : -1)
+                }
                 try? await Task.sleep(for: .milliseconds(1200))
             }
             write("ronde klaar")
@@ -88,7 +95,7 @@ final class FrameMeter: NSObject {
         }
         for _ in 0..<4 {
             write("ronde agenda vergroten of verkleinen")
-            EventDetailStore.shared.enlarged.toggle()
+            AgendaResize.shared.toggle()
             try? await Task.sleep(for: .milliseconds(1500))
         }
         write("ronde zoeken")
@@ -122,7 +129,7 @@ final class FrameMeter: NSObject {
         }
         for _ in 0..<6 {
             write("ronde agenda vergroten of verkleinen")
-            EventDetailStore.shared.enlarged.toggle()
+            AgendaResize.shared.toggle()
             try? await Task.sleep(for: .milliseconds(1200))
         }
         write("ronde klaar")

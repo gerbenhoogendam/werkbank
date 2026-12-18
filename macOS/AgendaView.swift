@@ -13,10 +13,6 @@ private struct DayFrameKey: PreferenceKey {
     }
 }
 
-private struct AgendaFrameKey: PreferenceKey {
-    static var defaultValue: CGRect = .zero
-    static func reduce(value: inout CGRect, nextValue: () -> CGRect) { value = nextValue() }
-}
 
 /// Hoe ver het raster gescrold is (bovenkant van de inhoud, zonder de 8 pt marge).
 private struct AgendaScrollTopKey: PreferenceKey {
@@ -35,10 +31,6 @@ private struct ZoomLanding: Equatable {
     var id = UUID()
 }
 
-private struct AgendaSizeKey: PreferenceKey {
-    static var defaultValue: CGSize = .zero
-    static func reduce(value: inout CGSize, nextValue: () -> CGSize) { value = nextValue() }
-}
 
 private struct AgendaConfig: Equatable {
     var hourHeight: CGFloat
@@ -82,7 +74,6 @@ struct AgendaView: View {
     @State private var zoom: CGFloat = 1
     /// Hoogte van het raster: is die te laag voor de afspraakeditor, dan krijgt die het hele agendavlak.
     @State private var gridHeight: CGFloat = 1000
-    @State private var agendaSize: CGSize = .zero
     @State private var eventDrag = EventDrag()
     @State private var weekSlide = WeekSlideState()
     /// De muis staat boven de agenda: dan gaan ⌘← en ⌘→ per week.
@@ -138,12 +129,9 @@ struct AgendaView: View {
         // Karmijn: tekst en lijnen altijd voor een donker vlak; de achtergrond eronder volgt wel licht of donker.
         .darkScheme(ThemeStore.shared.theme.darkAgenda)
         .background(WindowGradient.inner(ThingsColor.agendaBackground))
-        .background(
-            GeometryReader { geo in
-                Color.clear.preference(key: AgendaFrameKey.self, value: geo.frame(in: .main))
-            }
-        )
-        .onPreferenceChange(AgendaFrameKey.self) { drag.agenda.frame = $0 }
+        // Als voorkeur (preference) kwam de maat niet aan: hij bleef 0, en bij bladeren schoof een week dan maar 600
+        // punten weg (op een brede agenda bleef de rechterhelft in beeld staan tot de nieuwe week kwam).
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .main) } action: { drag.agenda.frame = $0 }
         .coordinateSpace(.named(EventHoverState.space))
         .overlay(alignment: .topLeading) { EventHoverOverlay() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -293,7 +281,7 @@ struct AgendaView: View {
         if let first = next.first, let last = next.last, let end = calendar.date(byAdding: .day, value: 1, to: last) {
             service.prefetch(from: first, to: end, hiddenCalendarIDs: hiddenIDs)
         }
-        weekSlide.slide = WeekSlide(phase: .out, direction: delta > 0 ? 1 : -1, distance: max(600, agendaSize.width))
+        weekSlide.slide = WeekSlide(phase: .out, direction: delta > 0 ? 1 : -1, distance: max(600, drag.agenda.frame.width))
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(WeekSlide.outTotal))
             offset += delta
@@ -530,16 +518,10 @@ struct AgendaView: View {
             }
         }
         .coordinateSpace(.named("agenda"))
-        .background(
-            GeometryReader { geo in
-                Color.clear.preference(key: AgendaSizeKey.self, value: geo.size)
-            }
-        )
-        .onPreferenceChange(AgendaSizeKey.self) { agendaSize = $0 }
         .onPreferenceChange(DayFrameKey.self) { drag.agenda.dayFrames = $0 }
         // In een eigen view: zo rekent alleen de popover mee bij elke muisbeweging van het concept, niet de hele agenda.
         .overlay(alignment: .topLeading) {
-            ScheduleConfirmLayer(agendaSize: agendaSize, onSchedule: schedule)
+            ScheduleConfirmLayer(onSchedule: schedule)
         }
         .overlay { EventDragLayer(drag: eventDrag) }
         .onChange(of: disabledRaw, initial: true) { _, _ in eventDrag.disabledCalendarIDs = disabledIDs }
@@ -608,7 +590,7 @@ struct AgendaView: View {
     private var enlargeButton: some View {
         let store = EventDetailStore.shared
         let symbol = store.enlarged ? "arrow.up.right.and.arrow.down.left" : "arrow.down.left.and.arrow.up.right"
-        return Button { store.enlarged.toggle() } label: {
+        return Button { AgendaResize.shared.toggle() } label: {
             if ThemeStore.shared.look == .etiket {
                 EtiketKey(symbol: symbol, size: 24)
             } else {
@@ -1190,10 +1172,11 @@ struct AgendaView: View {
 /// Bevestigingspopover van een concept-afspraak. Leest zelf `drag.draft`, zodat de agenda eromheen niet bij elke
 /// muisbeweging opnieuw wordt opgebouwd.
 private struct ScheduleConfirmLayer: View {
-    let agendaSize: CGSize
     let onSchedule: (ScheduleDraft, String, String) -> Void
 
     @Environment(DragCoordinator.self) private var drag
+
+    private var agendaSize: CGSize { drag.agenda.frame.size }
 
     private var draftFrame: CGRect { drag.draftFrame }
 
@@ -1360,12 +1343,7 @@ struct DayColumn: View {
                                 EventHoverState.shared.event = nil
                                 onTapEvent(event)
                             }
-                            // Testmodus: `-eventEditorOpen "<titel>"` opent die afspraak (om te bekijken zonder muis).
-                            .task {
-                                guard TestMode.isOn, UserDefaults.standard.string(forKey: "eventEditorOpen") == event.title else { return }
-                                try? await Task.sleep(for: .seconds(2))
-                                if EventDetailStore.shared.presented == nil { onTapEvent(event) }
-                            }
+                            .modifier(OpenInTestMode(title: event.title) { onTapEvent(event) })
                             .contextMenu {
                                 if !Klantversie.aan {
                                     Button("Toevoegen aan Tijd schrijven") { addToTimeList(event) }
@@ -1711,6 +1689,25 @@ private struct BlockHelp: ViewModifier {
     let text: String?
     func body(content: Content) -> some View {
         if let text { content.help(text) } else { content }
+    }
+}
+
+/// Testmodus: `-eventEditorOpen "<titel>"` opent die afspraak (om te bekijken zonder muis). Alleen dan een taak bij de
+/// afspraak: elke taak kost tijd bij het bladeren naar een andere week.
+private struct OpenInTestMode: ViewModifier {
+    static let wanted = TestMode.isOn ? UserDefaults.standard.string(forKey: "eventEditorOpen") : nil
+    let title: String
+    let open: () -> Void
+
+    func body(content: Content) -> some View {
+        if Self.wanted == title {
+            content.task {
+                try? await Task.sleep(for: .seconds(2))
+                if EventDetailStore.shared.presented == nil { open() }
+            }
+        } else {
+            content
+        }
     }
 }
 
