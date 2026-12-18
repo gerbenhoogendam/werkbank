@@ -27,10 +27,11 @@ enum ABLook {
     static let blue = Color(glassHex: 0x1A7CF9)
 
     static func initials(_ contact: ABContact) -> String {
+        let plain = MailLook.withoutNote
         let words = contact.fullName.isEmpty
-            ? contact.displayName.split(separator: " ").prefix(2).map(String.init)
-            : [contact.givenName, contact.familyName.split(separator: " ").last.map(String.init) ?? ""]
-        return words.compactMap { $0.first.map(String.init) }.joined().uppercased()
+            ? plain(contact.displayName).split(separator: " ").prefix(2).map(String.init)
+            : [plain(contact.givenName), plain(contact.familyName).split(separator: " ").last.map(String.init) ?? ""]
+        return MailLook.firstLetters(words, else: contact.displayName)
     }
 
     /// Waarop de lijst sorteert en de letter erboven: de achternaam (met tussenvoegsel), anders de naam.

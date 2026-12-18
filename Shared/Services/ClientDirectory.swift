@@ -139,7 +139,8 @@ final class ClientDirectory {
     private static func merged(_ clients: [Client], in context: ModelContext) -> [Client] {
         var kept: [String: Client] = [:]
         var changed = false
-        for client in clients.sorted(by: { $0.createdAt < $1.createdAt }) {
+        // Eerst de datum per klant lezen, dan sorteren (een veld van een opgeslagen klant lezen is traag).
+        for client in clients.map({ ($0, $0.createdAt) }).sorted(by: { $0.1 < $1.1 }).map(\.0) {
             let key = ClientList.key(client.name)
             if let first = kept[key] {
                 first.domains += client.domains.filter { !first.domains.contains($0) }

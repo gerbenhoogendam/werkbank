@@ -589,6 +589,7 @@ struct MailColumnsView: View {
             }
             .buttonStyle(.plain)
             .help("Kolommen sluiten (Esc)")
+            .accessibilityLabel("Kolommen sluiten")
             MailHeaderTitle(title: "Mail", unread: store.unreadCount, total: 0, mailbox: "")
                 .lineLimit(1)
                 .fixedSize()
@@ -613,21 +614,28 @@ struct MailColumnsView: View {
                 }
             }
             Spacer(minLength: 0)
+            // Dezelfde knoppen als in de kop van de mailmodus.
             Button {
                 Task { await store.reloadAll() }
             } label: {
                 Image(systemName: "arrow.clockwise")
+                    .font(.werk(size: 13, weight: .semibold))
+                    .frame(width: 26, height: 26)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(.borderless)
+            .iconHover()
+            .buttonStyle(.plain)
+            .foregroundStyle(ThingsColor.textSecondary)
             // Met een geopende mail is ⌘R allen beantwoorden (`MailWindow`).
             .keyboardShortcut(PanelStore.shared.hasFocusPanels ? nil : KeyboardShortcut("r", modifiers: .command))
             .help("Verversen (⌘R)")
+            .accessibilityLabel("Verversen")
             Button {
                 DefaultMailApp.composeNew()
             } label: {
-                Image(systemName: "square.and.pencil")
+                Label("Nieuwe mail", systemImage: "square.and.pencil")
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(MailModeButtonStyle(prominent: true))
             .help("Nieuwe mail (⌘N)")
         }
         .padding(.horizontal, 18)

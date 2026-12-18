@@ -174,6 +174,7 @@ private struct ContactsTab: View {
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .help("VoIP-telefoonboek naar Downloads")
+                .accessibilityLabel("VoIP-telefoonboek")
             }
             ABRoundButton(systemImage: nav.grid ? "list.bullet" : "tablecells", help: nav.grid ? "Lijst" : "Raster") {
                 nav.grid.toggle()

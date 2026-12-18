@@ -1343,7 +1343,7 @@ struct DayColumn: View {
                     if bottom > top {
                         let draggable = eventDrag != nil && EventDrag.canDrag(event)
                         let height = max(18, bottom - top - 1)
-                        EventBlock(event: event)
+                        EventBlock(event: event, height: EventBlock.room(height))
                             .frame(width: max(0, laneWidth * CGFloat(slot.span) - 3), height: height)
                             .eventLanding(title: event.title, start: event.start, accent: ThingsColor.running,
                                           radius: AgendaLook.eventRadius, inMonth: inMonthAgenda)
@@ -1698,10 +1698,40 @@ struct DayColumn: View {
 
 // MARK: - Afspraak
 
+private struct BlockShadow: ViewModifier {
+    let color: Color?
+    let radius: CGFloat
+    let y: CGFloat
+    func body(content: Content) -> some View {
+        if let color { content.shadow(color: color, radius: radius, y: y) } else { content }
+    }
+}
+
+private struct BlockHelp: ViewModifier {
+    let text: String?
+    func body(content: Content) -> some View {
+        if let text { content.help(text) } else { content }
+    }
+}
+
+private struct TextShadow: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        if on { content.shadow(color: .black.opacity(0.35), radius: 1, y: 0.5) } else { content }
+    }
+}
+
 struct EventBlock: View {
     let event: AgendaEvent
     /// Opgetild tijdens het slepen: dekkend, en de tijd staat er ook bij een kort blok bij.
     var isLifted = false
+    /// De hoogte van het blok, als die vastligt: wat er niet in past (de tijd, een tweede regel) valt weg in plaats van
+    /// over de afspraak eronder te lopen.
+    var height: CGFloat?
+
+    /// De hoogte afgerond op wat erin past: zo blijft een blok bij vergroten of zoomen hetzelfde (en wordt het niet
+    /// bij elk beeld opnieuw opgebouwd) tot er een regel bij kan of af moet.
+    static func room(_ height: CGFloat) -> CGFloat { height < 34 ? 0 : height < 47 ? 34 : 47 }
 
     @AppStorage(SettingsKey.eventOpacity) private var opacity = EventStyle.defaultOpacity
     @AppStorage(SettingsKey.glasEventOpacity) private var glasOpacity = 1.0
@@ -1710,7 +1740,10 @@ struct EventBlock: View {
 
     var body: some View {
         // Korter dan 1 uur: alleen titel. Langer: titel + tijd.
-        let isShort = event.end.timeIntervalSince(event.start) < 3600
+        let room = height ?? .infinity
+        // Ruimte: 8 rand, 13 per regel titel, 13 voor de tijd.
+        let isShort = event.end.timeIntervalSince(event.start) < 3600 || room < 34
+        let titleLines = isShort || room < 47 ? 1 : 2
         let look = ThemeStore.shared.look
         let dark = colorScheme == .dark
         let solid = AgendaLook.solidEvents
@@ -1759,7 +1792,7 @@ struct EventBlock: View {
                             .lineLimit(1)
                     } else {
                         Text(event.title)
-                            .lineLimit(isShort ? 1 : 2)
+                            .lineLimit(titleLines)
                     }
                 }
                 .font(look == .standaard ? .werk(size: ThingsTextStyle.tag.size, weight: .medium)
@@ -1773,8 +1806,9 @@ struct EventBlock: View {
                         .padding(.leading, look == .spark ? 8 : 0)
                 }
             }
-            // Glas: witte letters op volle kleur, met een korte slagschaduw zodat ze ook op geel leesbaar blijven.
-            .shadow(color: glas ? .black.opacity(0.35) : .clear, radius: 1, y: 0.5)
+            // Glas: witte letters op volle kleur, met een korte slagschaduw zodat ze ook op geel leesbaar blijven. (Alleen
+            // daar: een doorzichtige schaduw kost net zoveel als een echte.)
+            .modifier(TextShadow(on: glas))
             // De tekst schuift mee met de kleurstaaf (die nu 4 van de rand staat).
             .padding(.leading, glasCard ? 5 : (glasTint ? 5 : 0))
             .padding(.horizontal, look == .standaard ? 5 : 7)
@@ -1782,6 +1816,7 @@ struct EventBlock: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .clipped()
         .background {
             switch look {
             case .standaard:
@@ -1852,12 +1887,15 @@ struct EventBlock: View {
         }
         .background(isLifted ? ThingsColor.backgroundContent : Color.clear)
         .clipShape(shape)
-        .shadow(color: glasCard ? .black.opacity(dark ? 0.3 : 0.07) : .clear, radius: 3, y: 1.5)
-        .shadow(color: pulsNow ? event.color.opacity(dark ? 0.5 : 0.35) : .clear, radius: 13, y: 6)
+        // Schaduwen en de systeemtooltip alleen waar ze er zijn: ook een doorzichtige schaduw of een lege tooltip kost
+        // per afspraak bij elk beeld (vergroten, zoomen, wisselen van week).
+        .modifier(BlockShadow(color: glasCard ? .black.opacity(dark ? 0.3 : 0.07) : nil, radius: 3, y: 1.5))
+        .modifier(BlockShadow(color: pulsNow ? event.color.opacity(dark ? 0.5 : 0.35) : nil, radius: 13, y: 6))
         .opacity(pulsPast ? (dark ? 0.5 : 0.6) : 1)
         .contentShape(Rectangle())
         // Glas en Etiket hebben het afspraakkaartje bij hover; daar geen systeemtooltip.
-        .help(look == .glas || look == .etiket ? "" : "\(event.title)\n\(DutchDate.range(event.start, event.end))")
+        .modifier(BlockHelp(text: look == .glas || look == .etiket ? nil
+                            : "\(event.title)\n\(DutchDate.range(event.start, event.end))"))
         .accessibilityLabel("\(event.title), \(DutchDate.range(event.start, event.end))")
         .accessibilityHint("Opent de details van de afspraak")
     }
@@ -2054,7 +2092,11 @@ private struct EventHoverCard: ViewModifier {
     let event: AgendaEvent
     let enabled: Bool
     @State private var hovering = false
-    @State private var frame: CGRect = .zero
+    /// De plek van de afspraak, buiten SwiftUI om bijgehouden: als `@State` tekende elke afspraak bij elk beeld van
+    /// scrollen, vergroten of wisselen zichzelf opnieuw. Alleen het kaartje (bij hover) leest hem.
+    @State private var place = Place()
+
+    private final class Place { var frame: CGRect = .zero }
 
     private var active: Bool {
         let look = ThemeStore.shared.look
@@ -2063,7 +2105,14 @@ private struct EventHoverCard: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(EventHoverState.space)) }) { frame = $0 }
+            // Alleen meten zolang de muis erop staat (het kaartje komt pas na een halve seconde).
+            .background {
+                if hovering {
+                    Color.clear.onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(EventHoverState.space)) }) {
+                        place.frame = $0
+                    }
+                }
+            }
             .onHover { inside in
                 hovering = inside
                 if !inside { hide() }
@@ -2086,7 +2135,7 @@ private struct EventHoverCard: ViewModifier {
     }
 
     private func show() {
-        EventHoverState.shared.frame = frame
+        EventHoverState.shared.frame = place.frame
         EventHoverState.shared.event = event
     }
 

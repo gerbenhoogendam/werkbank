@@ -81,8 +81,14 @@ extension View {
                         .allowsHitTesting(false)
                 }
             }
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
-                if inMonth { landing.monthFrames[key] = $0 } else { landing.frames[key] = $0 }
+            // Alleen meten zolang deze afspraak onderweg is: een meting per blok kostte bij elk beeld van scrollen,
+            // vergroten en wisselen tijd.
+            .background {
+                if landing.flyingKey == key {
+                    Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                        if inMonth { landing.monthFrames[key] = $0 } else { landing.frames[key] = $0 }
+                    }
+                }
             }
             .onDisappear { if inMonth { landing.monthFrames[key] = nil } else { landing.frames[key] = nil } }
     }

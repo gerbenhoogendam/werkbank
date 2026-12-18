@@ -84,7 +84,7 @@ struct TimelineLanes: View, Equatable {
     // MARK: Blokken
 
     private func draw(_ blocks: [TimelineBlock], in context: inout GraphicsContext, size: CGSize, showsInput: Bool = false) {
-        for block in blocks where block.end > range.lowerBound && block.start < range.upperBound {
+        for (index, block) in blocks.enumerated() where block.end > range.lowerBound && block.start < range.upperBound {
             let box = rect(block.start, block.end, size)
             let path = shape(box)
             let tint = TimelineTint.colors(block.client)
@@ -106,7 +106,13 @@ struct TimelineLanes: View, Equatable {
             } else {
                 context.fill(path, with: .color(tint.bg))
             }
-            label(block.label, in: box, color: block.away ? ThingsColor.textTertiary : tint.fg, context: &context)
+            // Begint het volgende blok erin (afspraken over elkaar), dan loopt de tekst tot daar, met …, en niet eronder.
+            var room = box
+            if index + 1 < blocks.count, blocks[index + 1].start > block.start, blocks[index + 1].start < block.end {
+                let cut = offset(blocks[index + 1].start, size)
+                if vertical { room.size.height = max(0, cut - box.minY) } else { room.size.width = max(0, cut - box.minX) }
+            }
+            label(block.label, in: room, color: block.away ? ThingsColor.textTertiary : tint.fg, context: &context)
         }
     }
 
@@ -195,51 +201,63 @@ struct TimelineLanes: View, Equatable {
     private func drawClips(in context: inout GraphicsContext, size: CGSize) {
         let clips = model.clips.filter { range.contains($0.time) }
         let font = Font.werk(size: 11, weight: .medium, design: .monospaced)
+        var pills: [(frame: CGRect, text: GraphicsContext.ResolvedText?, color: Color)] = []
+        var dots: [(frame: CGRect, color: Color)] = []
         for (index, clip) in clips.enumerated() {
             let position = offset(clip.time, size)
             let next = index + 1 < clips.count ? offset(clips[index + 1].time, size) : position + 999
             let client = model.windows.last { $0.contains(clip.time) }?.client
             let color = TimelineTint.colors(client).fg
+            // Te dicht op de volgende voor een pilletje: alleen een stip (pilletjes over elkaar werden een veeg).
+            guard next - position >= (vertical ? 24 : 34) else {
+                dots.append((vertical ? CGRect(x: 10, y: position - 5, width: 10, height: 10)
+                                      : CGRect(x: position - 5, y: 12, width: 10, height: 10), color))
+                continue
+            }
             let text = clip.concealed ? "•••••••• verborgen" : clip.text ?? "•••"
             if vertical {
-                guard next - position >= 24 else {
-                    // Te dicht op de volgende: alleen een stip.
-                    let dot = CGRect(x: 10, y: position - 5, width: 10, height: 10)
-                    context.fill(Path(ellipseIn: dot.insetBy(dx: -2, dy: -2)), with: .color(ThingsColor.cardBackground))
-                    context.fill(Path(ellipseIn: dot), with: .color(color))
-                    continue
-                }
-                pill(text, in: CGRect(x: 4, y: position - 11, width: size.width - 8, height: 22), maxWidth: size.width - 8,
-                     font: font, color: color, context: &context)
+                pills.append(pill(text, in: CGRect(x: 4, y: position - 11, width: size.width - 8, height: 22),
+                                  maxWidth: size.width - 8, font: font, color: color, context: context))
             } else {
-                let room = min(180, max(30, next - position - 4))
-                pill(text, in: CGRect(x: position, y: 5, width: room, height: 24), maxWidth: room, font: font,
-                     color: color, context: &context)
+                let room = min(180, next - position - 4)
+                pills.append(pill(text, in: CGRect(x: position, y: 5, width: room, height: 24), maxWidth: room,
+                                  font: font, color: color, context: context))
+            }
+        }
+        // Eerst alle witte randen, dan de stippen: stippen over elkaar geven zo geen sikkeltjes.
+        for dot in dots {
+            context.fill(Path(ellipseIn: dot.frame.insetBy(dx: -2, dy: -2)), with: .color(ThingsColor.cardBackground))
+        }
+        for dot in dots { context.fill(Path(ellipseIn: dot.frame), with: .color(dot.color)) }
+        // Eén schaduwlaag voor alle pilletjes: een laag met schaduw per pilletje kostte bij elk beeld van zoomen en
+        // schuiven een eigen tekenronde.
+        context.drawLayer { layer in
+            layer.addFilter(.shadow(color: .black.opacity(0.12), radius: 1.5, y: 1))
+            for pill in pills {
+                layer.fill(Path(roundedRect: pill.frame, cornerRadius: pill.frame.height / 2, style: .continuous),
+                           with: .color(ThingsColor.cardBackground))
+            }
+        }
+        for pill in pills {
+            var icon = context.resolve(Image(systemName: "doc.on.clipboard"))
+            icon.shading = .color(pill.color)
+            context.draw(icon, in: CGRect(x: pill.frame.minX + 7, y: pill.frame.midY - 5.5, width: 11, height: 11))
+            if let resolved = pill.text {
+                context.drawLayer { layer in
+                    layer.clip(to: Path(roundedRect: pill.frame, cornerRadius: pill.frame.height / 2, style: .continuous))
+                    layer.draw(resolved, at: CGPoint(x: pill.frame.minX + 7 + 11 + 5, y: pill.frame.midY), anchor: .leading)
+                }
             }
         }
     }
 
     /// Een wit pilletje met het klembordicoon en de tekst, zo breed als nodig (hooguit `maxWidth`).
     private func pill(_ text: String, in box: CGRect, maxWidth: CGFloat, font: Font, color: Color,
-                      context: inout GraphicsContext) {
+                      context: GraphicsContext) -> (frame: CGRect, text: GraphicsContext.ResolvedText?, color: Color) {
         let textRoom = maxWidth - 7 - 11 - 5 - 9
         let resolved = textRoom > 8 ? fitted(text, width: textRoom, font: font, color: color, context: context) : nil
         let textWidth = resolved?.measure(in: CGSize(width: CGFloat.greatestFiniteMagnitude, height: 100)).width ?? 0
         let width = min(maxWidth, 7 + 11 + (resolved == nil ? 7 : 5 + textWidth + 9))
-        let frame = CGRect(x: box.minX, y: box.minY, width: vertical ? maxWidth : width, height: box.height)
-        let path = Path(roundedRect: frame, cornerRadius: frame.height / 2, style: .continuous)
-        context.drawLayer { layer in
-            layer.addFilter(.shadow(color: .black.opacity(0.12), radius: 1.5, y: 1))
-            layer.fill(path, with: .color(ThingsColor.cardBackground))
-        }
-        var icon = context.resolve(Image(systemName: "doc.on.clipboard"))
-        icon.shading = .color(color)
-        context.draw(icon, in: CGRect(x: frame.minX + 7, y: frame.midY - 5.5, width: 11, height: 11))
-        if let resolved {
-            context.drawLayer { layer in
-                layer.clip(to: path)
-                layer.draw(resolved, at: CGPoint(x: frame.minX + 7 + 11 + 5, y: frame.midY), anchor: .leading)
-            }
-        }
+        return (CGRect(x: box.minX, y: box.minY, width: vertical ? maxWidth : width, height: box.height), resolved, color)
     }
 }

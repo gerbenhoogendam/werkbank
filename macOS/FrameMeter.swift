@@ -54,6 +54,16 @@ final class FrameMeter: NSObject {
     /// alle onderdelen (koud en warm), weken vooruit en terug, de agenda groot en klein, de maandagenda en het zoeken.
     private func lookRound() async {
         try? await Task.sleep(for: .seconds(12))
+        // `-frameMeterAlleen agenda`: alleen tien keer de agenda groot en klein (om één ding nauwkeurig te meten).
+        if UserDefaults.standard.string(forKey: "frameMeterAlleen") == "agenda" {
+            for _ in 0..<10 {
+                write("ronde agenda vergroten of verkleinen")
+                EventDetailStore.shared.enlarged.toggle()
+                try? await Task.sleep(for: .milliseconds(1200))
+            }
+            write("ronde klaar")
+            return
+        }
         let views = WindowViews.shared
         let steps: [(String, () -> Void)] = [
             ("mail", { WindowRouter.show(mail: true) }),

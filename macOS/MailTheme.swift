@@ -450,8 +450,19 @@ enum MailLook {
     }
 
     static func initials(_ name: String) -> String {
-        let words = name.split(whereSeparator: { $0 == " " || $0 == "." || $0 == "@" }).prefix(2)
-        return words.compactMap { $0.first.map(String.init) }.joined().uppercased()
+        firstLetters(withoutNote(name).split(whereSeparator: { $0 == " " || $0 == "." || $0 == "@" }).prefix(2).map(String.init),
+                     else: name)
+    }
+
+    /// Een naam zonder wat tussen haakjes staat ("Lonneke (alice)" → "Lonneke"): dat is een aantekening, geen naam.
+    static func withoutNote(_ name: String) -> String {
+        name.replacingOccurrences(of: #"\([^)]*\)?"#, with: " ", options: .regularExpression)
+    }
+
+    /// De eerste letter of cijfer van elk woord, zonder leestekens ("(Agent" geeft geen "(").
+    static func firstLetters(_ words: [String], else name: String) -> String {
+        let letters = words.compactMap { $0.first { $0.isLetter || $0.isNumber }.map(String.init) }.joined()
+        return (letters.isEmpty ? String(name.prefix(1)) : letters).uppercased()
     }
 }
 
