@@ -115,9 +115,11 @@ struct TimelineModel {
         }
         let calls = day.calls.map { span in
             let isNumber = span.title.filter(\.isNumber).count >= 9
-            let found = isNumber ? clients.guess(number: span.title) : guess(span.title, via: "naam")
-            return TimelineBlock(start: span.start, end: span.end, label: span.title, client: found?.client,
-                                 via: found?.via ?? "", app: "Bellen", title: span.title)
+            let found = span.title.isEmpty ? nil : isNumber ? clients.guess(number: span.title) : guess(span.title, via: "naam")
+            // Zonder toegang tot toegankelijkheid is alleen bekend dat er gebeld werd.
+            let name = span.title.isEmpty ? "Gesprek" : span.title
+            return TimelineBlock(start: span.start, end: span.end, label: name, client: found?.client,
+                                 via: found?.via ?? "", app: "Bellen", title: name)
         }
 
         // Agenda en Tijd schrijven van die dag.

@@ -152,6 +152,9 @@ struct TimelineWindow: View {
                 if !store.canReadClipboard {
                     ABGlassButton(title: "Klembord", leading: "doc.on.clipboard") { store.askClipboard() }
                 }
+                if !store.canReadCallers, TimelineStore.hasSoftphone {
+                    ABGlassButton(title: "Bellers", leading: "phone") { store.askCallers() }
+                }
             }
             HStack(alignment: .firstTextBaseline, spacing: 22) {
                 stat("Op de Mac", TimelineFormat.duration(model.onMac))

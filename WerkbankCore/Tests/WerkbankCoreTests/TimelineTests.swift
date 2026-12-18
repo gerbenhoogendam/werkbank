@@ -37,6 +37,28 @@ final class TimelineTests: XCTestCase {
         XCTAssertEqual(spans.map(\.end), [at(10), at(10)])
     }
 
+    func testCallFillsCallerLaterAndNewCallerStartsNewCall() {
+        var spans: [TimelineSpan] = []
+        Timeline.recordCall(caller: nil, at: at(0), interval: 5, into: &spans)
+        Timeline.recordCall(caller: "0612345678", at: at(5), interval: 5, into: &spans)
+        Timeline.recordCall(caller: nil, at: at(10), interval: 5, into: &spans)
+        Timeline.recordCall(caller: "Robin Smit", at: at(15), interval: 5, into: &spans)
+        Timeline.recordCall(caller: nil, at: at(60), interval: 5, into: &spans)
+        XCTAssertEqual(spans.map(\.title), ["0612345678", "Robin Smit", ""])
+        XCTAssertEqual(spans.map(\.start), [at(0), at(15), at(60)])
+        XCTAssertEqual(spans[0].end, at(10))
+    }
+
+    func testCallerFromCallWindowTexts() {
+        // Zoals ContactDesktop het belvenster laat lezen (18 dec gemeten, nummer verzonnen).
+        let window: [(role: String, text: String)] = [
+            ("AXWindow", "Contact Desktop gesprek"), ("AXHeading", "Verbonden"), ("AXStaticText", "Verbonden"),
+            ("AXStaticText", "0612345678"), ("AXStaticText", " Mobiele telefonie "), ("AXStaticText", " 00:04 "),
+            ("AXButton", "deny")]
+        XCTAssertEqual(Timeline.caller(in: window), "0612345678")
+        XCTAssertNil(Timeline.caller(in: [("AXStaticText", "Wil je dat ik het gesprek analyseer?")]))
+    }
+
     func testCutRemovesTimeAway() {
         var spans = [TimelineSpan(start: at(0), end: at(100), app: "Mail", title: "A", input: [at(0)...at(20), at(80)...at(100)]),
                      TimelineSpan(start: at(100), end: at(200), app: "Mail", title: "B")]

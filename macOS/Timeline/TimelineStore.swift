@@ -1,8 +1,9 @@
 import AppKit
+import ApplicationServices
 import CoreGraphics
 import WerkbankCore
 
-/// De tijdlijn (⌘6): welk venster voor stond, TeamViewer-sessies en wat je kopieerde, per dag. Neemt op zolang
+/// De tijdlijn (⌘6): welk venster voor stond, TeamViewer-sessies, gesprekken en wat je kopieerde, per dag. Neemt op zolang
 /// Zwoegbank draait, behalve in de klantversie en de testmodus (daar verzonnen dagen). Alles blijft op deze Mac, in
 /// Application Support/Werkbank/Tijdlijn (niet in iCloud).
 @MainActor
@@ -79,6 +80,15 @@ final class TimelineStore {
             today = TimelineDay()
         }
         let idle = IdleWatcher.secondsIdle
+        let app = NSWorkspace.shared.frontmostApplication
+        let front = app?.processIdentifier ?? -1
+        // De beller alleen lezen zolang die nog niet bekend is.
+        let needCaller = callPid == nil || today.calls.last?.title.isEmpty != false
+        // De vensterlijst van het hele systeem kost tientallen milliseconden, toegankelijkheid soms meer: buiten de
+        // hoofddraad.
+        let (title, sessions, call) = await Task.detached { Self.windows(front: front, readCaller: needCaller) }.value
+        // Een gesprek telt ook als je de Mac niet aanraakt.
+        recordCall(call, at: now)
         if idle >= Self.awayAfter {
             if !away {
                 away = true
@@ -90,13 +100,10 @@ final class TimelineStore {
             return
         }
         away = false
-        guard let app = NSWorkspace.shared.frontmostApplication else { return }
-        let pid = app.processIdentifier
-        // De vensterlijst van het hele systeem kost tientallen milliseconden: buiten de hoofddraad.
-        let (title, sessions) = await Task.detached { Self.windows(front: pid) }.value
+        guard let app else { return }
         let bundleID = app.bundleIdentifier ?? ""
         let clean = Timeline.cleanTitle(title, bundleID: bundleID)
-        lastFront = (pid, clean)
+        lastFront = (front, clean)
         Timeline.record(app: app.localizedName ?? bundleID, bundleID: bundleID, title: clean, at: now,
                         input: idle < Self.interval, interval: Self.interval, into: &today.windows)
         for name in sessions {
@@ -108,8 +115,10 @@ final class TimelineStore {
         dirty = true
     }
 
-    /// De titel van het voorste venster van `front` en de namen van open TeamViewer-sessies, uit één vensterlijst.
-    private nonisolated static func windows(front: pid_t) -> (String, [String]) {
+    /// De titel van het voorste venster van `front`, de namen van open TeamViewer-sessies en een lopend gesprek, uit één
+    /// vensterlijst.
+    private nonisolated static func windows(front: pid_t, readCaller: Bool)
+        -> (String, [String], (pid: pid_t, caller: String?)?) {
         let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         // De lijst staat van voor naar achter: het eerste gewone venster met een naam is het voorste.
         let title = list.first { window in
@@ -118,7 +127,85 @@ final class TimelineStore {
                 && (window[kCGWindowIsOnscreen as String] as? Bool) == true
                 && !((window[kCGWindowName as String] as? String) ?? "").isEmpty
         }?[kCGWindowName as String] as? String
-        return (title ?? "", Array(Set(TeamViewerWatcher.sessionWindows(in: list).values)).sorted())
+        let call = callWindowOwner(in: list).map { pid in (pid: pid, caller: readCaller ? Self.caller(pid: pid) : nil) }
+        return (title ?? "", Array(Set(TeamViewerWatcher.sessionWindows(in: list).values)).sorted(), call)
+    }
+
+    // MARK: Bellen
+
+    /// Nummer of naam van wie belt is te lezen (Privacy › Toegankelijkheid); anders alleen dat er gebeld werd.
+    private(set) var canReadCallers = AXIsProcessTrusted()
+    /// ContactDesktop (de softphone) staat op deze Mac: alleen dan de knop voor toegankelijkheid.
+    static let hasSoftphone = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.electron.contactdesktop") != nil
+    @ObservationIgnored private var callPid: pid_t?
+
+    private func recordCall(_ call: (pid: pid_t, caller: String?)?, at now: Date) {
+        if let call {
+            Timeline.recordCall(caller: call.caller, at: now, interval: Self.interval, into: &today.calls)
+            callPid = call.pid
+            dirty = true
+        } else if let pid = callPid {
+            callPid = nil
+            Task.detached { Self.stopAccessibility(pid) }
+        }
+        let trusted = AXIsProcessTrusted()
+        if trusted != canReadCallers { canReadCallers = trusted }
+    }
+
+    /// Het belvenster van ContactDesktop: zolang het open is, loopt er een gesprek (ook bellen en overgaan).
+    /// shortcut: herkend aan de Nederlandse vensternaam, die alleen leesbaar is met toestemming Schermopname; een andere
+    /// taal of softphone hier bijzetten.
+    private nonisolated static func callWindowOwner(in list: [[String: Any]]) -> pid_t? {
+        list.first { window in
+            (window[kCGWindowOwnerName as String] as? String) == "ContactDesktop"
+                && (window[kCGWindowName as String] as? String) == "Contact Desktop gesprek"
+                && (window[kCGWindowIsOnscreen as String] as? Bool) == true
+        }.flatMap { ($0[kCGWindowOwnerPID as String] as? Int).map(pid_t.init) }
+    }
+
+    /// Nummer of naam uit het belvenster, via toegankelijkheid. ContactDesktop is een Electron-app: die bouwt zijn
+    /// toegankelijkheidsboom pas als erom gevraagd wordt, dus de eerste meting van een gesprek geeft meestal nog niets.
+    private nonisolated static func caller(pid: pid_t) -> String? {
+        guard AXIsProcessTrusted() else { return nil }
+        let app = AXUIElementCreateApplication(pid)
+        // Een drukke app laat anders tot zes seconden wachten.
+        AXUIElementSetMessagingTimeout(app, 1)
+        AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+        func value(_ element: AXUIElement, _ name: String) -> AnyObject? {
+            var result: AnyObject?
+            AXUIElementCopyAttributeValue(element, name as CFString, &result)
+            return result
+        }
+        guard let window = (value(app, kAXWindowsAttribute) as? [AXUIElement])?
+            .first(where: { value($0, kAXTitleAttribute) as? String == "Contact Desktop gesprek" }) else { return nil }
+        var texts: [(role: String, text: String)] = []
+        func walk(_ element: AXUIElement, depth: Int) {
+            guard depth < 30, texts.count < 200 else { return }
+            if let role = value(element, kAXRoleAttribute) as? String,
+               let text = [kAXValueAttribute, kAXTitleAttribute, kAXDescriptionAttribute].lazy
+                .compactMap({ value(element, $0) as? String }).first(where: { !$0.isEmpty }) {
+                texts.append((role, text))
+            }
+            for child in value(element, kAXChildrenAttribute) as? [AXUIElement] ?? [] { walk(child, depth: depth + 1) }
+        }
+        walk(window, depth: 0)
+        return Timeline.caller(in: texts)
+    }
+
+    /// Na het gesprek: ContactDesktop hoeft zijn toegankelijkheidsboom niet meer bij te houden.
+    private nonisolated static func stopAccessibility(_ pid: pid_t) {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 1)
+        AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanFalse)
+    }
+
+    /// Toegankelijkheid: macOS vraagt het één keer zelf (met een knop naar Systeeminstellingen); daarna alleen nog via
+    /// Systeeminstellingen.
+    func askCallers() {
+        if !AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) {
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+        }
+        canReadCallers = AXIsProcessTrusted()
     }
 
     // MARK: Klembord

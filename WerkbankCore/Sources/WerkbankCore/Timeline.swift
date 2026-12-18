@@ -100,6 +100,31 @@ public enum Timeline {
         spans.append(span)
     }
 
+    /// Een meting van een gesprek: het belvenster stond open op `time`. Binnen 2½ meetperiode verlengt dat het laatste
+    /// gesprek; `caller` (nummer of naam, soms pas later leesbaar) vult een nog lege titel in. Een andere beller is een
+    /// nieuw gesprek.
+    public static func recordCall(caller: String?, at time: Date, interval: TimeInterval, into spans: inout [TimelineSpan]) {
+        if let last = spans.indices.last, time >= spans[last].end, time.timeIntervalSince(spans[last].end) <= interval * 2.5,
+           caller == nil || spans[last].title.isEmpty || spans[last].title == caller {
+            spans[last].end = time
+            if spans[last].title.isEmpty, let caller { spans[last].title = caller }
+            return
+        }
+        spans.append(TimelineSpan(start: time, end: time, app: "Bellen", title: caller ?? ""))
+    }
+
+    /// De beller uit de teksten van het belvenster van ContactDesktop, in volgorde (rol, tekst): na de kop (de status,
+    /// zoals "Verbonden") de eerste tekst die geen status of looptijd is. Zonder kop (een vraag over het venster heen): nil.
+    public static func caller(in texts: [(role: String, text: String)]) -> String? {
+        guard let heading = texts.firstIndex(where: { $0.role == "AXHeading" }) else { return nil }
+        let status = texts[heading].text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return texts[(heading + 1)...].lazy
+            .filter { $0.role == "AXStaticText" }
+            .map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first { !$0.isEmpty && $0 != status
+                && $0.range(of: #"^\d{1,2}:\d{2}(:\d{2})?$"#, options: .regularExpression) == nil }
+    }
+
     private static func addInput(to span: inout TimelineSpan, at time: Date, interval: TimeInterval) {
         let from = max(span.start, time.addingTimeInterval(-interval))
         if let last = span.input.last, last.upperBound >= from.addingTimeInterval(-1) {
