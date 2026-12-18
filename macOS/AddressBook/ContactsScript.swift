@@ -149,7 +149,8 @@ nonisolated enum ContactsScript {
         end weghalenAlle
         """
 
-    private nonisolated static let queue = DispatchQueue(label: "ContactsScript", qos: .userInitiated)
+    /// Alle AppleScript van de app (ook de beller in de tijdlijn): één tegelijk, buiten de hoofdthread.
+    nonisolated static let queue = DispatchQueue(label: "ContactsScript", qos: .userInitiated)
 
     private nonisolated static func run(_ handler: String, _ arguments: [NSAppleEventDescriptor], count: Int) throws {
         let event = NSAppleEventDescriptor(eventClass: AEEventClass(kASAppleScriptSuite), eventID: AEEventID(kASSubroutineEvent),

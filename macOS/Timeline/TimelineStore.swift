@@ -82,9 +82,11 @@ final class TimelineStore {
         let idle = IdleWatcher.secondsIdle
         let app = NSWorkspace.shared.frontmostApplication
         let front = app?.processIdentifier ?? -1
+        // De beller lezen tot er een naam staat (een nummer kan nog een naam worden): via System Events kost dat een seconde.
+        let needCaller = lastCall == nil || today.calls.last?.title.contains(where: \.isLetter) != true
         // De vensterlijst van het hele systeem kost tientallen milliseconden, toegankelijkheid soms meer: buiten de
         // hoofddraad.
-        let (title, sessions, call) = await Task.detached { Self.windows(front: front) }.value
+        let (title, sessions, call) = await Task.detached { Self.windows(front: front, readCaller: needCaller) }.value
         // Een gesprek telt ook als je de Mac niet aanraakt.
         recordCall(call, at: now)
         if idle >= Self.awayAfter {
@@ -115,7 +117,7 @@ final class TimelineStore {
 
     /// De titel van het voorste venster van `front`, de namen van open TeamViewer-sessies en een lopend gesprek, uit één
     /// vensterlijst.
-    private nonisolated static func windows(front: pid_t) -> (String, [String], Call?) {
+    private nonisolated static func windows(front: pid_t, readCaller: Bool) -> (String, [String], Call?) {
         let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         // De lijst staat van voor naar achter: het eerste gewone venster met een naam is het voorste.
         let title = list.first { window in
@@ -124,7 +126,7 @@ final class TimelineStore {
                 && (window[kCGWindowIsOnscreen as String] as? Bool) == true
                 && !((window[kCGWindowName as String] as? String) ?? "").isEmpty
         }?[kCGWindowName as String] as? String
-        let call = callWindow(in: list).map { Call(window: $0.window, pid: $0.pid, caller: Self.caller(pid: $0.pid)) }
+        let call = callWindow(in: list).map { Call(window: $0.window, pid: $0.pid, caller: readCaller ? Self.caller(pid: $0.pid) : nil) }
         return (title ?? "", Array(Set(TeamViewerWatcher.sessionWindows(in: list).values)).sorted(), call)
     }
 
@@ -166,44 +168,72 @@ final class TimelineStore {
         return nil
     }
 
-    /// Nummer of naam uit het belvenster, via toegankelijkheid. ContactDesktop is een Electron-app: die bouwt zijn
-    /// toegankelijkheidsboom pas als erom gevraagd wordt, dus de eerste meting van een gesprek geeft meestal nog niets.
+    /// Nummer of naam uit het belvenster. De sandbox laat Zwoegbank zelf geen andere app via toegankelijkheid lezen
+    /// (18 dec getest: "kan niet voltooien"), dus doet System Events het, met de toegang Toegankelijkheid van
+    /// Zwoegbank. ContactDesktop is een Electron-app: die bouwt zijn toegankelijkheidsboom pas als erom gevraagd wordt
+    /// (`AXManualAccessibility`), dus de eerste meting van een gesprek geeft meestal nog niets.
     private nonisolated static func caller(pid: pid_t) -> String? {
         guard AXIsProcessTrusted() else { return nil }
-        let app = AXUIElementCreateApplication(pid)
-        // Een drukke app laat anders tot zes seconden wachten.
-        AXUIElementSetMessagingTimeout(app, 1)
-        AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
-        func value(_ element: AXUIElement, _ name: String) -> AnyObject? {
-            var result: AnyObject?
-            AXUIElementCopyAttributeValue(element, name as CFString, &result)
-            return result
+        let lines = runSystemEvents(pid: pid, """
+              try
+                set value of attribute "AXManualAccessibility" to true
+              end try
+              if not (exists window "Contact Desktop gesprek") then return ""
+              set output to ""
+              -- Per onderdeel: rol en de eerste tekst uit AXValue, AXTitle of AXDescription (zoals toegankelijkheid zelf).
+              repeat with e in (get entire contents of window "Contact Desktop gesprek")
+                try
+                  set t to ""
+                  repeat with a in {"AXValue", "AXTitle", "AXDescription"}
+                    if t is "" then
+                      try
+                        set v to value of attribute (contents of a) of e
+                        if v is not missing value then set t to v as text
+                      end try
+                    end if
+                  end repeat
+                  set output to output & (role of e) & tab & t & linefeed
+                end try
+              end repeat
+              return output
+            """)
+        let texts = (lines ?? "").split(separator: "\n").compactMap { line -> (role: String, text: String)? in
+            let parts = line.split(separator: "\t", maxSplits: 1, omittingEmptySubsequences: false)
+            return parts.count == 2 ? (String(parts[0]), String(parts[1])) : nil
         }
-        guard let window = (value(app, kAXWindowsAttribute) as? [AXUIElement])?
-            .first(where: { value($0, kAXTitleAttribute) as? String == "Contact Desktop gesprek" }) else { return nil }
-        var texts: [(role: String, text: String)] = []
-        func walk(_ element: AXUIElement, depth: Int) {
-            guard depth < 30, texts.count < 200 else { return }
-            if let role = value(element, kAXRoleAttribute) as? String,
-               let text = [kAXValueAttribute, kAXTitleAttribute, kAXDescriptionAttribute].lazy
-                .compactMap({ value(element, $0) as? String }).first(where: { !$0.isEmpty }) {
-                texts.append((role, text))
-            }
-            for child in value(element, kAXChildrenAttribute) as? [AXUIElement] ?? [] { walk(child, depth: depth + 1) }
-        }
-        walk(window, depth: 0)
         return Timeline.caller(in: texts)
     }
 
     /// Na het gesprek: ContactDesktop hoeft zijn toegankelijkheidsboom niet meer bij te houden.
     private nonisolated static func stopAccessibility(_ pid: pid_t) {
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 1)
-        AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanFalse)
+        guard AXIsProcessTrusted() else { return }
+        _ = runSystemEvents(pid: pid, """
+              try
+                set value of attribute "AXManualAccessibility" to false
+              end try
+            """)
     }
 
-    /// Toegankelijkheid: macOS vraagt het één keer zelf (met een knop naar Systeeminstellingen); daarna alleen nog via
-    /// Systeeminstellingen.
+    /// `body` binnen `tell` het proces `pid` in System Events; de eerste keer vraagt macOS of Zwoegbank System Events
+    /// mag bedienen. Op de wachtrij van alle AppleScript van de app (`ContactsScript.queue`): één tegelijk.
+    private nonisolated static func runSystemEvents(pid: pid_t, _ body: String) -> String? {
+        let source = """
+            tell application "System Events"
+              with timeout of 5 seconds
+                tell (first process whose unix id is \(pid))
+            \(body)
+                end tell
+              end timeout
+            end tell
+            """
+        return ContactsScript.queue.sync {
+            var error: NSDictionary?
+            return NSAppleScript(source: source)?.executeAndReturnError(&error).stringValue
+        }
+    }
+
+    /// Toegankelijkheid: in de sandbox vraagt macOS het niet zelf, dus Systeeminstellingen openen (Zwoegbank daar met +
+    /// toevoegen).
     func askCallers() {
         if !AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) {
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
