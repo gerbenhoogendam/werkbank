@@ -13,6 +13,8 @@ struct TimelineWindow: View {
     /// Appgebruik opengeklapt: een rij per app (de zes meest gebruikte, met Meer alle).
     @AppStorage("timeline.apps") private var appsOpen = false
     @State private var allApps = false
+    /// De categorie die rechts open staat (een baan aangeklikt), met de tijdlijn en lijst van alleen die activiteiten.
+    @State private var openLane: TimelineLane?
     @State private var date = Calendar.current.startOfDay(for: .now)
     @State private var model = TimelineModel(from: .now, to: .now.addingTimeInterval(3600))
     /// Het gekozen tijdstip (de oranje lijn).
@@ -28,23 +30,34 @@ struct TimelineWindow: View {
             if vertical {
                 HStack(spacing: 12) {
                     panel
-                    VStack(spacing: 12) {
-                        windowCard
-                        clipsCard.frame(maxHeight: .infinity, alignment: .top)
-                        writtenCard
+                    // Rechtop neemt een open categorie de plek van de kaarten van het tijdstip in.
+                    if let openLane {
+                        categoryColumn(openLane)
+                    } else {
+                        VStack(spacing: 12) {
+                            windowCard
+                            clipsCard.frame(maxHeight: .infinity, alignment: .top)
+                            writtenCard
+                        }
+                        .frame(width: 420)
                     }
-                    .frame(width: 420)
                 }
                 .frame(maxHeight: .infinity)
             } else {
-                // Met de apps open krijgen de banen de ruimte (en scrollen ze), de kaarten onderaan houden 150.
-                panel.layoutPriority(appsOpen ? 1 : 0)
                 HStack(alignment: .top, spacing: 12) {
-                    windowCard
-                    clipsCard
-                    writtenCard
+                    VStack(spacing: 12) {
+                        // Met de apps open krijgen de banen de ruimte (en scrollen ze), de kaarten onderaan houden 150.
+                        panel.layoutPriority(appsOpen ? 1 : 0)
+                        HStack(alignment: .top, spacing: 12) {
+                            windowCard
+                            clipsCard
+                            writtenCard
+                        }
+                        .frame(minHeight: appsOpen ? 150 : nil, maxHeight: .infinity, alignment: .top)
+                    }
+                    if let openLane { categoryColumn(openLane) }
                 }
-                .frame(minHeight: appsOpen ? 150 : nil, maxHeight: .infinity, alignment: .top)
+                .frame(maxHeight: .infinity, alignment: .top)
             }
         }
         .padding(14)
@@ -118,6 +131,19 @@ struct TimelineWindow: View {
     private func pick(_ time: Date) {
         playhead = min(max(time, model.from), model.to)
         if !viewport.visible.contains(playhead) { viewport.center = playhead }
+    }
+
+    private func categoryColumn(_ lane: TimelineLane) -> some View {
+        TimelineCategoryColumn(lane: lane, model: model, playhead: playhead, onPick: pick) { toggle(lane) }
+            .transition(.move(edge: .trailing).combined(with: .opacity))
+    }
+
+    /// Een categorie openen of sluiten; Appgebruik klapt daarbij ook zijn apps open of dicht.
+    private func toggle(_ lane: TimelineLane) {
+        withAnimation(.spring(duration: 0.3)) {
+            openLane = openLane == lane ? nil : lane
+            if lane == .windows { appsOpen = openLane == .windows }
+        }
     }
 
     // MARK: Kop
@@ -251,38 +277,25 @@ struct TimelineWindow: View {
         return lanes + [.clips, .agenda, .written]
     }
 
-    /// De naam voor een baan; Appgebruik klapt open, Meer toont alle apps.
+    /// De naam voor een baan: aanklikken opent rechts die categorie (Appgebruik klapt ook zijn apps open); Meer toont
+    /// alle apps.
     @ViewBuilder private func laneLabel(_ lane: TimelineLane) -> some View {
         switch lane {
-        case .windows:
-            let label = appsOpen ? "Apps verbergen" : "Apps tonen"
-            Button { withAnimation(.spring(duration: 0.3)) { appsOpen.toggle() } } label: {
-                HStack(spacing: 4) {
-                    ABLabel(lane.title).lineLimit(1)
-                    Image(systemName: "chevron.right")
-                        .font(.werk(size: 9, weight: .bold))
-                        .foregroundStyle(Color.fieldLabel)
-                        .rotationEffect(.degrees(appsOpen ? 90 : 0))
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(label)
-            .accessibilityLabel(label)
         case .app(let name):
             let usage = model.apps.first { $0.name == name }
-            HStack(spacing: 6) {
-                TimelineAppIcon(name: name, bundleID: usage?.bundleID ?? "")
-                // Rechtop zijn de kolommen te smal voor de naam: alleen het icoon.
-                if !vertical {
-                    Text(name)
-                        .font(.werk(size: 12, weight: .semibold))
-                        .foregroundStyle(ThingsColor.textSecondary)
-                        .lineLimit(1)
+            laneButton(lane, help: name + " · " + TimelineFormat.duration(usage?.total ?? 0)) {
+                HStack(spacing: 6) {
+                    TimelineAppIcon(name: name, bundleID: usage?.bundleID ?? "")
+                    // Rechtop zijn de kolommen te smal voor de naam: alleen het icoon.
+                    if !vertical {
+                        Text(name)
+                            .font(.werk(size: 12, weight: .semibold))
+                            .foregroundStyle(ThingsColor.textSecondary)
+                            .lineLimit(1)
+                    }
                 }
             }
             .padding(.leading, 4)
-            .help(name + " · " + TimelineFormat.duration(usage?.total ?? 0))
         case .more:
             let label = allApps ? "Minder" : "\(model.apps.count - 6) meer"
             Button { withAnimation(.spring(duration: 0.3)) { allApps.toggle() } } label: {
@@ -298,8 +311,30 @@ struct TimelineWindow: View {
             .padding(.leading, 4)
             .accessibilityLabel(label)
         default:
-            ABLabel(lane.title).lineLimit(1)
+            laneButton(lane, help: lane.title) {
+                HStack(spacing: 4) {
+                    ABLabel(lane.title).lineLimit(1)
+                    Image(systemName: "chevron.right")
+                        .font(.werk(size: 9, weight: .bold))
+                        .foregroundStyle(Color.fieldLabel)
+                        .rotationEffect(.degrees(lane == .windows && appsOpen ? 90 : 0))
+                }
+            }
         }
+    }
+
+    /// Een baannaam als knop; de open categorie staat in een oranje waas.
+    private func laneButton(_ lane: TimelineLane, help: String, @ViewBuilder label: () -> some View) -> some View {
+        Button { toggle(lane) } label: {
+            label()
+                .padding(.horizontal, 7)
+                .padding(.vertical, 4)
+                .background { if openLane == lane { Capsule().fill(ThingsColor.accent.opacity(0.14)) } }
+                .padding(.horizontal, -7)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
     }
 
     private var panel: some View {
@@ -712,7 +747,7 @@ private struct TimelineCardView: View {
 }
 
 /// Uren (of kwartieren, minuten) langs de tijdlijn.
-private struct TimelineTicks: View {
+struct TimelineTicks: View {
     let range: ClosedRange<Date>
     let step: TimeInterval
     let vertical: Bool
@@ -799,7 +834,7 @@ private struct TimelineAppIcon: View {
 }
 
 /// De oranje lijn met het tijdstip.
-private struct TimelinePlayhead: View {
+struct TimelinePlayhead: View {
     let time: Date
     let range: ClosedRange<Date>
     let vertical: Bool
