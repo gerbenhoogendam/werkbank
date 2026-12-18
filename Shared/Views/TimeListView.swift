@@ -157,9 +157,9 @@ struct TimeListView: View {
 }
 
 /// "Al geschreven" opengeklapt: de kop en de regels, met een eigen vraag aan de database (alleen als hij open staat).
-/// Glas: de kaart met tijdregels, die onderaan door een flinterdun sneetje uit het papier erachter komt (ontwerp
-/// "Werkbank tijdkaart"): een haarlijn met een lichtrand eronder, de kaart die naar het sneetje toe donkerder wordt,
-/// een zachte schaduw achter de kaart die bij het sneetje verdwijnt en een flauwe schaduw onder de opgetilde onderlip.
+/// Glas: de kaart met tijdregels, die onderaan onder een dun vouwtje in het papier erachter vandaan komt (ontwerp
+/// "Werkbank tijdkaart"): de kaart die naar de vouw toe donkerder wordt, een zachte schaduw achter de kaart die bij de
+/// vouw verdwijnt, en de vouw zelf als smalle rug met een lichte rand.
 private struct SlitCard: View {
     private var dark: Bool { ThemeStore.shared.isDark }
 
@@ -173,7 +173,12 @@ private struct SlitCard: View {
                                startPoint: .top, endPoint: .bottom)
                     .frame(height: 28)
             }
-            .overlay(card.strokeBorder(dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05)))
+            // De rand van de kaart verdwijnt in de vouw (geen lijn langs de onderkant).
+            .overlay(card.strokeBorder(dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
+                .mask(VStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 10)
+                }))
             .background {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .fill(.black.opacity(dark ? 0.30 : 0.10))
@@ -188,21 +193,33 @@ private struct SlitCard: View {
             .overlay(alignment: .bottom) { slit }
     }
 
-    /// Het sneetje zelf, op de onderrand van de kaart en aan beide kanten 7 punten breder.
+    /// Het vouwtje, op de onderrand van de kaart en aan beide kanten 7 punten breder. Geen lijn maar een smalle rug:
+    /// de kaart zakt er zacht onder weg, de omgevouwen rand vangt het licht en daaronder draait de bocht van het licht
+    /// af en loopt hij uit in het vlakke papier.
     private var slit: some View {
         VStack(spacing: 0) {
-            taper(dark ? .black.opacity(0.55) : Color(red: 20 / 255, green: 20 / 255, blue: 26 / 255).opacity(0.28), edge: 0.08)
-                .frame(height: 1)
-            taper(dark ? .white.opacity(0.10) : .white.opacity(0.9), edge: 0.06)
-                .frame(height: 1)
-            // De onderlip, die door de kaart erachter een fractie wordt opgetild.
-            LinearGradient(colors: [.black.opacity(dark ? 0.14 : 0.05), .black.opacity(0)], startPoint: .top, endPoint: .bottom)
-                .frame(height: 9)
-                .mask(taper(.black, edge: 0.12))
-                .padding(.horizontal, 9)
+            // De kaart die onder de vouw verdwijnt.
+            LinearGradient(colors: [.black.opacity(0), .black.opacity(dark ? 0.34 : 0.10)], startPoint: .top, endPoint: .bottom)
+                .frame(height: 6)
+                .mask(taper(.black, edge: 0.10))
+            // De omgevouwen rand in het licht.
+            LinearGradient(stops: [.init(color: .white.opacity(dark ? 0.06 : 0.4), location: 0),
+                                   .init(color: .white.opacity(dark ? 0.16 : 1), location: 0.35),
+                                   .init(color: .white.opacity(dark ? 0.03 : 0.2), location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: 3)
+                .mask(taper(.black, edge: 0.07))
+            // De bocht die van het licht af draait en uitloopt in het vlakke papier.
+            LinearGradient(stops: [.init(color: .black.opacity(0), location: 0),
+                                   .init(color: .black.opacity(dark ? 0.22 : 0.065), location: 0.25),
+                                   .init(color: .black.opacity(dark ? 0.08 : 0.02), location: 0.6),
+                                   .init(color: .black.opacity(0), location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: 13)
+                .mask(taper(.black, edge: 0.14))
         }
         .padding(.horizontal, -7)
-        .offset(y: 10.5)
+        .offset(y: 16)
         .frame(height: 0, alignment: .bottom)
         .allowsHitTesting(false)
     }
