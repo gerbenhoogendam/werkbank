@@ -402,28 +402,55 @@ private struct SearchKeyFooter: View {
 
     var body: some View {
         let store = SearchStore.shared
-        HStack(spacing: 18) {
+        HStack(spacing: 6) {
             Spacer()
-            key("⇥", store.clientSuggestions.isEmpty ? "Volgend onderdeel" : "Klant")
-            key("↩", "Openen")
-            if !big { key("⌘↩", store.mailOnly ? "In de mailmodus" : "Alles in de zoekmodus") }
-            if big { key("esc", "Terug") }
+            key("⇥", store.clientSuggestions.isEmpty ? "Volgend onderdeel" : "Klant") {
+                if store.clientSuggestions.isEmpty || !store.acceptClient(prefixOnly: false) { store.cycleSection(1) }
+                store.focusField()
+            }
+            key("↩", "Openen") { if let hit = store.selectedHit { store.open(hit) } }
+            if !big {
+                key("⌘↩", store.mailOnly ? "In de mailmodus" : "Alles in de zoekmodus") {
+                    store.mailOnly ? store.openInMailMode() : store.openMode()
+                }
+            }
+            if big { key("esc", "Terug") { store.cancel() } }
         }
-        .padding(.horizontal, 10)
-        .padding(.top, 8)
-        .padding(.bottom, 2)
+        .padding(.horizontal, 4)
+        .padding(.top, 6)
     }
 
-    private func key(_ k: String, _ label: String) -> some View {
-        HStack(spacing: 5) {
-            Text(k)
-                .font(.geistMono(11, .medium))
-                .padding(.horizontal, 5)
-                .frame(height: 18)
-                .background(RoundedRectangle(cornerRadius: 5).fill(ThingsColor.textPrimary.opacity(0.06)))
-            Text(label).font(.werk(size: 12))
+    /// Een toets met wat hij doet; ook aan te klikken (hetzelfde als de toets), met een waas onder de muis.
+    private func key(_ k: String, _ label: String, action: @escaping () -> Void) -> some View {
+        SearchKeyButton(key: k, label: label, action: action)
+    }
+}
+
+private struct SearchKeyButton: View {
+    let key: String
+    let label: String
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Text(key)
+                    .font(.geistMono(11, .medium))
+                    .padding(.horizontal, 5)
+                    .frame(height: 18)
+                    .background(RoundedRectangle(cornerRadius: 5).fill(ThingsColor.textPrimary.opacity(hover ? 0.1 : 0.06)))
+                Text(label).font(.werk(size: 12))
+            }
+            .foregroundStyle(hover ? ThingsColor.textPrimary : ThingsColor.textSecondary)
+            .padding(.leading, 4)
+            .padding(.trailing, 9)
+            .frame(height: 26)
+            .background(Capsule().fill(ThingsColor.textPrimary.opacity(hover ? 0.07 : 0)))
+            .contentShape(Capsule())
         }
-        .foregroundStyle(ThingsColor.textSecondary)
+        .buttonStyle(.plain)
+        .onHover { inside in withAnimation(.easeOut(duration: 0.12)) { hover = inside } }
     }
 }
 

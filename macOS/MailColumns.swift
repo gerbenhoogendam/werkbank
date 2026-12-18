@@ -66,7 +66,19 @@ final class MailColumnsStore {
     @ObservationIgnored private var anchor: (id: String, account: String)?
     private(set) var starredThreads: Set<String> = Set(UserDefaults.standard.stringArray(forKey: MailColumnsStore.starredKey) ?? [])
 
+    /// Gesprekken die de app net uit de inbox haalde (archiveren, verplaatsen), met wanneer. Een verversing die al
+    /// onderweg was, of een Gmail die nog even achterloopt, zet ze zo niet terug; een nieuwere mail erin wel.
+    @ObservationIgnored private var removedAt: [String: Date] = [:]
+    @ObservationIgnored private var refreshLoop: Task<Void, Never>?
+
     private init() {
+        // Terug in Zwoegbank (of na een handeling in een ander venster of de mailmodus): de kolommen verversen.
+        NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                let store = MailColumnsStore.shared
+                if store.isActive { Task { await store.reloadAll() } }
+            }
+        }
         // Van een andere Mac binnengekomen (PreferencesSync): de sterren bijwerken.
         NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated {
@@ -154,11 +166,22 @@ final class MailColumnsStore {
         WindowViews.shared.mail = WindowViews.shared.here
         withAnimation(.easeOut(duration: 0.2)) { isActive = true }
         Task { await reloadAll() }
+        // Zolang de kolommen open staan elke minuut verversen: wat elders (telefoon, Gmail) gebeurde komt zo vanzelf mee.
+        refreshLoop?.cancel()
+        refreshLoop = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(60))
+                guard let self, self.isActive, !Task.isCancelled else { return }
+                await self.reloadAll()
+            }
+        }
     }
 
     func close() {
         withAnimation(.easeOut(duration: 0.2)) { isActive = false }
         chosenIDs = []
+        refreshLoop?.cancel()
+        refreshLoop = nil
     }
 
     /// Klik op een mailbox: alleen die. ⌘-klik: erbij of eraf (de laatste blijft staan).
@@ -201,7 +224,7 @@ final class MailColumnsStore {
             } else if nextPages[account] != page.next {
                 nextPages[account] = page.next
             }
-            lists[account] = fresh
+            lists[account] = folder(account) == nil ? withoutRemoved(fresh) : fresh
             errors[account] = nil
         } catch {
             errors[account] = error.localizedDescription
@@ -217,7 +240,8 @@ final class MailColumnsStore {
               nextPages[account] == token else { return }   // mislukt, of intussen een andere kolom
         note(page.items, in: mailbox)
         let threads = Set((lists[account] ?? []).map(\.threadID))
-        lists[account] = (lists[account] ?? []) + Self.newestFirst(page.items).filter { !threads.contains($0.threadID) }
+        let more = Self.newestFirst(page.items).filter { !threads.contains($0.threadID) }
+        lists[account] = (lists[account] ?? []) + (folder(account) == nil ? withoutRemoved(more) : more)
         nextPages[account] = page.next
         pagedFurther.insert(account)
     }
@@ -242,6 +266,7 @@ final class MailColumnsStore {
 
     /// Gearchiveerd of verplaatst (waar dan ook in de app): uit de kolommen. Een ster gaat mee weg: gearchiveerd is klaar.
     func removeThread(_ threadID: String) {
+        removedAt[threadID] = .now
         for key in Array(lists.keys) where folder(key) == nil { lists[key]?.removeAll { $0.threadID == threadID } }
         // Een map toont wat er echt in zit (gearchiveerd blijft er staan, weggegooid niet): opnieuw ophalen.
         // shortcut: vaste wachttijd tot Gmail de handeling verwerkt heeft, vervangen als een map achterloopt.
@@ -252,6 +277,19 @@ final class MailColumnsStore {
             }
         }
         if starredThreads.contains(threadID) { setStarred(false, threadIDs: [threadID]) }
+    }
+
+    /// Terug in de inbox (⌘Z na archiveren, opvolgen): mag weer in de kolommen staan.
+    func restored(_ threadID: String) {
+        removedAt[threadID] = nil
+        if isActive { Task { await reloadAll() } }
+    }
+
+    /// Een inboxlijst zonder wat de app er net uit haalde (zie `removedAt`); na twee minuten vervalt dat.
+    private func withoutRemoved(_ items: [GmailMailItem]) -> [GmailMailItem] {
+        removedAt = removedAt.filter { $0.value > .now.addingTimeInterval(-120) }
+        guard !removedAt.isEmpty else { return items }
+        return items.filter { item in removedAt[item.threadID].map { (item.date ?? .distantPast) > $0 } ?? true }
     }
 
     /// Gelezen of ongelezen gezet (waar dan ook in de app).

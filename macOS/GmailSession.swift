@@ -227,6 +227,8 @@ final class GmailSession {
     private func removeThreadFromLists(_ threadID: String) {
         MailNotifier.shared.noteHandled(threadID: threadID)
         MailColumnsStore.shared.removeThread(threadID)
+        // Ook uit de mailmodus (van elk venster) en zijn bewaarde lijst, als het ergens anders gebeurde.
+        MailModeStore.all.forEach { $0.archivedOutside(threadID: threadID) }
         for key in Array(messageCache.keys) { messageCache[key]?.removeAll { $0.threadID == threadID } }
         refreshVisible()
         saveInboxLater()
@@ -1292,6 +1294,7 @@ final class GmailSession {
         let body = try JSONSerialization.data(withJSONObject: ["addLabelIds": ["INBOX"]])
         _ = try await api("threads/\(threadID)/modify", method: "POST", body: body, account: account ?? messageAccount[threadID])
         headerCache.patch(threadID: threadID, adding: ["INBOX"])
+        MailColumnsStore.shared.restored(threadID)
     }
 
     /// Zet een gesprek terug in de inbox (⌘Z na archiveren).
@@ -1300,6 +1303,7 @@ final class GmailSession {
             let body = try JSONSerialization.data(withJSONObject: ["addLabelIds": ["INBOX"]])
             _ = try await api("threads/\(threadID)/modify", method: "POST", body: body, account: messageAccount[threadID])
             headerCache.patch(threadID: threadID, adding: ["INBOX"])
+            MailColumnsStore.shared.restored(threadID)
             await reload()
             for store in MailModeStore.all where store.isActive { await store.reload() }
         } catch {
