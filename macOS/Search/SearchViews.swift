@@ -451,7 +451,8 @@ struct SearchModeView: View {
                 ScrollView {
                     if store.mailOnly || store.filter != nil {
                         let kind = store.mailOnly ? SearchKind.mail : store.filter!
-                        section(kind, hits: hits, selected: selected, limit: 60)
+                        // Mail: alles, en onderaan zoekt Gmail verder.
+                        section(kind, hits: hits, selected: selected, limit: kind == .mail ? .max : 60)
                             .frame(maxWidth: 820)
                     } else {
                         // Alleen soorten met treffers, om en om over drie kolommen: geen gaten.
@@ -494,6 +495,9 @@ struct SearchModeView: View {
 
     private func section(_ kind: SearchKind, hits: [SearchHit], selected: String?, limit: Int) -> some View {
         let list = hits.filter { $0.kind == kind }
+        // Gmail heeft er nog meer: het aantal is dan een ondergrens.
+        let more = kind == .mail && SearchStore.shared.mailHasMore
+        let count = "\(list.count)" + (more ? "+" : "")
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 9) {
                 SearchKindIcon(kind: kind, size: 30)
@@ -501,10 +505,10 @@ struct SearchModeView: View {
                     .font(.geist(22, .semibold))
                     .tracking(-0.7)
                     .foregroundStyle(ThingsColor.textPrimary)
-                Text("\(list.count)").font(.werk(size: 13)).foregroundStyle(ThingsColor.textTertiary)
+                Text(count).font(.werk(size: 13)).foregroundStyle(ThingsColor.textTertiary)
                 Spacer()
-                if list.count > limit {
-                    Button("Alle \(list.count)") {
+                if list.count > limit || (more && limit < .max) {
+                    Button("Alle \(count)") {
                         if kind == .mail { SearchStore.shared.mailOnly = true } else { SearchStore.shared.filter = kind }
                     }
                     .buttonStyle(.plain)
@@ -519,6 +523,17 @@ struct SearchModeView: View {
             }
             ForEach(list.prefix(limit)) { hit in
                 SearchHitRow(hit: hit, selected: hit.id == selected, compact: true)
+            }
+            // Onderaan de hele lijst: de volgende bladzijde van Gmail, zodra deze regel in beeld komt.
+            if more, limit == .max {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Zoeken…").font(.werk(size: 13)).foregroundStyle(ThingsColor.textTertiary)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .onAppear { SearchStore.shared.loadMoreMail() }
+                .id(list.count)
             }
         }
         .padding(16)

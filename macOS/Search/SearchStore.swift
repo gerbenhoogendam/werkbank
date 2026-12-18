@@ -103,6 +103,10 @@ final class SearchStore {
     private(set) var localHits: [SearchHit] = []
     private(set) var mailHits: [SearchHit] = []
     private(set) var mailLoading = false
+    /// Gmail heeft nog een bladzijde: onderaan de lijst zoekt het verder (`loadMoreMail`).
+    private(set) var mailHasMore = false
+    @ObservationIgnored private var mailNext: (q: String, form: MailSearchForm, pages: [String?: String], items: [GmailMailItem])?
+    @ObservationIgnored private var moreTask: Task<Void, Never>?
 
     /// Openen vanuit het zoeken: het bord en Tijd schrijven kijken hiernaar.
     var cardToOpen: UUID?
@@ -253,6 +257,10 @@ final class SearchStore {
     private func schedule() {
         localTask?.cancel()
         mailTask?.cancel()
+        moreTask?.cancel()
+        moreTask = nil
+        mailNext = nil
+        mailHasMore = false
         selection = nil
         let q = query
         let client = client, direction = mailDirection
@@ -271,10 +279,29 @@ final class SearchStore {
         mailTask = Task {
             try? await Task.sleep(for: .milliseconds(TestMode.isOn ? 120 : 450))
             guard !Task.isCancelled else { return }
-            let found = await searchMail(q, client: client, direction: direction, limit: mailOnly ? 40 : (modeOpen ? 12 : 6))
+            // In het veld in de balk zes; in de zoekmodus alles van de eerste bladzijde van Gmail, en verder bij scrollen.
+            let found = await searchMail(q, client: client, direction: direction)
             guard !Task.isCancelled else { return }
-            mailHits = found
+            let all = modeOpen || mailOnly
+            mailHits = Self.mailHits(all ? found.items : Array(found.items.prefix(6)), q: q)
+            if all, let form = found.form, !found.pages.isEmpty {
+                mailNext = (q, form, found.pages, found.items)
+                mailHasMore = true
+            }
             mailLoading = false
+        }
+    }
+
+    /// De volgende bladzijde van Gmail achter de mail die er staat (onderaan de lijst in de zoekmodus).
+    func loadMoreMail() {
+        guard moreTask == nil, let next = mailNext else { return }
+        moreTask = Task {
+            let more = await MailModeStore.shared.searchPreviewMore(next.form, pages: next.pages, after: next.items)
+            guard !Task.isCancelled else { return }
+            mailHits = Self.mailHits(more.items, q: next.q)
+            mailNext = more.pages.isEmpty ? nil : (next.q, next.form, more.pages, more.items)
+            mailHasMore = mailNext != nil
+            moreTask = nil
         }
     }
 
@@ -359,11 +386,13 @@ final class SearchStore {
         return "{" + ["from", "to", "cc"].flatMap { field in domains.map { "\(field):\($0)" } }.joined(separator: " ") + "}"
     }
 
-    private func searchMail(_ q: String, client: ClientRecord?, direction: MailDirection, limit: Int) async -> [SearchHit] {
-        let items: [GmailMailItem]
+    /// De mail bij de zoekopdracht (de eerste bladzijde van Gmail, uit alle mailboxen), met wat nodig is om verder te
+    /// bladeren.
+    private func searchMail(_ q: String, client: ClientRecord?, direction: MailDirection)
+        async -> (items: [GmailMailItem], form: MailSearchForm?, pages: [String?: String]) {
         if TestMode.isOn {
             // Testmail heeft geen ontvangers: Naar vindt niets, Van kijkt naar de afzender.
-            items = TestSearchData.mail.filter { item in
+            let items = TestSearchData.mail.filter { item in
                 let sender = item.fromName ?? ""
                 if let client, !"\(sender) \(item.subject) \(item.snippet)".localizedCaseInsensitiveContains(client.name) { return false }
                 switch direction {
@@ -372,23 +401,27 @@ final class SearchStore {
                 default: return q.isEmpty || FuzzyMatch.best(q, title: item.subject, other: [sender, item.snippet]) != nil
                 }
             }
-        } else {
-            let gmail = GmailSession.shared
-            guard !gmail.accounts.isEmpty else { return [] }
-            var form = MailSearchForm()
-            let domains = (client?.domains ?? []).filter { !$0.isEmpty && !$0.contains(" ") }.joined(separator: ", ")
-            switch (direction, client) {
-            case (.all, let client?): form.words = q + " " + Self.clientTerms(client)
-            case (.all, nil): form.words = q
-            case (.from, let client?): form.words = q; if domains.isEmpty { form.words += " \"\(client.name)\"" } else { form.from = domains }
-            case (.to, let client?): form.words = q; if domains.isEmpty { form.words += " \"\(client.name)\"" } else { form.to = domains }
-            case (.from, nil): form.from = q
-            case (.to, nil): form.to = q
-            }
-            items = await MailModeStore.shared.searchPreview(form, mailboxes: gmail.accounts).items
+            return (items, nil, [:])
         }
         let gmail = GmailSession.shared
-        return items.prefix(limit).enumerated().map { offset, item in
+        guard !gmail.accounts.isEmpty else { return ([], nil, [:]) }
+        var form = MailSearchForm()
+        let domains = (client?.domains ?? []).filter { !$0.isEmpty && !$0.contains(" ") }.joined(separator: ", ")
+        switch (direction, client) {
+        case (.all, let client?): form.words = q + " " + Self.clientTerms(client)
+        case (.all, nil): form.words = q
+        case (.from, let client?): form.words = q; if domains.isEmpty { form.words += " \"\(client.name)\"" } else { form.from = domains }
+        case (.to, let client?): form.words = q; if domains.isEmpty { form.words += " \"\(client.name)\"" } else { form.to = domains }
+        case (.from, nil): form.from = q
+        case (.to, nil): form.to = q
+        }
+        let found = await MailModeStore.shared.searchPreview(form, mailboxes: gmail.accounts)
+        return (found.items, form, found.pages)
+    }
+
+    private static func mailHits(_ items: [GmailMailItem], q: String) -> [SearchHit] {
+        let gmail = GmailSession.shared
+        return items.enumerated().map { offset, item in
             let score = FuzzyMatch.best(q, title: item.fromName ?? "", other: [item.subject, item.snippet]) ?? 0
             let date = item.date?.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "nl_NL"))) ?? ""
             let ref = MailRef(messageID: item.id, threadID: item.threadID, subject: item.subject, fromName: item.fromName,
