@@ -1,12 +1,12 @@
 import QuartzCore
 import SwiftUI
 
-/// De beweging na versturen in Glas (1,78 s): het vlak kantelt 70° met de bovenrand van je af (0–350 ms), staat een
-/// halve seconde stil, schiet de diepte in tot het verdwijnpunt (850–1030 ms) en daar loopt één drukgolf door wat
-/// eronder ligt. Alles volgt uit de verstreken tijd in seconden; afstanden in punten, y omlaag.
+/// De beweging na versturen in Glas (1,28 s): het vlak kantelt 70° met de bovenrand van je af (0–350 ms), schiet
+/// meteen de diepte in tot het verdwijnpunt (350–530 ms, zonder pauze ertussen: de eigenaar, 18 dec) en daar loopt
+/// één drukgolf door wat eronder ligt. Alles volgt uit de verstreken tijd in seconden; afstanden in punten, y omlaag.
 struct Verzendpad {
-    static let duur = 1.780
-    static let inslag = 1.030
+    static let duur = 1.280
+    static let inslag = 0.530
     let hoek, schaal, dekking, golf: Double
 
     private static func knip(_ u: Double) -> Double { max(0, min(1, u)) }
@@ -15,9 +15,9 @@ struct Verzendpad {
         let p = Self.knip(t / 0.350)
         let h = 1 - pow(1 - p, 3) * (1 + 3 * p)
         hoek = h * .pi * 70 / 180
-        let u = t >= Self.inslag ? 1.0 : Self.knip((t - 0.850) / 0.180)
+        let u = t >= Self.inslag ? 1.0 : Self.knip((t - 0.350) / 0.180)
         schaal = (1 - 0.055 * h) * (1 - pow(u, 3.2))
-        let q = Self.knip((t - 1.018) / 0.012)
+        let q = Self.knip((t - 0.518) / 0.012)
         dekking = 1 - q * q * (3 - 2 * q)
         golf = t >= Self.duur ? 1.0 : Self.knip((t - Self.inslag) / 0.750)
     }
@@ -82,7 +82,7 @@ struct Verzendvlucht: View {
                     if let onder = beelden.plek, p.golf > 0, p.golf < 1 { golf(onder, p.golf) }
                     if p.dekking > 0, p.schaal > 0.0001 {
                         // Tijdens de vlucht vier tijdmonsters over 8 ms (bewegingsonscherpte); stilstaand één.
-                        let monsters = t > 0.85 ? 4 : 1
+                        let monsters = t > 0.35 ? 4 : 1
                         ForEach(0..<monsters, id: \.self) { index in
                             vlak(Verzendpad(t - Double(index) * 0.002)).opacity(p.dekking / Double(index + 1))
                         }

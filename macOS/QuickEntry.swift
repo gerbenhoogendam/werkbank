@@ -15,17 +15,36 @@ extension KeyboardShortcuts.Name {
     static let dictateFeedback = Self("dictateFeedback", default: .init(.f18))
 }
 
+/// Losgehaald (met het greepje of ⌘O): het paneel blijft dan staan als je elders klikt, tot Esc, ✕ of schrijven.
+@MainActor @Observable
+final class QuickEntryState {
+    var detached = false
+}
+
 /// Zwevend invoerpaneel in Spotlight-stijl, boven alle apps.
 private final class QuickEntryPanel: NSPanel {
+    var state: QuickEntryState?
+
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
-    override func cancelOperation(_ sender: Any?) { orderOut(nil) }
+    override func cancelOperation(_ sender: Any?) { QuickEntryController.shared.hide() }
 
-    /// Klikken buiten het paneel sluit het.
+    /// Klikken buiten het paneel sluit het, behalve als het losgehaald is.
     override func resignKey() {
         super.resignKey()
-        orderOut(nil)
+        if state?.detached != true { orderOut(nil) }
+    }
+
+    /// ⌘O haalt het paneel los. Hier en niet als knop: het venster krijgt de toets vóór het menu, waar ⌘O de mail in
+    /// een eigen venster opent.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command,
+           event.charactersIgnoringModifiers == "o" {
+            state?.detached = true
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
     }
 }
 
@@ -34,21 +53,29 @@ final class QuickEntryController {
     static let shared = QuickEntryController()
 
     private var panel: QuickEntryPanel?
+    private let state = QuickEntryState()
     private static let width: CGFloat = 580
 
+    /// Losgehaald en ergens achter een ander venster: naar voren halen in plaats van sluiten.
     func toggle() {
-        if panel?.isVisible == true { hide() } else { show() }
+        guard let panel, panel.isVisible else { return show() }
+        if state.detached, !panel.isKeyWindow { panel.makeKeyAndOrderFront(nil) } else { hide() }
     }
 
-    func hide() { panel?.orderOut(nil) }
+    func hide() {
+        panel?.orderOut(nil)
+        state.detached = false
+    }
 
     /// `dictation`: ingesproken (F17); Tijd schrijven staat dan al ingevuld. `task`: meteen op Taak (plusmenu).
     func show(dictation: DictatedTimeEntry? = nil, task: Bool = false) {
         let panel = self.panel ?? makePanel()
         self.panel = panel
+        state.detached = false
+        panel.state = state
 
         // Verse weergave bij elke keer, zodat de velden leeg zijn en direct focus krijgen.
-        let root = QuickEntryView(dictation: dictation, startWithTask: task,
+        let root = QuickEntryView(dictation: dictation, startWithTask: task, state: state,
                                   onClose: { [weak self] in self?.hide() },
                                   onResize: { [weak self] height in self?.resize(to: height) })
             .environment(AppState.shared)
@@ -104,6 +131,7 @@ private struct QuickEntryHeightKey: PreferenceKey {
 struct QuickEntryView: View {
     var dictation: DictatedTimeEntry?
     var startWithTask = false
+    var state = QuickEntryState()
     let onClose: () -> Void
     let onResize: (CGFloat) -> Void
 
@@ -134,6 +162,7 @@ struct QuickEntryView: View {
                         .fixedSize()
                     }
                     Spacer()
+                    closeButton
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 14)
@@ -162,6 +191,10 @@ struct QuickEntryView: View {
         .background(GeometryReader { geo in
             Color.clear.preference(key: QuickEntryHeightKey.self, value: geo.size.height)
         })
+        .overlay(alignment: .top) {
+            QuickEntryGrip { state.detached = true }
+                .help("Slepen om los te halen (⌘O)")
+        }
         .onPreferenceChange(QuickEntryHeightKey.self) { onResize($0) }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .onAppear { if startWithTask || Klantversie.aan { mode = .task } }
@@ -187,9 +220,18 @@ struct QuickEntryView: View {
                 .foregroundStyle(ThingsColor.textPrimary)
                 .focused($focused)
                 .onSubmit(submit)
+            // Klantversie: geen rij met tabbladen, dus het kruisje hier.
+            if Klantversie.aan { closeButton }
         }
         .padding(.horizontal, 18)
         .frame(height: 64)
+    }
+
+    /// Losgehaald: een kruisje om te sluiten (het paneel gaat niet meer dicht als je ernaast klikt).
+    @ViewBuilder private var closeButton: some View {
+        if state.detached {
+            ABRoundButton(systemImage: "xmark", size: 30, help: "Sluiten (esc)", action: onClose)
+        }
     }
 
     /// Enter: nieuwe kaart bovenaan de Inbox. `#woord` wordt het klantlabel.
@@ -198,5 +240,37 @@ struct QuickEntryView: View {
         appState.announce("Toegevoegd aan Inbox")
         text = ""
         onClose()
+    }
+}
+
+/// Het greepje bovenaan het paneel: slepen haalt het los en zet het waar je wilt.
+private struct QuickEntryGrip: View {
+    let onDetach: () -> Void
+
+    var body: some View {
+        Capsule()
+            .fill(ThingsColor.textSecondary.opacity(0.35))
+            .frame(width: 36, height: 5)
+            .frame(width: 96, height: 14)
+            .overlay(GripArea(onDetach: onDetach))
+            .accessibilityLabel("Loshalen")
+    }
+
+    private struct GripArea: NSViewRepresentable {
+        let onDetach: () -> Void
+
+        func makeNSView(context: Context) -> GripView { GripView() }
+
+        func updateNSView(_ view: GripView, context: Context) { view.onDetach = onDetach }
+
+        final class GripView: NSView {
+            var onDetach: (() -> Void)?
+            override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+            override func resetCursorRects() { addCursorRect(bounds, cursor: .openHand) }
+            override func mouseDown(with event: NSEvent) {
+                onDetach?()
+                window?.performDrag(with: event)
+            }
+        }
     }
 }

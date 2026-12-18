@@ -50,7 +50,7 @@ enum FeedbackScreenshot {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
             let filter: SCContentFilter
             let size: CGSize
-            if let window, let match = content.windows.first(where: { $0.windowID == CGWindowID(window.windowNumber) }) {
+            if let window, let match = content.windows.first(where: { $0.windowID == CGWindowID(exactly: window.windowNumber) }) {
                 filter = SCContentFilter(desktopIndependentWindow: match)
                 size = match.frame.size
             } else {

@@ -386,8 +386,10 @@ final class DuoWindowFold {
     }
 
     private static func captureArea(_ window: NSWindow, _ screenRect: CGRect) -> (CGWindowID, CGRect)? {
-        guard window.windowNumber > 0, let primary = NSScreen.screens.first else { return nil }
-        return (CGWindowID(window.windowNumber), CGRect(x: screenRect.minX, y: primary.frame.maxY - screenRect.maxY,
+        // `exactly`: een vensternummer buiten UInt32 liet de app vallen (18 dec, testkopie).
+        guard window.windowNumber > 0, let id = CGWindowID(exactly: window.windowNumber),
+              let primary = NSScreen.screens.first else { return nil }
+        return (id, CGRect(x: screenRect.minX, y: primary.frame.maxY - screenRect.maxY,
                                                          width: screenRect.width, height: screenRect.height))
     }
 
@@ -402,9 +404,9 @@ final class DuoWindowFold {
     /// Het venster zoals het nu getekend is, zonder schaduw, op schermresolutie.
     private static func windowImage(_ window: NSWindow) -> CGImage? {
         let options: CGWindowImageOption = [.boundsIgnoreFraming, .bestResolution]
-        guard let createWindowImage, window.windowNumber > 0,
+        guard let createWindowImage, window.windowNumber > 0, let id = CGWindowID(exactly: window.windowNumber),
               let raw = createWindowImage(.null, CGWindowListOption.optionIncludingWindow.rawValue,
-                                          CGWindowID(window.windowNumber), options.rawValue) else { return nil }
+                                          id, options.rawValue) else { return nil }
         let image = Unmanaged<CGImage>.fromOpaque(raw).takeRetainedValue()
         guard image.width > 1, image.height > 1, hasContent(image) else { return nil }
         return image
