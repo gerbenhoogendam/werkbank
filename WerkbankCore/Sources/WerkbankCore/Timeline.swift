@@ -70,6 +70,35 @@ public struct TimelineSession: Equatable, Sendable {
 }
 
 /// De klant bij een venster, sessie of gesprek, en waaraan hij herkend is.
+/// Een treffer bij zoeken in alles wat de tijdlijn vastlegde: per dag één regel per venster (app en titel, ook een
+/// tabblad van een browser), sessie of gesprek, met hoe lang en hoe vaak; iets gekopieerds per keer.
+public struct TimelineSearchHit: Identifiable, Equatable, Sendable {
+    public enum Kind: String, Sendable { case window, teamViewer, call, clip }
+    public var day: Date
+    public var start: Date
+    public var end: Date
+    public var kind: Kind
+    public var app: String
+    public var bundleID: String
+    public var title: String
+    public var total: TimeInterval
+    public var count: Int
+    public var id: String { "\(day.timeIntervalSinceReferenceDate)|\(kind.rawValue)|\(app)|\(title)|\(kind == .clip ? start.timeIntervalSinceReferenceDate : 0)" }
+
+    public init(day: Date, start: Date, end: Date, kind: Kind, app: String, bundleID: String = "", title: String,
+                total: TimeInterval, count: Int = 1) {
+        self.day = day
+        self.start = start
+        self.end = end
+        self.kind = kind
+        self.app = app
+        self.bundleID = bundleID
+        self.title = title
+        self.total = total
+        self.count = count
+    }
+}
+
 public struct TimelineGuess: Equatable, Sendable {
     public var client: String
     public var via: String
@@ -160,6 +189,54 @@ public enum Timeline {
             return overlap > 0 && length > 0 ? total + entry.hours * overlap / length : total
         }
         return share >= 0.005 ? share : nil
+    }
+
+    // MARK: Zoeken
+
+    /// Of `text` alle woorden van de zoekvraag bevat (hoofdletters en accenten tellen niet).
+    public static func matches(_ text: String, words: [String]) -> Bool {
+        let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+        return !words.isEmpty && words.allSatisfy { folded.contains($0) }
+    }
+
+    public static func searchWords(_ query: String) -> [String] {
+        query.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .split(whereSeparator: \.isWhitespace).map(String.init)
+    }
+
+    /// Alles op de dagen dat bij de zoekvraag past, nieuwste dag eerst en per dag op tijd. Vensters met dezelfde app en
+    /// titel worden één regel (eerste keer, totale tijd, aantal keer).
+    public static func search(_ query: String, days: [(day: Date, record: TimelineDay)]) -> [TimelineSearchHit] {
+        let words = searchWords(query)
+        guard !words.isEmpty else { return [] }
+        var hits: [TimelineSearchHit] = []
+        for (day, record) in days.sorted(by: { $0.day > $1.day }) {
+            var found: [TimelineSearchHit] = []
+            func grouped(_ spans: [TimelineSpan], kind: TimelineSearchHit.Kind) {
+                var index: [String: Int] = [:]
+                for span in spans.sorted(by: { $0.start < $1.start }) where matches(span.app + " " + span.title, words: words) {
+                    let key = span.app + "\u{1}" + span.title
+                    if let at = index[key] {
+                        found[at].total += span.duration
+                        found[at].count += 1
+                    } else {
+                        index[key] = found.count
+                        found.append(TimelineSearchHit(day: day, start: span.start, end: span.end, kind: kind, app: span.app,
+                                                       bundleID: span.bundleID, title: span.title, total: span.duration))
+                    }
+                }
+            }
+            grouped(record.windows, kind: .window)
+            grouped(record.teamViewer, kind: .teamViewer)
+            grouped(record.calls, kind: .call)
+            for clip in record.clips {
+                guard let text = clip.text, matches(text + " " + clip.app, words: words) else { continue }
+                found.append(TimelineSearchHit(day: day, start: clip.time, end: clip.time, kind: .clip, app: clip.app,
+                                               title: text, total: 0))
+            }
+            hits += found.sorted { $0.start < $1.start }
+        }
+        return hits
     }
 
     /// Vensters die samen minstens `minimum` open stonden. Hetzelfde venster na een onderbreking van hooguit `bridge`
@@ -262,6 +339,8 @@ public struct TimelineClients: Sendable {
     private let given: [String: [Named]]
     /// Laatste negen cijfers → persoon met bedrijf.
     private let phones: [String: Named]
+    /// Laatste negen cijfers → naam, van iedereen in het adresboek (ook zonder bedrijf).
+    private let phoneNames: [String: String]
 
     public init(clients records: [ClientRecord], domainMap: [String: String], contacts: [ABContact]) {
         self.domainMap = domainMap
@@ -286,6 +365,14 @@ public struct TimelineClients: Sendable {
             }
         }
         self.phones = phones
+        var phoneNames: [String: String] = [:]
+        for contact in contacts where !contact.displayName.isEmpty {
+            for phone in contact.phones {
+                let digits = String(phone.value.filter(\.isNumber).suffix(9))
+                if digits.count == 9, phoneNames[digits] == nil { phoneNames[digits] = contact.displayName }
+            }
+        }
+        self.phoneNames = phoneNames
     }
 
     /// De klant bij een venstertitel (of TeamViewer-naam): eerst een domein of mailadres, dan de naam van een klant,
@@ -318,6 +405,9 @@ public struct TimelineClients: Sendable {
         }
         return nil
     }
+
+    /// Wie dat nummer heeft in het adresboek.
+    public func person(number: String) -> String? { phoneNames[String(number.filter(\.isNumber).suffix(9))] }
 
     /// De klant bij een telefoonnummer: de persoon met dat nummer (laatste negen cijfers) en zijn bedrijf.
     public func guess(number: String) -> TimelineGuess? {

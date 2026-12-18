@@ -43,7 +43,31 @@ final class TimelineStore {
         return day
     }
 
-    private static func load(_ start: Date) -> TimelineDay {
+    /// Alle opgenomen dagen, om in te zoeken: vandaag uit het geheugen, de rest van schijf (buiten de hoofddraad, en
+    /// daarna bewaard: een voorbije dag verandert niet meer).
+    func allDays() async -> [(day: Date, record: TimelineDay)] {
+        let calendar = Calendar.current
+        if TestMode.isOn {
+            return (0..<7).compactMap { offset in
+                calendar.date(byAdding: .day, value: -offset, to: todayDate).map { ($0, TimelineTestData.day($0)) }
+            }
+        }
+        let todayDate = todayDate, known = loaded
+        let past = await Task.detached(priority: .userInitiated) { () -> [(day: Date, record: TimelineDay)] in
+            let names = (try? FileManager.default.contentsOfDirectory(atPath: Self.folder?.path ?? "")) ?? []
+            return names.compactMap { name -> (day: Date, record: TimelineDay)? in
+                let parts = name.replacingOccurrences(of: ".json", with: "").split(separator: "-").compactMap { Int($0) }
+                guard name.hasSuffix(".json"), parts.count == 3,
+                      let day = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])),
+                      day != todayDate else { return nil }
+                return (day, known[day] ?? Self.load(day))
+            }
+        }.value
+        for (day, record) in past where loaded[day] == nil { loaded[day] = record }
+        return [(todayDate, today)] + past
+    }
+
+    private nonisolated static func load(_ start: Date) -> TimelineDay {
         file(for: start).flatMap { try? Data(contentsOf: $0) }
             .flatMap { try? JSONDecoder().decode(TimelineDay.self, from: $0) } ?? TimelineDay()
     }
@@ -334,7 +358,7 @@ final class TimelineStore {
 
     // MARK: Bewaren
 
-    private static var folder: URL? {
+    private nonisolated static var folder: URL? {
         guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return nil }
         let folder = base.appendingPathComponent("Werkbank/Tijdlijn", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -342,12 +366,12 @@ final class TimelineStore {
     }
 
     /// jjjj-mm-dd in de tijdzone van de Mac (niet in UTC: dan klopt de dag 's avonds en 's nachts niet).
-    private static func dayKey(_ day: Date) -> String {
+    private nonisolated static func dayKey(_ day: Date) -> String {
         let parts = Calendar.current.dateComponents([.year, .month, .day], from: day)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
-    private static func file(for day: Date) -> URL? { folder?.appendingPathComponent(dayKey(day) + ".json") }
+    private nonisolated static func file(for day: Date) -> URL? { folder?.appendingPathComponent(dayKey(day) + ".json") }
 
     /// `now`: meteen schrijven (bij afsluiten); anders buiten de hoofddraad.
     func save(now: Bool = false) {

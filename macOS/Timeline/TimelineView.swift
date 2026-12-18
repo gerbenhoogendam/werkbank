@@ -23,6 +23,13 @@ struct TimelineWindow: View {
     /// Wat in de banen aangeklikt is: de kaarten eronder tonen dat in plaats van wat er op het tijdstip was.
     @State private var selection: TimelineItem?
     @State private var hitMap = TimelineHitMap()
+    /// Zoeken in alle opgenomen dagen: de treffers staan rechts.
+    @State private var query = ""
+    @State private var hits: [TimelineSearchHit] = []
+    @State private var searching = false
+    @FocusState private var searchFocused: Bool
+    /// Een treffer op een andere dag: daarheen zodra die dag opgebouwd is.
+    @State private var jump: Date?
     @State private var viewport = TimelineViewport()
     @State private var revision = 0
     private let store = TimelineStore.shared
@@ -34,8 +41,10 @@ struct TimelineWindow: View {
             if vertical {
                 HStack(spacing: 12) {
                     panel
-                    // Rechtop neemt een open categorie de plek van de kaarten van het tijdstip in.
-                    if let openLane {
+                    // Rechtop neemt een open categorie (of zoeken) de plek van de kaarten van het tijdstip in.
+                    if !query.isEmpty {
+                        searchColumn
+                    } else if let openLane {
                         categoryColumn(openLane)
                     } else {
                         VStack(spacing: 12) {
@@ -59,7 +68,11 @@ struct TimelineWindow: View {
                         }
                         .frame(minHeight: appsOpen ? 150 : nil, maxHeight: .infinity, alignment: .top)
                     }
-                    if let openLane { categoryColumn(openLane) }
+                    if !query.isEmpty {
+                        searchColumn
+                    } else if let openLane {
+                        categoryColumn(openLane)
+                    }
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
             }
@@ -80,6 +93,8 @@ struct TimelineWindow: View {
         .onChange(of: appsOpen, initial: true) { viewport.listScrolls = appsOpen }
         .onChange(of: date) { rebuild(resetPlayhead: true) }
         .onChange(of: hiddenApps) { rebuild(resetPlayhead: false) }
+        .onChange(of: PhoneCallHistory.shared.revision) { rebuild(resetPlayhead: false) }
+        .task(id: query) { await search() }
         // Vandaag groeit terwijl je kijkt.
         .onChange(of: store.today) { if Calendar.current.isDateInToday(date) { rebuild(resetPlayhead: false) } }
         .onChange(of: AddressBookStore.shared.version) { rebuild(resetPlayhead: false) }
@@ -100,6 +115,10 @@ struct TimelineWindow: View {
         if TestMode.isOn, let clock = UserDefaults.standard.string(forKey: "tijdlijnTijd") {
             let parts = clock.split(separator: ":").compactMap { Double($0) }
             if parts.count == 2 { start = date.addingTimeInterval(parts[0] * 3600 + parts[1] * 60) }
+        }
+        if let jump {
+            start = jump
+            self.jump = nil
         }
         if TestMode.isOn, UserDefaults.standard.integer(forKey: "tijdlijnZoom") > 0 {
             viewport.span = TimeInterval(UserDefaults.standard.integer(forKey: "tijdlijnZoom") * 60)
@@ -153,6 +172,48 @@ struct TimelineWindow: View {
         selection = item == selection ? nil : item
     }
 
+    private var searchColumn: some View {
+        TimelineSearchColumn(hits: hits, searching: searching, onPick: open) { query = "" }
+            .transition(.move(edge: .trailing).combined(with: .opacity))
+    }
+
+    /// Alle dagen doorzoeken (even wachten tot er niet meer getypt wordt), met de gesprekken van de iPhone erbij.
+    private func search() async {
+        let words = Timeline.searchWords(query)
+        guard !words.isEmpty else {
+            hits = []
+            return
+        }
+        searching = true
+        defer { searching = false }
+        try? await Task.sleep(for: .milliseconds(150))
+        guard !Task.isCancelled else { return }
+        let days = await store.allDays()
+        let query = query
+        var found = await Task.detached(priority: .userInitiated) { Timeline.search(query, days: days) }.value
+        guard !Task.isCancelled else { return }
+        let clients = TimelineClientCache.current()
+        for call in PhoneCallHistory.shared.everything() {
+            let name = call.name ?? clients.person(number: call.number) ?? call.number
+            guard Timeline.matches(name + " " + call.number, words: words) else { continue }
+            found.append(TimelineSearchHit(day: Calendar.current.startOfDay(for: call.start), start: call.start, end: call.end,
+                                           kind: .call, app: call.service, title: name, total: call.end.timeIntervalSince(call.start)))
+        }
+        hits = found.sorted { $0.day != $1.day ? $0.day > $1.day : $0.start < $1.start }
+    }
+
+    /// Een treffer: naar zijn dag en tijdstip, ingezoomd tot het in beeld is.
+    private func open(_ hit: TimelineSearchHit) {
+        let time = hit.start.addingTimeInterval(1)
+        if Calendar.current.isDate(hit.day, inSameDayAs: date) {
+            pick(time)
+            viewport.fly(to: playhead)
+        } else {
+            jump = time
+            date = Calendar.current.startOfDay(for: hit.day)
+        }
+    }
+
     private func categoryColumn(_ lane: TimelineLane) -> some View {
         TimelineCategoryColumn(lane: lane, model: model, playhead: playhead, onPick: pick) { toggle(lane) }
             .transition(.move(edge: .trailing).combined(with: .opacity))
@@ -190,6 +251,7 @@ struct TimelineWindow: View {
                 orientationButton(vertical: false, symbol: "text.alignleft", label: "Horizontaal")
                 orientationButton(vertical: true, symbol: "chart.bar", label: "Verticaal")
             }
+            searchField
             Spacer(minLength: 0)
             if !TestMode.isOn {
                 if !store.hasWindowNames {
@@ -218,6 +280,48 @@ struct TimelineWindow: View {
         }
         .padding(.horizontal, 10)
         .padding(.top, 6)
+    }
+
+    /// Zoeken in alles wat er vastligt (⌘F); Esc wist.
+    private var searchField: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "magnifyingglass")
+                .font(.werk(size: 13, weight: .semibold))
+                .foregroundStyle(searchFocused || !query.isEmpty ? ThingsColor.accent : ThingsColor.textSecondary)
+            TextField("", text: $query)
+                .textFieldStyle(.plain)
+                .font(.werk(size: 13, weight: .medium))
+                .foregroundStyle(ThingsColor.textPrimary)
+                .focused($searchFocused)
+                .onKeyPress(.escape) {
+                    query = ""
+                    searchFocused = false
+                    return .handled
+                }
+                .accessibilityLabel("Zoeken in de tijdlijn")
+            if !query.isEmpty {
+                Button { query = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.werk(size: 13))
+                        .foregroundStyle(ThingsColor.textSecondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Wissen")
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(width: searchFocused || !query.isEmpty ? 260 : 190, height: 33)
+        .abGlass(Capsule())
+        .contentShape(Capsule())
+        .onTapGesture { searchFocused = true }
+        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: searchFocused)
+        .background {
+            Button("") { searchFocused = true }
+                .keyboardShortcut("f")
+                .opacity(0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 
     private func dayButton(_ symbol: String, label: String, step: Int) -> some View {
@@ -544,7 +648,9 @@ struct TimelineWindow: View {
         case .block(.teamViewer, _) where block != nil:
             blockCard(block, kind: "TeamViewer", symbol: "desktopcomputer", line: duration, chip: true)
         case .block(.calls, _) where block != nil:
-            blockCard(block, kind: "Gesprek", symbol: "phone.fill", line: duration, chip: true)
+            blockCard(block, kind: "Gesprek", symbol: "phone.fill",
+                      line: [block?.app == "Bellen" ? "" : block?.app ?? "", duration].filter { !$0.isEmpty }.joined(separator: " · "),
+                      chip: true)
         case .block(.agenda, _) where block != nil:
             blockCard(block, kind: "Afspraak", symbol: "calendar",
                       line: [block?.app ?? "", duration].filter { !$0.isEmpty }.joined(separator: " · "),
@@ -976,7 +1082,7 @@ private struct TimelineNow: View {
 }
 
 /// Het icoon van een app (uit het systeem), of de eerste letter als de app niet gevonden wordt.
-private struct TimelineAppIcon: View {
+struct TimelineAppIcon: View {
     let name: String
     let bundleID: String
     @MainActor private static var cache: [String: NSImage?] = [:]

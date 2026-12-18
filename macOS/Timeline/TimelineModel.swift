@@ -115,14 +115,20 @@ struct TimelineModel {
             return TimelineBlock(start: span.start, end: span.end, label: span.title, client: found?.client,
                                  via: found?.via ?? "", app: "TeamViewer", title: span.title)
         }
-        let calls = day.calls.map { span in
+        let calls = (day.calls.map { span -> TimelineBlock in
             let isNumber = span.title.filter(\.isNumber).count >= 9
             let found = span.title.isEmpty ? nil : isNumber ? clients.guess(number: span.title) : guess(span.title, via: "naam")
             // Zonder toegang tot toegankelijkheid is alleen bekend dat er gebeld werd.
             let name = span.title.isEmpty ? "Gesprek" : span.title
             return TimelineBlock(start: span.start, end: span.end, label: name, client: found?.client,
                                  via: found?.via ?? "", app: "Bellen", title: name)
-        }
+        } + PhoneCallHistory.shared.calls(from: start, to: end).map { call in
+            // Van de iPhone (via iCloud): de naam uit zijn contacten, anders uit het adresboek, anders het nummer.
+            let name = call.name ?? clients.person(number: call.number) ?? call.number
+            let found = clients.guess(number: call.number) ?? (call.name.flatMap { guess($0, via: "naam") })
+            return TimelineBlock(start: call.start, end: call.end, label: name, client: found?.client,
+                                 via: found?.via ?? "", app: call.service, title: name)
+        }).sorted { $0.start < $1.start }
 
         // Agenda en Tijd schrijven van die dag.
         let hidden = AppSettings.parseHidden(defaults.string(forKey: SettingsKey.hiddenCalendars))

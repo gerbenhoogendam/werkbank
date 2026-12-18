@@ -158,6 +158,9 @@ targets:
         com.apple.security.files.downloads.read-write: true
         # Het aangewezen klantenbestand na herstarten weer kunnen lezen.
         com.apple.security.files.bookmarks.app-scope: true
+        # Tijdlijn: de belgeschiedenis die macOS via iCloud van de iPhone haalt (`PhoneCallHistory`), alleen lezen.
+        com.apple.security.temporary-exception.files.home-relative-path.read-only:
+          - /Library/Application Support/CallHistoryDB/
         com.apple.developer.icloud-container-identifiers:
           - iCloud.$(PRODUCT_BUNDLE_IDENTIFIER)
         com.apple.developer.icloud-services:

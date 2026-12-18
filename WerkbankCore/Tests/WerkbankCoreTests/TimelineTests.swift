@@ -172,4 +172,19 @@ final class TimelineTests: XCTestCase {
         XCTAssertNil(Timeline.writtenShare(entries, from: at(7200), to: at(9000)))
         XCTAssertNil(Timeline.writtenShare(entries, from: at(7195), to: at(9000)))
     }
+
+    func testSearchGroupsWindowsPerDayAndIgnoresCaseAndAccents() {
+        let day = TimelineDay(windows: [
+            TimelineSpan(start: at(0), end: at(60), app: "Safari", title: "Café Offerte – Voorbeeld"),
+            TimelineSpan(start: at(120), end: at(180), app: "Mail", title: "Inbox"),
+            TimelineSpan(start: at(300), end: at(400), app: "Safari", title: "Café Offerte – Voorbeeld"),
+        ], clips: [TimelineClip(time: at(90), text: "offerte 12", app: "Word"),
+                   TimelineClip(time: at(95), text: nil, concealed: true, app: "1Password")])
+        let hits = Timeline.search("cafe OFFERTE", days: [(day: t0, record: day)])
+        XCTAssertEqual(hits.count, 1)
+        XCTAssertEqual(hits.first?.count, 2)
+        XCTAssertEqual(hits.first?.total, 160)
+        XCTAssertEqual(Timeline.search("offerte", days: [(day: t0, record: day)]).map(\.kind), [.window, .clip])
+        XCTAssertTrue(Timeline.search("  ", days: [(day: t0, record: day)]).isEmpty)
+    }
 }
