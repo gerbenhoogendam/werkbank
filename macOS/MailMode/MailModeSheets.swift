@@ -44,6 +44,8 @@ struct MailModeSheetHost: View {
                 }
             }
             .padding(.top, sideBySide ? PanelStore.besideTop : 60)
+            // Onderaan even veel ruimte als onder de mail ernaast.
+            .padding(.bottom, sideBySide ? PanelStore.besideTop : 0)
             .padding(.leading, sideBySide ? PanelStore.besideMargin : 0)
         }
         .frame(width: geo.size.width, height: geo.size.height, alignment: sideBySide ? .topLeading : .top)

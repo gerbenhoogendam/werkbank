@@ -215,11 +215,14 @@ struct PanelOverlay: View {
     private static let splitRange = 0.25...0.75
 
     var body: some View {
+        // Twee panelen, of een mail naast het zoeken: in hetzelfde vak als de tegels en het zoeken (binnen de rand van het
+        // venster), met dezelfde ruimte langs de randen en ertussen als het zoeken.
+        let paired = store.panels.count >= 2 || store.isBesideSearch
         GeometryReader { geo in
             let single = store.panels.count < 2
             let beside = single && store.isBesideSearch
             let height = max(geo.size.height - 40, 1)
-            let available = max(geo.size.width - 24, 1)
+            let available = max(geo.size.width - PanelStore.besideMargin * 2, 1)
             HStack(spacing: 0) {
                 ForEach(Array(store.panels.enumerated()), id: \.element.id) { index, panel in
                     if !single, index == 1 {
@@ -232,7 +235,7 @@ struct PanelOverlay: View {
                                      },
                                      onEnded: { dragStart = nil },
                                      onReset: { split = Self.defaultSplit })
-                            .frame(width: 12)
+                            .frame(width: PanelStore.besideMargin)
                     }
                     PanelChrome(panel: panel)
                         .transition(panel.foldsLikeDuo
@@ -255,12 +258,13 @@ struct PanelOverlay: View {
             .animation(.easeOut(duration: 0.15), value: dragState.isDragging)
             .onChange(of: store.panels.isEmpty) { _, empty in if empty { singleWidth = Self.defaultSingle } }
         }
+        .padding(paired ? ThemeStore.shared.look.panelGap : 0)
     }
 
     private func width(of index: Int, single: Bool, available: Double, total: Double) -> Double {
         if single { return total * clamp(singleWidth, Self.singleRange) }
-        let left = (available - 12) * clamp(split, Self.splitRange)
-        return index == 0 ? left : available - 12 - left
+        let left = (available - PanelStore.besideMargin) * clamp(split, Self.splitRange)
+        return index == 0 ? left : available - PanelStore.besideMargin - left
     }
 
     /// Een rand van het enkele paneel: slepen maakt het aan beide kanten even veel breder of smaller.
