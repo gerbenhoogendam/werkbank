@@ -19,6 +19,9 @@ struct TimelineWindow: View {
     @State private var model = TimelineModel(from: .now, to: .now.addingTimeInterval(3600))
     /// Het gekozen tijdstip (de oranje lijn).
     @State private var playhead = Date.now
+    /// Wat in de banen aangeklikt is: de kaarten eronder tonen dat in plaats van wat er op het tijdstip was.
+    @State private var selection: TimelineItem?
+    @State private var hitMap = TimelineHitMap()
     @State private var viewport = TimelineViewport()
     @State private var revision = 0
     private let store = TimelineStore.shared
@@ -35,7 +38,7 @@ struct TimelineWindow: View {
                         categoryColumn(openLane)
                     } else {
                         VStack(spacing: 12) {
-                            windowCard
+                            firstCard
                             clipsCard.frame(maxHeight: .infinity, alignment: .top)
                             writtenCard
                         }
@@ -49,7 +52,7 @@ struct TimelineWindow: View {
                         // Met de apps open krijgen de banen de ruimte (en scrollen ze), de kaarten onderaan houden 150.
                         panel.layoutPriority(appsOpen ? 1 : 0)
                         HStack(alignment: .top, spacing: 12) {
-                            windowCard
+                            firstCard
                             clipsCard
                             writtenCard
                         }
@@ -82,8 +85,11 @@ struct TimelineWindow: View {
 
     private func rebuild(resetPlayhead: Bool) {
         revision += 1
+        let selected = start(of: selection)
         model = TimelineModel.build(day: store.day(date), date: date, context: context, revision: revision)
         viewport.day = model.from...model.to
+        // Een andere dag, of het aangeklikte staat er niet meer op dezelfde plek: niets meer aangeklikt.
+        if resetPlayhead || start(of: selection) != selected { selection = nil }
         guard resetPlayhead else { return }
         // Vandaag: nu; een andere dag: het begin van de eerste sessie (of van de eerste activiteit).
         var start = Calendar.current.isDateInToday(date) ? Date.now
@@ -129,8 +135,20 @@ struct TimelineWindow: View {
     }
 
     private func pick(_ time: Date) {
+        selection = nil
         playhead = min(max(time, model.from), model.to)
         if !viewport.visible.contains(playhead) { viewport.center = playhead }
+    }
+
+    /// Boven de banen door de tijd: de kaarten volgen weer het tijdstip.
+    private func scrub(_ time: Date) {
+        if selection != nil { selection = nil }
+        playhead = time
+    }
+
+    /// Een onderdeel in de banen aangeklikt (nogmaals of ernaast: niets meer).
+    private func select(_ item: TimelineItem?) {
+        selection = item == selection ? nil : item
     }
 
     private func categoryColumn(_ lane: TimelineLane) -> some View {
@@ -250,6 +268,7 @@ struct TimelineWindow: View {
                 HStack(spacing: 10) {
                     ForEach(model.cards) { card in
                         TimelineCardView(card: card, isOn: card.start <= playhead && playhead < card.end) {
+                            selection = nil
                             playhead = card.start.addingTimeInterval(60)
                             viewport.center = card.start.addingTimeInterval(card.end.timeIntervalSince(card.start) / 2)
                         }
@@ -357,16 +376,25 @@ struct TimelineWindow: View {
                 }
             }
             .frame(width: 96, alignment: .leading)
-            TimelineLanes(model: model, lanes: lanes, range: range, vertical: false)
+            TimelineLanes(model: model, lanes: lanes, range: range, vertical: false, hitMap: hitMap, selection: selection)
                 .equatable()
                 .frame(height: height)
-                .overlay { TimelineScrub(range: range, vertical: false, viewport: viewport, onPick: { playhead = $0 }) }
+                .overlay {
+                    TimelineLaneHover(hitMap: hitMap, range: range, vertical: false, viewport: viewport, onSelect: select)
+                }
+                .coordinateSpace(.named(TimelineHitMap.space))
         }
         return VStack(spacing: 6) {
             HStack(spacing: 12) {
                 Color.clear.frame(width: 96, height: 1)
+                // Hier loop je door de tijd (de banen zelf zijn om aan te klikken); iets hoger dan de uren, om te raken.
                 TimelineTicks(range: range, step: viewport.tickStep, vertical: false)
                     .frame(height: 18)
+                    .overlay {
+                        TimelineScrub(range: range, vertical: false, viewport: viewport, onPick: scrub)
+                            .padding(.top, -10)
+                            .padding(.bottom, -4)
+                    }
             }
             // Met de apps open scrollen de banen onder de uren door (de uren blijven staan).
             if appsOpen {
@@ -402,9 +430,13 @@ struct TimelineWindow: View {
             HStack(spacing: 6) {
                 TimelineTicks(range: range, step: viewport.tickStep, vertical: true)
                     .frame(width: 52)
-                TimelineLanes(model: model, lanes: lanes, range: range, vertical: true)
+                    .overlay { TimelineScrub(range: range, vertical: true, viewport: viewport, onPick: scrub) }
+                TimelineLanes(model: model, lanes: lanes, range: range, vertical: true, hitMap: hitMap, selection: selection)
                     .equatable()
-                    .overlay { TimelineScrub(range: range, vertical: true, viewport: viewport, onPick: { playhead = $0 }) }
+                    .overlay {
+                        TimelineLaneHover(hitMap: hitMap, range: range, vertical: true, viewport: viewport, onSelect: select)
+                    }
+                    .coordinateSpace(.named(TimelineHitMap.space))
             }
             .overlay { TimelinePlayhead(time: playhead, range: range, vertical: true) }
             .overlay { TimelineNow(range: range, vertical: true) }
@@ -466,26 +498,83 @@ struct TimelineWindow: View {
 
     private var currentWindow: TimelineBlock? { model.windows.last { $0.contains(playhead) } }
 
-    private var windowCard: some View {
-        let window = currentWindow
+    /// Het venster van de kaarten: een aangeklikt venster (of app), anders dat op het tijdstip.
+    private var focusWindow: TimelineBlock? {
+        if case .block(let lane, _) = selection, lane == .windows || lane.isApp, let block = block(selection) { return block }
+        return currentWindow
+    }
+
+    /// Het blok van een aangeklikt onderdeel (nil bij een voorstel of iets gekopieerds).
+    private func block(_ item: TimelineItem?) -> TimelineBlock? {
+        guard case .block(let lane, let index) = item else { return nil }
+        let list: [TimelineBlock] = switch lane {
+        case .windows: model.windows
+        case .app(let name): model.appBlocks[name] ?? []
+        case .teamViewer: model.teamViewer
+        case .calls: model.calls
+        case .agenda: model.agenda
+        case .written: model.written
+        case .clips, .more: []
+        }
+        return list.indices.contains(index) ? list[index] : nil
+    }
+
+    /// Het begin van een aangeklikt onderdeel: zo is na het opnieuw opbouwen van de dag te zien of het nog hetzelfde is.
+    private func start(of item: TimelineItem?) -> Date? {
+        switch item {
+        case .proposal(let index): model.proposals.indices.contains(index) ? model.proposals[index].start : nil
+        case .clip(let index): model.clips.indices.contains(index) ? model.clips[index].time : nil
+        default: block(item)?.start
+        }
+    }
+
+    /// Links: een aangeklikte sessie, gesprek of afspraak; anders het venster (aangeklikt of op het tijdstip). Geschreven
+    /// en voorstellen staan rechts, iets gekopieerds in het midden.
+    @ViewBuilder private var firstCard: some View {
+        let block = block(selection)
+        let duration = block.map { TimelineFormat.duration($0.end.timeIntervalSince($0.start)) } ?? ""
+        switch selection {
+        case .block(.teamViewer, _) where block != nil:
+            blockCard(block, kind: "TeamViewer", symbol: "desktopcomputer", line: duration, chip: true)
+        case .block(.calls, _) where block != nil:
+            blockCard(block, kind: "Gesprek", symbol: "phone.fill", line: duration, chip: true)
+        case .block(.agenda, _) where block != nil:
+            blockCard(block, kind: "Afspraak", symbol: "calendar",
+                      line: [block?.app ?? "", duration].filter { !$0.isEmpty }.joined(separator: " · "),
+                      chip: block?.client != nil)
+        default:
+            let window = focusWindow
+            blockCard(window, kind: "Venster", line: window.flatMap { window in
+                window.away ? nil : window.app + " · open " + TimelineFormat.duration(window.end.timeIntervalSince(window.start))
+                    + " · invoer " + TimelineFormat.duration(window.inputDuration)
+            }, chip: true)
+        }
+    }
+
+    private func blockCard(_ window: TimelineBlock?, kind: String, symbol: String? = nil, line: String?, chip: Bool) -> some View {
         let tint = TimelineTint.colors(window?.client)
         return VStack(alignment: .leading, spacing: 10) {
-            ABLabel("Venster · " + (window.map { TimelineFormat.range($0.start, $0.end) } ?? "–"))
+            ABLabel(kind + " · " + (window.map { TimelineFormat.range($0.start, $0.end) } ?? "–"))
             HStack(spacing: 12) {
-                Text(window.map { String($0.app.prefix(1)) } ?? "")
-                    .font(.werk(size: 17, weight: .bold))
-                    .foregroundStyle(tint.fg)
-                    .frame(width: 42, height: 42)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(tint.bg))
+                Group {
+                    if let symbol {
+                        Image(systemName: symbol).font(.werk(size: 16, weight: .semibold))
+                    } else {
+                        Text(window.map { String($0.app.prefix(1)) } ?? "").font(.werk(size: 17, weight: .bold))
+                    }
+                }
+                .foregroundStyle(tint.fg)
+                .frame(width: 42, height: 42)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(tint.bg))
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(window.map { $0.title.isEmpty ? $0.app : $0.title } ?? "Buiten werktijd")
+                    Text(window.map { $0.title.isEmpty ? ($0.app.isEmpty ? $0.label : $0.app) : $0.title } ?? "Buiten werktijd")
                         .font(.werk(size: vertical ? 17 : 18, weight: .bold))
                         .tracking(-0.3)
                         .foregroundStyle(ThingsColor.textPrimary)
                         .lineLimit(2)
-                    if let window, !window.away {
-                        Text(window.app + " · open " + TimelineFormat.duration(window.end.timeIntervalSince(window.start))
-                             + " · invoer " + TimelineFormat.duration(window.inputDuration))
+                        .textSelection(.enabled)
+                    if let line, !line.isEmpty {
+                        Text(line)
                             .font(.werk(size: 13))
                             .foregroundStyle(ThingsColor.textSecondary)
                             .lineLimit(1)
@@ -493,10 +582,10 @@ struct TimelineWindow: View {
                 }
                 if vertical {
                     Spacer(minLength: 0)
-                    clientChip(window)
+                    if chip { clientChip(window) }
                 }
             }
-            if !vertical { clientChip(window) }
+            if !vertical, chip { clientChip(window) }
         }
         .padding(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20))
         .frame(maxWidth: .infinity, maxHeight: vertical ? nil : .infinity, alignment: .topLeading)
@@ -516,8 +605,38 @@ struct TimelineWindow: View {
         }
     }
 
-    private var clipsCard: some View {
-        let window = currentWindow
+    @ViewBuilder private var clipsCard: some View {
+        if case .clip(let index) = selection, model.clips.indices.contains(index) {
+            clipCard(model.clips[index])
+        } else {
+            windowClipsCard
+        }
+    }
+
+    /// Eén aangeklikt stuk klembord, helemaal (te selecteren).
+    private func clipCard(_ clip: TimelineClip) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ABLabel("Gekopieerd · " + TimelineFormat.time(clip.time))
+            ScrollView {
+                Text(clip.concealed ? "•••••••• verborgen" : clip.text ?? "•••••••• niet gelezen")
+                    .font(.werk(size: 13, weight: .medium, design: .monospaced))
+                    .foregroundStyle(ThingsColor.textPrimary)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .scrollIndicators(.never)
+            Text([clip.app, clip.title].filter { !$0.isEmpty }.joined(separator: " · "))
+                .font(.werk(size: 12.5))
+                .foregroundStyle(ThingsColor.textSecondary)
+                .lineLimit(1)
+        }
+        .padding(EdgeInsets(top: 16, leading: 20, bottom: 16, trailing: 20))
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .timelineCard()
+    }
+
+    private var windowClipsCard: some View {
+        let window = focusWindow
         let here = window.map { block in model.clips.filter { block.contains($0.time) } } ?? []
         return VStack(alignment: .leading, spacing: 10) {
             ABLabel("Klembord in dit venster")
@@ -555,10 +674,22 @@ struct TimelineWindow: View {
         .timelineCard()
     }
 
-    /// Rechts (of onder): het voorstel op het tijdstip, anders de tijdregel die er al staat.
+    /// Rechts (of onder): een aangeklikt voorstel of geschreven tijd; anders het voorstel op het tijdstip, of de
+    /// tijdregel die er al staat.
     private var writtenCard: some View {
-        let proposal = model.proposals.first { $0.contains(playhead) }
-        let entry = proposal == nil ? model.written.last { $0.contains(playhead) } : nil
+        let proposal: TimelineProposal?
+        let entry: TimelineBlock?
+        switch selection {
+        case .proposal(let index) where model.proposals.indices.contains(index):
+            proposal = model.proposals[index]
+            entry = nil
+        case .block(.written, _) where block(selection) != nil:
+            proposal = nil
+            entry = block(selection)
+        default:
+            proposal = model.proposals.first { $0.contains(playhead) }
+            entry = proposal == nil ? model.written.last { $0.contains(playhead) } : nil
+        }
         return VStack(alignment: .leading, spacing: 12) {
             if let proposal {
                 ABLabel("Voorstel · " + TimelineFormat.range(proposal.start, proposal.end))
@@ -584,6 +715,7 @@ struct TimelineWindow: View {
                     .font(.werk(size: 14))
                     .foregroundStyle(ThingsColor.textSecondary)
                     .lineLimit(3)
+                    .textSelection(.enabled)
             } else {
                 ABLabel("Voorstel")
                 Text("–").font(.werk(size: 14)).foregroundStyle(ThingsColor.textSecondary)
@@ -624,6 +756,8 @@ enum TimelineLane: Hashable {
     case windows, teamViewer, calls, clips, agenda, written
     /// Onder Appgebruik: één app (bij een browser met de tabbladen), en de rij met Meer of Minder.
     case app(String), more
+
+    var isApp: Bool { if case .app = self { true } else { false } }
 
     var title: String {
         switch self {
@@ -865,7 +999,7 @@ struct TimelinePlayhead: View {
     }
 }
 
-/// Muis over de banen: het tijdstip loopt mee. Klikken en slepen ook. Knijpen en ⌘-scrollen zoomen hier
+/// Muis over de uren boven de banen: het tijdstip loopt mee. Klikken en slepen ook. Knijpen en ⌘-scrollen zoomen hier
 /// (`TimelineViewport`), rond de muis.
 private struct TimelineScrub: View {
     let range: ClosedRange<Date>
@@ -900,5 +1034,121 @@ private struct TimelineScrub: View {
                 }
                 .gesture(DragGesture(minimumDistance: 0).onChanged { pick($0.location) })
         }
+    }
+}
+
+/// Over de banen: wat onder de muis ligt licht op en zijn tekst loopt door (zoals een taak op een kaart); klikken toont
+/// het in de kaarten eronder. Knijpen en ⌘-scrollen zoomen ook hier, rond de muis (`TimelineViewport`).
+private struct TimelineLaneHover: View {
+    let hitMap: TimelineHitMap
+    let range: ClosedRange<Date>
+    let vertical: Bool
+    let viewport: TimelineViewport
+    let onSelect: (TimelineItem?) -> Void
+
+    private struct Hovered {
+        let hit: TimelineHit
+        let lane: CGRect
+    }
+
+    @State private var hovered: Hovered?
+    @State private var pointer: CGPoint?
+
+    var body: some View {
+        GeometryReader { geo in
+            let length = vertical ? geo.size.height : geo.size.width
+            Color.clear
+                .contentShape(Rectangle())
+                .onContinuousHover { phase in
+                    switch phase {
+                    case .active(let point):
+                        pointer = point
+                        viewport.hover = min(max((vertical ? point.y : point.x) / max(length, 1), 0), 1)
+                        viewport.length = length
+                        viewport.vertical = vertical
+                        find(point)
+                    case .ended:
+                        pointer = nil
+                        hovered = nil
+                        viewport.hover = nil
+                        NSCursor.arrow.set()
+                    }
+                }
+                .onTapGesture { point in onSelect(hitMap.hit(at: point)?.hit.item) }
+                .overlay(alignment: .topLeading) {
+                    if let hovered {
+                        let frame = Self.frame(hovered.hit, lane: hovered.lane, vertical: vertical)
+                        TimelineHoverPill(hit: hovered.hit, vertical: vertical)
+                            .id(hovered.hit.item)
+                            .frame(width: frame.width, height: frame.height)
+                            .offset(x: frame.minX, y: frame.minY)
+                            .allowsHitTesting(false)
+                    }
+                }
+        }
+        // Inzoomen of schuiven: de banen worden opnieuw getekend; daarna opnieuw kijken wat onder de muis ligt.
+        .onChange(of: range) {
+            hovered = nil
+            DispatchQueue.main.async { if let pointer { find(pointer) } }
+        }
+    }
+
+    private func find(_ point: CGPoint) {
+        let found = hitMap.hit(at: point)
+        if found?.hit.item != hovered?.hit.item { hovered = found.map { Hovered(hit: $0.hit, lane: $0.lane) } }
+        (found == nil ? NSCursor.arrow : .pointingHand).set()
+    }
+
+    /// Waar het opgelichte onderdeel staat: binnen zijn baan, en breed (rechtop: hoog) genoeg om de tekst te lezen;
+    /// een stip wordt een pilletje.
+    static func frame(_ hit: TimelineHit, lane: CGRect, vertical: Bool) -> CGRect {
+        let bounds = CGRect(origin: .zero, size: lane.size)
+        var box = hit.rect
+        if case .dot = hit.look {
+            box = vertical ? CGRect(x: 4, y: box.midY - 11, width: lane.width - 8, height: 22)
+                : CGRect(x: box.minX, y: 5, width: 24, height: 24)
+        }
+        box = box.intersection(bounds)
+        guard !box.isNull else { return .zero }
+        if vertical {
+            box.size.height = min(max(box.height, 24), lane.height)
+            box.origin.y = min(box.minY, lane.height - box.height)
+        } else {
+            box.size.width = min(max(box.width, hit.text.isEmpty ? 0 : 160), lane.width)
+            box.origin.x = min(box.minX, lane.width - box.width)
+        }
+        return box.offsetBy(dx: lane.minX, dy: lane.minY)
+    }
+}
+
+/// Een opgelicht onderdeel: zijn kleur, een rand, en de tekst die doorloopt als hij niet past.
+private struct TimelineHoverPill: View {
+    let hit: TimelineHit
+    let vertical: Bool
+
+    var body: some View {
+        let (bg, fg, clip): (Color, Color, Bool) = switch hit.look {
+        case .block(let bg, let fg): (bg, fg, false)
+        case .away: (ThingsColor.cardBackground, ThingsColor.textSecondary, false)
+        case .proposal: (ThingsColor.cardBackground, Color.fieldLabel, false)
+        case .clip(let color), .dot(let color): (ThingsColor.cardBackground, color, true)
+        }
+        let shape = RoundedRectangle(cornerRadius: vertical ? 12 : 999, style: .continuous)
+        HStack(spacing: 5) {
+            if clip {
+                Image(systemName: "doc.on.clipboard").font(.werk(size: 9.5, weight: .semibold)).foregroundStyle(fg)
+            }
+            Marquee(text: hit.text, running: true,
+                    font: clip ? .werk(size: 11, weight: .medium, design: .monospaced) : .werk(size: 11.5, weight: .semibold),
+                    onlyIfLong: true)
+                .foregroundStyle(fg)
+        }
+        .padding(.horizontal, clip ? 7 : 10)
+        .padding(.top, vertical ? 5 : 0)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: vertical ? .topLeading : .leading)
+        .background(shape.fill(bg))
+        .overlay(shape.strokeBorder(fg.opacity(0.3), lineWidth: 1))
+        .clipShape(shape)
+        .shadow(color: .black.opacity(0.14), radius: 5, y: 2)
     }
 }

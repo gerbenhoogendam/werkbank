@@ -1,8 +1,46 @@
 import SwiftUI
 import WerkbankCore
 
+/// Eén onderdeel in de banen: een blok (index in de lijst van zijn baan), een voorstel of iets gekopieerds.
+enum TimelineItem: Hashable {
+    case block(TimelineLane, Int)
+    case proposal(Int)
+    case clip(Int)
+}
+
+/// Waar een onderdeel getekend is (in het vlak van zijn baan) en wat de muis erover laat zien.
+struct TimelineHit {
+    enum Look { case block(bg: Color, fg: Color), away, proposal, clip(Color), dot(Color) }
+    let item: TimelineItem
+    let rect: CGRect
+    let text: String
+    let look: Look
+}
+
+/// Wat er getekend is, per baan: de banen schrijven het bij het tekenen, de muis zoekt erin. Zo klopt een klik altijd
+/// met wat er staat, ook bij stippen en ingekorte afspraken.
+@MainActor final class TimelineHitMap {
+    static let space = "tijdlijnbanen"
+    var lanes: [TimelineLane: CGRect] = [:]
+    var hits: [TimelineLane: [TimelineHit]] = [:]
+
+    /// Wat bovenaan ligt op `point` (in het vlak van alle banen), met de plek van zijn baan.
+    func hit(at point: CGPoint) -> (hit: TimelineHit, lane: CGRect)? {
+        guard let (lane, frame) = lanes.first(where: { $0.value.contains(point) }) else { return nil }
+        let local = CGPoint(x: point.x - frame.minX, y: point.y - frame.minY)
+        guard let hit = hits[lane]?.last(where: { $0.rect.insetBy(dx: -2, dy: -2).contains(local) }) else { return nil }
+        return (hit, frame)
+    }
+
+    /// Een baan die verdwijnt (apps dicht, rechtop gezet) mag geen klik meer vangen met zijn oude plek.
+    func keep(_ shown: [TimelineLane]) {
+        lanes = lanes.filter { shown.contains($0.key) }
+        hits = hits.filter { shown.contains($0.key) }
+    }
+}
+
 /// De banen van de tijdlijn, getekend in een Canvas: een dag heeft honderden vensterblokken. Tekent alleen opnieuw als
-/// de dag, de zoomstand of de richting verandert, niet als het tijdstip meeloopt met de muis.
+/// de dag, de zoomstand, de richting of wat aangeklikt is verandert, niet als het tijdstip of de muis beweegt.
 struct TimelineLanes: View, Equatable {
     static let thickness: CGFloat = 34
 
@@ -10,33 +48,39 @@ struct TimelineLanes: View, Equatable {
     let lanes: [TimelineLane]
     let range: ClosedRange<Date>
     let vertical: Bool
+    /// Alleen in het hoofdvenster: daar zijn de onderdelen aan te wijzen en aan te klikken.
+    var hitMap: TimelineHitMap? = nil
+    var selection: TimelineItem? = nil
 
     static func == (lhs: TimelineLanes, rhs: TimelineLanes) -> Bool {
         lhs.model.revision == rhs.model.revision && lhs.lanes == rhs.lanes && lhs.range == rhs.range
-            && lhs.vertical == rhs.vertical
+            && lhs.vertical == rhs.vertical && lhs.selection == rhs.selection
     }
 
     var body: some View {
-        if vertical {
-            GeometryReader { geo in
-                let widths = TimelineWindow.widths(lanes.map(\.weight), total: geo.size.width - CGFloat(lanes.count - 1) * 6)
-                HStack(spacing: 6) {
-                    ForEach(Array(lanes.enumerated()), id: \.element) { index, lane in
-                        canvas(lane).frame(width: widths[index])
+        Group {
+            if vertical {
+                GeometryReader { geo in
+                    let widths = TimelineWindow.widths(lanes.map(\.weight), total: geo.size.width - CGFloat(lanes.count - 1) * 6)
+                    HStack(spacing: 6) {
+                        ForEach(Array(lanes.enumerated()), id: \.element) { index, lane in
+                            canvas(lane).frame(width: widths[index])
+                        }
                     }
                 }
-            }
-        } else {
-            VStack(spacing: 6) {
-                ForEach(lanes, id: \.self) { lane in
-                    if lane == .more {
-                        Color.clear.frame(height: lane.height)
-                    } else {
-                        canvas(lane).frame(height: lane.height)
+            } else {
+                VStack(spacing: 6) {
+                    ForEach(lanes, id: \.self) { lane in
+                        if lane == .more {
+                            Color.clear.frame(height: lane.height)
+                        } else {
+                            canvas(lane).frame(height: lane.height)
+                        }
                     }
                 }
             }
         }
+        .onChange(of: lanes, initial: true) { hitMap?.keep(lanes) }
     }
 
     private func canvas(_ lane: TimelineLane) -> some View {
@@ -45,18 +89,29 @@ struct TimelineLanes: View, Equatable {
                              cornerRadius: vertical ? min(18, size.width / 2) : size.height / 2, style: .continuous)
             context.fill(track, with: .color(ThingsColor.textPrimary.opacity(0.035)))
             context.clip(to: track)
+            var hits: [TimelineHit] = []
             switch lane {
-            case .windows: draw(model.windows, in: &context, size: size, showsInput: true)
-            case .app(let name): draw(model.appBlocks[name] ?? [], in: &context, size: size, showsInput: true)
+            case .windows: draw(model.windows, lane: lane, in: &context, size: size, hits: &hits, showsInput: true)
+            case .app(let name): draw(model.appBlocks[name] ?? [], lane: lane, in: &context, size: size, hits: &hits, showsInput: true)
             case .more: break
-            case .teamViewer: draw(model.teamViewer, in: &context, size: size)
-            case .calls: draw(model.calls, in: &context, size: size)
-            case .agenda: draw(model.agenda, in: &context, size: size)
+            case .teamViewer: draw(model.teamViewer, lane: lane, in: &context, size: size, hits: &hits)
+            case .calls: draw(model.calls, lane: lane, in: &context, size: size, hits: &hits)
+            case .agenda: draw(model.agenda, lane: lane, in: &context, size: size, hits: &hits)
             case .written:
-                draw(model.written, in: &context, size: size)
-                drawProposals(in: &context, size: size)
-            case .clips: drawClips(in: &context, size: size)
+                draw(model.written, lane: lane, in: &context, size: size, hits: &hits)
+                drawProposals(in: &context, size: size, hits: &hits)
+            case .clips: drawClips(in: &context, size: size, hits: &hits)
             }
+            // Wat aangeklikt is: een oranje rand.
+            if let selection, let hit = hits.last(where: { $0.item == selection }) {
+                let ring: Path = if case .dot = hit.look { Path(ellipseIn: hit.rect.insetBy(dx: -2.5, dy: -2.5)) }
+                    else { shape(hit.rect.insetBy(dx: -1, dy: -1)) }
+                context.stroke(ring, with: .color(ThingsColor.accent), lineWidth: 2)
+            }
+            hitMap?.hits[lane] = hits
+        }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(TimelineHitMap.space)) } action: { frame in
+            hitMap?.lanes[lane] = frame
         }
         .accessibilityLabel(lane.title)
     }
@@ -83,11 +138,14 @@ struct TimelineLanes: View, Equatable {
 
     // MARK: Blokken
 
-    private func draw(_ blocks: [TimelineBlock], in context: inout GraphicsContext, size: CGSize, showsInput: Bool = false) {
+    private func draw(_ blocks: [TimelineBlock], lane: TimelineLane, in context: inout GraphicsContext, size: CGSize,
+                      hits: inout [TimelineHit], showsInput: Bool = false) {
         for (index, block) in blocks.enumerated() where block.end > range.lowerBound && block.start < range.upperBound {
             let box = rect(block.start, block.end, size)
             let path = shape(box)
             let tint = TimelineTint.colors(block.client)
+            hits.append(TimelineHit(item: .block(lane, index), rect: box, text: Self.hoverText(block, lane: lane),
+                                    look: block.away ? .away : .block(bg: tint.bg, fg: tint.fg)))
             if block.away {
                 hatch(path, box, in: &context)
             } else if showsInput {
@@ -116,10 +174,21 @@ struct TimelineLanes: View, Equatable {
         }
     }
 
+    /// Wat de muis over een blok laat doorlopen: meer dan op de baan past (bij Geschreven ook klant en omschrijving).
+    private static func hoverText(_ block: TimelineBlock, lane: TimelineLane) -> String {
+        guard lane == .written else { return block.label }
+        return [block.label, block.client, block.detail.isEmpty ? block.title : block.detail]
+            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
     /// Voorstellen: oranje gestreept met een rand, "0,75 u ?".
-    private func drawProposals(in context: inout GraphicsContext, size: CGSize) {
-        for proposal in model.proposals where proposal.end > range.lowerBound && proposal.start < range.upperBound {
+    private func drawProposals(in context: inout GraphicsContext, size: CGSize, hits: inout [TimelineHit]) {
+        for (index, proposal) in model.proposals.enumerated() where proposal.end > range.lowerBound && proposal.start < range.upperBound {
             let box = rect(proposal.start, proposal.end, size)
+            hits.append(TimelineHit(item: .proposal(index), rect: box,
+                                    text: [Billing.formatHours(TimelineModel.hours(proposal)) + " u ?", proposal.client, proposal.what]
+                                        .filter { !$0.isEmpty }.joined(separator: " · "),
+                                    look: .proposal))
             let path = shape(box)
             context.fill(path, with: .color(ThingsColor.accent.opacity(0.05)))
             hatch(path, box, color: ThingsColor.accent.opacity(0.16), in: &context)
@@ -198,23 +267,27 @@ struct TimelineLanes: View, Equatable {
 
     // MARK: Klembord
 
-    private func drawClips(in context: inout GraphicsContext, size: CGSize) {
-        let clips = model.clips.filter { range.contains($0.time) }
+    private func drawClips(in context: inout GraphicsContext, size: CGSize, hits: inout [TimelineHit]) {
+        let clips = model.clips.indices.filter { range.contains(model.clips[$0].time) }
         let font = Font.werk(size: 11, weight: .medium, design: .monospaced)
         var pills: [(frame: CGRect, text: GraphicsContext.ResolvedText?, color: Color)] = []
         var dots: [(frame: CGRect, color: Color)] = []
-        for (index, clip) in clips.enumerated() {
+        var pillHits: [TimelineHit] = []
+        for (index, modelIndex) in clips.enumerated() {
+            let clip = model.clips[modelIndex]
             let position = offset(clip.time, size)
-            let next = index + 1 < clips.count ? offset(clips[index + 1].time, size) : position + 999
+            let next = index + 1 < clips.count ? offset(model.clips[clips[index + 1]].time, size) : position + 999
             let client = model.windows.last { $0.contains(clip.time) }?.client
             let color = TimelineTint.colors(client).fg
+            let text = clip.concealed ? "•••••••• verborgen" : clip.text ?? "•••"
             // Te dicht op de volgende voor een pilletje: alleen een stip (pilletjes over elkaar werden een veeg).
             guard next - position >= (vertical ? 24 : 34) else {
-                dots.append((vertical ? CGRect(x: 10, y: position - 5, width: 10, height: 10)
-                                      : CGRect(x: position - 5, y: 12, width: 10, height: 10), color))
+                let dot = vertical ? CGRect(x: 10, y: position - 5, width: 10, height: 10)
+                    : CGRect(x: position - 5, y: 12, width: 10, height: 10)
+                dots.append((dot, color))
+                hits.append(TimelineHit(item: .clip(modelIndex), rect: dot, text: text, look: .dot(color)))
                 continue
             }
-            let text = clip.concealed ? "•••••••• verborgen" : clip.text ?? "•••"
             if vertical {
                 pills.append(pill(text, in: CGRect(x: 4, y: position - 11, width: size.width - 8, height: 22),
                                   maxWidth: size.width - 8, font: font, color: color, context: context))
@@ -223,7 +296,10 @@ struct TimelineLanes: View, Equatable {
                 pills.append(pill(text, in: CGRect(x: position, y: 5, width: room, height: 24), maxWidth: room,
                                   font: font, color: color, context: context))
             }
+            pillHits.append(TimelineHit(item: .clip(modelIndex), rect: pills[pills.count - 1].frame, text: text, look: .clip(color)))
         }
+        // Pilletjes liggen boven de stippen.
+        hits += pillHits
         // Eerst alle witte randen, dan de stippen: stippen over elkaar geven zo geen sikkeltjes.
         for dot in dots {
             context.fill(Path(ellipseIn: dot.frame.insetBy(dx: -2, dy: -2)), with: .color(ThingsColor.cardBackground))

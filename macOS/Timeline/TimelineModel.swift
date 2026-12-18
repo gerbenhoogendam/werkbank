@@ -126,7 +126,8 @@ struct TimelineModel {
             .union(AppSettings.parseHidden(defaults.string(forKey: SettingsKey.agendaHidden)))
         let agenda = CalendarService.shared.events(from: start, to: end, hiddenCalendarIDs: hidden)
             .filter { !$0.isAllDay }
-            .map { TimelineBlock(start: $0.start, end: $0.end, label: $0.title, client: guess($0.title)?.client) }
+            .map { TimelineBlock(start: $0.start, end: $0.end, label: $0.title, client: guess($0.title)?.client,
+                                 app: $0.calendarTitle, title: $0.title) }
         let descriptor = FetchDescriptor<TimeEntry>(predicate: #Predicate {
             ($0.firstStart ?? $0.createdAt) >= start && ($0.firstStart ?? $0.createdAt) < end
         })
