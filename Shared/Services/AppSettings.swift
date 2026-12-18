@@ -9,6 +9,7 @@ enum SettingsKey {
     static let glasGridCell = "glasGridCell"   // Glas: afstand tussen de rasterlijnen in pt
     static let glasGridWidth = "glasGridWidth" // Glas: dikte van de rasterlijnen in pt
     static let glasGridColor = "glasGridColor" // Glas: kleur van de rasterlijnen als sRGB-hex, -1 = standaard
+    static let glasGridDots = "glasGridDots"   // Glas: het raster als stippen op de kruispunten in plaats van lijnen
     static let agendaMode       = "agendaMode"          // "week" | "day"
     static let workDays         = "workDays"            // "1,2,3,4,5" (ISO: 1 = maandag)
     static let startHour        = "agendaStartHour"

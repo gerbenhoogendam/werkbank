@@ -323,7 +323,7 @@ struct MiniTimerView: View {
                     .accessibilityLabel("Stop")
             } else if pill.showsDot {
                 Circle()
-                    .fill(isRunning ? pill.dot : Color.orange)
+                    .fill(isRunning ? pill.dot : ThingsColor.accent)
                     .frame(width: size.dot, height: size.dot)
             }
 
@@ -489,7 +489,7 @@ struct MiniTimerView: View {
         HStack(spacing: size.gap) {
             Image(systemName: "moon.zzz.fill")
                 .font(.werk(size: size.titleFont + 2, weight: .semibold))
-                .foregroundStyle(Color.orange)
+                .foregroundStyle(ThingsColor.accent)
             VStack(alignment: .leading, spacing: 1) {
                 Text("\(prompt.minutes) min weg")
                     .font(.werk(size: size.titleFont + 1, weight: .semibold))

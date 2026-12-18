@@ -589,6 +589,24 @@ final class ThemeStore: @unchecked Sendable {
         saveOverrides()
     }
 
+    /// De rollen die samen het accent zijn (in Glas het oranje: knoppen, veldlabels, wat loopt en vandaag). De eigen
+    /// accentkleur uit Voorkeuren › Weergave zet ze allemaal, licht en donker, als eigen kleur van dit thema.
+    static let accentRoles: [ThemeRole] = [.accent, .fieldLabel, .running, .today]
+
+    var hasCustomAccent: Bool { Self.accentRoles.contains(where: isOverridden) }
+
+    func setAccent(_ hex: UInt32) {
+        var forTheme = overrides[theme.id] ?? [:]
+        for role in Self.accentRoles { forTheme[role] = ThemeColor(hex, hex) }
+        overrides[theme.id] = forTheme
+        saveOverrides()
+    }
+
+    func resetAccent() {
+        for role in Self.accentRoles { overrides[theme.id]?[role] = nil }
+        saveOverrides()
+    }
+
     func resetAll() {
         overrides[theme.id] = nil
         saveOverrides()

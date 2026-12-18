@@ -567,7 +567,7 @@ struct ComposeView: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1)
-                    .background(Capsule().fill(issue.isLanguage ? Color.fieldLabel : Color.orange))
+                    .background(Capsule().fill(issue.isLanguage ? Color.fieldLabel : ThingsColor.accent))
                 Text(issue.explanation)
                     .font(.werk(size: 12))
                     .foregroundStyle(ThingsColor.textPrimary)

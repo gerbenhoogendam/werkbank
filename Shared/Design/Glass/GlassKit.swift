@@ -277,6 +277,7 @@ struct GlassSpanGrid: View {
     @AppStorage(SettingsKey.glasGridCell) private var cellSetting = 40.0
     @AppStorage(SettingsKey.glasGridWidth) private var lineWidth = 1.0
     @AppStorage(SettingsKey.glasGridColor) private var colorHex = -1
+    @AppStorage(SettingsKey.glasGridDots) private var dots = false
 
     /// Het hele vlak in één keer.
     init(size: CGSize, color: Color) {
@@ -293,7 +294,7 @@ struct GlassSpanGrid: View {
         // Een eigen kleur krijgt dezelfde dekking als de standaardlijn (10 %), anders overstemt hij alles.
         let color = colorHex < 0 ? color : Color(hex: UInt32(colorHex), opacity: 0.35)
         Canvas { ctx, _ in
-            let cell = max(12, cellSetting)
+            let cell = max(6, cellSetting)
             guard whole.width > 0, whole.height > 0 else { return }
             let cols = max(3, Int(whole.width / cell)), rows = max(3, Int(whole.height / cell))
             let ox = (whole.width - Double(cols) * cell) / 2
@@ -303,18 +304,31 @@ struct GlassSpanGrid: View {
             let r0 = max(0, Int(((frame.minY - oy) / cell).rounded(.down)))
             let r1 = min(rows - 1, Int(((frame.maxY - oy) / cell).rounded(.up)))
             guard c0 <= c1, r0 <= r1 else { return }
+            // Per vervaagtrede één pad: ook een fijn raster (veel cellen) blijft zo een handvol tekenopdrachten.
+            let steps = 20
+            var paths = [Path](repeating: Path(), count: steps + 1)
+            // Een stip: twee keer de lijndikte breed, op het kruispunt.
+            let dot = max(1, lineWidth * 2)
             for r in r0...r1 {
                 for c in c0...c1 {
                     let d = hypot((Double(c) - Double(cols - 1) / 2) / (Double(cols) / 2),
                                   (Double(r) - Double(rows - 1) / 2) / (Double(rows) / 2))
                     let fade = min(1, max(0, (1 - d) / 0.45))
-                    guard fade > 0 else { continue }
+                    let step = Int((fade * Double(steps)).rounded())
+                    guard step > 0 else { continue }
                     let x = ox + Double(c) * cell - frame.minX, y = oy + Double(r) * cell - frame.minY
-                    var lines = Path()
-                    lines.addRect(CGRect(x: x, y: y, width: cell, height: lineWidth))
-                    lines.addRect(CGRect(x: x, y: y, width: lineWidth, height: cell))
-                    ctx.fill(lines, with: .color(color.opacity(fade)))
+                    if dots {
+                        paths[step].addEllipse(in: CGRect(x: x - dot / 2, y: y - dot / 2, width: dot, height: dot))
+                    } else {
+                        paths[step].addRect(CGRect(x: x, y: y, width: cell, height: lineWidth))
+                        paths[step].addRect(CGRect(x: x, y: y, width: lineWidth, height: cell))
+                    }
                 }
+            }
+            // Stippen zijn klein: dekkender dan lijnen, anders zie je ze niet.
+            let strength = dots ? 2.5 : 1
+            for step in 1...steps where !paths[step].isEmpty {
+                ctx.fill(paths[step], with: .color(color.opacity(min(1, Double(step) / Double(steps) * strength))))
             }
         }
         .allowsHitTesting(false)

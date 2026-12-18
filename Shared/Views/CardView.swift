@@ -558,8 +558,8 @@ struct CardView: View {
 }
 
 /// Tekstgroottes op de kaart. Op de Mac klein, zodat de tekst ook in smalle kolommen leesbaar blijft; op iOS iets
-/// groter, maar compact.
-private enum CardText {
+/// groter, maar compact. Ook voor tegels die zich aan de kaarten houden (de voorstellen in Tijd schrijven).
+enum CardText {
     case title, subtask, meta
 
     var size: CGFloat {
@@ -878,7 +878,7 @@ private struct SecondHandLine: View {
     }
 }
 
-private extension View {
+extension View {
     func cardFont(_ kind: CardText) -> some View { modifier(CardFont(kind: kind)) }
 }
 

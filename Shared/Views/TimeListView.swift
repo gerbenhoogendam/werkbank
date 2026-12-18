@@ -1144,7 +1144,7 @@ struct DictatedMark: View {
     var body: some View {
         Image(systemName: "mic.fill")
             .font(.werk(size: 10, weight: .semibold))
-            .foregroundStyle(Color.orange)
+            .foregroundStyle(ThingsColor.accent)
             .help("Ingesproken")
             .accessibilityLabel("Ingesproken")
     }

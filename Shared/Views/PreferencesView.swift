@@ -342,6 +342,7 @@ private struct DisplayPreferences: View {
     @AppStorage(SettingsKey.glasGridCell) private var gridCell = 40.0
     @AppStorage(SettingsKey.glasGridWidth) private var gridWidth = 1.0
     @AppStorage(SettingsKey.glasGridColor) private var gridColorHex = -1
+    @AppStorage(SettingsKey.glasGridDots) private var gridDots = false
     #if os(macOS)
     @AppStorage(DockIcon.key) private var dockIcon = DockIcon.papier.rawValue
     #endif
@@ -351,6 +352,18 @@ private struct DisplayPreferences: View {
             Section("Uiterlijk") {
                 WerkSegmented(title: "Licht of donker", selection: $appearance,
                               options: AppearanceSetting.allCases.map { ($0.rawValue, $0.title) })
+                LabeledContent("Accentkleur") {
+                    HStack(spacing: 10) {
+                        ColorPicker("Accentkleur", selection: Binding(
+                            get: { ThemeStore.shared.color(.accent) },
+                            set: { if let hex = ThemeColor.hex(of: $0) { ThemeStore.shared.setAccent(hex) } }),
+                                    supportsOpacity: false)
+                            .labelsHidden()
+                        if ThemeStore.shared.hasCustomAccent {
+                            Button("Standaard") { ThemeStore.shared.resetAccent() }
+                        }
+                    }
+                }
 
                 if ThemeStore.shared.look == .glas {
                     LabeledContent("Achtergrond") {
@@ -372,21 +385,25 @@ private struct DisplayPreferences: View {
                             }
                         }
                     }
-                    LabeledContent("Raster") {
+                    WerkSegmented(title: "Raster", selection: $gridDots,
+                                  options: [(value: false, label: "Lijnen"), (value: true, label: "Stippen")])
+                    LabeledContent("Afstand") {
                         HStack(spacing: 10) {
-                            Slider(value: $gridCell, in: 20...80, step: 4).frame(width: 180)
+                            Slider(value: $gridCell, in: 8...160, step: 2).frame(width: 180)
                             Text("\(Int(gridCell)) pt").monospacedDigit().frame(width: 44, alignment: .trailing)
                         }
                     }
-                    LabeledContent("Lijndikte") {
+                    LabeledContent(gridDots ? "Stip" : "Lijndikte") {
                         HStack(spacing: 10) {
-                            Slider(value: $gridWidth, in: 0.5...3, step: 0.5).frame(width: 180)
-                            Text(String(format: "%.1f pt", gridWidth)).monospacedDigit().frame(width: 44, alignment: .trailing)
+                            Slider(value: $gridWidth, in: 0.5...4, step: 0.5).frame(width: 180)
+                            // Een stip is twee keer de lijndikte breed (`GlassSpanGrid`).
+                            Text(String(format: "%.1f pt", gridDots ? max(1, gridWidth * 2) : gridWidth))
+                                .monospacedDigit().frame(width: 44, alignment: .trailing)
                         }
                     }
-                    LabeledContent("Lijnkleur") {
+                    LabeledContent("Kleur") {
                         HStack(spacing: 10) {
-                            ColorPicker("Lijnkleur", selection: Binding(
+                            ColorPicker("Kleur van het raster", selection: Binding(
                                 get: { gridColorHex < 0 ? Color.secondary : Color(hex: UInt32(gridColorHex)) },
                                 set: { gridColorHex = ThemeColor.hex(of: $0).map(Int.init) ?? -1 }), supportsOpacity: false)
                                 .labelsHidden()

@@ -2,22 +2,21 @@ import SwiftData
 import SwiftUI
 import WerkbankCore
 
-/// Bovenaan Tijd schrijven (bord Ochtend van het ontwerp "Werkbank tijdlijn"): wat de tijdlijn op de vorige werkdag zag
-/// en nog niet geschreven is. Aanvinken, de blauwe knop schrijft de aangevinkte en slaat de rest over; daarna is de
-/// kaart weg.
+/// Bovenaan Tijd schrijven (bord Ochtend van het ontwerp "Werkbank tijdlijn"): wat de tijdlijn de afgelopen week zag
+/// en nog niet geschreven is, per dag ("Suggestie tijd 17 december") om open te klappen. Per regel schrijven (✓) of
+/// afwijzen (×); de details staan in de tijdlijn (Naar Tijdlijn). Tekstmaten als de kaarten in de kolommen.
 struct TimelineMorningCard: View {
     /// Verandert als er tijdregels bij komen of weggaan (ook met ⌘Z): dan opnieuw rekenen.
     let trigger: Int
     @Environment(\.modelContext) private var context
     @Environment(AppState.self) private var appState
-    @State private var day: Date?
-    @State private var proposals: [TimelineProposal] = []
-    @State private var off: Set<String> = []
+    @State private var days: [(date: Date, proposals: [TimelineProposal])] = []
+    @State private var open: Set<Date> = []
     private let store = TimelineStore.shared
 
     var body: some View {
         VStack(spacing: 0) {
-            if let day, !proposals.isEmpty { card(day) }
+            if !days.isEmpty { card }
         }
         .onAppear(perform: load)
         .onChange(of: trigger) { load() }
@@ -31,125 +30,142 @@ struct TimelineMorningCard: View {
         AddressBookStore.shared.loadIfNeeded()
         let calendar = Calendar.current
         let today = calendar.startOfDay(for: .now)
-        // De vorige dag waarop de tijdlijn iets zag (na het weekend de vrijdag), hooguit een week terug.
-        for back in 1...7 {
-            guard let date = calendar.date(byAdding: .day, value: -back, to: today) else { continue }
+        // Elke dag van de afgelopen week waarop de tijdlijn iets zag dat nog niet geschreven of afgewezen is.
+        days = (1...7).compactMap { back in
+            guard let date = calendar.date(byAdding: .day, value: -back, to: today) else { return nil }
             let recorded = store.day(date)
-            guard !recorded.windows.isEmpty || !recorded.teamViewer.isEmpty || !recorded.calls.isEmpty else { continue }
+            guard !recorded.windows.isEmpty || !recorded.teamViewer.isEmpty || !recorded.calls.isEmpty else { return nil }
             let found = TimelineModel.build(day: recorded, date: date, context: context, revision: 0).proposals
-            day = date
-            proposals = found
-            off.formIntersection(found.map(\.id))
-            return
+            return found.isEmpty ? nil : (date, found)
         }
-        day = nil
-        proposals = []
     }
 
-    private func card(_ day: Date) -> some View {
-        let chosen = proposals.filter { !off.contains($0.id) }
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                ABLabel(Self.title(day))
-                Spacer()
-                Text(hours(proposals))
-                    .font(.werk(size: 24, weight: .bold))
-                    .tracking(-0.6)
-                    .foregroundStyle(Color.fieldLabel)
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(days, id: \.date) { day in
+                section(day.date, day.proposals)
             }
-            .padding(.horizontal, 4)
-            VStack(spacing: 2) {
-                ForEach(proposals) { proposal in row(proposal) }
-            }
-            HStack(spacing: 8) {
-                ABGlassButton(title: "Tijdlijn", leading: "calendar.day.timeline.left") { WindowRouter.showTimeline(on: day) }
-                Spacer()
-                Text(hours(chosen))
-                    .font(.werk(size: 13, weight: .semibold))
-                    .foregroundStyle(ThingsColor.textSecondary)
-                TimelineWriteButton(help: "Aangevinkte schrijven") { write(day) }
-            }
-            .padding(.horizontal, 2)
         }
-        .padding(EdgeInsets(top: 16, leading: 14, bottom: 14, trailing: 14))
+        .padding(8)
         .background {
-            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(ThingsColor.cardBackground)
+            RoundedRectangle(cornerRadius: 18, style: .continuous).fill(ThingsColor.cardBackground)
                 .shadow(color: ThingsColor.accent.opacity(0.10), radius: 10, y: 6)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(ThingsColor.accent.opacity(0.45), lineWidth: 1.5)
+            RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(ThingsColor.accent.opacity(0.45), lineWidth: 1.5)
         }
     }
 
-    private func row(_ proposal: TimelineProposal) -> some View {
-        let tint = TimelineTint.colors(proposal.client)
-        let on = !off.contains(proposal.id)
-        return Button {
-            if on { off.insert(proposal.id) } else { off.remove(proposal.id) }
-        } label: {
-            HStack(spacing: 10) {
-                Text(String(proposal.client.prefix(1)))
-                    .font(.werk(size: 12, weight: .bold))
-                    .foregroundStyle(tint.fg)
-                    .frame(width: 30, height: 30)
-                    .background(Circle().fill(tint.bg))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(proposal.client)
-                        .font(.werk(size: 14, weight: .semibold))
-                        .foregroundStyle(ThingsColor.textPrimary)
-                    Text(proposal.what)
-                        .font(.werk(size: 12))
-                        .foregroundStyle(ThingsColor.textSecondary)
+    private func section(_ day: Date, _ proposals: [TimelineProposal]) -> some View {
+        let isOpen = open.contains(day)
+        return VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(.easeOut(duration: 0.18)) {
+                    if isOpen { open.remove(day) } else { open.insert(day) }
                 }
-                .lineLimit(1)
-                Spacer(minLength: 0)
-                Text(hours([proposal]))
-                    .font(.werk(size: 14, weight: .semibold))
-                    .foregroundStyle(ThingsColor.textPrimary)
-                ZStack {
-                    if on {
-                        Circle().fill(ThingsColor.accent).shadow(color: ThingsColor.accent.opacity(0.35), radius: 3, y: 2)
-                        Image(systemName: "checkmark").font(.werk(size: 11, weight: .heavy)).foregroundStyle(.white)
-                    } else {
-                        Circle().fill(ThingsColor.cardBackground)
-                        Circle().strokeBorder(ThingsColor.textPrimary.opacity(0.18), lineWidth: 1.5)
+            } label: {
+                HStack(spacing: 6) {
+                    Text(Self.title(day))
+                        .cardFont(.title)
+                        .foregroundStyle(Color.fieldLabel)
+                    Spacer(minLength: 0)
+                    Text(hours(proposals))
+                        .cardFont(.meta)
+                        .monospacedDigit()
+                        .foregroundStyle(ThingsColor.textSecondary)
+                    Image(systemName: "chevron.right")
+                        .font(.werk(size: 10, weight: .semibold))
+                        .foregroundStyle(ThingsColor.textSecondary)
+                        .rotationEffect(.degrees(isOpen ? 90 : 0))
+                        .frame(width: 14)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 8)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isOpen ? .isSelected : [])
+            if isOpen {
+                VStack(spacing: 0) {
+                    ForEach(proposals) { proposal in row(proposal, on: day) }
+                }
+                HStack {
+                    Spacer()
+                    ABGlassButton(title: "Naar Tijdlijn", leading: "calendar.day.timeline.left") {
+                        WindowRouter.showTimeline(on: day)
                     }
                 }
-                .frame(width: 24, height: 24)
+                .padding(.horizontal, 4)
+                .padding(.top, 4)
+                .padding(.bottom, 6)
             }
-            .padding(.vertical, 8)
-            .padding(.horizontal, 4)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+    }
+
+    private func row(_ proposal: TimelineProposal, on day: Date) -> some View {
+        let tint = TimelineTint.colors(proposal.client)
+        return HStack(spacing: 8) {
+            Text(String(proposal.client.prefix(1)))
+                .font(.werk(size: 10, weight: .bold))
+                .foregroundStyle(tint.fg)
+                .frame(width: 22, height: 22)
+                .background(Circle().fill(tint.bg))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(proposal.client)
+                    .cardFont(.title)
+                    .foregroundStyle(ThingsColor.textPrimary)
+                if !proposal.what.isEmpty {
+                    Text(proposal.what)
+                        .cardFont(.meta)
+                        .foregroundStyle(ThingsColor.textSecondary)
+                }
+            }
+            .lineLimit(1)
+            Spacer(minLength: 0)
+            Text(hours([proposal]))
+                .cardFont(.meta)
+                .monospacedDigit()
+                .foregroundStyle(ThingsColor.textPrimary)
+            roundButton("xmark", help: "Afwijzen", tint: nil) {
+                TimelineWriter.skip([proposal], on: day)
+                appState.announce("Voorstel afgewezen")
+            }
+            roundButton("checkmark", help: "Schrijven", tint: ThingsColor.accent) {
+                let count = TimelineWriter.write([proposal], context: context)
+                appState.announce(TimelineWriter.message(written: count))
+            }
+        }
+        .padding(.vertical, 6)
+        .padding(.horizontal, 8)
         .help(TimelineFormat.range(proposal.start, proposal.end))
     }
 
-    private func write(_ day: Date) {
-        let chosen = proposals.filter { !off.contains($0.id) }
-        let count = TimelineWriter.write(chosen, context: context)
-        // Wat niet aangevinkt was: overgeslagen, dan is de kaart klaar.
-        TimelineWriter.skip(proposals.filter { off.contains($0.id) }, on: day)
-        appState.announce(count > 0 ? TimelineWriter.message(written: count) : "Voorstellen overgeslagen")
-        off = []
-        load()
+    /// Een rond glazen knopje: afwijzen (wit glas) of schrijven (oranje glas).
+    private func roundButton(_ symbol: String, help: String, tint: Color?, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.werk(size: 9, weight: .bold))
+                .foregroundStyle(tint == nil ? ThingsColor.textSecondary : ThingsColor.onAccent)
+                .frame(width: 22, height: 22)
+                .background { GlasSheen(shape: Circle(), raised: tint != nil, tint: tint, interactive: true) }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(help)
     }
 
     private func hours(_ list: [TimelineProposal]) -> String {
         Billing.formatHours(list.reduce(0) { $0 + TimelineModel.hours($1) }) + " u"
     }
 
-    private static let short: DateFormatter = {
+    private static let long: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "nl_NL")
-        formatter.dateFormat = "EEE d MMM"
+        formatter.dateFormat = "d MMMM"
         return formatter
     }()
 
-    /// "Gisteren · di 15 dec", anders "Vr 12 dec".
-    static func title(_ day: Date) -> String {
-        let text = short.string(from: day).replacingOccurrences(of: ".", with: "")
-        if Calendar.current.isDateInYesterday(day) { return "Gisteren · " + text }
-        return text.prefix(1).uppercased() + text.dropFirst()
-    }
+    /// "Suggestie tijd 17 december".
+    static func title(_ day: Date) -> String { "Suggestie tijd " + long.string(from: day) }
 }
