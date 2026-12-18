@@ -288,17 +288,27 @@ private struct SearchChips: View {
                 }
             }
         } else {
-            HStack(spacing: 6) {
-                chip(title: counts ? "Alles \(store.totalCount)" : "Alles", symbol: nil, on: store.filter == nil) {
-                    store.filter = nil
-                }
-                // Klantversie: geen tijd schrijven, dus geen filter Tijd.
-                ForEach(SearchKind.allCases.filter { !Klantversie.aan || $0 != .time }) { kind in
-                    let n = store.count(kind)
-                    if !counts || n > 0 {
-                        chip(title: counts ? "\(kind.plural) \(n)" : kind.plural, symbol: kind.symbol, on: store.filter == kind) {
-                            if kind == .mail { store.mailOnly = true } else { store.filter = store.filter == kind ? nil : kind }
-                        }
+            // Past het niet (smal veld, alle soorten), dan zonder iconen.
+            ViewThatFits(in: .horizontal) {
+                kindChips(symbols: true)
+                kindChips(symbols: false)
+            }
+        }
+    }
+
+    private func kindChips(symbols: Bool) -> some View {
+        let store = SearchStore.shared
+        return HStack(spacing: 6) {
+            chip(title: counts ? "Alles \(store.totalCount)" : "Alles", symbol: nil, on: store.filter == nil) {
+                store.filter = nil
+            }
+            // Klantversie: geen tijd schrijven en geen tijdlijn, dus die filters niet.
+            ForEach(SearchKind.allCases.filter { !Klantversie.aan || ($0 != .time && $0 != .timeline) }) { kind in
+                let n = store.count(kind)
+                if !counts || n > 0 {
+                    chip(title: counts ? "\(kind.plural) \(n)" : kind.plural, symbol: symbols ? kind.symbol : nil,
+                         on: store.filter == kind) {
+                        if kind == .mail { store.mailOnly = true } else { store.filter = store.filter == kind ? nil : kind }
                     }
                 }
             }
@@ -483,7 +493,7 @@ struct SearchModeView: View {
                             .frame(maxWidth: 820)
                     } else {
                         // Alleen soorten met treffers, om en om over drie kolommen: geen gaten.
-                        let kinds: [SearchKind] = [.contact, .task, .mail, .time, .subtask, .event].filter { kind in
+                        let kinds: [SearchKind] = [.contact, .task, .mail, .time, .subtask, .event, .timeline].filter { kind in
                             hits.contains { $0.kind == kind } || (kind == .mail && store.mailLoading)
                         }
                         HStack(alignment: .top, spacing: 22) {

@@ -91,8 +91,9 @@ enum WindowRouter {
 
     /// ⌘6: de tijdlijn in het venster dat voor staat (nog eens: dicht). Niet in de klantversie.
     /// Vanuit Tijd schrijven: de tijdlijn open op die dag (niet dicht als hij al open staat).
-    static func showTimeline(on date: Date) {
+    static func showTimeline(on date: Date, at time: Date? = nil) {
         guard !Klantversie.aan else { return }
+        TimelineStore.shared.requestedTime = time
         TimelineStore.shared.requestedDate = date
         if WindowViews.shared.timeline != WindowViews.shared.here { showTimeline() }
     }

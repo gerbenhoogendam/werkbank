@@ -7,7 +7,7 @@ import WerkbankCore
 
 /// Wat het zoekveld vindt.
 enum SearchKind: String, CaseIterable, Identifiable {
-    case contact, task, subtask, mail, time, event
+    case contact, task, subtask, mail, time, event, timeline
 
     var id: String { rawValue }
 
@@ -19,6 +19,7 @@ enum SearchKind: String, CaseIterable, Identifiable {
         case .mail: "Mail"
         case .time: "Tijd"
         case .event: "Afspraken"
+        case .timeline: "Tijdlijn"
         }
     }
 
@@ -30,6 +31,7 @@ enum SearchKind: String, CaseIterable, Identifiable {
         case .mail: "Mail"
         case .time: "Tijd schrijven"
         case .event: "Afspraak"
+        case .timeline: "Tijdlijn"
         }
     }
 
@@ -41,6 +43,7 @@ enum SearchKind: String, CaseIterable, Identifiable {
         case .mail: "envelope"
         case .time: "clock"
         case .event: "calendar"
+        case .timeline: "calendar.day.timeline.left"
         }
     }
 
@@ -52,6 +55,7 @@ enum SearchKind: String, CaseIterable, Identifiable {
         case .mail: Color(red: 191 / 255, green: 90 / 255, blue: 242 / 255)
         case .time: Color(red: 1, green: 107 / 255, blue: 61 / 255)
         case .event: Color(red: 1, green: 55 / 255, blue: 95 / 255)
+        case .timeline: Color(red: 94 / 255, green: 92 / 255, blue: 230 / 255)
         }
     }
 }
@@ -62,6 +66,8 @@ enum SearchAction {
     case event(AgendaEvent)
     case mail(MailRef)
     case contact(String)
+    /// Een moment in de tijdlijn: die dag, dat tijdstip.
+    case timeline(Date)
     case none
 }
 
@@ -209,7 +215,7 @@ final class SearchStore {
     /// Tab: Alles → Mail → Contacten → Afspraken → Tijd schrijven → Alles; ⇧Tab terug.
     func cycleSection(_ step: Int) {
         // Klantversie: geen Tijd schrijven.
-        let order: [SearchKind?] = [nil, .mail, .contact, .event] + (Klantversie.aan ? [] : [.time])
+        let order: [SearchKind?] = [nil, .mail, .contact, .event] + (Klantversie.aan ? [] : [.time, .timeline])
         let index = order.firstIndex(of: mailOnly ? .mail : filter) ?? 0
         let next = order[(index + step + order.count) % order.count]
         mailOnly = next == .mail
@@ -237,6 +243,8 @@ final class SearchStore {
             nav.selectedID = identifier
             AddressBookStore.shared.loadIfNeeded()
             if WindowViews.shared.addressBook != WindowViews.shared.here { WindowRouter.showAddressBook() }
+        case .timeline(let time):
+            WindowRouter.showTimeline(on: time, at: time)
         case .none:
             AppState.shared.announce("Testmodus: \(hit.title)")
         }
@@ -379,6 +387,37 @@ final class SearchStore {
             let distance = Int(abs(event.start.timeIntervalSince(now)) / 86400)
             hits.append(SearchHit(id: "event-\(event.id)", kind: .event, title: event.title,
                                   detail: "\(when) · \(time)", score: score - 100 - distance, action: .event(event)))
+        }
+        // Wat de tijdlijn vastlegde (vensters en tabbladen, sessies, gesprekken, klembord), onder de rest. Hetzelfde
+        // venster op meer dagen één keer: de laatste dag, met hoeveel dagen (de tijdlijn zelf toont ze allemaal).
+        // Met een klant: wat die naam noemt. Klantversie: geen tijdlijn.
+        if !Klantversie.aan {
+            let words = [q, client?.name ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
+            var seen: [String: Int] = [:]
+            var newest: [TimelineSearchHit] = []
+            for hit in await TimelineStore.shared.search(words) {
+                let key = hit.kind == .clip ? hit.id : "\(hit.kind)|\(hit.app)|\(hit.title)"
+                if seen[key] == nil { newest.append(hit) }
+                seen[key, default: 0] += 1
+            }
+            for hit in newest.prefix(60) {
+                let title = hit.title.isEmpty ? hit.app : hit.title
+                let key = hit.kind == .clip ? hit.id : "\(hit.kind)|\(hit.app)|\(hit.title)"
+                let more = (seen[key] ?? 1) > 1 ? "\(seen[key] ?? 1) dagen" : ""
+                let days = Int(today.timeIntervalSince(hit.day) / 86400)
+                let score = (q.isEmpty ? 0 : FuzzyMatch.best(q, title: title, other: [hit.app]) ?? 0) - 300 - days * 5
+                let when = TimelineFormat.day(hit.day) + " · " + TimelineFormat.time(hit.start)
+                let what: String = switch hit.kind {
+                case .window: hit.title.isEmpty ? "" : hit.app
+                case .teamViewer: "TeamViewer"
+                case .call: hit.app == "Bellen" ? "Gesprek" : "Gesprek · " + hit.app
+                case .clip: "Gekopieerd"
+                }
+                hits.append(SearchHit(id: "timeline-\(hit.id)", kind: .timeline, title: title,
+                                      detail: [when, what, more].filter { !$0.isEmpty }.joined(separator: " · "),
+                                      trailing: hit.total >= 60 ? TimelineFormat.duration(hit.total) : nil,
+                                      score: score, action: .timeline(hit.start.addingTimeInterval(1))))
+            }
         }
         let domains = Set(client?.domains.map { $0.lowercased() } ?? [])
         for contact in await loadContacts() {

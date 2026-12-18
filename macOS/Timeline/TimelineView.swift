@@ -84,8 +84,9 @@ struct TimelineWindow: View {
         }
         .onAppear {
             AddressBookStore.shared.loadIfNeeded()
-            openRequestedDate()
             rebuild(resetPlayhead: true)
+            // Daarna: een gevraagde dag (of tijdstip) bouwt zelf opnieuw op.
+            openRequestedDate()
             viewport.startMonitor()
         }
         .onChange(of: store.requestedDate) { openRequestedDate() }
@@ -128,10 +129,18 @@ struct TimelineWindow: View {
     }
 
     /// Vanuit Tijd schrijven: de dag van de voorstellen.
+    /// Uit het gewone zoeken ook een tijdstip: daarheen zodra de dag opgebouwd is (dezelfde dag: meteen).
     private func openRequestedDate() {
         guard let requested = store.requestedDate else { return }
         store.requestedDate = nil
-        date = Calendar.current.startOfDay(for: requested)
+        let day = Calendar.current.startOfDay(for: requested)
+        jump = store.requestedTime
+        store.requestedTime = nil
+        if day != date {
+            date = day
+        } else if jump != nil {
+            rebuild(resetPlayhead: true)
+        }
     }
 
     private func write(_ proposals: [TimelineProposal]) {
@@ -179,8 +188,7 @@ struct TimelineWindow: View {
 
     /// Alle dagen doorzoeken (even wachten tot er niet meer getypt wordt), met de gesprekken van de iPhone erbij.
     private func search() async {
-        let words = Timeline.searchWords(query)
-        guard !words.isEmpty else {
+        guard !Timeline.searchWords(query).isEmpty else {
             hits = []
             return
         }
@@ -188,18 +196,9 @@ struct TimelineWindow: View {
         defer { searching = false }
         try? await Task.sleep(for: .milliseconds(150))
         guard !Task.isCancelled else { return }
-        let days = await store.allDays()
-        let query = query
-        var found = await Task.detached(priority: .userInitiated) { Timeline.search(query, days: days) }.value
+        let found = await store.search(query)
         guard !Task.isCancelled else { return }
-        let clients = TimelineClientCache.current()
-        for call in PhoneCallHistory.shared.everything() {
-            let name = call.name ?? clients.person(number: call.number) ?? call.number
-            guard Timeline.matches(name + " " + call.number, words: words) else { continue }
-            found.append(TimelineSearchHit(day: Calendar.current.startOfDay(for: call.start), start: call.start, end: call.end,
-                                           kind: .call, app: call.service, title: name, total: call.end.timeIntervalSince(call.start)))
-        }
-        hits = found.sorted { $0.day != $1.day ? $0.day > $1.day : $0.start < $1.start }
+        hits = found
     }
 
     /// Een treffer: naar zijn dag en tijdstip, ingezoomd tot het in beeld is.

@@ -67,6 +67,22 @@ final class TimelineStore {
         return [(todayDate, today)] + past
     }
 
+    /// Zoeken in alles wat vastligt (de tijdlijn en het gewone zoeken): alle dagen, en de gesprekken van de iPhone.
+    func search(_ query: String) async -> [TimelineSearchHit] {
+        let words = Timeline.searchWords(query)
+        guard !words.isEmpty else { return [] }
+        let days = await allDays()
+        var found = await Task.detached(priority: .userInitiated) { Timeline.search(query, days: days) }.value
+        let clients = TimelineClientCache.current()
+        for call in PhoneCallHistory.shared.everything() {
+            let name = call.name ?? clients.person(number: call.number) ?? call.number
+            guard Timeline.matches(name + " " + call.number, words: words) else { continue }
+            found.append(TimelineSearchHit(day: Calendar.current.startOfDay(for: call.start), start: call.start, end: call.end,
+                                           kind: .call, app: call.service, title: name, total: call.end.timeIntervalSince(call.start)))
+        }
+        return found.sorted { $0.day != $1.day ? $0.day > $1.day : $0.start < $1.start }
+    }
+
     private nonisolated static func load(_ start: Date) -> TimelineDay {
         file(for: start).flatMap { try? Data(contentsOf: $0) }
             .flatMap { try? JSONDecoder().decode(TimelineDay.self, from: $0) } ?? TimelineDay()
@@ -326,6 +342,8 @@ final class TimelineStore {
     private(set) var skipped: [String: Set<String>] = TimelineStore.loadSkipped()
     /// De tijdlijn openen op deze dag (de knop Tijdlijn in Tijd schrijven).
     var requestedDate: Date?
+    /// Met de dag: naar dit tijdstip (een treffer uit het gewone zoeken).
+    @ObservationIgnored var requestedTime: Date?
 
     func skipped(on date: Date) -> Set<String> { skipped[Self.dayKey(date)] ?? [] }
 
