@@ -151,6 +151,17 @@ public enum Timeline {
         }
     }
 
+    /// Geschreven uren die bij `from`–`to` horen: van elke tijdregel het deel naar rato van de overlap, zodat een regel
+    /// die over twee sessies loopt niet op beide kaarten helemaal meetelt. Nil als (bijna) niets overlapt.
+    public static func writtenShare(_ entries: [(span: ClosedRange<Date>, hours: Double)], from: Date, to: Date) -> Double? {
+        let share = entries.reduce(0.0) { total, entry in
+            let overlap = min(entry.span.upperBound, to).timeIntervalSince(max(entry.span.lowerBound, from))
+            let length = entry.span.upperBound.timeIntervalSince(entry.span.lowerBound)
+            return overlap > 0 && length > 0 ? total + entry.hours * overlap / length : total
+        }
+        return share >= 0.005 ? share : nil
+    }
+
     /// Vensters die samen minstens `minimum` open stonden. Hetzelfde venster na een onderbreking van hooguit `bridge`
     /// telt als één sessie (even je mail tussendoor breekt een TeamViewer-sessie niet).
     public static func sessions(_ spans: [TimelineSpan], minimum: TimeInterval = 600,

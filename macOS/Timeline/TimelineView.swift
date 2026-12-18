@@ -9,6 +9,7 @@ import WerkbankCore
 struct TimelineWindow: View {
     @Environment(\.modelContext) private var context
     @Environment(AppState.self) private var appState
+    @AppStorage(SettingsKey.timelineHiddenApps) private var hiddenApps = ""
     @AppStorage("timeline.vertical") private var vertical = false
     /// Appgebruik opengeklapt: een rij per app (de zes meest gebruikte, met Meer alle).
     @AppStorage("timeline.apps") private var appsOpen = false
@@ -78,6 +79,7 @@ struct TimelineWindow: View {
         .onDisappear { viewport.stopMonitor() }
         .onChange(of: appsOpen, initial: true) { viewport.listScrolls = appsOpen }
         .onChange(of: date) { rebuild(resetPlayhead: true) }
+        .onChange(of: hiddenApps) { rebuild(resetPlayhead: false) }
         // Vandaag groeit terwijl je kijkt.
         .onChange(of: store.today) { if Calendar.current.isDateInToday(date) { rebuild(resetPlayhead: false) } }
         .onChange(of: AddressBookStore.shared.version) { rebuild(resetPlayhead: false) }
@@ -315,6 +317,12 @@ struct TimelineWindow: View {
                 }
             }
             .padding(.leading, 4)
+            .contextMenu {
+                Button("Verbergen in de tijdlijn") {
+                    hiddenApps = (TimelineModel.hiddenApps(hiddenApps) + [name]).joined(separator: "\n")
+                    appState.announce(name + " verborgen")
+                }
+            }
         case .more:
             let label = allApps ? "Minder" : "\(model.apps.count - 6) meer"
             Button { withAnimation(.spring(duration: 0.3)) { allApps.toggle() } } label: {
@@ -388,12 +396,11 @@ struct TimelineWindow: View {
             HStack(spacing: 12) {
                 Color.clear.frame(width: 96, height: 1)
                 // Hier loop je door de tijd (de banen zelf zijn om aan te klikken); iets hoger dan de uren, om te raken.
-                TimelineTicks(range: range, step: viewport.tickStep, vertical: false)
-                    .frame(height: 18)
+                TimelineTicks(range: range, step: viewport.tickStep, vertical: false, ruler: true)
+                    .frame(height: 26)
                     .overlay {
                         TimelineScrub(range: range, vertical: false, viewport: viewport, onPick: scrub)
-                            .padding(.top, -10)
-                            .padding(.bottom, -4)
+                            .padding(.top, -6)
                     }
             }
             // Met de apps open scrollen de banen onder de uren door (de uren blijven staan).
@@ -428,7 +435,7 @@ struct TimelineWindow: View {
             }
             .frame(height: 22)
             HStack(spacing: 6) {
-                TimelineTicks(range: range, step: viewport.tickStep, vertical: true)
+                TimelineTicks(range: range, step: viewport.tickStep, vertical: true, ruler: true)
                     .frame(width: 52)
                     .overlay { TimelineScrub(range: range, vertical: true, viewport: viewport, onPick: scrub) }
                 TimelineLanes(model: model, lanes: lanes, range: range, vertical: true, hitMap: hitMap, selection: selection)
@@ -885,11 +892,20 @@ struct TimelineTicks: View {
     let range: ClosedRange<Date>
     let step: TimeInterval
     let vertical: Bool
+    /// Boven de banen: haardunne streepjes als op een liniaal, om te laten zien dat je hier door de tijd gaat.
+    var ruler = false
+
+    @Environment(\.displayScale) private var displayScale
+
+    /// Kleine streepjes tussen twee tijden: telbaar (per 10 s, 30 s, 1 min, … tot een half uur).
+    private static let minorSteps: [TimeInterval: TimeInterval] =
+        [60: 10, 120: 30, 300: 60, 600: 120, 900: 300, 1800: 300, 3600: 900, 7200: 1800]
 
     var body: some View {
         GeometryReader { geo in
             let length = vertical ? geo.size.height : geo.size.width
             let span = range.upperBound.timeIntervalSince(range.lowerBound)
+            if ruler { scale(length: length, span: span) }
             let first = (range.lowerBound.timeIntervalSinceReferenceDate / step).rounded(.up) * step
             let times = stride(from: first, through: range.upperBound.timeIntervalSinceReferenceDate, by: step)
                 .map { Date(timeIntervalSinceReferenceDate: $0) }
@@ -905,6 +921,25 @@ struct TimelineTicks: View {
             }
         }
         .clipped()
+    }
+
+    /// Streepjes langs de rand naar de banen toe: lang bij een tijd, kort ertussen, één beeldpunt dik.
+    private func scale(length: CGFloat, span: TimeInterval) -> some View {
+        Canvas { context, size in
+            guard span > 0 else { return }
+            let minor = Self.minorSteps[step] ?? step / 4
+            let perStep = Int((step / minor).rounded())
+            let pixel = 1 / displayScale
+            let begin = range.lowerBound.timeIntervalSinceReferenceDate
+            var path = Path()
+            for time in stride(from: (begin / minor).rounded(.up) * minor, through: range.upperBound.timeIntervalSinceReferenceDate, by: minor) {
+                let offset = ((time - begin) / span * length * displayScale).rounded() / displayScale
+                let tick: CGFloat = Int((time / minor).rounded()) % perStep == 0 ? 7 : 4
+                path.addRect(vertical ? CGRect(x: size.width - tick, y: offset, width: tick, height: pixel)
+                                      : CGRect(x: offset, y: size.height - tick, width: pixel, height: tick))
+            }
+            context.fill(path, with: .color(ThingsColor.textSecondary.opacity(0.45)))
+        }
     }
 }
 

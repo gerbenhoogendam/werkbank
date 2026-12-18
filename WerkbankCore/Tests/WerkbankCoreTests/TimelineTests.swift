@@ -163,4 +163,13 @@ final class TimelineTests: XCTestCase {
                               clips: [TimelineClip(time: at(3), text: nil, concealed: true, app: "1Password")])
         XCTAssertEqual(try JSONDecoder().decode(TimelineDay.self, from: JSONEncoder().encode(day)), day)
     }
+
+    func testWrittenShareSplitsAnEntryOverSessions() {
+        // 2 u geschreven over 10:00–12:00; sessies 10:00–11:00 en 11:00–12:00 krijgen elk de helft.
+        let entries = [(span: at(0)...at(7200), hours: 2.0)]
+        XCTAssertEqual(Timeline.writtenShare(entries, from: at(0), to: at(3600)) ?? 0, 1.0, accuracy: 0.001)
+        XCTAssertEqual(Timeline.writtenShare(entries, from: at(3600), to: at(9000)) ?? 0, 1.0, accuracy: 0.001)
+        XCTAssertNil(Timeline.writtenShare(entries, from: at(7200), to: at(9000)))
+        XCTAssertNil(Timeline.writtenShare(entries, from: at(7195), to: at(9000)))
+    }
 }

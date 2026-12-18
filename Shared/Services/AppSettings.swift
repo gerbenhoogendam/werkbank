@@ -21,6 +21,8 @@ enum SettingsKey {
     static let agendaHidden     = "agendaHiddenCalendarIDs"
     /// Agenda's die niet meetellen voor druk of rustig in de tijdlijn onder de agenda (komma-gescheiden ids).
     static let timelineIgnored  = "timelineIgnoredCalendarIDs"
+    /// Apps die het venster Tijdlijn niet bij de apps toont (één naam per regel).
+    static let timelineHiddenApps = "timeline.hiddenApps"
     /// Volgorde van de agenda's (komma-gescheiden ids; klantversie: gesleept in de lijst rechtsonder).
     static let agendaOrder      = "agendaCalendarOrder"
     static let googleAPIKey     = "googleAPIKey"

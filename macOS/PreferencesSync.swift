@@ -17,7 +17,7 @@ final class PreferencesSync {
         SettingsKey.endHour, SettingsKey.defaultCalendar, SettingsKey.hiddenCalendars, SettingsKey.agendaHidden,
         SettingsKey.googleAPIKey, SettingsKey.googleCX, SettingsKey.longRunMinutes, SettingsKey.appearance,
         SettingsKey.miniTimerSize, SettingsKey.officeAddress, SettingsKey.homeAddress, SettingsKey.eventOpacity,
-        SettingsKey.mailLogos,
+        SettingsKey.mailLogos, SettingsKey.timelineHiddenApps,
         calendarColorsKey, calendarNamesKey, "mail.signatureHTML", "mail.signatureLogo", "mail.senderName", MailSignatures.documentKey, MailSettings.newestAtBottomKey,
         MailSettings.opensInWindowKey, MailSettings.composesInWindowKey,
         QuoteColors.enabledKey, QuoteColors.colorsKey,

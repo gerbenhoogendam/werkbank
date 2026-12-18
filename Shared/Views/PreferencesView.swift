@@ -444,6 +444,8 @@ private struct DisplayPreferences: View {
             Section("Mail") {
                 Toggle("Logo's bij afzenders", isOn: $mailLogos)
             }
+
+            TimelineHiddenAppsSection()
             #endif
         }
         .formStyle(.grouped)
@@ -785,3 +787,34 @@ extension OtherPreferences {
         }
     }
 }
+
+#if os(macOS)
+/// Apps die de tijdlijn niet bij de apps toont: weer tonen met het oogje, verbergen uit de apps van vandaag (of met een
+/// rechtsklik op een app in de tijdlijn).
+private struct TimelineHiddenAppsSection: View {
+    @AppStorage(SettingsKey.timelineHiddenApps) private var raw = ""
+
+    var body: some View {
+        let hidden = TimelineModel.hiddenApps(raw)
+        let today = Set(TimelineStore.shared.day(.now).windows.map(\.app)).subtracting(hidden).filter { !$0.isEmpty }.sorted()
+        Section("Verborgen in de tijdlijn") {
+            ForEach(hidden, id: \.self) { name in
+                LabeledContent(name) {
+                    Button { raw = hidden.filter { $0 != name }.joined(separator: "\n") } label: {
+                        Image(systemName: "eye")
+                    }
+                    .buttonStyle(.borderless)
+                    .help("Weer tonen")
+                    .accessibilityLabel("Weer tonen")
+                }
+            }
+            Menu("App verbergen") {
+                ForEach(today, id: \.self) { name in
+                    Button(name) { raw = (hidden + [name]).joined(separator: "\n") }
+                }
+            }
+            .disabled(today.isEmpty)
+        }
+    }
+}
+#endif

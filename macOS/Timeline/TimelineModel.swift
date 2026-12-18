@@ -72,6 +72,9 @@ struct TimelineModel {
         Billing.billedHours(seconds: proposal.seconds, unitMinutes: AppSettings.roundingMinutes)
     }
 
+    /// Apps die je bij de apps niet wilt zien (rechtsklik op een app, of Voorkeuren › Weergave).
+    static func hiddenApps(_ raw: String?) -> [String] { (raw ?? "").split(separator: "\n").map(String.init) }
+
     @MainActor
     static func build(day: TimelineDay, date: Date, context: ModelContext, revision: Int) -> TimelineModel {
         let calendar = Calendar.current
@@ -140,13 +143,10 @@ struct TimelineModel {
                                  label: Billing.formatHours(hours) + " u", client: entry.client.isEmpty ? nil : entry.client,
                                  title: entry.title, detail: entry.workDescription.isEmpty ? entry.title : entry.workDescription)
         }
-        let hoursPerEntry = Dictionary(uniqueKeysWithValues: zip(written.indices, entries.map(TimerService.billedHours)))
+        let writtenSpans = zip(written, entries.map(TimerService.billedHours)).map { (span: $0.start...$0.end, hours: $1) }
 
         // Kaarten: vensters, TeamViewer-sessies en gesprekken van minstens tien minuten.
-        func writtenHours(_ from: Date, _ to: Date) -> Double? {
-            let hours = written.indices.filter { written[$0].start < to && written[$0].end > from }.compactMap { hoursPerEntry[$0] }
-            return hours.isEmpty ? nil : hours.reduce(0, +)
-        }
+        func writtenHours(_ from: Date, _ to: Date) -> Double? { Timeline.writtenShare(writtenSpans, from: from, to: to) }
         var cards: [(Date, TimelineCard)] = []
         // Voor de voorstellen: sessies en gesprekken met een klant.
         var activities: [TimelineActivity] = calls.compactMap { call in
@@ -198,7 +198,9 @@ struct TimelineModel {
         for span in day.windows where !span.app.isEmpty {
             totals[span.app, default: (span.bundleID, 0)].total += span.duration
         }
-        model.apps = totals.map { TimelineAppUsage(name: $0.key, bundleID: $0.value.bundleID, total: $0.value.total) }
+        let hiddenApps = Set(hiddenApps(defaults.string(forKey: SettingsKey.timelineHiddenApps)))
+        model.apps = totals.filter { !hiddenApps.contains($0.key) }
+            .map { TimelineAppUsage(name: $0.key, bundleID: $0.value.bundleID, total: $0.value.total) }
             .sorted { $0.total > $1.total }
         // In de rij van een app staat de titel (het tabblad), niet nog eens de app.
         model.appBlocks = Dictionary(grouping: windows.filter { !$0.away }, by: \.app).mapValues { blocks in
