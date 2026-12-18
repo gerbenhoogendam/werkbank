@@ -124,7 +124,20 @@ final class CalendarService {
             try? await Task.sleep(for: .milliseconds(250))
             guard let self, !Task.isCancelled else { return }
             self.reloadCalendars()
+            // Wat in het geheugen stond eerst buiten de hoofddraad opnieuw ophalen en dan pas wisselen. Anders haalde na
+            // elke synchronisatie elke weergave (week, buren, maand, tijdlijn) zijn afspraken op de hoofddraad op.
+            let revisionAtStart = self.revision
+            var fresh: [(EventQuery, [AgendaEvent])] = []
+            for query in self.cacheOrder {
+                let events = await self.fetchEventsInBackground(from: query.start, to: query.end,
+                                                                hiddenCalendarIDs: query.hidden)
+                guard !Task.isCancelled else { return }
+                fresh.append((query, events))
+            }
+            // Intussen zelf iets gewijzigd: dat heeft het geheugen al geleegd en de weergaven halen alles vers op.
+            guard self.revision == revisionAtStart else { return }
             self.revision += 1
+            for (query, events) in fresh { self.remember(query, events) }
         }
     }
 
@@ -205,6 +218,18 @@ final class CalendarService {
         remember(key, result)
         if prefetchNeighbors { self.prefetchNeighbors(of: key, step: step) }
         return result
+    }
+
+    /// Als `events`, maar een periode die nog niet in het geheugen staat wordt buiten de hoofddraad opgehaald (het
+    /// zoeken vraagt 300 dagen).
+    func eventsInBackground(from start: Date, to end: Date, hiddenCalendarIDs: Set<String>) async -> [AgendaEvent] {
+        guard hasAccess else { return [] }
+        let key = EventQuery(start: start, end: end, hidden: hiddenCalendarIDs)
+        if let cached = eventCache[key] { return cached }
+        let revisionAtStart = revision
+        let found = await fetchEventsInBackground(from: start, to: end, hiddenCalendarIDs: hiddenCalendarIDs)
+        if revision == revisionAtStart { remember(key, found) }
+        return found
     }
 
     private func remember(_ key: EventQuery, _ events: [AgendaEvent]) {

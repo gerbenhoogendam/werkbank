@@ -735,7 +735,7 @@ private struct MailColumn: View {
             GmailRow(message: item.summary,
                      isBusy: gmail.busyMessageIDs.contains(item.id),
                      isSelected: store.chosenIDs.contains(item.id) && earlier == nil,
-                     showsActionsWhenSelected: store.chosenMails.count <= 1,
+                     showsActionsWhenSelected: store.chosenIDs.count <= 1,
                      onStar: { store.toggleStar(item) },
                      threadCount: threads.count(item.threadID),
                      threadIsOpen: threads.isOpen(item.threadID),

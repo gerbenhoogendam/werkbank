@@ -126,6 +126,8 @@ struct AgendaView: View {
                 try? await Task.sleep(for: .seconds(1.5))
             }
         }
+        // De kijkronde van de beeldmeter (`FrameMeter.lookRound`): een week verder of terug.
+        .onReceive(NotificationCenter.default.publisher(for: FrameMeter.weekStep)) { note in go(note.object as? Int ?? 1) }
         // Testmodus: `-agendaZoomTest 2` zoomt na vijf seconden ×2 rond het midden, alsof er geknepen wordt.
         .task {
             let factor = UserDefaults.standard.double(forKey: "agendaZoomTest")

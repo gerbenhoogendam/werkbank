@@ -39,7 +39,10 @@ final class MailNotes {
 
     private func reload() {
         let all = (try? context.fetch(FetchDescriptor<MailNote>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []
-        byThread = Dictionary(grouping: all, by: \.threadID)
+        // Alleen bij echt andere aantekeningen: elke iCloud-melding (van welk model ook) zou anders elke mailregel opnieuw
+        // laten tekenen.
+        let fresh = Dictionary(grouping: all, by: \.threadID)
+        if fresh != byThread { byThread = fresh }
     }
 
     /// Initialen uit de volledige naam van de gebruiker op deze Mac ("GH").

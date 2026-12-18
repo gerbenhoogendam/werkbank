@@ -116,6 +116,8 @@ final class SearchStore {
     @ObservationIgnored private var localTask: Task<Void, Never>?
     @ObservationIgnored private var mailTask: Task<Void, Never>?
     @ObservationIgnored private var contacts: [ContactEntry]?
+    @ObservationIgnored private var fromBook: (count: Int, list: [ContactEntry])?
+    @ObservationIgnored private var suggestionCache: (key: String, list: [ClientRecord])?
 
     var query: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -126,7 +128,14 @@ final class SearchStore {
     var clientSuggestions: [ClientRecord] {
         // Klantversie: geen klanten.
         guard !Klantversie.aan, client == nil, query.count >= 2, !query.contains(" ") else { return [] }
-        return ClientDirectory.shared.suggestions(for: query, known: [], limit: 3)
+        // Eén keer per zoekwoord: dit wordt in elke weergave van het zoeken gevraagd (de toetsen onderaan, de
+        // suggesties) en zoekt zonder treffer in alle bedrijven van het adresboek (gemeten: seconden per zoekopdracht).
+        let directory = ClientDirectory.shared
+        let key = "\(query)|\(directory.records.count)"
+        if let suggestionCache, suggestionCache.key == key { return suggestionCache.list }
+        let list = directory.suggestions(for: query, known: [], limit: 3)
+        suggestionCache = (key, list)
+        return list
     }
 
     /// Tab (altijd) of spatie (alleen als een woord van de naam zo begint): de eerste suggestie wordt de klant en het
@@ -268,12 +277,17 @@ final class SearchStore {
             localHits = []
             mailHits = []
             mailLoading = false
+            fromBook = nil   // een gewijzigde kaart komt bij de volgende zoekopdracht mee
             return
         }
         localTask = Task {
             try? await Task.sleep(for: .milliseconds(90))
             guard !Task.isCancelled else { return }
-            if !mailOnly { localHits = await searchLocal(q, client: client) } else { localHits = [] }
+            guard !mailOnly else { localHits = []; return }
+            let found = await searchLocal(q, client: client)
+            // Intussen verder getypt: dat zoekt zelf opnieuw.
+            guard !Task.isCancelled else { return }
+            localHits = found
         }
         mailLoading = true
         mailTask = Task {
@@ -349,8 +363,13 @@ final class SearchStore {
             }
         }
         let now = Date()
-        let events = CalendarService.shared.events(from: now.addingTimeInterval(-120 * 86400),
-                                                   to: now.addingTimeInterval(180 * 86400), hiddenCalendarIDs: [])
+        // Vanaf het begin van vandaag: dezelfde periode bij elke toets, zodat hij uit het geheugen van de agenda komt
+        // (met `now` was het elke toets een nieuwe vraag aan EventKit op de hoofddraad).
+        let today = Calendar.current.startOfDay(for: now)
+        // De eerste keer buiten de hoofddraad (300 dagen uit EventKit kostte bijna een seconde).
+        let events = await CalendarService.shared.eventsInBackground(from: today.addingTimeInterval(-120 * 86400),
+                                                                     to: today.addingTimeInterval(180 * 86400),
+                                                                     hiddenCalendarIDs: [])
         for event in events where mentions(event.title, event.location) {
             guard let score = match(q, title: event.title, other: [event.location ?? ""]) else { continue }
             let when = event.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)
@@ -443,10 +462,14 @@ final class SearchStore {
         // Heeft het adresboek ze al in het geheugen, dan niet nog eens alle contacten uit Contacten lezen.
         let book = AddressBookStore.shared.contacts
         if !book.isEmpty {
-            return book.map {
+            // Eén keer omzetten zolang het adresboek hetzelfde aantal kaarten heeft (niet bij elke toets).
+            if let fromBook, fromBook.count == book.count { return fromBook.list }
+            let list = book.map {
                 ContactEntry(id: $0.id, name: $0.fullName.isEmpty ? $0.organization : $0.fullName, organization: $0.organization,
                              email: $0.emails.first?.value ?? "", phone: $0.phones.first?.value ?? "")
             }
+            fromBook = (book.count, list)
+            return list
         }
         guard await ContactBook.access() else { contacts = []; return [] }
         let list = await Task.detached { ContactEntry.loadAll() }.value

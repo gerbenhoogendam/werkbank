@@ -82,12 +82,11 @@ struct TimelineModel {
         let endHour = defaults.object(forKey: SettingsKey.endHour) as? Int ?? 18
 
         let clients = TimelineClientCache.current()
-        var guesses: [String: TimelineGuess?] = [:]
         func guess(_ text: String, loose: Bool = false, via: String = "venstertitel") -> TimelineGuess? {
             let key = "\(loose)|\(via)|\(text)"
-            if let known = guesses[key] { return known }
+            if let known = TimelineClientCache.guesses[key] { return known }
             let found = clients.guess(text, looseNames: loose, nameVia: via)
-            guesses[key] = found
+            TimelineClientCache.guesses[key] = found
             return found
         }
 
@@ -241,12 +240,19 @@ struct TimelineModel {
 enum TimelineClientCache {
     private static var key = ""
     private static var cached: TimelineClients?
+    /// Wat er per tekst geraden is, over de opbouw heen: de tijdlijn van vandaag bouwt elke vijf seconden opnieuw op en
+    /// raadde dan elke venstertitel opnieuw. Vervalt met de klanten en het adresboek.
+    static var guesses: [String: TimelineGuess?] = [:]
 
     static func current() -> TimelineClients {
         let directory = ClientDirectory.shared
         let book = AddressBookStore.shared
         let now = "\(directory.records.count)|\(directory.domainMap.count)|\(book.version)|\(book.contacts.count)"
-        if let cached, now == key { return cached }
+        if let cached, now == key {
+            if guesses.count > 5000 { guesses = [:] }
+            return cached
+        }
+        guesses = [:]
         let built = TimelineClients(clients: directory.records, domainMap: directory.domainMap, contacts: book.contacts)
         key = now
         cached = built

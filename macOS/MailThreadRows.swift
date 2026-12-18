@@ -9,49 +9,63 @@ import WerkbankCore
 final class MailThreadRowsStore {
     static let shared = MailThreadRowsStore()
 
-    /// Per gesprek de mails, oudste eerst, zonder concepten.
-    private(set) var messages: [String: [GmailThreadMessage]] = [:]
-    private(set) var open: Set<String> = []
+    /// Per gesprek een eigen vakje (mails en open of dicht): een regel kijkt alleen naar zijn eigen gesprek, zodat een
+    /// gesprek dat binnenkomt of openklapt niet elke zichtbare regel opnieuw laat tekenen.
+    @Observable
+    final class Thread {
+        /// De mails, oudste eerst, zonder concepten.
+        fileprivate(set) var messages: [GmailThreadMessage]?
+        fileprivate(set) var isExpanded = false
+    }
+
+    @ObservationIgnored private var threads: [String: Thread] = [:]
     @ObservationIgnored private var fetchedAt: [String: Date] = [:]
     @ObservationIgnored private var loading: Set<String> = []
     private let gmail = GmailSession.shared
 
+    private func thread(_ threadID: String) -> Thread {
+        if let thread = threads[threadID] { return thread }
+        let thread = Thread()
+        threads[threadID] = thread
+        return thread
+    }
+
     /// Het aantal mails, als dat bekend is en er meer dan één is (anders valt er niets open te klikken).
     func count(_ threadID: String) -> Int? {
-        guard let count = messages[threadID]?.count, count > 1 else { return nil }
+        guard let count = thread(threadID).messages?.count, count > 1 else { return nil }
         return count
     }
 
-    func isOpen(_ threadID: String) -> Bool { open.contains(threadID) && count(threadID) != nil }
+    func isOpen(_ threadID: String) -> Bool { thread(threadID).isExpanded && count(threadID) != nil }
 
     /// De mails onder de bovenste regel (`head`), nieuwste eerst; leeg als het gesprek dicht is.
     func earlier(_ threadID: String, head: String) -> [GmailThreadMessage] {
-        isOpen(threadID) ? MailThreadRows.earlier(messages[threadID] ?? [], head: head) : []
+        isOpen(threadID) ? MailThreadRows.earlier(thread(threadID).messages ?? [], head: head) : []
     }
 
     func setOpen(_ isOpen: Bool, threadID: String) {
-        guard isOpen != open.contains(threadID), !isOpen || count(threadID) != nil else { return }
-        withAnimation(isOpen ? Self.opening : Self.closing) {
-            if isOpen { open.insert(threadID) } else { open.remove(threadID) }
-        }
+        let thread = thread(threadID)
+        guard isOpen != thread.isExpanded, !isOpen || count(threadID) != nil else { return }
+        withAnimation(isOpen ? Self.opening : Self.closing) { thread.isExpanded = isOpen }
     }
 
-    func toggle(_ threadID: String) { setOpen(!open.contains(threadID), threadID: threadID) }
+    func toggle(_ threadID: String) { setOpen(!thread(threadID).isExpanded, threadID: threadID) }
 
     /// Als een regel in beeld komt: hoeveel mails het gesprek heeft. Eerst wat op schijf staat, dan Gmail; opnieuw als
     /// de bovenste mail er nog niet in zit (er kwam iets bij) of na tien minuten.
     func load(threadID: String, head: String, account: String?) async {
-        let known = messages[threadID]
+        let thread = thread(threadID)
+        let known = thread.messages
         if let known, known.contains(where: { $0.id == head }), let at = fetchedAt[threadID],
            Date().timeIntervalSince(at) < 600 { return }
         guard loading.insert(threadID).inserted else { return }
         defer { loading.remove(threadID) }
         if known == nil, let stored = await gmail.storedThread(threadID: threadID, account: account) {
-            messages[threadID] = stored
+            thread.messages = stored
         }
         guard let fresh = try? await gmail.threadMessages(threadID: threadID, account: account, peek: true) else { return }
         fetchedAt[threadID] = Date()
-        if fresh != messages[threadID] { messages[threadID] = fresh }
+        if fresh != thread.messages { thread.messages = fresh }
     }
 
     /// Openklappen met een veer, iets voorbij en terug; dichtklappen kort en zonder veer.

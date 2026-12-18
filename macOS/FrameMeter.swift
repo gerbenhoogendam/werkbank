@@ -44,7 +44,52 @@ final class FrameMeter: NSObject {
             self?.write("\(kind) \(place)")
             return event
         }
-        if TestMode.isOn, UserDefaults.standard.bool(forKey: "frameMeterRonde") { Task { await round() } }
+        if UserDefaults.standard.bool(forKey: "frameMeterRonde") { Task { TestMode.isOn ? await round() : await lookRound() } }
+    }
+
+    /// De agenda een week verder (`object`: +1) of terug (-1), voor de kijkronde.
+    static let weekStep = Notification.Name("werkbank.beeldmeter.week")
+
+    /// De echte app, `-frameMeterRonde YES`: alleen kijken en wisselen, niets in de gegevens veranderen. Twee keer langs
+    /// alle onderdelen (koud en warm), weken vooruit en terug, de agenda groot en klein, de maandagenda en het zoeken.
+    private func lookRound() async {
+        try? await Task.sleep(for: .seconds(12))
+        let views = WindowViews.shared
+        let steps: [(String, () -> Void)] = [
+            ("mail", { WindowRouter.show(mail: true) }),
+            ("kolommen", { WindowRouter.showColumns() }),
+            ("adresboek", { WindowRouter.showAddressBook() }),
+            ("tijdlijn", { WindowRouter.showTimeline() }),
+            ("zwoegbank", { WindowRouter.show(mail: false) }),
+            ("maandagenda", { views.month = views.here }),
+            ("zwoegbank", { WindowRouter.show(mail: false) }),
+        ]
+        for pass in 1...2 {
+            for (name, action) in steps {
+                write("ronde \(name) \(pass)")
+                action()
+                try? await Task.sleep(for: .milliseconds(2500))
+            }
+        }
+        for delta in [1, 1, 1, -1, -1, -1] {
+            write("ronde week \(delta > 0 ? "verder" : "terug")")
+            NotificationCenter.default.post(name: Self.weekStep, object: delta)
+            try? await Task.sleep(for: .milliseconds(1500))
+        }
+        for _ in 0..<4 {
+            write("ronde agenda vergroten of verkleinen")
+            EventDetailStore.shared.enlarged.toggle()
+            try? await Task.sleep(for: .milliseconds(1500))
+        }
+        write("ronde zoeken")
+        SearchStore.shared.text = "factuur"
+        SearchStore.shared.openMode()
+        try? await Task.sleep(for: .seconds(4))
+        write("ronde zoeken dicht")
+        SearchStore.shared.closeMode()
+        SearchStore.shared.text = ""
+        try? await Task.sleep(for: .milliseconds(1500))
+        write("ronde klaar")
     }
 
     /// Testmodus, `-frameMeterRonde YES`: de app doet zelf een vaste ronde, zodat de meting niet afhangt van een

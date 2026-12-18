@@ -228,7 +228,9 @@ private struct WrittenTimeEntries: View {
     @Query(filter: WrittenTimeEntries.predicate) private var entries: [TimeEntry]
 
     var body: some View {
-        let written = entries.sorted { ($0.finishedAt ?? $0.createdAt) > ($1.finishedAt ?? $1.createdAt) }
+        // Eerst per regel de datum lezen, dan sorteren: elk veld van een opgeslagen regel lezen is traag, en sorteren
+        // las het per vergelijking opnieuw (tienduizenden keren bij een lange lijst, bij elke weergave).
+        let written = entries.map { ($0, $0.finishedAt ?? $0.createdAt) }.sorted { $0.1 > $1.1 }.map(\.0)
         if !written.isEmpty {
             WrittenHeader(count: written.count)
             ForEach(Array(written.enumerated()), id: \.element.id) { offset, entry in

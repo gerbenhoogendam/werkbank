@@ -5,13 +5,6 @@ import WerkbankCore
 
 // MARK: - Geometrie-voorkeuren
 
-private struct CardFrameKey: PreferenceKey {
-    static var defaultValue: [UUID: CGRect] = [:]
-    static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) {
-        value.merge(nextValue()) { $1 }
-    }
-}
-
 private struct ColumnFrameKey: PreferenceKey {
     static var defaultValue: [BoardColumn: CGRect] = [:]
     static func reduce(value: inout [BoardColumn: CGRect], nextValue: () -> [BoardColumn: CGRect]) {
@@ -164,7 +157,6 @@ struct BoardView: View {
                 if drag.phase == .dragging { drag.cancel() }
             }
         }
-        .onPreferenceChange(CardFrameKey.self) { drag.cardFrames = $0 }
         .onPreferenceChange(ColumnFrameKey.self) { drag.columnFrames = $0 }
         .onPreferenceChange(StackFrameKey.self) { drag.stackFrames = $0 }
         .onPreferenceChange(BoardFrameKey.self) { drag.boardFrame = $0 }
@@ -711,11 +703,9 @@ private struct BoardCardCell: View {
                      appState.showToast("Timer gestart: \(card.title)")
                  },
                  onOpen: onEdit)
-        .background(
-            GeometryReader { geo in
-                Color.clear.preference(key: CardFrameKey.self, value: [card.id: geo.frame(in: .main)])
-            }
-        )
+        // Rechtstreeks in de sleepcoördinator (die SwiftUI niet volgt), geen voorkeur: die voegde bij elk beeld van
+        // scrollen of wisselen de maten van alle kaarten samen langs de hele boom.
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .main) } action: { drag.cardFrames[card.id] = $0 }
         .overlay(
             RoundedRectangle(cornerRadius: ThingsMetrics.cardRadius, style: .continuous)
                 .fill(ThingsColor.accent.opacity(highlight ? 0.22 : 0))
