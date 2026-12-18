@@ -180,7 +180,8 @@ final class TimelineStore {
               end try
               if not (exists window "Contact Desktop gesprek") then return ""
               set output to ""
-              -- Per onderdeel: rol en de eerste tekst uit AXValue, AXTitle of AXDescription (zoals toegankelijkheid zelf).
+              -- Per onderdeel: rol en de eerste tekst uit AXValue, AXTitle of AXDescription. Alleen tekst: de AXValue van
+              -- een kop is zijn niveau (een getal), dan telt de titel.
               repeat with e in (get entire contents of window "Contact Desktop gesprek")
                 try
                   set t to ""
@@ -188,7 +189,7 @@ final class TimelineStore {
                     if t is "" then
                       try
                         set v to value of attribute (contents of a) of e
-                        if v is not missing value then set t to v as text
+                        if class of v is text then set t to v
                       end try
                     end if
                   end repeat
