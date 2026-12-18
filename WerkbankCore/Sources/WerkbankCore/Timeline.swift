@@ -100,28 +100,34 @@ public enum Timeline {
         spans.append(span)
     }
 
-    /// Een meting van een gesprek: het belvenster stond open op `time`. Binnen 2½ meetperiode verlengt dat het laatste
-    /// gesprek; `caller` (nummer of naam, soms pas later leesbaar) vult een nog lege titel in. Een andere beller is een
-    /// nieuw gesprek.
-    public static func recordCall(caller: String?, at time: Date, interval: TimeInterval, into spans: inout [TimelineSpan]) {
-        if let last = spans.indices.last, time >= spans[last].end, time.timeIntervalSince(spans[last].end) <= interval * 2.5,
-           caller == nil || spans[last].title.isEmpty || spans[last].title == caller {
+    /// Een meting van een gesprek: het belvenster stond open op `time`. `newCall`: een ander belvenster dan bij de vorige
+    /// meting (ContactDesktop opent er één per gesprek); anders verlengt de meting het laatste gesprek. `caller` vult de
+    /// titel in, en een naam vervangt een kaal nummer: ContactDesktop toont eerst het nummer en even later de naam uit
+    /// zijn telefoonboek.
+    public static func recordCall(caller: String?, at time: Date, interval: TimeInterval, newCall: Bool,
+                                  into spans: inout [TimelineSpan]) {
+        if !newCall, let last = spans.indices.last, time >= spans[last].end,
+           time.timeIntervalSince(spans[last].end) <= interval * 2.5 {
             spans[last].end = time
-            if spans[last].title.isEmpty, let caller { spans[last].title = caller }
+            if let caller, spans[last].title.isEmpty
+                || (!spans[last].title.contains(where: \.isLetter) && caller.contains(where: \.isLetter)) {
+                spans[last].title = caller
+            }
             return
         }
         spans.append(TimelineSpan(start: time, end: time, app: "Bellen", title: caller ?? ""))
     }
 
     /// De beller uit de teksten van het belvenster van ContactDesktop, in volgorde (rol, tekst): na de kop (de status,
-    /// zoals "Verbonden") de eerste tekst die geen status of looptijd is. Zonder kop (een vraag over het venster heen): nil.
+    /// zoals "Verbonden", "Inkomende oproep" of "ITG - 200 Groepsgesprek") de eerste tekst die geen deel van de kop en
+    /// geen looptijd is. Zonder kop (een vraag over het venster heen, of nog aan het opbouwen): nil.
     public static func caller(in texts: [(role: String, text: String)]) -> String? {
         guard let heading = texts.firstIndex(where: { $0.role == "AXHeading" }) else { return nil }
-        let status = texts[heading].text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let status = texts[heading].text
         return texts[(heading + 1)...].lazy
             .filter { $0.role == "AXStaticText" }
             .map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .first { !$0.isEmpty && $0 != status
+            .first { !$0.isEmpty && !status.contains($0)
                 && $0.range(of: #"^\d{1,2}:\d{2}(:\d{2})?$"#, options: .regularExpression) == nil }
     }
 

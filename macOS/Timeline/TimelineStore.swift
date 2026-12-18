@@ -82,11 +82,9 @@ final class TimelineStore {
         let idle = IdleWatcher.secondsIdle
         let app = NSWorkspace.shared.frontmostApplication
         let front = app?.processIdentifier ?? -1
-        // De beller alleen lezen zolang die nog niet bekend is.
-        let needCaller = callPid == nil || today.calls.last?.title.isEmpty != false
         // De vensterlijst van het hele systeem kost tientallen milliseconden, toegankelijkheid soms meer: buiten de
         // hoofddraad.
-        let (title, sessions, call) = await Task.detached { Self.windows(front: front, readCaller: needCaller) }.value
+        let (title, sessions, call) = await Task.detached { Self.windows(front: front) }.value
         // Een gesprek telt ook als je de Mac niet aanraakt.
         recordCall(call, at: now)
         if idle >= Self.awayAfter {
@@ -117,8 +115,7 @@ final class TimelineStore {
 
     /// De titel van het voorste venster van `front`, de namen van open TeamViewer-sessies en een lopend gesprek, uit één
     /// vensterlijst.
-    private nonisolated static func windows(front: pid_t, readCaller: Bool)
-        -> (String, [String], (pid: pid_t, caller: String?)?) {
+    private nonisolated static func windows(front: pid_t) -> (String, [String], Call?) {
         let list = CGWindowListCopyWindowInfo([.optionAll, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         // De lijst staat van voor naar achter: het eerste gewone venster met een naam is het voorste.
         let title = list.first { window in
@@ -127,7 +124,7 @@ final class TimelineStore {
                 && (window[kCGWindowIsOnscreen as String] as? Bool) == true
                 && !((window[kCGWindowName as String] as? String) ?? "").isEmpty
         }?[kCGWindowName as String] as? String
-        let call = callWindowOwner(in: list).map { pid in (pid: pid, caller: readCaller ? Self.caller(pid: pid) : nil) }
+        let call = callWindow(in: list).map { Call(window: $0.window, pid: $0.pid, caller: Self.caller(pid: $0.pid)) }
         return (title ?? "", Array(Set(TeamViewerWatcher.sessionWindows(in: list).values)).sorted(), call)
     }
 
@@ -137,30 +134,36 @@ final class TimelineStore {
     private(set) var canReadCallers = AXIsProcessTrusted()
     /// ContactDesktop (de softphone) staat op deze Mac: alleen dan de knop voor toegankelijkheid.
     static let hasSoftphone = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.electron.contactdesktop") != nil
-    @ObservationIgnored private var callPid: pid_t?
+    /// Het belvenster bij de vorige meting.
+    @ObservationIgnored private var lastCall: Call?
 
-    private func recordCall(_ call: (pid: pid_t, caller: String?)?, at now: Date) {
+    private struct Call { var window: Int; var pid: pid_t; var caller: String? }
+
+    private func recordCall(_ call: Call?, at now: Date) {
         if let call {
-            Timeline.recordCall(caller: call.caller, at: now, interval: Self.interval, into: &today.calls)
-            callPid = call.pid
+            Timeline.recordCall(caller: call.caller, at: now, interval: Self.interval,
+                                newCall: call.window != lastCall?.window, into: &today.calls)
             dirty = true
-        } else if let pid = callPid {
-            callPid = nil
+        } else if let pid = lastCall?.pid {
             Task.detached { Self.stopAccessibility(pid) }
         }
+        lastCall = call
         let trusted = AXIsProcessTrusted()
         if trusted != canReadCallers { canReadCallers = trusted }
     }
 
-    /// Het belvenster van ContactDesktop: zolang het open is, loopt er een gesprek (ook bellen en overgaan).
+    /// Het belvenster van ContactDesktop: één per gesprek, open zolang het loopt (ook kiezen en overgaan).
     /// shortcut: herkend aan de Nederlandse vensternaam, die alleen leesbaar is met toestemming Schermopname; een andere
     /// taal of softphone hier bijzetten.
-    private nonisolated static func callWindowOwner(in list: [[String: Any]]) -> pid_t? {
-        list.first { window in
-            (window[kCGWindowOwnerName as String] as? String) == "ContactDesktop"
-                && (window[kCGWindowName as String] as? String) == "Contact Desktop gesprek"
-                && (window[kCGWindowIsOnscreen as String] as? Bool) == true
-        }.flatMap { ($0[kCGWindowOwnerPID as String] as? Int).map(pid_t.init) }
+    private nonisolated static func callWindow(in list: [[String: Any]]) -> (window: Int, pid: pid_t)? {
+        for window in list where (window[kCGWindowOwnerName as String] as? String) == "ContactDesktop"
+            && (window[kCGWindowName as String] as? String) == "Contact Desktop gesprek"
+            && (window[kCGWindowIsOnscreen as String] as? Bool) == true {
+            if let number = window[kCGWindowNumber as String] as? Int, let pid = window[kCGWindowOwnerPID as String] as? Int {
+                return (number, pid_t(pid))
+            }
+        }
+        return nil
     }
 
     /// Nummer of naam uit het belvenster, via toegankelijkheid. ContactDesktop is een Electron-app: die bouwt zijn

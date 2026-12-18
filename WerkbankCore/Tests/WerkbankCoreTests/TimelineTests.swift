@@ -37,25 +37,32 @@ final class TimelineTests: XCTestCase {
         XCTAssertEqual(spans.map(\.end), [at(10), at(10)])
     }
 
-    func testCallFillsCallerLaterAndNewCallerStartsNewCall() {
+    func testCallPerWindowAndNameReplacesNumber() {
         var spans: [TimelineSpan] = []
-        Timeline.recordCall(caller: nil, at: at(0), interval: 5, into: &spans)
-        Timeline.recordCall(caller: "0612345678", at: at(5), interval: 5, into: &spans)
-        Timeline.recordCall(caller: nil, at: at(10), interval: 5, into: &spans)
-        Timeline.recordCall(caller: "Robin Smit", at: at(15), interval: 5, into: &spans)
-        Timeline.recordCall(caller: nil, at: at(60), interval: 5, into: &spans)
-        XCTAssertEqual(spans.map(\.title), ["0612345678", "Robin Smit", ""])
-        XCTAssertEqual(spans.map(\.start), [at(0), at(15), at(60)])
-        XCTAssertEqual(spans[0].end, at(10))
+        Timeline.recordCall(caller: nil, at: at(0), interval: 5, newCall: true, into: &spans)
+        Timeline.recordCall(caller: "101", at: at(5), interval: 5, newCall: false, into: &spans)
+        Timeline.recordCall(caller: "Robin Smit", at: at(10), interval: 5, newCall: false, into: &spans)
+        Timeline.recordCall(caller: "Groepsgesprek", at: at(15), interval: 5, newCall: false, into: &spans)
+        // Een volgend gesprek vlak erna heeft een eigen belvenster.
+        Timeline.recordCall(caller: "0612345678", at: at(20), interval: 5, newCall: true, into: &spans)
+        Timeline.recordCall(caller: nil, at: at(60), interval: 5, newCall: false, into: &spans)
+        XCTAssertEqual(spans.map(\.title), ["Robin Smit", "0612345678", ""])
+        XCTAssertEqual(spans.map(\.start), [at(0), at(20), at(60)])
+        XCTAssertEqual(spans[0].end, at(15))
     }
 
     func testCallerFromCallWindowTexts() {
-        // Zoals ContactDesktop het belvenster laat lezen (18 dec gemeten, nummer verzonnen).
-        let window: [(role: String, text: String)] = [
-            ("AXWindow", "Contact Desktop gesprek"), ("AXHeading", "Verbonden"), ("AXStaticText", "Verbonden"),
-            ("AXStaticText", "0612345678"), ("AXStaticText", " Mobiele telefonie "), ("AXStaticText", " 00:04 "),
-            ("AXButton", "deny")]
-        XCTAssertEqual(Timeline.caller(in: window), "0612345678")
+        // Zoals ContactDesktop het belvenster laat lezen (18 dec gemeten, nummers en namen verzonnen).
+        func texts(_ heading: String, _ rest: [String]) -> [(role: String, text: String)] {
+            [("AXWindow", "Contact Desktop gesprek"), ("AXHeading", heading)] + rest.map { ("AXStaticText", $0) }
+                + [("AXButton", "deny")]
+        }
+        XCTAssertEqual(Timeline.caller(in: texts("Verbonden", ["Verbonden", "0612345678", " Mobiele telefonie ", " 00:04 "])),
+                       "0612345678")
+        XCTAssertEqual(Timeline.caller(in: texts("Klantenlijn Groepsgesprek",
+                                                 ["Klantenlijn", "Groepsgesprek", "0301234567", " Utrecht ", " 00:37 "])),
+                       "0301234567")
+        XCTAssertEqual(Timeline.caller(in: texts("Inkomende oproep", ["Inkomende oproep", "101"])), "101")
         XCTAssertNil(Timeline.caller(in: [("AXStaticText", "Wil je dat ik het gesprek analyseer?")]))
     }
 
