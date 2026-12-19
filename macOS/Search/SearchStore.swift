@@ -109,7 +109,10 @@ final class SearchStore {
     private(set) var modeOpen = false
     /// Verhoogt om het veld (in de balk of de zoekmodus) de focus te geven.
     private(set) var focusRequest = 0
+    /// Met ↑↓ gekozen: alleen dan opent ↩ een treffer, anders zoekt ↩.
     var selection: String?
+    /// Onder de muis: alleen oplichten (klikken opent).
+    var hovered: String?
 
     private(set) var localHits: [SearchHit] = []
     private(set) var mailHits: [SearchHit] = []
@@ -129,6 +132,8 @@ final class SearchStore {
     @ObservationIgnored private var contacts: [ContactEntry]?
     @ObservationIgnored private var fromBook: (count: Int, list: [ContactEntry])?
     @ObservationIgnored private var suggestionCache: (key: String, list: [ClientRecord])?
+    @ObservationIgnored private var colleagueCache: (key: String, list: [String])?
+    @ObservationIgnored private var colleagueList: (key: Int, list: [String])?
 
     /// De zoektekst zonder de woorden met een min (die zijn `exclusions`, ook voordat ze een chip zijn).
     var query: String { Self.tokens(text).filter { !Self.isExclusion($0) }.joined(separator: " ") }
@@ -161,9 +166,52 @@ final class SearchStore {
         let directory = ClientDirectory.shared
         let key = "\(query)|\(directory.records.count)"
         if let suggestionCache, suggestionCache.key == key { return suggestionCache.list }
-        let list = directory.suggestions(for: query, known: [], limit: 3)
+        // Alleen klanten met een woord dat zo begint ("pv" is geen "Opvoedhulp").
+        let typed = query.lowercased()
+        let list = directory.suggestions(for: query, known: [], limit: 8)
+            .filter { $0.name.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).contains { $0.hasPrefix(typed) } }
+            .prefix(3).map { $0 }
         suggestionCache = (key, list)
         return list
+    }
+
+    /// Collega's bij het eerste woord: een bekend adres op het domein van je eigen mailboxen dat zo begint
+    /// ("pv" → pv@ je domein), uit wie je mailde, Contacten en de mailboxen zelf. Geen vaste lijst: niets in de code.
+    var colleagueSuggestions: [String] {
+        guard !Klantversie.aan, client == nil, query.count >= 2, !query.contains(" "), !query.contains("@"),
+              !query.contains(":"), !TestMode.isOn else { return [] }
+        let typed = query.lowercased()
+        let known = colleagueAddresses()
+        if let colleagueCache, colleagueCache.key == typed + "|\(known.count)" { return colleagueCache.list }
+        let list = known.filter { $0.hasPrefix(typed) }
+            .sorted { ($0.hasPrefix(typed + "@") ? 0 : 1, $0) < ($1.hasPrefix(typed + "@") ? 0 : 1, $1) }
+            .prefix(3).map { $0 }
+        colleagueCache = (typed + "|\(known.count)", list)
+        return list
+    }
+
+    private func colleagueAddresses() -> [String] {
+        let candidates = AddressBook.shared.candidates()
+        let key = candidates.count + GmailSession.shared.accounts.count * 1_000_000
+        if let colleagueList, colleagueList.key == key { return colleagueList.list }
+        let accounts = GmailSession.shared.accounts.map { $0.lowercased() }
+        let personal: Set<String> = ["gmail.com", "googlemail.com", "icloud.com", "me.com", "outlook.com", "hotmail.com", "live.nl"]
+        let domains = Set(accounts.compactMap { $0.split(separator: "@").last.map(String.init) }).subtracting(personal)
+        guard !domains.isEmpty else { return [] }
+        let all = Set(accounts + candidates.map(\.address))
+        let list = all.filter { address in domains.contains { address.hasSuffix("@" + $0) } }.map { $0 }
+        colleagueList = (key, list)
+        return list
+    }
+
+    /// Tab: de eerste suggestie (een collega gaat voor een klant). Een collega wordt het zoekwoord (zijn adres).
+    @discardableResult
+    func acceptSuggestion() -> Bool {
+        if let address = colleagueSuggestions.first {
+            text = address
+            return true
+        }
+        return acceptClient(prefixOnly: false)
     }
 
     /// Tab (altijd) of spatie (alleen als een woord van de naam zo begint): de eerste suggestie wordt de klant en het
@@ -189,7 +237,7 @@ final class SearchStore {
 
     var totalCount: Int { mailOnly ? mailHits.count : localHits.count + mailHits.count }
 
-    var selectedHit: SearchHit? { hits.first { $0.id == selection } ?? hits.first }
+    var selectedHit: SearchHit? { hits.first { $0.id == selection } }
 
     // MARK: Openen en sluiten
 

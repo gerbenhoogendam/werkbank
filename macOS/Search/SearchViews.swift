@@ -39,7 +39,7 @@ final class SearchKeys {
             let shift = event.modifierFlags.contains(.shift)
             // Eerst een getypt "-woord": dat wordt een chip (net als met een spatie).
             if !shift, store.acceptExclusion() { store.focusField(); return true }
-            if shift || !store.acceptClient(prefixOnly: false) { store.cycleSection(shift ? -1 : 1) }
+            if shift || !store.acceptSuggestion() { store.cycleSection(shift ? -1 : 1) }
             store.focusField()
             return true
         case 53: store.cancel(); return true                     // Esc
@@ -48,8 +48,11 @@ final class SearchKeys {
             if command {
                 store.mailOnly ? store.openInMailMode() : store.openMode()
             } else if let hit = store.selectedHit {
-                // Nog geen treffer (de mail laadt nog): niets, je blijft in het zoeken.
+                // Met ↑↓ gekozen: die treffer openen.
                 store.open(hit)
+            } else if !store.modeOpen, store.isSearching {
+                // Niets gekozen: gewoon zoeken op wat er staat (de zoekmodus met alle treffers).
+                store.openMode()
             }
             return true
         case 49:                                                 // Spatie: na "-woord" een chip, na een klantnaam de klant
@@ -282,7 +285,7 @@ struct SearchDropdown: View {
                     .padding(10)
             }
             ForEach(hits) { hit in
-                SearchHitRow(hit: hit, selected: hit.id == (store.selection ?? hits.first?.id))
+                SearchHitRow(hit: hit, selected: hit.id == (store.selection ?? store.hovered))
             }
             SearchKeyFooter()
         }
@@ -375,9 +378,30 @@ private struct ClientSuggestions: View {
 
     var body: some View {
         let store = SearchStore.shared
+        let colleagues = store.colleagueSuggestions
         let list = store.clientSuggestions
-        if !list.isEmpty {
+        if !list.isEmpty || !colleagues.isEmpty {
             HStack(spacing: 6) {
+                ForEach(Array(colleagues.enumerated()), id: \.element) { index, address in
+                    Button {
+                        store.text = address
+                        store.focusField()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "person.crop.circle").font(.werk(size: big ? 15 : 13))
+                            Text(address).font(.werk(size: big ? 14 : 12.5, weight: .semibold)).lineLimit(1)
+                        }
+                        .foregroundStyle(ThingsColor.textPrimary)
+                        .padding(.horizontal, 10)
+                        .frame(height: big ? 32 : 26)
+                        .fixedSize()
+                        .background(Capsule().fill(index == 0 ? ThingsColor.accent.opacity(0.14) : ThingsColor.textPrimary.opacity(0.05)))
+                        .overlay(Capsule().strokeBorder(index == 0 ? ThingsColor.accent.opacity(0.6) : ThingsColor.separator,
+                                                        lineWidth: index == 0 ? 1 : 0.5))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Collega \(address)")
+                }
                 ForEach(Array(list.enumerated()), id: \.element) { index, record in
                     Button {
                         store.text = ""
@@ -392,9 +416,9 @@ private struct ClientSuggestions: View {
                         .padding(.horizontal, 10)
                         .frame(height: big ? 32 : 26)
                         .fixedSize()
-                        .background(Capsule().fill(index == 0 ? ThingsColor.accent.opacity(0.14) : ThingsColor.textPrimary.opacity(0.05)))
-                        .overlay(Capsule().strokeBorder(index == 0 ? ThingsColor.accent.opacity(0.6) : ThingsColor.separator,
-                                                        lineWidth: index == 0 ? 1 : 0.5))
+                        .background(Capsule().fill((colleagues.isEmpty && index == 0) ? ThingsColor.accent.opacity(0.14) : ThingsColor.textPrimary.opacity(0.05)))
+                        .overlay(Capsule().strokeBorder((colleagues.isEmpty && index == 0) ? ThingsColor.accent.opacity(0.6) : ThingsColor.separator,
+                                                        lineWidth: (colleagues.isEmpty && index == 0) ? 1 : 0.5))
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Klant \(record.name)")
@@ -439,7 +463,10 @@ private struct SearchHitRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onHover { if $0 { SearchStore.shared.selection = hit.id } }
+        .onHover { inside in
+            let store = SearchStore.shared
+            if inside { store.hovered = hit.id } else if store.hovered == hit.id { store.hovered = nil }
+        }
         .accessibilityLabel("\(hit.kind.singular): \(hit.title), \(hit.detail)")
     }
 }
@@ -451,11 +478,15 @@ private struct SearchKeyFooter: View {
         let store = SearchStore.shared
         HStack(spacing: 6) {
             Spacer()
-            key("⇥", store.clientSuggestions.isEmpty ? "Volgend onderdeel" : "Klant") {
-                if store.clientSuggestions.isEmpty || !store.acceptClient(prefixOnly: false) { store.cycleSection(1) }
+            key("⇥", !store.colleagueSuggestions.isEmpty ? "Collega" : store.clientSuggestions.isEmpty ? "Volgend onderdeel" : "Klant") {
+                if !store.acceptSuggestion() { store.cycleSection(1) }
                 store.focusField()
             }
-            key("↩", "Openen") { if let hit = store.selectedHit { store.open(hit) } }
+            if let hit = store.selectedHit {
+                key("↩", "Openen") { store.open(hit) }
+            } else if !big {
+                key("↩", "Zoeken") { store.openMode() }
+            }
             if !big {
                 key("⌘↩", store.mailOnly ? "In de mailmodus" : "Alles in de zoekmodus") {
                     store.mailOnly ? store.openInMailMode() : store.openMode()
@@ -510,7 +541,7 @@ struct SearchModeView: View {
     var body: some View {
         @Bindable var store = SearchStore.shared
         let hits = store.hits
-        let selected = store.selection ?? hits.first?.id
+        let selected = store.selection ?? store.hovered
         ZStack(alignment: .top) {
             Rectangle().fill(.regularMaterial)
                 .overlay(ThingsColor.backgroundContent.opacity(0.35))
