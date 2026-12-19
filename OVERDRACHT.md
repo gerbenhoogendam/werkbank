@@ -2107,4 +2107,5 @@ onbekend); plan mijn dag.
 378. **Mac: afspraken zoeken twee jaar terug, nieuwste bovenaan (19 dec)**.
    - Het zoeken kijkt nu 730 dagen terug (was 120) en 180 vooruit, en zet de afspraken op datum, de nieuwste bovenaan (was: dichtst bij vandaag eerst). Daardoor staan afspraken in de komende maanden boven die van vandaag. Bij de datum staat nu het jaar.
    - De eerste zoekopdracht van de dag haalt die periode uit de agenda (buiten de hoofddraad, een paar seconden); daarna uit het geheugen.
-   Getest: bouwt; in de echte app gekeken (zie hieronder). Niet door de eigenaar gezien.
+   - Per soort toonde het zoeken hooguit 30; voor afspraken nu alle (de lijst is lui, `LazyVStack`; in de gemengde lijst staan afspraken onder de beste andere treffers), anders vulden terugkerende afspraken van de komende maanden de 30 en viel het verleden weg.
+   Getest in de echte app: "pv" › Afspraken gaf eerst precies 30, allemaal in de toekomst; met een grens van 200 ook precies 200, dus de grens is eraf. Nu 567 afspraken voor "pv", de onderste van 19 dec 2024, scrollt vlot. Niet door de eigenaar gezien.

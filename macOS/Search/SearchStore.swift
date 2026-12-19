@@ -469,7 +469,7 @@ final class SearchStore {
             guard let score = match(q, title: event.title, other: [event.location ?? ""]) else { continue }
             found.append((event, score))
         }
-        // Nieuwste bovenaan: op datum, met de beste treffer als maat tegenover de andere soorten.
+        // Nieuwste bovenaan: op datum. In de gemengde lijst onder de beste andere treffers (er zijn er vaak honderden).
         let best = found.map(\.score).max() ?? 0
         for (index, item) in found.sorted(by: { $0.event.start > $1.event.start }).enumerated() {
             let event = item.event
@@ -477,7 +477,7 @@ final class SearchStore {
                 .locale(Locale(identifier: "nl_NL")))
             let time = event.isAllDay ? "hele dag" : DutchDate.range(event.start, event.end)
             hits.append(SearchHit(id: "event-\(event.id)", kind: .event, title: event.title,
-                                  detail: "\(when) · \(time)", score: best - 100 - index, action: .event(event)))
+                                  detail: "\(when) · \(time)", score: best - 250 - index, action: .event(event)))
         }
         // Wat de tijdlijn vastlegde (vensters en tabbladen, sessies, gesprekken, klembord), onder de rest. Hetzelfde
         // venster op meer dagen één keer: de laatste dag, met hoeveel dagen (de tijdlijn zelf toont ze allemaal).
@@ -521,11 +521,12 @@ final class SearchStore {
             hits.append(SearchHit(id: "contact-\(contact.id)", kind: .contact, title: contact.name, detail: detail,
                                   score: score + 20, action: TestMode.isOn ? .none : .contact(contact.id)))
         }
-        // Per soort hooguit 30, zodat één soort de rest niet wegdrukt.
+        // Per soort hooguit 30, zodat één soort de rest niet wegdrukt. Afspraken allemaal: die staan op datum, en met
+        // een grens vielen de terugkerende van de komende maanden over het verleden heen.
         var perKind: [SearchKind: Int] = [:]
         return hits.sorted { $0.score > $1.score }.filter { hit in
             perKind[hit.kind, default: 0] += 1
-            return perKind[hit.kind]! <= 30
+            return hit.kind == .event || perKind[hit.kind]! <= 30
         }
     }
 

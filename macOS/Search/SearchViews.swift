@@ -557,7 +557,7 @@ struct SearchModeView: View {
                     if store.mailOnly || store.filter != nil {
                         let kind = store.mailOnly ? SearchKind.mail : store.filter!
                         // Mail: alles, en onderaan zoekt Gmail verder.
-                        section(kind, hits: hits, selected: selected, limit: kind == .mail ? .max : 60)
+                        section(kind, hits: hits, selected: selected, limit: kind == .mail || kind == .event ? .max : 60)
                             .frame(maxWidth: 820)
                     } else {
                         // Alleen soorten met treffers, om en om over drie kolommen: geen gaten.
@@ -603,7 +603,8 @@ struct SearchModeView: View {
         // Gmail heeft er nog meer: het aantal is dan een ondergrens.
         let more = kind == .mail && SearchStore.shared.mailHasMore
         let count = "\(list.count)" + (more ? "+" : "")
-        return VStack(alignment: .leading, spacing: 4) {
+        // Lui: afspraken en mail kunnen honderden rijen zijn.
+        return LazyVStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 9) {
                 SearchKindIcon(kind: kind, size: 30)
                 Text(kind == .time ? "Tijd schrijven" : kind.plural)
