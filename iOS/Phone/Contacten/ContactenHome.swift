@@ -179,7 +179,7 @@ private struct PhContactIndex: View {
 
 /// Een persoon: adressen en nummers, wat de nieuwste mail toevoegt, en per adresboek de kaarten (met een vinkje: daar
 /// bijwerken en samenvoegen).
-private struct ContactDetail: View {
+struct ContactDetail: View {
     let person: PhoneContacts.Person
     @State private var contacts = PhoneContacts.shared
     @Environment(\.phClose) private var phClose

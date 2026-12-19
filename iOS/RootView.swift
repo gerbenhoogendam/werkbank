@@ -43,6 +43,7 @@ struct RootView: View {
                     case .mail: MailHome()
                     case .agenda: AgendaHome()
                     case .tijd: TijdHome()
+                    case .tijdlijn: TijdlijnHome()
                     case .board: BoardHome()
                     case .contacten: ContactenHome()
                     }
@@ -100,6 +101,9 @@ struct RootView: View {
         .background(PhWindowReader().frame(width: 0, height: 0))
         .preferredColorScheme(Ph.isDark ? .dark : .light)
         .scrollIndicators(.never)
+        .phFlipCover(isPresented: $navigation.searching) {
+            PhoneGlobalSearch()
+        }
         .phFlipCover(item: $state.timeEntry) { start in
             TimeEntrySheet(start: start) { appState.timeEntry = nil }
         }
@@ -266,6 +270,10 @@ struct LinkInvite: Identifiable {
 final class PhoneNavigation {
     static let shared = PhoneNavigation()
     var tab: PhTab = .mail
+    /// Vanuit het zoeken: de tijdlijn opent op deze dag.
+    var timelineDay: Date?
+    /// Het zoeken over alles (de loep naast de tabbalk).
+    var searching = false
     /// Hoog na "Mail" op het icoon: Mail gaat terug naar de inbox (geen open mail, niet aan het kiezen).
     var inboxRequest = 0
 
@@ -276,13 +284,14 @@ final class PhoneNavigation {
 }
 
 enum PhTab: String, CaseIterable {
-    case mail, agenda, tijd, board, contacten
+    case mail, agenda, tijd, tijdlijn, board, contacten
 
     var title: String {
         switch self {
         case .mail: "Mail"
         case .agenda: "Agenda"
         case .tijd: "Tijd"
+        case .tijdlijn: "Tijdlijn"
         case .board: "Board"
         case .contacten: "Contacten"
         }
@@ -293,6 +302,7 @@ enum PhTab: String, CaseIterable {
         case .mail: "envelope"
         case .agenda: "calendar"
         case .tijd: "clock"
+        case .tijdlijn: "calendar.day.timeline.left"
         case .board: "rectangle.split.3x1"
         case .contacten: "person.crop.circle"
         }
@@ -364,6 +374,7 @@ struct PhTabBar: View {
 
     /// Glas: een zwevende glazen capsule, het gekozen onderdeel wit erin; een oranje stip als er tijd loopt.
     private var glas: some View {
+        HStack(spacing: 8) {
         HStack(spacing: 2) {
             ForEach(PhTab.allCases, id: \.self) { item in
                 let on = item == tab
@@ -399,6 +410,13 @@ struct PhTabBar: View {
         .padding(5)
         .frame(height: 58)
         .background(PhGlass())
+            // Zoeken over alles, vanaf elk onderdeel.
+            Button { PhoneNavigation.shared.searching = true } label: {
+                Image(systemName: "magnifyingglass").font(.system(size: 20, weight: .medium))
+            }
+            .buttonStyle(PhIconButtonStyle(size: 58))
+            .accessibilityLabel("Zoeken")
+        }
         .padding(.horizontal, PhSize.pad)
         .padding(.top, 6)
         .padding(.bottom, 2)
@@ -490,6 +508,11 @@ struct PhTabRail: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(item.title)
                 .accessibilityAddTraits(on ? .isSelected : [])
+            }
+            if Ph.isGlas {
+                Button { PhoneNavigation.shared.searching = true } label: { Image(systemName: "magnifyingglass") }
+                    .buttonStyle(PhIconButtonStyle(size: 44))
+                    .accessibilityLabel("Zoeken")
             }
         }
         .frame(width: Ph.isGlas ? 56 : 58)

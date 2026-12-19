@@ -4,8 +4,9 @@ import CoreGraphics
 import WerkbankCore
 
 /// De tijdlijn (⌘6): welk venster voor stond, TeamViewer-sessies, gesprekken en wat je kopieerde, per dag. Neemt op zolang
-/// Zwoegbank draait, behalve in de klantversie en de testmodus (daar verzonnen dagen). Alles blijft op deze Mac, in
-/// Application Support/Werkbank/Tijdlijn (niet in iCloud).
+/// Zwoegbank draait, behalve in de klantversie en de testmodus (daar verzonnen dagen). Op deze Mac in
+/// Application Support/Werkbank/Tijdlijn; een kopie (met de gesprekken van de iPhone) in iCloud Drive, Werkbank/Tijdlijn,
+/// voor de tijdlijn op de iPhone.
 @MainActor
 @Observable
 final class TimelineStore {
@@ -26,6 +27,8 @@ final class TimelineStore {
     @ObservationIgnored private var clipCount = NSPasteboard.general.changeCount
     /// Laatste meting: voor de bron van wat je daarna kopieert.
     @ObservationIgnored private var lastFront: (pid: pid_t, title: String)?
+    /// Wanneer vandaag voor het laatst naar iCloud ging.
+    @ObservationIgnored private var exportedAt = Date.distantPast
 
     static let interval: TimeInterval = 5
     /// Zo lang niets aangeraakt: weg van de Mac (de minuten ervoor tellen dan ook niet).
@@ -97,6 +100,11 @@ final class TimelineStore {
         NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil,
                                                queue: .main) { _ in
             MainActor.assumeIsolated { TimelineStore.shared.save(now: true) }
+        }
+        // De dagen ervoor die nog niet in iCloud staan, als de gesprekken van de iPhone gelezen zijn.
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(30))
+            await self?.exportPast()
         }
         task = Task { [weak self] in
             var tick = 0
@@ -400,5 +408,56 @@ final class TimelineStore {
             if let data = try? JSONEncoder().encode(snapshot) { try? data.write(to: file, options: .atomic) }
         }
         if now { write() } else { Task.detached(priority: .utility, operation: write) }
+        // iCloud hooguit elke vijf minuten (en bij afsluiten of een nieuwe dag).
+        if now || Date.now.timeIntervalSince(exportedAt) >= 300 || !Calendar.current.isDateInToday(todayDate) {
+            exportedAt = .now
+            export(todayDate, snapshot)
+        }
+    }
+
+    // MARK: Voor de iPhone
+
+    /// De dag in iCloud Drive (Werkbank/Tijdlijn/jjjj-mm-dd.json), met de gesprekken van de iPhone erbij: die kan de
+    /// iPhone zelf niet lezen.
+    private func export(_ day: Date, _ record: TimelineDay) {
+        guard !TestMode.isOn, !Klantversie.aan else { return }
+        var record = record
+        let end = Calendar.current.date(byAdding: .day, value: 1, to: day) ?? day
+        let clients = TimelineClientCache.current()
+        record.calls += PhoneCallHistory.shared.calls(from: day, to: end).map { call in
+            TimelineSpan(start: call.start, end: call.end, app: call.service,
+                         title: call.name ?? clients.person(number: call.number) ?? call.number)
+        }
+        guard let data = try? JSONEncoder().encode(record) else { return }
+        let name = Self.dayKey(day) + ".json"
+        Task {
+            await WerkbankFolder.prepare()
+            guard let folder = WerkbankFolder.iCloud?.appendingPathComponent("Tijdlijn", isDirectory: true) else { return }
+            await Task.detached(priority: .utility) {
+                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                CloudFile.write(data, to: folder.appendingPathComponent(name))
+            }.value
+        }
+    }
+
+    /// De laatste dertig dagen met iets erin die nog niet in iCloud staan.
+    private func exportPast() async {
+        guard !TestMode.isOn, !Klantversie.aan else { return }
+        await WerkbankFolder.prepare()
+        guard let folder = WerkbankFolder.iCloud?.appendingPathComponent("Tijdlijn", isDirectory: true) else { return }
+        let calendar = Calendar.current
+        for offset in 1...30 {
+            guard let day = calendar.date(byAdding: .day, value: -offset, to: todayDate) else { continue }
+            let name = Self.dayKey(day) + ".json"
+            let there = [name, "." + name + ".icloud"].contains {
+                FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path)
+            }
+            guard !there else { continue }
+            let record = self.day(day)
+            let next = calendar.date(byAdding: .day, value: 1, to: day) ?? day
+            guard !record.windows.isEmpty || !record.calls.isEmpty || !record.clips.isEmpty
+                || !PhoneCallHistory.shared.calls(from: day, to: next).isEmpty else { continue }
+            export(day, record)
+        }
     }
 }
