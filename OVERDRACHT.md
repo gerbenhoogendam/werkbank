@@ -2103,4 +2103,4 @@ onbekend); plan mijn dag.
    - ↩ opent alleen een treffer die je met ↑↓ gekozen hebt; zonder keuze zoekt ↩ op wat er staat (de zoekmodus met alle treffers). De muis laat een rij alleen oplichten (`hovered`) en kiest niets meer; ook de eerste rij licht niet meer vanzelf op. Onderaan: "↩ Zoeken" of "↩ Openen".
    - Klantsuggesties alleen als een woord van de naam zo begint ("pv" geeft geen klant met "Opvoedhulp" of "van").
    - Collega's: een woord als "pv" geeft een suggestie met het adres op het domein van je eigen mailboxen (uit wie je mailde, Contacten en de mailboxen; geen vaste lijst in de code, gewone maildomeinen als gmail.com tellen niet). Tab of klikken zet het adres in het veld; een collega gaat voor een klant.
-   Getest in de testmodus: ↩ zonder keuze opent de zoekmodus zonder iets te openen. Collega's niet (de testmodus heeft geen Gmail); ↓↩ niet opnieuw. Niet door de eigenaar gezien.
+   Getest in de testmodus: ↩ zonder keuze opent de zoekmodus zonder iets te openen. In de echte app: "pv" geeft alleen de collega als suggestie, geen klanten, onderaan "⇥ Collega" en "↩ Zoeken". ↓↩ niet opnieuw. Niet door de eigenaar gezien.
