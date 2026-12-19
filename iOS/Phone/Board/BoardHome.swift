@@ -75,11 +75,13 @@ struct BoardHome: View {
                     Image(systemName: "plus").font(.system(size: 24, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 64, height: 64)
-                        .background(Circle().fill(Ph.lime)
-                            .overlay(Circle().fill(LinearGradient(colors: [.white.opacity(0.28), .clear],
+                        // Donker: dieper oranje naar onderen en minder wit erover, anders oogt hij flets.
+                        .background(Circle().fill(LinearGradient(colors: [Ph.lime, Ph.isDark ? Ph.lime.mix(with: .black, by: 0.2) : Ph.lime],
+                                                                 startPoint: .top, endPoint: .bottom))
+                            .overlay(Circle().fill(LinearGradient(colors: [.white.opacity(Ph.isDark ? 0.1 : 0.28), .clear],
                                                                    startPoint: .top, endPoint: .center)))
-                            .overlay(Circle().strokeBorder(.white.opacity(0.4), lineWidth: 1))
-                            .shadow(color: Ph.lime.opacity(0.4), radius: 10, y: 5))
+                            .overlay(Circle().strokeBorder(.white.opacity(Ph.isDark ? 0.18 : 0.4), lineWidth: 1))
+                            .shadow(color: Ph.lime.opacity(Ph.isDark ? 0.28 : 0.4), radius: 10, y: 5))
                         .contentShape(Circle())
                 }
                 .buttonStyle(PhSwellStyle())

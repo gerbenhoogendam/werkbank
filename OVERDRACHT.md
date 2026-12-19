@@ -2125,3 +2125,5 @@ onbekend); plan mijn dag.
    - Nieuwe lijniconen in `GlassIcon` in dezelfde stijl: person, taskCheck, checklist, timeline en calendarBlank (de agenda zonder stippen). `GlassIconView` heeft een lijndikte (`weight`, standaard 1,5).
    - De chip "alleen mail" in het zoekveld is grijs met de envelop van Glas in plaats van paars.
    Getest in de simulator (testmodus, Glas): mail, taken, subtaken, tijd, afspraken en tijdlijn, en de mailchip in het veld. Contacten (geen contacten in de simulator) en donker Glas niet gezien. Niet door de eigenaar gezien.
+382. **iPhone, donker Glas: de oranje plusknop van Board minder flets (19 dec)**. Op verzoek van de eigenaar: in donker loopt het oranje naar onderen 20 % donkerder, en de witte glans (10 % in plaats van 28 %), de witte rand en de gloed zijn zachter. Licht is gelijk gebleven.
+   Gezien in de simulator (testmodus, donker Glas). Niet door de eigenaar gezien.
