@@ -410,3 +410,45 @@ enum PhoneNavigationApp: String, CaseIterable {
         }
     }
 }
+
+/// Knijpen en spreiden in het uurgrid: de uren worden lager of hoger, en het tijdstip tussen je vingers blijft op zijn
+/// plek. De zoom blijft bewaard (`zoom` × de gewone uurhoogte).
+struct AgendaPinchZoom: ViewModifier {
+    static let key = "phone.agenda.zoom"
+    static let range: ClosedRange<Double> = 0.45...3.5
+    @MainActor static var lastPinch = Date.distantPast
+    /// Een veeg of tik die tijdens of vlak na het knijpen eindigt, is geen dag verder en opent niets.
+    @MainActor static var justPinched: Bool { Date.now.timeIntervalSince(lastPinch) < 0.4 }
+
+    @Binding var zoom: Double
+    let hourHeight: CGFloat
+    /// Ruimte boven het grid binnen de scrollview.
+    let topInset: CGFloat
+
+    @State private var position = ScrollPosition()
+    @State private var offset: CGFloat = 0
+    /// Bij het begin: zoom, het uur onder de vingers, hun hoogte in beeld en de uurhoogte bij zoom 1.
+    @State private var start: (zoom: Double, hour: CGFloat, y: CGFloat, base: CGFloat)?
+
+    func body(content: Content) -> some View {
+        content
+            .scrollPosition($position)
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, y in offset = y }
+            .simultaneousGesture(
+                MagnifyGesture(minimumScaleDelta: 0.02)
+                    .onChanged { value in
+                        let s = start ?? (zoom, (offset + value.startLocation.y - topInset) / hourHeight,
+                                          value.startLocation.y, hourHeight / zoom)
+                        start = s
+                        Self.lastPinch = .now
+                        let z = min(max(s.zoom * value.magnification, Self.range.lowerBound), Self.range.upperBound)
+                        zoom = z
+                        position.scrollTo(y: max(0, s.hour * s.base * z + topInset - s.y))
+                    }
+                    .onEnded { _ in
+                        start = nil
+                        Self.lastPinch = .now
+                    }
+            )
+    }
+}

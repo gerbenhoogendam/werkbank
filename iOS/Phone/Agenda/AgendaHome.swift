@@ -23,7 +23,9 @@ struct AgendaHome: View {
     @Namespace private var modeLens
 
     private var landscape: Bool { verticalSize == .compact }
-    private var hourHeight: CGFloat { landscape ? 31 : AgendaDates.hourHeight }
+    /// Knijpen en spreiden in het grid (`AgendaPinchZoom`).
+    @AppStorage(AgendaPinchZoom.key) private var zoom: Double = 1
+    private var hourHeight: CGFloat { (landscape ? 31 : AgendaDates.hourHeight) * zoom }
 
     var body: some View {
         let _ = service.revision   // live meebewegen met EKEventStoreChanged
@@ -338,7 +340,7 @@ struct AgendaHome: View {
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 20)
             .onEnded { value in
-                guard let step = Self.swipeStep(value) else { return }
+                guard !AgendaPinchZoom.justPinched, let step = Self.swipeStep(value) else { return }
                 shift(step)
             }
     }
@@ -363,7 +365,11 @@ struct AgendaHome: View {
 
     // MARK: Inhoud
 
-    private func open(_ event: AgendaEvent) { openEvent = event }
+    private func open(_ event: AgendaEvent) {
+        // Het loslaten na knijpen is geen tik op de afspraak eronder.
+        guard !AgendaPinchZoom.justPinched else { return }
+        openEvent = event
+    }
 
     private func fetch(from start: Date, to end: Date) -> [AgendaEvent] {
         // Werkweek bladert per 7 dagen (5 dagen in beeld); dag en 3 dagen per lengte van de periode.
@@ -390,7 +396,8 @@ struct AgendaHome: View {
                         .padding(.top, 6)
                 }
                 AgendaDayGrid(day: selected, events: dayEvents.filter { !$0.isAllDay }, hourHeight: hourHeight,
-                              onOpen: open, onCreate: { start in
+                              zoom: $zoom, onOpen: open, onCreate: { start in
+                                  guard !AgendaPinchZoom.justPinched else { return }
                                   createAt = start
                                   creating = true
                               })
@@ -424,7 +431,7 @@ struct AgendaHome: View {
                     .padding(.top, 6)
             }
             AgendaWeekGrid(days: days, events: events.filter { !$0.isAllDay }, weights: weights, showsHeader: header,
-                           hourHeight: hourHeight, onOpen: open, onSelectDay: select)
+                           hourHeight: hourHeight, zoom: $zoom, onOpen: open, onSelectDay: select)
         }
         .id(first)
         .transition(.push(from: slideEdge))

@@ -125,6 +125,7 @@ struct AgendaDayGrid: View {
     /// Afspraken met een tijd (zonder hele dagen).
     let events: [AgendaEvent]
     var hourHeight: CGFloat = AgendaDates.hourHeight
+    var zoom: Binding<Double> = .constant(1)
     let onOpen: (AgendaEvent) -> Void
     /// Een tijd aangetikt (en eventueel versleept): een nieuwe afspraak vanaf dat begin.
     var onCreate: ((Date) -> Void)? = nil
@@ -147,6 +148,7 @@ struct AgendaDayGrid: View {
                     .padding(.trailing, 2)
                     .padding(.bottom, 80)
             }
+            .modifier(AgendaPinchZoom(zoom: zoom, hourHeight: hourHeight, topInset: Ph.isGlas ? 16 : 8))
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewHeight = $0 }
             .onAppear {
                 let target = EventLanding.shared.arrivalHour ?? AgendaDates.scrollHour(events: events)
