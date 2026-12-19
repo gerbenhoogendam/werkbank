@@ -2092,6 +2092,6 @@ onbekend); plan mijn dag.
    - De chips in het kleine zoekveld passen niet meer met iconen: dan zonder iconen.
    Getest in de testmodus: treffers, vandaag en een andere dag openen terwijl de tijdlijn al open stond, de zoekmodus. Niet in de echte app. Niet door de eigenaar gezien.
 375. **Mac: zoeken zonder een woord, met een min (19 dec)**.
-   - In het gewone zoeken (balk en zoekmodus): "-woord" laat alles met dat woord weg, al tijdens het typen. Met een spatie erna wordt het een rode chip "zonder woord" in het veld, met een kruisje om hem weg te halen; Backspace in een leeg veld haalt eerst de laatste weg; het grote kruisje wist alles. Meer van zulke chips kan.
+   - In het gewone zoeken (balk en zoekmodus): "-woord" laat alles met dat woord weg, al tijdens het typen. Met een spatie, Tab of ↩ erna (19 dec: ↩ en Tab erbij, de eigenaar typte "-docs" zonder spatie en kreeg geen chip) wordt het een rode chip "zonder woord" in het veld, met een kruisje om hem weg te halen; Backspace in een leeg veld haalt eerst de laatste weg; het grote kruisje wist alles. Meer van zulke chips kan.
    - Werkt op taken (titel, klant, notities, afzender), subtaken, Tijd schrijven, afspraken, contacten en de tijdlijn (`Timeline.matches`, met test: dus ook in het zoekveld van de tijdlijn zelf, daar zonder chip). Mail: Gmail krijgt "-woord" in de zoekvraag; ⌘↩ (mailmodus) neemt het mee.
    Getest in de testmodus: chip met spatie, tijdlijn- en mailtreffers vallen weg, kruisje, Backspace (in de zoekmodus). Niet in de echte app. Niet door de eigenaar gezien.

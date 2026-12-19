@@ -37,11 +37,14 @@ final class SearchKeys {
         case 126: store.moveSelection(-1); return true           // ↑
         case 48:                                                 // Tab: de klantsuggestie, anders volgend onderdeel (⇧Tab vorig)
             let shift = event.modifierFlags.contains(.shift)
+            // Eerst een getypt "-woord": dat wordt een chip (net als met een spatie).
+            if !shift, store.acceptExclusion() { store.focusField(); return true }
             if shift || !store.acceptClient(prefixOnly: false) { store.cycleSection(shift ? -1 : 1) }
             store.focusField()
             return true
         case 53: store.cancel(); return true                     // Esc
-        case 36, 76:                                             // ↩
+        case 36, 76:                                             // ↩ (na "-woord": eerst de chip)
+            if !command, store.acceptExclusion() { return true }
             if command {
                 store.mailOnly ? store.openInMailMode() : store.openMode()
             } else if let hit = store.selectedHit {
