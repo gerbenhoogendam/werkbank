@@ -194,9 +194,19 @@ public enum Timeline {
     // MARK: Zoeken
 
     /// Of `text` alle woorden van de zoekvraag bevat (hoofdletters en accenten tellen niet).
+    /// Alle woorden staan erin en geen woord met een min ervoor ("-wifi": zonder wifi); minstens één gewoon woord.
     public static func matches(_ text: String, words: [String]) -> Bool {
         let folded = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-        return !words.isEmpty && words.allSatisfy { folded.contains($0) }
+        var positive = false
+        for word in words {
+            if word.count > 1, word.hasPrefix("-") {
+                if folded.contains(word.dropFirst()) { return false }
+            } else {
+                guard folded.contains(word) else { return false }
+                positive = true
+            }
+        }
+        return positive
     }
 
     public static func searchWords(_ query: String) -> [String] {

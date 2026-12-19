@@ -187,4 +187,13 @@ final class TimelineTests: XCTestCase {
         XCTAssertEqual(Timeline.search("offerte", days: [(day: t0, record: day)]).map(\.kind), [.window, .clip])
         XCTAssertTrue(Timeline.search("  ", days: [(day: t0, record: day)]).isEmpty)
     }
+
+    func testSearchWordWithMinusExcludes() {
+        let words = Timeline.searchWords("offerte -Wifi")
+        XCTAssertTrue(Timeline.matches("Offerte werkplekken", words: words))
+        XCTAssertFalse(Timeline.matches("Offerte wifi gasten", words: words))
+        XCTAssertFalse(Timeline.matches("Offerte WiFi", words: words))
+        // Alleen uitsluiten vindt niets.
+        XCTAssertFalse(Timeline.matches("Werkplekken", words: Timeline.searchWords("-wifi")))
+    }
 }

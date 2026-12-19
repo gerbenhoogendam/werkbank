@@ -49,11 +49,13 @@ final class SearchKeys {
                 store.open(hit)
             }
             return true
-        case 49:                                                 // Spatie: na een klantnaam wordt het de klant
-            return !command && store.acceptClient(prefixOnly: true)
-        case 51:                                                 // Backspace: in een leeg veld laat de chip los, dan de klant
+        case 49:                                                 // Spatie: na "-woord" een chip, na een klantnaam de klant
+            return !command && (store.acceptExclusion() || store.acceptClient(prefixOnly: true))
+        case 51:                                                 // Backspace: in een leeg veld het laatste min-woord, de soort, de klant
             guard store.text.isEmpty else { return false }
-            if store.mailOnly || store.filter != nil {
+            if !store.excluded.isEmpty {
+                store.excluded.removeLast()
+            } else if store.mailOnly || store.filter != nil {
                 store.mailOnly = false
                 store.filter = nil
             } else if store.client != nil {
@@ -224,13 +226,30 @@ private struct SearchFieldRow: View {
                 .frame(height: size * 1.6)
                 .background(Capsule().fill(kind.tint.opacity(0.14)))
             }
+            ForEach(store.excluded, id: \.self) { word in
+                HStack(spacing: 4) {
+                    (Text("zonder ").font(.werk(size: size * 0.9)) + Text(word).font(.werk(size: size * 0.9, weight: .semibold)))
+                        .lineLimit(1)
+                    Button { store.excluded.removeAll { $0 == word } } label: {
+                        Image(systemName: "xmark").font(.system(size: size * 0.6, weight: .bold))
+                    }
+                    .buttonStyle(.plain)
+                    .iconHover()
+                    .accessibilityLabel("Zonder \(word) weghalen")
+                }
+                .foregroundStyle(ThingsColor.deadline)
+                .padding(.horizontal, 8)
+                .frame(height: size * 1.6)
+                .background(Capsule().fill(ThingsColor.deadline.opacity(0.12)))
+                .fixedSize()
+            }
             TextField("Zoeken", text: $text)
                 .textFieldStyle(.plain)
                 .font(size > 16 ? .geist(size, .medium) : .werk(size: size))
                 .focused(focused)
                 .accessibilityLabel("Zoeken")
             // Eén kruisje wist alles: de tekst, de gekozen soort en Mail.
-            if !text.isEmpty || store.mailOnly || store.filter != nil || store.client != nil {
+            if !text.isEmpty || store.mailOnly || store.filter != nil || store.client != nil || !store.excluded.isEmpty {
                 Button { store.clear() } label: {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(ThingsColor.textTertiary)
                 }
