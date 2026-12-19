@@ -89,4 +89,16 @@ final class MailFoldersTests: XCTestCase {
         XCTAssertTrue(MailSearch.request(text: "factuur in:anywhere", folder: .inbox).includeSpamTrash)
         XCTAssertFalse(MailSearch.request(text: "factuur", folder: .inbox).includeSpamTrash)
     }
+
+    func testDutchOperators() {
+        XCTAssertEqual(MailSearchForm.dutchOperators("piet@voorbeeld.nl aan: cc:"),
+                       "{to:piet@voorbeeld.nl cc:piet@voorbeeld.nl}")
+        XCTAssertEqual(MailSearchForm.dutchOperators("offerte aan:piet@voorbeeld.nl Van:jan"), "offerte to:piet@voorbeeld.nl from:jan")
+        XCTAssertEqual(MailSearchForm.dutchOperators("cc: piet offerte"), "cc:piet offerte")
+        XCTAssertEqual(MailSearchForm.dutchOperators("offerte -aan:piet {from:a to:a}"), "offerte -to:piet {from:a to:a}")
+        XCTAssertEqual(MailSearchForm.dutchOperators("aan:"), "")
+        var form = MailSearchForm()
+        form.words = "piet@voorbeeld.nl naar: -nieuwsbrief"
+        XCTAssertEqual(form.query(), "to:piet@voorbeeld.nl -nieuwsbrief")
+    }
 }

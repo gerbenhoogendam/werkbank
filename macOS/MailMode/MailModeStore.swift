@@ -570,7 +570,7 @@ final class MailModeStore {
         if filters.contains(.waiting) {
             result = (Self.newestFirst(await waitingItems()), nil, false)
         } else {
-            let search = MailSearch.request(text: query, folder: folder, attachment: filters.contains(.attachment),
+            let search = MailSearch.request(text: MailSearchForm.dutchOperators(query), folder: folder, attachment: filters.contains(.attachment),
                                             unread: filters.contains(.unread), clientDomains: domains)
             var targets: [String?] = client != nil ? accounts(of: .all) : (folder.account.map { [$0] } ?? accounts(of: scope))
             if let searchAccounts, client == nil { targets = searchAccounts.map { $0 } }

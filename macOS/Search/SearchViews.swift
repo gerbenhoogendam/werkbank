@@ -308,6 +308,21 @@ private struct SearchChips: View {
                     }
                     chip(title: title, symbol: symbol, on: store.mailDirection == direction) { store.mailDirection = direction }
                 }
+                // De mailboxen om in te zoeken (aan = erin zoeken); de laatste gaat niet uit.
+                let mailboxes = GmailSession.shared.accounts
+                if mailboxes.count > 1 {
+                    Rectangle().fill(ThingsColor.separator).frame(width: 1, height: 16).padding(.horizontal, 4)
+                    ForEach(mailboxes, id: \.self) { mailbox in
+                        let on = !store.mailboxesOff.contains(mailbox)
+                        chip(title: GmailSession.shared.displayName(mailbox), symbol: on ? "checkmark" : nil, on: on) {
+                            if on {
+                                if store.mailboxesOff.count < mailboxes.count - 1 { store.mailboxesOff.insert(mailbox) }
+                            } else {
+                                store.mailboxesOff.remove(mailbox)
+                            }
+                        }
+                    }
+                }
             }
         } else {
             // Past het niet (smal veld, alle soorten), dan zonder iconen.

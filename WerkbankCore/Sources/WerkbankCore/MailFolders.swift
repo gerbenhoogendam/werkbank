@@ -209,7 +209,7 @@ public struct MailSearchForm: Codable, Equatable {
 
     public func query(now: Date = Date(), calendar: Calendar = .current) -> String {
         var parts: [String] = []
-        let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        let words = Self.dutchOperators(words.trimmingCharacters(in: .whitespacesAndNewlines))
         if !words.isEmpty { parts.append(words) }
         parts += Self.tokens(exclude).map { "-" + $0 }
         let senders = Self.people(from)
@@ -237,6 +237,41 @@ public struct MailSearchForm: Codable, Equatable {
         if period == .range { parts += Self.rangeTerms(from: rangeStart, through: rangeEnd, calendar: calendar) }
         if includeSpamTrash { parts.append("in:anywhere") }
         return parts.joined(separator: " ")
+    }
+
+    /// Nederlandse zoekwoorden naar die van Gmail: "aan:x" (of "naar:x") wordt "to:x", "van:x" "from:x". Een veld
+    /// zonder waarde ("aan:", "cc:") hoort bij het woord erna, of anders bij het woord ervoor; meer velden voor één
+    /// woord betekenen "een van die velden": "piet@voorbeeld.nl aan: cc:" wordt "{to:piet@voorbeeld.nl cc:piet@voorbeeld.nl}".
+    public static func dutchOperators(_ text: String) -> String {
+        let names = ["aan": "to", "naar": "to", "van": "from", "to": "to", "cc": "cc", "bcc": "bcc", "from": "from"]
+        func field(_ token: String) -> (minus: String, name: String, value: String)? {
+            let minus = token.hasPrefix("-") ? "-" : ""
+            let body = token.dropFirst(minus.count)
+            guard let colon = body.firstIndex(of: ":"), let name = names[body[..<colon].lowercased()] else { return nil }
+            return (minus, name, String(body[body.index(after: colon)...]))
+        }
+        func plain(_ token: String) -> Bool { !token.contains(":") && !token.hasPrefix("-") && !token.hasPrefix("{") }
+        func joined(_ fields: [String], _ word: String) -> String {
+            fields.count == 1 ? fields[0] + ":" + word : "{" + fields.map { $0 + ":" + word }.joined(separator: " ") + "}"
+        }
+        var out: [String] = []
+        var waiting: [String] = []
+        for token in text.split(whereSeparator: \.isWhitespace).map(String.init) {
+            if let f = field(token) {
+                if f.value.isEmpty, f.minus.isEmpty {
+                    if !waiting.contains(f.name) { waiting.append(f.name) }
+                } else {
+                    out.append(f.minus + f.name + ":" + f.value)
+                }
+            } else if !waiting.isEmpty, plain(token) {
+                out.append(joined(waiting, token))
+                waiting = []
+            } else {
+                out.append(token)
+            }
+        }
+        if !waiting.isEmpty, let i = out.lastIndex(where: plain) { out[i] = joined(waiting, out[i]) }
+        return out.joined(separator: " ")
     }
 
     /// Losse woorden, of woorden tussen aanhalingstekens als één geheel.

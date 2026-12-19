@@ -100,6 +100,9 @@ final class SearchStore {
     /// Boven de mail: alles, alleen van of alleen naar (de klant, of anders het zoekwoord).
     var mailDirection: MailDirection = .all { didSet { if mailDirection != oldValue { schedule() } } }
     enum MailDirection: CaseIterable { case all, from, to }
+    /// Mailboxen die uit staan bij het zoeken in mail; standaard zoekt het in alle.
+    var mailboxesOff: Set<String> = [] { didSet { if mailboxesOff != oldValue { schedule() } } }
+    var searchedMailboxes: [String] { GmailSession.shared.accounts.filter { !mailboxesOff.contains($0) } }
     /// Het veld in de balk heeft de focus.
     var fieldActive = false
     /// De zoekmodus over het hele venster.
@@ -209,6 +212,7 @@ final class SearchStore {
         filter = nil
         client = nil
         mailDirection = .all
+        mailboxesOff = []
     }
 
     func focusField() { focusRequest += 1 }
@@ -221,6 +225,7 @@ final class SearchStore {
         filter = nil
         client = nil
         mailDirection = .all
+        mailboxesOff = []
     }
 
     func moveSelection(_ step: Int) {
@@ -276,6 +281,7 @@ final class SearchStore {
         filter = nil
         client = nil
         mailDirection = .all
+        mailboxesOff = []
         fieldActive = false
     }
 
@@ -284,13 +290,17 @@ final class SearchStore {
         var q = query
         if let client { q = (q + " " + Self.clientTerms(client)).trimmingCharacters(in: .whitespaces) }
         q = ([q] + exclusions.map { "-" + $0 }).filter { !$0.isEmpty }.joined(separator: " ")
+        var form = MailSearchForm()
+        form.words = q
+        let mailboxes = searchedMailboxes
         closeMode()
         text = ""
         excluded = []
         client = nil
         mailOnly = false
+        mailboxesOff = []
         WindowRouter.show(mail: true)
-        MailModeStore.shared.setQuery(q)
+        MailModeStore.shared.applySearch(form, mailboxes: mailboxes)
     }
 
     // MARK: Zoeken
@@ -304,7 +314,7 @@ final class SearchStore {
         mailHasMore = false
         selection = nil
         let q = query
-        let client = client, direction = mailDirection, without = exclusions
+        let client = client, direction = mailDirection, without = exclusions, mailboxes = searchedMailboxes
         guard !q.isEmpty || client != nil else {
             localHits = []
             mailHits = []
@@ -326,7 +336,7 @@ final class SearchStore {
             try? await Task.sleep(for: .milliseconds(TestMode.isOn ? 120 : 450))
             guard !Task.isCancelled else { return }
             // In het veld in de balk zes; in de zoekmodus alles van de eerste bladzijde van Gmail, en verder bij scrollen.
-            let found = await searchMail(q, client: client, direction: direction, without: without)
+            let found = await searchMail(q, client: client, direction: direction, without: without, mailboxes: mailboxes)
             guard !Task.isCancelled else { return }
             let all = modeOpen || mailOnly
             mailHits = Self.mailHits(all ? found.items : Array(found.items.prefix(6)), q: q)
@@ -476,7 +486,8 @@ final class SearchStore {
 
     /// De mail bij de zoekopdracht (de eerste bladzijde van Gmail, uit alle mailboxen), met wat nodig is om verder te
     /// bladeren.
-    private func searchMail(_ q: String, client: ClientRecord?, direction: MailDirection, without: [String])
+    private func searchMail(_ q: String, client: ClientRecord?, direction: MailDirection, without: [String],
+                            mailboxes: [String])
         async -> (items: [GmailMailItem], form: MailSearchForm?, pages: [String?: String]) {
         if TestMode.isOn {
             // Testmail heeft geen ontvangers: Naar vindt niets, Van kijkt naar de afzender.
@@ -492,8 +503,7 @@ final class SearchStore {
             }
             return (items, nil, [:])
         }
-        let gmail = GmailSession.shared
-        guard !gmail.accounts.isEmpty else { return ([], nil, [:]) }
+        guard !mailboxes.isEmpty else { return ([], nil, [:]) }
         var form = MailSearchForm()
         let domains = (client?.domains ?? []).filter { !$0.isEmpty && !$0.contains(" ") }.joined(separator: ", ")
         switch (direction, client) {
@@ -506,7 +516,7 @@ final class SearchStore {
         }
         // Gmail kent "-woord" zelf: zonder dat woord.
         form.words = ([form.words] + without.map { "-" + $0 }).filter { !$0.isEmpty }.joined(separator: " ")
-        let found = await MailModeStore.shared.searchPreview(form, mailboxes: gmail.accounts)
+        let found = await MailModeStore.shared.searchPreview(form, mailboxes: mailboxes)
         return (found.items, form, found.pages)
     }
 
