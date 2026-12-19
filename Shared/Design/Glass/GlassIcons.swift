@@ -1,9 +1,11 @@
 import SwiftUI
 
 // Iconen van Hugeicons (core-free-icons 4.x, MIT, © 2025 Hugeicons), zoals de site ze gebruikt: 24 × 24, lijn 1,5.
+// person, taskCheck, checklist, timeline en calendarBlank zijn zelf getekend in dezelfde stijl (soorten in het zoeken).
 
 enum GlassIcon: CaseIterable {
     case add, archive, arrowLeft, arrowRight, building, calendar, call, car, clock, edit, home, location, mail, more, pause, play, tick
+    case person, taskCheck, checklist, timeline, calendarBlank
 
     fileprivate enum Part {
         case path(String, fill: Bool, stroke: Bool)
@@ -29,6 +31,11 @@ enum GlassIcon: CaseIterable {
         case .pause: [.path("M4 7C4 5.58579 4 4.87868 4.43934 4.43934C4.87868 4 5.58579 4 7 4C8.41421 4 9.12132 4 9.56066 4.43934C10 4.87868 10 5.58579 10 7V17C10 18.4142 10 19.1213 9.56066 19.5607C9.12132 20 8.41421 20 7 20C5.58579 20 4.87868 20 4.43934 19.5607C4 19.1213 4 18.4142 4 17V7Z", fill: false, stroke: true), .path("M14 7C14 5.58579 14 4.87868 14.4393 4.43934C14.8787 4 15.5858 4 17 4C18.4142 4 19.1213 4 19.5607 4.43934C20 4.87868 20 5.58579 20 7V17C20 18.4142 20 19.1213 19.5607 19.5607C19.1213 20 18.4142 20 17 20C15.5858 20 14.8787 20 14.4393 19.5607C14 19.1213 14 18.4142 14 17V7Z", fill: false, stroke: true)]
         case .play: [.path("M18.8906 12.846C18.5371 14.189 16.8667 15.138 13.5257 17.0361C10.296 18.8709 8.6812 19.7884 7.37983 19.4196C6.8418 19.2671 6.35159 18.9776 5.95624 18.5787C5 17.6139 5 15.7426 5 12C5 8.2574 5 6.3861 5.95624 5.42132C6.35159 5.02245 6.8418 4.73288 7.37983 4.58042C8.6812 4.21165 10.296 5.12907 13.5257 6.96393C16.8667 8.86197 18.5371 9.811 18.8906 11.154C19.0365 11.7084 19.0365 12.2916 18.8906 12.846Z", fill: false, stroke: true)]
         case .tick: [.path("M5 14L8.5 17.5L19 6.5", fill: false, stroke: true)]
+        case .person: [.circle(12, 7.5, 3.8, fill: false, stroke: true), .path("M4.5 20.5C5.5 16.8 8.4 14.7 12 14.7C15.6 14.7 18.5 16.8 19.5 20.5", fill: false, stroke: true)]
+        case .taskCheck: [.circle(12, 12, 9.5, fill: false, stroke: true), .path("M8 12.4L10.8 15.2L16.2 9.6", fill: false, stroke: true)]
+        case .checklist: [.path("M3.5 6.6L5.2 8.3L8.4 5M3.5 15.6L5.2 17.3L8.4 14M12 6.8H20.5M12 15.8H20.5", fill: false, stroke: true)]
+        case .timeline: [.path("M3.5 3.5V20.5M8 7H15M10.5 12H20.5M8 17H13.5", fill: false, stroke: true)]
+        case .calendarBlank: Array(GlassIcon.calendar.parts.prefix(3))
         }
     }
 }
@@ -37,12 +44,14 @@ enum GlassIcon: CaseIterable {
 struct GlassIconView: View {
     var icon: GlassIcon
     var size: CGFloat = 16
+    /// Lijndikte op het 24-raster.
+    var weight: CGFloat = 1.5
 
     var body: some View {
         Canvas { ctx, box in
             let k = box.width / 24
             ctx.scaleBy(x: k, y: k)
-            let style = StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
+            let style = StrokeStyle(lineWidth: weight, lineCap: .round, lineJoin: .round)
             for part in icon.parts {
                 switch part {
                 case let .path(d, fill, stroke):

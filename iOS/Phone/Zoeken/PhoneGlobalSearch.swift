@@ -20,27 +20,16 @@ enum PhSearchKind: String, CaseIterable, Identifiable {
         }
     }
 
-    var symbol: String {
+    /// Glas: een inktlijn in een glazen rondje, zonder kleur per soort.
+    var glyph: GlassIcon {
         switch self {
-        case .contact: "person.fill"
-        case .task: "checkmark.circle"
-        case .subtask: "checklist"
-        case .mail: "envelope.fill"
-        case .time: "clock.fill"
-        case .event: "calendar"
-        case .timeline: "calendar.day.timeline.left"
-        }
-    }
-
-    /// Dezelfde kleuren als het zoeken op de Mac.
-    var tint: Color {
-        switch self {
-        case .contact: Color(hex: 0x0A84FF)
-        case .task, .subtask: Color(hex: 0x30A46C)
-        case .mail: Color(hex: 0xBF5AF2)
-        case .time: Color(hex: 0xFF6B3D)
-        case .event: Color(hex: 0xFF375F)
-        case .timeline: Color(hex: 0x5E5CE6)
+        case .contact: .person
+        case .task: .taskCheck
+        case .subtask: .checklist
+        case .mail: .mail
+        case .time: .clock
+        case .event: .calendarBlank
+        case .timeline: .timeline
         }
     }
 }
@@ -463,9 +452,10 @@ struct PhoneGlobalSearch: View {
     }
 
     private func kindIcon(_ kind: PhSearchKind) -> some View {
-        RoundedRectangle(cornerRadius: 8, style: .continuous).fill(kind.tint)
-            .frame(width: 26, height: 26)
-            .overlay { Image(systemName: kind.symbol).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white) }
+        GlassIconView(icon: kind.glyph, size: 17, weight: 1.7)
+            .foregroundStyle(Ph.ink)
+            .frame(width: 30, height: 30)
+            .background(PhGlass())
             .accessibilityHidden(true)
     }
 
@@ -559,7 +549,7 @@ struct PhoneGlobalSearch: View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .semibold)).foregroundStyle(Ph.ink2)
             if store.filter == .mail {
-                chipInField(icon: "envelope.fill", text: nil, tint: PhSearchKind.mail.tint, label: "Alleen mail weghalen") {
+                chipInField(icon: .mail, text: nil, tint: Ph.ink, label: "Alleen mail weghalen") {
                     store.filter = nil
                 }
             }
@@ -598,9 +588,9 @@ struct PhoneGlobalSearch: View {
         .onTapGesture { focused = true }
     }
 
-    private func chipInField(icon: String?, text: String?, tint: Color, label: String, remove: @escaping () -> Void) -> some View {
+    private func chipInField(icon: GlassIcon?, text: String?, tint: Color, label: String, remove: @escaping () -> Void) -> some View {
         HStack(spacing: 4) {
-            if let icon { Image(systemName: icon).font(.system(size: 12, weight: .semibold)) }
+            if let icon { GlassIconView(icon: icon, size: 15, weight: 1.8) }
             if let text { Text("zonder ").font(Ph.text(13.5)) + Text(text).font(Ph.text(13.5, .semibold)) }
             Button(action: remove) {
                 Image(systemName: "xmark").font(.system(size: 9, weight: .bold)).frame(width: 22, height: 22)

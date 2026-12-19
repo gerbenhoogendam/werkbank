@@ -2120,3 +2120,8 @@ onbekend); plan mijn dag.
    - Een treffer opent de taak, de tijdregel, de afspraak, de mail of het contact over het zoeken heen; een tijdlijntreffer gaat naar de tab Tijdlijn op die dag en scrollt naar dat moment.
    - Niet gedaan: klanten als suggestie (zoals op de Mac); de oude loep in Mail (zoeken op criteria) staat er nog.
    Getest in de simulator (testmodus, Glas): "offerte" in alle soorten, "-robin" als chip, de collega-suggestie, Mail met mailboxen (gh uit: die mail weg), een tijdlijntreffer en een taak openen. Niet door de eigenaar gezien.
+381. **iPhone: iconen per soort in het zoeken, zonder kleur (19 dec)**. Ontwerp: canvas "Werkbank iOS", pagina Glas, "Iconen zonder kleur", gekozen: D3.
+   - De kop van elke soort heeft een glazen rondje (`PhGlass`, 30 pt) met een inktlijn, in plaats van een gekleurd vierkantje met een SF-symbool. De kleuren per soort (blauw, oranje, paars…) zijn weg op de iPhone; de Mac houdt ze.
+   - Nieuwe lijniconen in `GlassIcon` in dezelfde stijl: person, taskCheck, checklist, timeline en calendarBlank (de agenda zonder stippen). `GlassIconView` heeft een lijndikte (`weight`, standaard 1,5).
+   - De chip "alleen mail" in het zoekveld is grijs met de envelop van Glas in plaats van paars.
+   Getest in de simulator (testmodus, Glas): mail, taken, subtaken, tijd, afspraken en tijdlijn, en de mailchip in het veld. Contacten (geen contacten in de simulator) en donker Glas niet gezien. Niet door de eigenaar gezien.
