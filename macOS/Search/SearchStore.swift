@@ -457,23 +457,27 @@ final class SearchStore {
                                       score: score - (entry.isWritten ? 150 : 0), action: .timeEntry(entry.id)))
             }
         }
-        let now = Date()
         // Vanaf het begin van vandaag: dezelfde periode bij elke toets, zodat hij uit het geheugen van de agenda komt
         // (met `now` was het elke toets een nieuwe vraag aan EventKit op de hoofddraad).
-        let today = Calendar.current.startOfDay(for: now)
-        // De eerste keer buiten de hoofddraad (300 dagen uit EventKit kostte bijna een seconde).
-        let events = await CalendarService.shared.eventsInBackground(from: today.addingTimeInterval(-120 * 86400),
+        let today = Calendar.current.startOfDay(for: Date())
+        // Twee jaar terug en een half jaar vooruit; de eerste keer buiten de hoofddraad (dat kost een paar seconden).
+        let events = await CalendarService.shared.eventsInBackground(from: today.addingTimeInterval(-730 * 86400),
                                                                      to: today.addingTimeInterval(180 * 86400),
                                                                      hiddenCalendarIDs: [])
+        var found: [(event: AgendaEvent, score: Int)] = []
         for event in events where mentions(event.title, event.location) && kept(event.title, event.location) {
             guard let score = match(q, title: event.title, other: [event.location ?? ""]) else { continue }
-            let when = event.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)
+            found.append((event, score))
+        }
+        // Nieuwste bovenaan: op datum, met de beste treffer als maat tegenover de andere soorten.
+        let best = found.map(\.score).max() ?? 0
+        for (index, item) in found.sorted(by: { $0.event.start > $1.event.start }).enumerated() {
+            let event = item.event
+            let when = event.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year()
                 .locale(Locale(identifier: "nl_NL")))
             let time = event.isAllDay ? "hele dag" : DutchDate.range(event.start, event.end)
-            // Wat dichtbij ligt eerst.
-            let distance = Int(abs(event.start.timeIntervalSince(now)) / 86400)
             hits.append(SearchHit(id: "event-\(event.id)", kind: .event, title: event.title,
-                                  detail: "\(when) · \(time)", score: score - 100 - distance, action: .event(event)))
+                                  detail: "\(when) · \(time)", score: best - 100 - index, action: .event(event)))
         }
         // Wat de tijdlijn vastlegde (vensters en tabbladen, sessies, gesprekken, klembord), onder de rest. Hetzelfde
         // venster op meer dagen één keer: de laatste dag, met hoeveel dagen (de tijdlijn zelf toont ze allemaal).

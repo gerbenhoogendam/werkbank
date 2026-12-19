@@ -2104,3 +2104,7 @@ onbekend); plan mijn dag.
    - Klantsuggesties alleen als een woord van de naam zo begint ("pv" geeft geen klant met "Opvoedhulp" of "van").
    - Collega's: een woord als "pv" geeft een suggestie met het adres op het domein van je eigen mailboxen (uit wie je mailde, Contacten en de mailboxen; geen vaste lijst in de code, gewone maildomeinen als gmail.com tellen niet). Tab of klikken zet het adres in het veld; een collega gaat voor een klant.
    Getest in de testmodus: ↩ zonder keuze opent de zoekmodus zonder iets te openen. In de echte app: "pv" geeft alleen de collega als suggestie, geen klanten, onderaan "⇥ Collega" en "↩ Zoeken". ↓↩ niet opnieuw. Niet door de eigenaar gezien.
+378. **Mac: afspraken zoeken twee jaar terug, nieuwste bovenaan (19 dec)**.
+   - Het zoeken kijkt nu 730 dagen terug (was 120) en 180 vooruit, en zet de afspraken op datum, de nieuwste bovenaan (was: dichtst bij vandaag eerst). Daardoor staan afspraken in de komende maanden boven die van vandaag. Bij de datum staat nu het jaar.
+   - De eerste zoekopdracht van de dag haalt die periode uit de agenda (buiten de hoofddraad, een paar seconden); daarna uit het geheugen.
+   Getest: bouwt; in de echte app gekeken (zie hieronder). Niet door de eigenaar gezien.
