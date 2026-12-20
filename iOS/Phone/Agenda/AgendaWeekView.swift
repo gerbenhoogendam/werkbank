@@ -10,8 +10,11 @@ struct AgendaWeekGrid: View {
     var weights: [CGFloat]? = nil
     /// Een rij met de dagen boven de kolommen (3 dagen, liggend); de werkweek staand heeft de strook erboven al.
     var showsHeader = true
-    var hourHeight: CGFloat = AgendaDates.hourHeight
+    /// De uurhoogte bij zoom 1.
+    var unitHeight: CGFloat = AgendaDates.hourHeight
     var zoom: Binding<Double> = .constant(1)
+    @State private var liveZoom: Double?
+    private var hourHeight: CGFloat { unitHeight * (liveZoom ?? zoom.wrappedValue) }
     let onOpen: (AgendaEvent) -> Void
     /// Tik op een dag in de kop.
     let onSelectDay: (Date) -> Void
@@ -31,7 +34,7 @@ struct AgendaWeekGrid: View {
                         .padding(.top, 8)
                         .padding(.bottom, 80)
                 }
-                .modifier(AgendaPinchZoom(zoom: zoom, hourHeight: hourHeight, topInset: 8))
+                .modifier(AgendaPinchZoom(zoom: zoom, live: $liveZoom, unitHeight: unitHeight, topInset: 8))
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewHeight = $0 }
                 .onAppear {
                     let target = EventLanding.shared.arrivalHour ?? AgendaDates.scrollHour(events: events)

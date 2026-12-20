@@ -2,11 +2,13 @@ import AppKit
 import QuartzCore
 import SwiftUI
 
-/// Agenda groot of klein (de knop in de agendakop). Een afbeelding van de agenda zoals hij nu is groeit of krimpt naar
-/// de nieuwe maat, in een eigen laag van Core Animation boven het venster: die beweegt ook door als de hoofddraad bezig
-/// is. Ondertussen staat de echte agenda in één keer op zijn nieuwe maat en wordt hij, bijna onzichtbaar, opnieuw
-/// opgebouwd; daarna vloeit de afbeelding over in de echte agenda. Zelf meegroeien rekende bij elk beeld de hele agenda
-/// opnieuw door (45–130 ms per beeld, 18 dec).
+/// Agenda groot of klein (de knop in de agendakop). Een effen paneel in de kleur van de agenda groeit of krimpt naar de
+/// nieuwe maat, in een eigen laag van Core Animation boven het venster: die beweegt ook door als de hoofddraad bezig
+/// is. Daarop staat de afbeelding van de agenda zoals hij was, op ware grootte linksboven (niet uitgerekt), en die
+/// vervaagt onderweg. Ondertussen staat de echte agenda in één keer op zijn nieuwe maat en wordt hij, bijna
+/// onzichtbaar, opnieuw opgebouwd; daarna vloeit het paneel over in de echte agenda. Zelf meegroeien rekende bij elk
+/// beeld de hele agenda opnieuw door (45–130 ms per beeld, 18 dec); de afbeelding uitrekken gaf wazige, opgeblazen of
+/// platgedrukte letters en twee agenda's door elkaar (20 dec).
 @MainActor @Observable final class AgendaResize {
     static let shared = AgendaResize()
 
@@ -54,19 +56,26 @@ import SwiftUI
 
         let from = overlay.convertFromScreen(Self.screenRect(panel, in: view))
         let end = overlay.convertFromScreen(Self.screenRect(to, in: view))
-        let layer = CALayer()
-        layer.contents = image
-        layer.contentsGravity = .resize
-        layer.contentsScale = window.backingScaleFactor
-        layer.cornerRadius = ThemeStore.shared.look.panelRadius
-        layer.cornerCurve = .continuous
-        layer.masksToBounds = true
-        layer.anchorPoint = .zero
+        // Het paneel: de kleur van de rand van de agenda (in Glas de marge van 10 rond de inhoud).
+        let panelLayer = CALayer()
+        panelLayer.backgroundColor = Self.edgeColor(of: image, scale: window.backingScaleFactor)
+        // De agenda zoals hij was: op ware grootte, vast aan de linkerbovenhoek, afgeknipt op het paneel.
+        let content = CALayer()
+        content.contents = image
+        content.contentsGravity = .topLeft
+        content.contentsScale = window.backingScaleFactor
+        let layers = [panelLayer, content]
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        layer.position = from.origin
-        layer.bounds = CGRect(origin: .zero, size: from.size)
-        host.layer?.addSublayer(layer)
+        for layer in layers {
+            layer.cornerRadius = ThemeStore.shared.look.panelRadius
+            layer.cornerCurve = .continuous
+            layer.masksToBounds = true
+            layer.anchorPoint = .zero
+            layer.position = from.origin
+            layer.bounds = CGRect(origin: .zero, size: from.size)
+            host.layer?.addSublayer(layer)
+        }
         CATransaction.commit()
         window.addChildWindow(overlay, ordered: .above)
         CATransaction.flush()
@@ -79,20 +88,30 @@ import SwiftUI
             var settle = 0.0
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            layer.position = end.origin
-            layer.bounds = CGRect(origin: .zero, size: end.size)
-            for (key, start, stop) in [("position", NSValue(point: from.origin), NSValue(point: end.origin)),
-                                       ("bounds.size", NSValue(size: from.size), NSValue(size: end.size))] {
-                let spring = CASpringAnimation(keyPath: key)
-                spring.mass = 1
-                spring.stiffness = Self.stiffness
-                spring.damping = Self.damping
-                spring.fromValue = start
-                spring.toValue = stop
-                spring.duration = spring.settlingDuration
-                settle = max(settle, spring.duration)
-                layer.add(spring, forKey: key)
+            for layer in layers {
+                layer.position = end.origin
+                layer.bounds = CGRect(origin: .zero, size: end.size)
+                for (key, start, stop) in [("position", NSValue(point: from.origin), NSValue(point: end.origin)),
+                                           ("bounds.size", NSValue(size: from.size), NSValue(size: end.size))] {
+                    let spring = CASpringAnimation(keyPath: key)
+                    spring.mass = 1
+                    spring.stiffness = Self.stiffness
+                    spring.damping = Self.damping
+                    spring.fromValue = start
+                    spring.toValue = stop
+                    spring.duration = spring.settlingDuration
+                    settle = max(settle, spring.duration)
+                    layer.add(spring, forKey: key)
+                }
             }
+            // De oude agenda vervaagt in de eerste helft van de beweging: daarna groeit alleen het paneel.
+            content.opacity = 0
+            let vanish = CABasicAnimation(keyPath: "opacity")
+            vanish.fromValue = 1
+            vanish.toValue = 0
+            vanish.duration = settle * 0.45
+            vanish.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            content.add(vanish, forKey: "fade")
             CATransaction.commit()
             CATransaction.flush()
             store.enlarged.toggle()
@@ -103,17 +122,30 @@ import SwiftUI
             try? await Task.sleep(for: .milliseconds(50))
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            layer.opacity = 0
+            panelLayer.opacity = 0
             CATransaction.commit()
             let fade = CABasicAnimation(keyPath: "opacity")
             fade.fromValue = 1
             fade.toValue = 0
             fade.duration = Self.fade
-            layer.add(fade, forKey: "fade")
+            panelLayer.add(fade, forKey: "fade")
             try? await Task.sleep(for: .seconds(Self.fade + 0.05))
             window.removeChildWindow(overlay)
             overlay.orderOut(nil)
         }
+    }
+
+    /// De kleur van de afbeelding op 5 punten van de linkerrand, halverwege: de achtergrond van het paneel.
+    private static func edgeColor(of image: CGImage, scale: CGFloat) -> CGColor {
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let x = min(image.width - 1, Int(5 * scale)), y = image.height / 2
+        guard let dot = image.cropping(to: CGRect(x: x, y: y, width: 1, height: 1)),
+              let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return NSColor(ThingsColor.agendaBackground).cgColor }
+        context.draw(dot, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return CGColor(srgbRed: CGFloat(pixel[0]) / 255, green: CGFloat(pixel[1]) / 255, blue: CGFloat(pixel[2]) / 255, alpha: 1)
     }
 
     /// Een rechthoek in SwiftUI-vensterpunten (y omlaag, vanaf de inhoud van het venster) in schermcoördinaten.

@@ -25,7 +25,7 @@ struct AgendaHome: View {
     private var landscape: Bool { verticalSize == .compact }
     /// Knijpen en spreiden in het grid (`AgendaPinchZoom`).
     @AppStorage(AgendaPinchZoom.key) private var zoom: Double = 1
-    private var hourHeight: CGFloat { (landscape ? 31 : AgendaDates.hourHeight) * zoom }
+    private var hourHeight: CGFloat { landscape ? 31 : AgendaDates.hourHeight }
 
     var body: some View {
         let _ = service.revision   // live meebewegen met EKEventStoreChanged
@@ -395,7 +395,7 @@ struct AgendaHome: View {
                     AgendaPersonalBand(events: dayEvents.filter(\.isAllDay), onOpen: open)
                         .padding(.top, 6)
                 }
-                AgendaDayGrid(day: selected, events: dayEvents.filter { !$0.isAllDay }, hourHeight: hourHeight,
+                AgendaDayGrid(day: selected, events: dayEvents.filter { !$0.isAllDay }, unitHeight: hourHeight,
                               zoom: $zoom, onOpen: open, onCreate: { start in
                                   guard !AgendaPinchZoom.justPinched else { return }
                                   createAt = start
@@ -431,7 +431,7 @@ struct AgendaHome: View {
                     .padding(.top, 6)
             }
             AgendaWeekGrid(days: days, events: events.filter { !$0.isAllDay }, weights: weights, showsHeader: header,
-                           hourHeight: hourHeight, zoom: $zoom, onOpen: open, onSelectDay: select)
+                           unitHeight: hourHeight, zoom: $zoom, onOpen: open, onSelectDay: select)
         }
         .id(first)
         .transition(.push(from: slideEdge))

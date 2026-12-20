@@ -421,31 +421,37 @@ struct AgendaPinchZoom: ViewModifier {
     @MainActor static var justPinched: Bool { Date.now.timeIntervalSince(lastPinch) < 0.4 }
 
     @Binding var zoom: Double
-    let hourHeight: CGFloat
+    /// De zoom tijdens het knijpen, alleen in het grid: ophalen en opslaan gebeurt pas bij loslaten.
+    @Binding var live: Double?
+    /// De uurhoogte bij zoom 1.
+    let unitHeight: CGFloat
     /// Ruimte boven het grid binnen de scrollview.
     let topInset: CGFloat
 
     @State private var position = ScrollPosition()
     @State private var offset: CGFloat = 0
-    /// Bij het begin: zoom, het uur onder de vingers, hun hoogte in beeld en de uurhoogte bij zoom 1.
-    @State private var start: (zoom: Double, hour: CGFloat, y: CGFloat, base: CGFloat)?
+    /// Bij het begin: zoom, het uur onder de vingers en hun hoogte in beeld.
+    @State private var start: (zoom: Double, hour: CGFloat, y: CGFloat)?
 
     func body(content: Content) -> some View {
         content
             .scrollPosition($position)
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, y in offset = y }
             .simultaneousGesture(
-                MagnifyGesture(minimumScaleDelta: 0.02)
+                MagnifyGesture(minimumScaleDelta: 0)
                     .onChanged { value in
-                        let s = start ?? (zoom, (offset + value.startLocation.y - topInset) / hourHeight,
-                                          value.startLocation.y, hourHeight / zoom)
+                        let current = live ?? zoom
+                        let s = start ?? (current, (offset + value.startLocation.y - topInset) / (unitHeight * current),
+                                          value.startLocation.y)
                         start = s
                         Self.lastPinch = .now
                         let z = min(max(s.zoom * value.magnification, Self.range.lowerBound), Self.range.upperBound)
-                        zoom = z
-                        position.scrollTo(y: max(0, s.hour * s.base * z + topInset - s.y))
+                        live = z
+                        position.scrollTo(y: max(0, s.hour * unitHeight * z + topInset - s.y))
                     }
                     .onEnded { _ in
+                        if let live { zoom = live }
+                        live = nil
                         start = nil
                         Self.lastPinch = .now
                     }
