@@ -96,10 +96,12 @@ struct WeekSlide: Equatable {
     /// 1 = vooruit (alles naar links), -1 = terug.
     var direction: CGFloat = 1
     var distance: CGFloat = 1200
+    /// Tijden en vertragingen maal dit; 0,5 = twee keer zo snel (naar een week via de tijdlijn).
+    var pace = 1.0
 
     static let outDuration = 0.24
     /// Tot het laatste onderdeel weg is.
-    static let outTotal = outDuration * 1.15 + ScreenSwap.stagger * 6
+    var outTotal: Double { (Self.outDuration * 1.15 + ScreenSwap.stagger * 6) * pace }
 }
 
 /// De stand van de weekbeweging als object in de omgeving: alleen de bewegende onderdelen (`WeekSlideItem`) lezen hem.
@@ -138,8 +140,10 @@ private struct WeekSlideItem: ViewModifier {
         }
         let animation: Animation? = switch slide.phase {
         case .before: nil
-        case .out: .timingCurve(0.5, 0, 0.9, 0.6, duration: WeekSlide.outDuration * speed).delay(step * ScreenSwap.stagger * 0.6)
-        case .rest: .timingCurve(0.32, 0.72, 0, 1, duration: ScreenSwap.duration * speed).delay(step * ScreenSwap.stagger)
+        case .out: .timingCurve(0.5, 0, 0.9, 0.6, duration: WeekSlide.outDuration * speed * slide.pace)
+            .delay(step * ScreenSwap.stagger * 0.6 * slide.pace)
+        case .rest: .timingCurve(0.32, 0.72, 0, 1, duration: ScreenSwap.duration * speed * slide.pace)
+            .delay(step * ScreenSwap.stagger * slide.pace)
         }
         content
             .modifier(SlideX(x: reduceMotion ? 0 : x))

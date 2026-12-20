@@ -268,12 +268,12 @@ struct AgendaView: View {
             target = calendar.dateComponents([.weekOfYear], from: week(today), to: week(date)).weekOfYear ?? 0
         }
         dayShift = 0
-        go(target - offset)
+        go(target - offset, pace: 0.5)
     }
 
     /// Een week (of dag) verder of terug, met de schuifbeweging van `WeekSlide`. Komt er een stap bij terwijl het nog
     /// schuift (het wieltje), dan gaat die meteen.
-    private func go(_ delta: Int) {
+    private func go(_ delta: Int, pace: Double = 1) {
         guard delta != 0 else { return }
         guard weekSlide.slide.phase == .rest else { offset += delta; slidSteps += delta; return }
         // De nieuwe week alvast ophalen terwijl de oude wegschuift (zelfde periode als `agendaBody` straks vraagt).
@@ -281,9 +281,10 @@ struct AgendaView: View {
         if let first = next.first, let last = next.last, let end = calendar.date(byAdding: .day, value: 1, to: last) {
             service.prefetch(from: first, to: end, hiddenCalendarIDs: hiddenIDs)
         }
-        weekSlide.slide = WeekSlide(phase: .out, direction: delta > 0 ? 1 : -1, distance: max(600, drag.agenda.frame.width))
+        let slide = WeekSlide(phase: .out, direction: delta > 0 ? 1 : -1, distance: max(600, drag.agenda.frame.width), pace: pace)
+        weekSlide.slide = slide
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(WeekSlide.outTotal))
+            try? await Task.sleep(for: .seconds(slide.outTotal))
             offset += delta
             slidSteps += delta
             weekSlide.slide.phase = .before
