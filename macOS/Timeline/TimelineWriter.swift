@@ -51,6 +51,12 @@ enum TimelineWriter {
 
 extension TimelineProposal {
     func contains(_ time: Date) -> Bool { start <= time && time < end }
+
+    /// Een kaart bovenaan de tijdlijn (dubbelklik): de hele sessie, met de naam als omschrijving.
+    init(card: TimelineCard) {
+        self.init(id: "kaart-\(Int(card.start.timeIntervalSince1970))", client: card.client ?? "", start: card.start,
+                  end: card.end, seconds: card.end.timeIntervalSince(card.start), what: card.name)
+    }
 }
 
 /// De blauwe ronde handeling met een vinkje: schrijven.

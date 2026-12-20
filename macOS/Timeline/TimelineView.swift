@@ -376,6 +376,8 @@ struct TimelineWindow: View {
                             selection = nil
                             playhead = card.start.addingTimeInterval(60)
                             viewport.center = card.start.addingTimeInterval(card.end.timeIntervalSince(card.start) / 2)
+                        } onWrite: {
+                            write([TimelineProposal(card: card)])
                         }
                     }
                 }
@@ -923,72 +925,79 @@ private struct TimelineCardView: View {
     let card: TimelineCard
     let isOn: Bool
     let action: () -> Void
+    /// Dubbelklik: een tijdregel van deze sessie in Tijd schrijven.
+    let onWrite: () -> Void
 
     var body: some View {
         let tint = TimelineTint.colors(card.client)
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 7) {
-                HStack(spacing: 9) {
-                    Image(systemName: card.icon)
-                        .font(.werk(size: 13, weight: .semibold))
-                        .foregroundStyle(ThingsColor.textPrimary)
-                        .frame(width: 30, height: 30)
-                        .background(Circle().fill(ThingsColor.backgroundContent))
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(card.name).font(.werk(size: 14, weight: .semibold)).foregroundStyle(ThingsColor.textPrimary)
-                        Text(card.kind + " · " + TimelineFormat.range(card.start, card.end))
-                            .font(.werk(size: 12)).foregroundStyle(ThingsColor.textSecondary)
-                    }
-                    .lineLimit(1)
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 9) {
+                Image(systemName: card.icon)
+                    .font(.werk(size: 13, weight: .semibold))
+                    .foregroundStyle(ThingsColor.textPrimary)
+                    .frame(width: 30, height: 30)
+                    .background(Circle().fill(ThingsColor.backgroundContent))
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(card.name).font(.werk(size: 14, weight: .semibold)).foregroundStyle(ThingsColor.textPrimary)
+                    Text(card.kind + " · " + TimelineFormat.range(card.start, card.end))
+                        .font(.werk(size: 12)).foregroundStyle(ThingsColor.textSecondary)
                 }
-                HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    Text(TimelineFormat.duration(card.end.timeIntervalSince(card.start)))
-                        .font(.werk(size: 22, weight: .bold))
-                        .tracking(-0.6)
-                        .foregroundStyle(ThingsColor.textPrimary)
-                    if let input = card.input {
-                        Text(TimelineFormat.duration(input) + " invoer")
-                            .font(.werk(size: 12.5, weight: .semibold))
-                            .foregroundStyle(ThingsColor.textSecondary)
-                    }
-                }
-                HStack(spacing: 7) {
-                    Text(String((card.client ?? "–").prefix(1)))
-                        .font(.werk(size: 10, weight: .bold))
-                        .foregroundStyle(tint.fg)
-                        .frame(width: 20, height: 20)
-                        .background(Circle().fill(tint.bg))
-                    Text(card.client ?? "Geen klant")
+                .lineLimit(1)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                Text(TimelineFormat.duration(card.end.timeIntervalSince(card.start)))
+                    .font(.werk(size: 22, weight: .bold))
+                    .tracking(-0.6)
+                    .foregroundStyle(ThingsColor.textPrimary)
+                if let input = card.input {
+                    Text(TimelineFormat.duration(input) + " invoer")
                         .font(.werk(size: 12.5, weight: .semibold))
-                        .foregroundStyle(ThingsColor.textPrimary)
-                        .lineLimit(1)
+                        .foregroundStyle(ThingsColor.textSecondary)
                 }
-                Text(card.via.isEmpty ? " " : "via " + card.via)
-                    .font(.werk(size: 11.5))
-                    .foregroundStyle(ThingsColor.textSecondary)
+            }
+            HStack(spacing: 7) {
+                Text(String((card.client ?? "–").prefix(1)))
+                    .font(.werk(size: 10, weight: .bold))
+                    .foregroundStyle(tint.fg)
+                    .frame(width: 20, height: 20)
+                    .background(Circle().fill(tint.bg))
+                Text(card.client ?? "Geen klant")
+                    .font(.werk(size: 12.5, weight: .semibold))
+                    .foregroundStyle(ThingsColor.textPrimary)
                     .lineLimit(1)
-                let state = card.written.map { Billing.formatHours($0) + " u geschreven" } ?? "Niet geschreven"
-                let color = card.written == nil ? Color.fieldLabel : TimelineTint.done
-                HStack(spacing: 6) {
-                    Circle().fill(color).frame(width: 8, height: 8)
-                    Text(state).font(.werk(size: 12, weight: .semibold)).foregroundStyle(color)
-                }
             }
-            .padding(EdgeInsets(top: 14, leading: 14, bottom: 12, trailing: 14))
-            .frame(width: 196, alignment: .leading)
-            .background {
-                RoundedRectangle(cornerRadius: 22, style: .continuous).fill(ThingsColor.cardBackground.opacity(0.78))
-                    .shadow(color: .black.opacity(0.06), radius: 1, y: 1)
-                    .shadow(color: .black.opacity(0.06), radius: 7, y: 4)
+            Text(card.via.isEmpty ? " " : "via " + card.via)
+                .font(.werk(size: 11.5))
+                .foregroundStyle(ThingsColor.textSecondary)
+                .lineLimit(1)
+            let state = card.written.map { Billing.formatHours($0) + " u geschreven" } ?? "Niet geschreven"
+            let color = card.written == nil ? Color.fieldLabel : TimelineTint.done
+            HStack(spacing: 6) {
+                Circle().fill(color).frame(width: 8, height: 8)
+                Text(state).font(.werk(size: 12, weight: .semibold)).foregroundStyle(color)
             }
-            .overlay {
-                if isOn {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(ThingsColor.accent, lineWidth: 2)
-                }
-            }
-            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .padding(EdgeInsets(top: 14, leading: 14, bottom: 12, trailing: 14))
+        .frame(width: 196, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(ThingsColor.cardBackground.opacity(0.78))
+                .shadow(color: .black.opacity(0.06), radius: 1, y: 1)
+                .shadow(color: .black.opacity(0.06), radius: 7, y: 4)
+        }
+        .overlay {
+            if isOn {
+                RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(ThingsColor.accent, lineWidth: 2)
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        // De klik werkt meteen (niet wachten of er een tweede komt); een dubbelklik schrijft daarnaast (zoals bij
+        // de adressen in de mailmodus).
+        .onTapGesture(perform: action)
+        .simultaneousGesture(TapGesture(count: 2).onEnded { onWrite() })
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { action() }
+        .accessibilityAction(named: "Schrijven") { onWrite() }
     }
 }
 

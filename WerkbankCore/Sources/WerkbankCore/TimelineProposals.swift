@@ -30,6 +30,15 @@ public struct TimelineProposal: Equatable, Sendable, Identifiable {
     /// Hoe lang er gewerkt is (de stukken samen, zonder de gaten ertussen en zonder wat al geschreven is).
     public var seconds: TimeInterval
     public var what: String
+
+    public init(id: String, client: String, start: Date, end: Date, seconds: TimeInterval, what: String) {
+        self.id = id
+        self.client = client
+        self.start = start
+        self.end = end
+        self.seconds = seconds
+        self.what = what
+    }
 }
 
 extension Timeline {
