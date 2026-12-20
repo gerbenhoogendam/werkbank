@@ -389,16 +389,18 @@ private struct DisplayPreferences: View {
                                   options: [(value: false, label: "Lijnen"), (value: true, label: "Stippen")])
                     LabeledContent("Afstand") {
                         HStack(spacing: 10) {
-                            Slider(value: $gridCell, in: 8...160, step: 2).frame(width: 180)
-                            Text("\(Int(gridCell)) pt").monospacedDigit().frame(width: 44, alignment: .trailing)
+                            Slider(value: $gridCell, in: 8...160, step: 0.5).frame(width: 180)
+                            Text(gridCell.formatted(.number.precision(.fractionLength(0...1))) + " pt")
+                                .monospacedDigit().frame(width: 56, alignment: .trailing)
                         }
                     }
                     LabeledContent(gridDots ? "Stip" : "Lijndikte") {
                         HStack(spacing: 10) {
-                            Slider(value: $gridWidth, in: 0.5...4, step: 0.5).frame(width: 180)
+                            Slider(value: $gridWidth, in: 0.5...4, step: 0.125).frame(width: 180)
                             // Een stip is twee keer de lijndikte breed (`GlassSpanGrid`).
-                            Text(String(format: "%.1f pt", gridDots ? max(1, gridWidth * 2) : gridWidth))
-                                .monospacedDigit().frame(width: 44, alignment: .trailing)
+                            Text((gridDots ? max(1, gridWidth * 2) : gridWidth)
+                                .formatted(.number.precision(.fractionLength(1...3))) + " pt")
+                                .monospacedDigit().frame(width: 56, alignment: .trailing)
                         }
                     }
                     LabeledContent("Kleur") {
