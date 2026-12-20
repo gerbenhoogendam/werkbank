@@ -365,7 +365,7 @@ struct AgendaView: View {
         return VStack(spacing: 0) {
             HStack(alignment: .bottom, spacing: 0) {
                 header
-                enlargeButton
+                AgendaEnlargeButton()
                     .padding(.trailing, 14)
                     .padding(.bottom, 37)
             }
@@ -584,26 +584,6 @@ struct AgendaView: View {
             }
             }
         }
-    }
-
-    /// Zet de vergrote agenda (over het board en Tijd schrijven) aan en uit.
-    private var enlargeButton: some View {
-        let store = EventDetailStore.shared
-        let symbol = store.enlarged ? "arrow.up.right.and.arrow.down.left" : "arrow.down.left.and.arrow.up.right"
-        return Button { AgendaResize.shared.toggle() } label: {
-            if ThemeStore.shared.look == .etiket {
-                EtiketKey(symbol: symbol, size: 24)
-            } else {
-                Image(systemName: symbol)
-                    .font(.werk(size: 11, weight: .semibold))
-                    .foregroundStyle(ThingsColor.textSecondary)
-                    .frame(width: 22, height: 22)
-                    .contentShape(Rectangle())
-            }
-        }
-        .iconHover()
-        .buttonStyle(.plain)
-        .accessibilityLabel(store.enlarged ? "Verkleinen" : "Vergroten")
     }
 
     /// Onder deze rasterhoogte past de editor niet in de dagkolommen.
@@ -1167,6 +1147,29 @@ struct AgendaView: View {
     }
 }
 
+/// Zet de vergrote agenda (over het board en Tijd schrijven) aan en uit. Een eigen onderdeel: alleen dit knopje leest
+/// de stand, anders bouwde omschakelen de hele agenda opnieuw op (~55 ms, net bij het begin van de beweging).
+private struct AgendaEnlargeButton: View {
+    var body: some View {
+        let store = EventDetailStore.shared
+        let symbol = store.enlarged ? "arrow.up.right.and.arrow.down.left" : "arrow.down.left.and.arrow.up.right"
+        Button { AgendaResize.shared.toggle() } label: {
+            if ThemeStore.shared.look == .etiket {
+                EtiketKey(symbol: symbol, size: 24)
+            } else {
+                Image(systemName: symbol)
+                    .font(.werk(size: 11, weight: .semibold))
+                    .foregroundStyle(ThingsColor.textSecondary)
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle())
+            }
+        }
+        .iconHover()
+        .buttonStyle(.plain)
+        .accessibilityLabel(store.enlarged ? "Verkleinen" : "Vergroten")
+    }
+}
+
 // MARK: - Stap 3: popover
 
 /// Bevestigingspopover van een concept-afspraak. Leest zelf `drag.draft`, zodat de agenda eromheen niet bij elke
@@ -1311,6 +1314,9 @@ struct DayColumn: View {
         // apart achtergrondje, anders wordt de hele kolom bij het scrollen steeds opnieuw opgebouwd.
         GeometryReader { geo in
             let width = geo.size.width
+            // Tijdens groter of kleiner worden alleen het raster (`AgendaResize`). Hier en niet in de agenda: dan
+            // hoeft alleen de kolom opnieuw, niet de hele agenda (met het ophalen van de afspraken).
+            let events = AgendaResize.shared.resizing ? [] : self.events
             let layout = EventLayout.assign(events.map { ($0.start, $0.end) })
 
             ZStack(alignment: .topLeading) {
@@ -1331,6 +1337,8 @@ struct DayColumn: View {
                             .eventLanding(title: event.title, start: event.start, accent: ThingsColor.running,
                                           radius: AgendaLook.eventRadius, inMonth: inMonthAgenda)
                             .weekSlide(column: (calendar.component(.weekday, from: day) + 5) % 7, seed: event.id.hashValue)
+                            .landFromBehind(depth: Double(top / max(1, totalHeight)),
+                                            column: (calendar.component(.weekday, from: day) + 5) % 7)
                             .eventHoverCard(event, enabled: eventDrag?.preview == nil && !isOpened(event))
                             .overlay { if isOpened(event) { openedRing } }
                             .overlay { if draggable { resizeEdges(event, height: height) } }
