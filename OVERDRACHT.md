@@ -2157,3 +2157,5 @@ onbekend); plan mijn dag.
    Gebouwd. Geen sessie nagespeeld. Niet door de eigenaar gezien.
 397. **Mac, mail: platte tekst in de gewone letter (21 dec)**. Op aanwijzing van de eigenaar (een mail zonder HTML kwam binnen in een typemachineletter). Platte tekst staat als `<pre class="plain">`; die had een monospace-letter (en WebKit viel terug op Courier). Nu `font: inherit`, zoals de iPhone al deed, ook bij afdrukken.
    Gebouwd. Niet met een echte platte-tekstmail bekeken (de testmodus op de Mac heeft geen Gmail). Niet door de eigenaar gezien.
+398. **Mac, Tijd schrijven (Glas): de vouw onderaan altijd in beeld (21 dec)**. Op aanwijzing van de eigenaar (vouw en schaduw zag je alleen helemaal onderaan de lijst). De vouw en het donkerder worden van de kaart (`SlitFold`) staan nu vast onderaan het zichtbare deel; de kaart (`SlitCard`) schuift eronderdoor en loopt bij een korte lijst door tot de vouw.
+   Gebouwd (macOS en iOS). Niet in de app bekeken: het testexemplaar en de draaiende Werkbank van de eigenaar zijn voor de testtool niet uit elkaar te houden, en de eigenaar was een mail aan het opstellen. Niet door de eigenaar gezien.

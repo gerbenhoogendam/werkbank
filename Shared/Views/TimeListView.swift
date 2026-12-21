@@ -33,6 +33,10 @@ struct TimeListView: View {
     @State private var showSupport = false
     /// Uit het zoeken gekozen: even oplichten.
     @State private var flashID: UUID?
+    /// Glas: hoe hoog het zichtbare deel van de lijst is en de voorstellenkaart erboven, zodat de tijdkaart altijd tot
+    /// de vouw onderaan loopt.
+    @State private var scrollHeight: CGFloat = 0
+    @State private var morningHeight: CGFloat = 0
     #if os(macOS)
     @State private var showDayClose = false
     #endif
@@ -79,6 +83,7 @@ struct TimeListView: View {
                         TimelineMorningCard(trigger: entries.count)
                             .padding(.horizontal, 12)
                             .padding(.top, 8)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { morningHeight = $0 }
                     }
                     #endif
                     LazyVStack(spacing: 0) {
@@ -106,11 +111,18 @@ struct TimeListView: View {
                     .padding(.top, look == .glas ? 4 : 0)
                     .padding(.bottom, look == .glas ? 10 : 0)
                     .padding(.horizontal, look == .glas ? 12 : 0)
+                    // Glas: de kaart loopt altijd tot de vouw onderaan, ook als de lijst kort is.
+                    .frame(minHeight: look == .glas ? max(0, scrollHeight - 8 - morningHeight) : nil, alignment: .top)
                     .background { if look == .glas { SlitCard() } }
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
-                    .padding(.bottom, look == .glas ? 16 : 8)
+                    .padding(.bottom, look == .glas ? 0 : 8)
                 }
+                // Glas: de vouw staat vast onderaan het zichtbare deel en de kaart schuift eronderdoor (eerst zag je
+                // hem alleen helemaal onderaan de lijst).
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { scrollHeight = $0 }
+                .overlay(alignment: .bottom) { if look == .glas { SlitFold().padding(.horizontal, 12) } }
+                .padding(.bottom, look == .glas ? 16 : 0)
                 #if os(macOS)
                 // Een tijdregel gekozen in het zoeken: erheen scrollen (bij een geschreven regel eerst die lijst open).
                 .onChange(of: SearchStore.shared.entryToShow) { _, id in
@@ -166,13 +178,6 @@ private struct SlitCard: View {
     var body: some View {
         let card = UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14, style: .continuous)
         card.fill(dark ? Color.white.opacity(0.06) : Color.white.opacity(0.78))
-            .overlay(alignment: .bottom) {
-                LinearGradient(stops: [.init(color: .black.opacity(0), location: 0),
-                                       .init(color: .black.opacity(dark ? 0.10 : 0.04), location: 0.55),
-                                       .init(color: .black.opacity(dark ? 0.24 : 0.12), location: 1)],
-                               startPoint: .top, endPoint: .bottom)
-                    .frame(height: 28)
-            }
             // De rand van de kaart verdwijnt in de vouw (geen lijn langs de onderkant).
             .overlay(card.strokeBorder(dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
                 .mask(VStack(spacing: 0) {
@@ -190,7 +195,22 @@ private struct SlitCard: View {
                                                  .init(color: .clear, location: 1)],
                                          startPoint: .top, endPoint: .bottom))
             }
+    }
+}
+
+/// De onderkant van de tijdkaart: de kaart die naar de vouw toe donkerder wordt en de vouw zelf. Staat vast onderaan
+/// het zichtbare deel van de lijst; de kaart schuift eronderdoor.
+private struct SlitFold: View {
+    private var dark: Bool { ThemeStore.shared.isDark }
+
+    var body: some View {
+        LinearGradient(stops: [.init(color: .black.opacity(0), location: 0),
+                               .init(color: .black.opacity(dark ? 0.10 : 0.04), location: 0.55),
+                               .init(color: .black.opacity(dark ? 0.24 : 0.12), location: 1)],
+                       startPoint: .top, endPoint: .bottom)
+            .frame(height: 28)
             .overlay(alignment: .bottom) { slit }
+            .allowsHitTesting(false)
     }
 
     /// Het vouwtje, op de onderrand van de kaart en aan beide kanten 7 punten breder. Geen lijn: de kaart zakt er zacht
