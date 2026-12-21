@@ -61,6 +61,17 @@ public enum EMLParser {
         )
     }
 
+    /// Aan, Cc en Bcc van een ruwe mail (zoals er net een verstuurd is), om die adressen meteen te onthouden.
+    public static func recipients(_ data: Data) -> [MailAddress] {
+        let header = headerSection(of: data)
+        let text = String(data: header, encoding: .utf8) ?? String(data: header, encoding: .isoLatin1) ?? ""
+        return headers(from: text)
+            .filter { ["to", "cc", "bcc"].contains($0.name.lowercased()) }
+            // Eerst splitsen, dan de namen ontcijferen: een gecodeerde naam kan een komma bevatten.
+            .flatMap { MailAddress.parse($0.value).valid }
+            .map { MailAddress(name: $0.name.map(decodeEncodedWords), address: $0.address) }
+    }
+
     // MARK: - Headers
 
     /// Knipt de data af bij de eerste lege regel (einde van de headers).

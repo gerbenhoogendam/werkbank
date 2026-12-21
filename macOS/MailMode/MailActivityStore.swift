@@ -132,6 +132,21 @@ final class MailActivityStore {
         return changed
     }
 
+    /// Net verstuurd: meteen meetellen, onder het id van Gmail (bijwerken slaat hem daarna over).
+    func noteSent(id: String, to recipients: [MailAddress], account: String) {
+        loadIfNeeded()
+        guard !recipients.isEmpty, !ids.contains(id) else { return }
+        for recipient in recipients {
+            if let name = recipient.name?.trimmingCharacters(in: .whitespaces), !name.isEmpty {
+                names[recipient.address.lowercased()] = name
+            }
+        }
+        records.append(MailActivityRecord(id: id, date: Date(), addresses: recipients.map { $0.address.lowercased() },
+                                          isSent: true, account: account))
+        ids.insert(id)
+        save()
+    }
+
     /// Bijwerken als het langer dan een dag geleden is (of nog geen drie maanden terug gaat).
     @discardableResult
     func syncIfStale() async -> Bool {

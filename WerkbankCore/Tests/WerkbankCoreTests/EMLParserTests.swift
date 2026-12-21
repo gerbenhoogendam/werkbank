@@ -68,4 +68,14 @@ final class EMLParserTests: XCTestCase {
         data.append(contentsOf: [0xFF, 0xFE, 0xFD])
         XCTAssertEqual(EMLParser.parse(data).subject, "Test")
     }
+
+    func testRecipientsOfComposedMail() {
+        var mail = ComposedMail(from: MailAddress(name: "Ik", address: "ik@voorbeeld.nl"), subject: "Test", bodyText: "Hoi")
+        mail.to = [MailAddress(name: "Anna Antonis", address: "a.antonis@voorbeeld.nl"),
+                   MailAddress(name: "Jeroen Müller, Bureau", address: "jeroen@voorbeeld.nl")]
+        mail.cc = [MailAddress(address: "info@voorbeeld.nl")]
+        let found = EMLParser.recipients(MailComposer.build(mail))
+        XCTAssertEqual(found.map(\.address), ["a.antonis@voorbeeld.nl", "jeroen@voorbeeld.nl", "info@voorbeeld.nl"])
+        XCTAssertEqual(found.map(\.name), ["Anna Antonis", "Jeroen Müller, Bureau", nil])
+    }
 }

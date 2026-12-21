@@ -1118,6 +1118,10 @@ final class GmailSession {
         let sent = (try? JSONSerialization.jsonObject(with: response)) as? [String: Any]
         let thread = sent?["threadId"] as? String ?? threadID
         if let thread { note(account: account, forMessageID: thread) }
+        // Wie je net mailde, vult meteen aan bij de volgende mail (niet pas na het dagelijks bijwerken).
+        if let id = sent?["id"] as? String {
+            MailActivityStore.shared.noteSent(id: id, to: EMLParser.recipients(raw), account: account)
+        }
         return thread
     }
 
