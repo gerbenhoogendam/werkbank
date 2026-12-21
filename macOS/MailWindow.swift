@@ -1235,7 +1235,8 @@ struct MailWebView: NSViewRepresentable {
         body { margin: \(margin); background: \(String(format: "#%06X", paper)); color: #1d1d1f;
                font: 14px -apple-system, "Helvetica Neue", sans-serif; line-height: 1.45; word-wrap: break-word; }
         img { max-width: 100%; height: auto; }
-        pre.plain { white-space: pre-wrap; font: 13px ui-monospace, Menlo, monospace; margin: 0; }
+        /* Platte tekst in de letter van de rest, zoals Apple Mail en de iPhone (niet in een typemachineletter). */
+        pre.plain { white-space: pre-wrap; font: inherit; margin: 0; }
         blockquote { margin: 8px 0 8px 4px; padding-left: 12px; border-left: 3px solid #d0d0d5; color: #55555a; }
         /* Citaten per niveau in een eigen kleur en ingesprongen, zoals in Apple Mail (Voorkeuren › Mail: standaard paars,
            groenblauw, groen, en weer van voren af). Ook als de afzender er zelf een grijze streep aan gaf. */

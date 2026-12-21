@@ -2155,3 +2155,5 @@ onbekend); plan mijn dag.
    Gebouwd; het recht staat in de ondertekende app (`codesign -d --entitlements`). Niet zelf afgedrukt (de testmodus op de Mac heeft geen Gmail). Niet door de eigenaar gezien.
 396. **Mac, TeamViewer: duur en van-tot in de regel (21 dec)**. Op verzoek van de eigenaar. Na een TeamViewer-sessie opent Tijd schrijven met bij Uitgevoerd "TeamViewer <naam>, 22m 13:00-13:22" (boven het uur "1u 05m"), niet alleen de naam (`TeamViewerWatcher`). Zat in dezelfde commit als punt 395 (het printrecht).
    Gebouwd. Geen sessie nagespeeld. Niet door de eigenaar gezien.
+397. **Mac, mail: platte tekst in de gewone letter (21 dec)**. Op aanwijzing van de eigenaar (een mail zonder HTML kwam binnen in een typemachineletter). Platte tekst staat als `<pre class="plain">`; die had een monospace-letter (en WebKit viel terug op Courier). Nu `font: inherit`, zoals de iPhone al deed, ook bij afdrukken.
+   Gebouwd. Niet met een echte platte-tekstmail bekeken (de testmodus op de Mac heeft geen Gmail). Niet door de eigenaar gezien.

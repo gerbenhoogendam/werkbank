@@ -221,6 +221,7 @@ public enum MailPrintHTML {
         .body { text-wrap: pretty; }
         .body > :first-child { margin-top: 0; }
         .body > :last-child { margin-bottom: 0; }
+        .body pre.plain { white-space: pre-wrap; font: inherit; margin: 0; }
         .body img { max-width: 100%; height: auto; }
         .body table { max-width: 100%; }
         .body blockquote { margin: 8px 0; padding-left: 14px; border-left: 2px solid #c7c7cc; color: #6e6e73; }
