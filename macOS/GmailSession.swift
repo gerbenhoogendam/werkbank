@@ -1705,7 +1705,35 @@ final class GmailSession {
             completion(data, nil)
             return nil
         }
+        // Naar Finder (of een ander programma): de mail als .eml. Pas opgehaald als het doel erom vraagt; de drops in de
+        // app kijken eerst naar de Gmail-lading hierboven.
+        let name = Self.emlFileName(message.subject)
+        provider.suggestedName = name
+        provider.registerFileRepresentation(forTypeIdentifier: UTType.emailMessage.identifier,
+                                            fileOptions: [], visibility: .all) { completion in
+            Task { @MainActor in
+                do {
+                    let raw = try await GmailSession.shared.rawMessageData(id: message.id)
+                    let folder = FileManager.default.temporaryDirectory
+                        .appendingPathComponent(UUID().uuidString, isDirectory: true)
+                    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                    let url = folder.appendingPathComponent(name).appendingPathExtension("eml")
+                    try raw.write(to: url)
+                    completion(url, false, nil)
+                } catch {
+                    completion(nil, false, error)
+                }
+            }
+            return nil
+        }
         return provider
+    }
+
+    /// Het onderwerp als bestandsnaam: zonder tekens die Finder niet wil, niet te lang.
+    nonisolated static func emlFileName(_ subject: String) -> String {
+        let cleaned = subject.components(separatedBy: CharacterSet(charactersIn: "/:\\\n\r\t")).joined(separator: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return cleaned.isEmpty ? "Mail" : String(cleaned.prefix(120))
     }
 }
 
