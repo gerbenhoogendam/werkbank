@@ -1098,7 +1098,9 @@ struct RichTextToolbar: View {
                 }
             }
             .themedMenu()
-            .frame(width: 128, alignment: .leading)
+            // Krimpt als de balk krap is (twee panelen naast elkaar), krijgt de ruimte vóór de rest van de regel.
+            .frame(minWidth: 64, maxWidth: 128, alignment: .leading)
+            .layoutPriority(1)
             .help("Lettertype")
             .accessibilityLabel("Lettertype")
             Menu {

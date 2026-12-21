@@ -314,6 +314,9 @@ private struct PanelChrome: View {
                 EventDetailView(target: .new(start: start, end: end)) { PanelStore.shared.close(panel) }
             }
         }
+        // Precies zo breed als het paneel: inhoud met een grotere minimumbreedte (opmaakbalk bij twee panelen) werd
+        // anders gecentreerd en stak buiten de rand, met kale stroken naast de kop.
+        .frame(minWidth: 0, maxWidth: .infinity)
         .background(PanelProbe(panelID: panel.id))
         .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
