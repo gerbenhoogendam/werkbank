@@ -507,7 +507,24 @@ final class RichTextController {
         }
         textView.setSelectedRange(NSRange(location: min(max(0, caret + delta), storage.length), length: 0))
         renumber()
+        resetTypingAttributes(level: context.level)
         refreshState()
+    }
+
+    /// Na plakken typ je verder in de standaardopmaak (Helvetica 13, tekstkleur), niet in die van de bron: het tekstvak
+    /// hield de opmaak van het klembord vast. Alleen de vorm van de alinea (lijst, inspringen) blijft.
+    private func resetTypingAttributes(level: CGFloat) {
+        guard let textView, let storage = textView.textStorage else { return }
+        var attributes = Self.defaultAttributes
+        attributes[.paragraphStyle] = Self.paragraphStyle(level: level, list: false)
+        let paragraph = NSString(string: storage.string)
+            .paragraphRange(for: NSRange(location: textView.selectedRange().location, length: 0))
+        if paragraph.length > 0, paragraph.location < storage.length {
+            for key in [NSAttributedString.Key.paragraphStyle, Self.listKey] {
+                attributes[key] = storage.attribute(key, at: paragraph.location, effectiveRange: nil)
+            }
+        }
+        textView.typingAttributes = attributes
     }
 
     private func normalizeCharacters(in text: NSMutableAttributedString, range: NSRange) {
