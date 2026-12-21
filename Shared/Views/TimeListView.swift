@@ -942,6 +942,7 @@ private struct BookingDetails: View {
     @Environment(AppState.self) private var appState
     @State private var draft = ""
     @State private var cancelled = false
+    @State private var hovered: BookingField?
     @FocusState private var focused: Bool
 
     /// Zoals het in het documentatiepakket komt.
@@ -955,7 +956,7 @@ private struct BookingDetails: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            row(.client, copy: value(.client))
+            row(.client)
             VStack(alignment: .leading, spacing: 6) {
                 row(.caseTitle, copy: entry.title.isEmpty ? "" : "Case: \(entry.title)")
                 row(.performed, copy: entry.workDescription.isEmpty ? "" : "Uitgevoerd: \(entry.workDescription)")
@@ -972,8 +973,8 @@ private struct BookingDetails: View {
                 }
                 .offset(x: -30)
             }
-            if Self.canEdit(.hours, of: entry) { row(.hours, copy: value(.hours)) }
-            row(.date, copy: value(.date))
+            if Self.canEdit(.hours, of: entry) { row(.hours) }
+            row(.date)
         }
         .thingsFont(.notes)
         .onChange(of: editing, initial: true) { old, new in
@@ -998,7 +999,8 @@ private struct BookingDetails: View {
         }
     }
 
-    private func row(_ field: BookingField, copy: String) -> some View {
+    /// `copy`: alleen case en uitgevoerd hebben een eigen kopieerknop, zichtbaar als je over de regel gaat.
+    private func row(_ field: BookingField, copy: String? = nil) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(field.label)
                 .font(.werk(size: 12, weight: .semibold))
@@ -1028,7 +1030,14 @@ private struct BookingDetails: View {
             if editing != field, let dictated = field.dictated, entry.dictatedFields.contains(dictated) {
                 DictatedMark()
             }
-            CopyButton(text: copy)
+            if let copy {
+                // Doorzichtig in plaats van weg: de tekst springt niet als de knop verschijnt.
+                CopyButton(text: copy)
+                    .opacity(hovered == field ? 1 : 0)
+            }
+        }
+        .onHover { inside in
+            if inside { hovered = field } else if hovered == field { hovered = nil }
         }
     }
 
