@@ -944,6 +944,7 @@ private struct StarredMailRow: View {
             .onDrag { GmailSession.shared.dragProvider(for: item.summary) }
             .contextMenu {
                 Button("Openen") { PanelStore.shared.open(.mail(MailRef(message: item.summary))) }
+                Button("Afdrukken…") { MailPrint.start(MailRef(message: item.summary)) }
                 Button(item.isUnread ? "Markeer als gelezen" : "Markeer als ongelezen") {
                     Task { await GmailSession.shared.toggleUnread(item.summary, appState: AppState.shared) }
                 }

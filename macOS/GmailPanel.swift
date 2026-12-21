@@ -851,6 +851,7 @@ struct GmailRow: View {
             .contextMenu {
                 Button("Openen") { open() }
                 Button("Openen in mailmodus") { MailModeStore.shared.open(selecting: message) }
+                Button("Afdrukken…") { MailPrint.start(MailRef(message: message)) }
                 if !Klantversie.aan {
                     Button("Analyseer met Claude") { analyze() }
                     Button("Losse analyse (eigen venster)") {

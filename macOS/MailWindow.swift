@@ -1268,6 +1268,8 @@ struct MailWebView: NSViewRepresentable {
 /// mail ook daar staan. Eén groep: een tweede groep naast `.newItem` verscheen niet in het menu.
 struct MailFileCommands: Commands {
     @Environment(\.openWindow) private var openWindow
+    /// De mail in een los venster dat vooraan staat (⌘P).
+    @FocusedValue(\.looseMail) private var looseMail
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
@@ -1277,6 +1279,28 @@ struct MailFileCommands: Commands {
                 .keyboardShortcut("n", modifiers: .command)
             Button("Mail in eigen venster") { loosen() }
                 .keyboardShortcut("o", modifiers: .command)
+        }
+        CommandGroup(replacing: .printItem) {
+            Button("Mail afdrukken…") { printMail() }
+                .keyboardShortcut("p", modifiers: .command)
+        }
+    }
+
+    /// Een los mailvenster vooraan: die mail; anders dezelfde mail als ⌘O (bovenste mailpaneel, dan de mailmodus).
+    @MainActor
+    private func printMail() {
+        guard let main = DuoWindowFold.shared.mainWindow else { return }
+        if let key = NSApp.keyWindow, key !== main {
+            if let looseMail { MailPrint.start(looseMail) }
+            return
+        }
+        if let ref = PanelStore.shared.panels.reversed().lazy.compactMap({ panel -> MailRef? in
+            if case .mail(let ref) = panel { return ref }
+            return nil
+        }).first {
+            MailPrint.start(ref)
+        } else if MailModeStore.shared.isActive, let item = MailModeStore.shared.selected {
+            MailPrint.start(MailRef(message: item.summary))
         }
     }
 
@@ -1304,6 +1328,10 @@ struct MailFileCommands: Commands {
         loose.analyze = false
         openWindow(value: loose)
     }
+}
+
+extension FocusedValues {
+    @Entry var looseMail: MailRef?
 }
 
 // MARK: - Knoppen bij een mail
