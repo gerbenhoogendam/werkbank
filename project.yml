@@ -144,6 +144,8 @@ targets:
         com.apple.security.app-sandbox: true
         com.apple.security.personal-information.calendars: true
         com.apple.security.network.client: true
+        # Mail afdrukken (⌘P): zonder dit zegt macOS dat de app niet kan printen.
+        com.apple.security.print: true
         # Inspreken (F17).
         com.apple.security.device.audio-input: true
         # Afzender van een mail in Contacten zetten.

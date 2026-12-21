@@ -29,9 +29,14 @@ final class TeamViewerWatcher {
         for (id, name) in open where sessions[id] == nil { sessions[id] = (.now, name) }
         for (id, session) in sessions where open[id] == nil {
             sessions[id] = nil
-            let minutes = max(1, Int(Date.now.timeIntervalSince(session.start) / 60 + 0.5))
-            QuickEntryController.shared.show(dictation: DictatedTimeEntry(performed: "TeamViewer \(session.name)",
-                                                                          minutes: minutes))
+            let end = Date.now
+            let minutes = max(1, Int(end.timeIntervalSince(session.start) / 60 + 0.5))
+            // "TeamViewer Laptop Mila, 22m 13:00-13:22": duur en van-tot staan meteen in de regel.
+            let duration = minutes < 60 ? "\(minutes)m" : "\(minutes / 60)u \(String(format: "%02d", minutes % 60))m"
+            let span = "\(session.start.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)))-"
+                + end.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits))
+            QuickEntryController.shared.show(dictation: DictatedTimeEntry(
+                performed: "TeamViewer \(session.name), \(duration) \(span)", minutes: minutes))
         }
     }
 
