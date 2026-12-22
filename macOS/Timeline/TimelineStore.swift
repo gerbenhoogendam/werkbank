@@ -36,9 +36,28 @@ final class TimelineStore {
 
     // MARK: Lezen
 
+    /// Testmodus, `-tijdlijnDag 2026-12-18`: de tijdlijn opent op die dag.
+    static var testDay: Date? {
+        guard TestMode.isOn else { return nil }
+        let parts = (UserDefaults.standard.string(forKey: "tijdlijnDag") ?? "").split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    }
+
     func day(_ date: Date) -> TimelineDay {
         let start = Calendar.current.startOfDay(for: date)
-        if TestMode.isOn { return TimelineTestData.day(start) }
+        if TestMode.isOn {
+            // `-tijdlijnEcht YES`: de opgenomen dagen van deze Mac (alleen lezen), om weergave en snelheid op een echte
+            // drukke dag te bekijken. Wat gekopieerd is staat er onleesbaar in.
+            guard UserDefaults.standard.bool(forKey: "tijdlijnEcht") else { return TimelineTestData.day(start) }
+            if let cached = loaded[start] { return cached }
+            var day = Self.load(start)
+            for index in day.clips.indices {
+                day.clips[index].text = day.clips[index].text.map { String($0.map { $0.isWhitespace ? " " : "x" }) }
+            }
+            loaded[start] = day
+            return day
+        }
         if start == todayDate { return today }
         if let cached = loaded[start] { return cached }
         let day = Self.load(start)

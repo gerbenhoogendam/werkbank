@@ -1,6 +1,7 @@
 import AppKit
 import OSLog
 import QuartzCore
+import SwiftData
 
 /// Meet haperingen van de hoofddraad (doet niets zonder het argument): start met `-frameMeter <bestand>`. Elke seconde komt er een regel bij met het
 /// aantal beelden, het langste beeld (ms) en hoeveel beelden langer dan 1/60 s duurden; elk traag beeld en elke klik,
@@ -114,6 +115,10 @@ final class FrameMeter: NSObject {
     /// Meten kan alleen met het scherm aan en ontgrendeld: anders tekent macOS niets en staat er geen enkel beeld.
     private func round() async {
         try? await Task.sleep(for: .seconds(9))
+        if UserDefaults.standard.string(forKey: "frameMeterAlleen") == "tijdlijn" {
+            await timelineRound()
+            return
+        }
         let day = Calendar.current.startOfDay(for: Date())
         let events = CalendarService.shared.events(from: day.addingTimeInterval(-7 * 86400),
                                                    to: day.addingTimeInterval(7 * 86400), hiddenCalendarIDs: [])
@@ -131,6 +136,54 @@ final class FrameMeter: NSObject {
             write("ronde agenda vergroten of verkleinen")
             AgendaResize.shared.toggle()
             try? await Task.sleep(for: .milliseconds(1200))
+        }
+        write("ronde klaar")
+    }
+
+    /// Het tijdstip van de tijdlijn zetten (`object`: 0…1 langs de dag), voor de ronde hieronder.
+    static let timelineTime = Notification.Name("werkbank.beeldmeter.tijdlijn")
+
+    /// Testmodus, `-frameMeterAlleen tijdlijn` (op een echte dag: `-tijdlijnEcht YES -tijdlijnDag 2026-12-18`): hoe lang
+    /// het opbouwen van de dag duurt, en daarna per beeld inzoomen, schuiven, uitzoomen en door de tijd gaan.
+    private func timelineRound() async {
+        let date = TimelineStore.testDay ?? Calendar.current.startOfDay(for: .now)
+        let day = TimelineStore.shared.day(date)
+        write("ronde tijdlijn dag vensters=\(day.windows.count) gekopieerd=\(day.clips.count)")
+        for _ in 0..<3 {
+            let begin = CACurrentMediaTime()
+            _ = TimelineModel.build(day: day, date: date, context: Persistence.container.mainContext, revision: 0)
+            write("ronde tijdlijn opbouw \(Int(((CACurrentMediaTime() - begin) * 1000).rounded())) ms")
+        }
+        write("ronde tijdlijn openen")
+        if WindowViews.shared.timeline == nil { WindowRouter.showTimeline() }
+        try? await Task.sleep(for: .milliseconds(2500))
+        guard let viewport = TimelineViewport.active else { return write("ronde klaar (geen tijdlijn)") }
+        let frame = Duration.milliseconds(16)
+        // `-frameMeterDeel tijdstip`: alleen door de tijd gaan, acht keer (om één ding nauwkeurig te meten).
+        let onlyTime = UserDefaults.standard.string(forKey: "frameMeterDeel") == "tijdstip"
+        for pass in 1...(onlyTime ? 8 : 2) {
+            if !onlyTime {
+                write("ronde tijdlijn inzoomen \(pass)")
+                for _ in 0..<110 {
+                    viewport.zoom(by: 1.04, at: 0.6)
+                    try? await Task.sleep(for: frame)
+                }
+                write("ronde tijdlijn schuiven \(pass)")
+                for step in 0..<120 {
+                    viewport.pan(points: step < 60 ? 16 : -16)
+                    try? await Task.sleep(for: frame)
+                }
+                write("ronde tijdlijn uitzoomen \(pass)")
+                for _ in 0..<110 {
+                    viewport.zoom(by: 1 / 1.04, at: 0.4)
+                    try? await Task.sleep(for: frame)
+                }
+            }
+            write("ronde tijdlijn tijdstip \(pass)")
+            for step in 0..<120 {
+                NotificationCenter.default.post(name: Self.timelineTime, object: 0.2 + 0.6 * Double(step) / 120)
+                try? await Task.sleep(for: frame)
+            }
         }
         write("ronde klaar")
     }

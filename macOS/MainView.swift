@@ -329,6 +329,17 @@ struct MainView: View {
             // Testmodus: `-tijdlijn` opent de tijdlijn (⌘6).
             if TestMode.isOn, CommandLine.arguments.contains("-tijdlijn") { views.timeline = "main" }
             if TestMode.isOn, CommandLine.arguments.contains("-venster") { openWindow(id: "venster", value: UUID()) }
+            // Testmodus: `-vensterMaat 1760x1000` zet het hoofdvenster op die maat. Niet bewaard: het testexemplaar
+            // deelt zijn voorkeuren met de echte app, en die houdt zo zijn eigen vensterplek.
+            if TestMode.isOn, let size = UserDefaults.standard.string(forKey: "vensterMaat") {
+                let parts = size.split(separator: "x").compactMap { Double($0) }
+                Task {
+                    try? await Task.sleep(for: .milliseconds(300))
+                    guard parts.count == 2, let window = NSApp.windows.first(where: { $0.isVisible && $0.canBecomeMain }) else { return }
+                    window.setFrameAutosaveName("")
+                    window.setContentSize(NSSize(width: parts[0], height: parts[1]))
+                }
+            }
             // Testmodus: `-contactWater` toont een verzonnen contactkaartje en bewaart het (de waterlanding).
             if TestMode.isOn, CommandLine.arguments.contains("-contactWater") {
                 Task { try? await Task.sleep(for: .seconds(3)); ContactCapture.shared.preview() }

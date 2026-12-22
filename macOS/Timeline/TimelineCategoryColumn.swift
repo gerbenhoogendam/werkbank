@@ -8,7 +8,8 @@ struct TimelineCategoryItem: Identifiable {
     let end: Date?
     let title: String
     let detail: String
-    let client: String?
+    /// De kleur van de stip: zoals op de baan (een venster in de kleur van zijn app, de rest in die van de klant).
+    let tint: TimelineTint
     var proposal = false
 
     func contains(_ time: Date) -> Bool {
@@ -20,11 +21,11 @@ struct TimelineCategoryItem: Identifiable {
     /// seconden en zou anders honderden regels krijgen.
     @MainActor static func items(_ lane: TimelineLane, _ model: TimelineModel) -> [TimelineCategoryItem] {
         func blocks(_ list: [TimelineBlock], title: (TimelineBlock) -> String, detail: (TimelineBlock) -> String)
-            -> [(Date, Date?, String, String, String?, Bool)] {
-            list.map { ($0.start, $0.end, title($0), detail($0), $0.client, false) }
+            -> [(Date, Date?, String, String, TimelineTint, Bool)] {
+            list.map { ($0.start, $0.end, title($0), detail($0), $0.tint, false) }
         }
         func duration(_ block: TimelineBlock) -> String { TimelineFormat.duration(block.end.timeIntervalSince(block.start)) }
-        func windowLines(_ list: [TimelineBlock]) -> [(Date, Date?, String, String, String?, Bool)] {
+        func windowLines(_ list: [TimelineBlock]) -> [(Date, Date?, String, String, TimelineTint, Bool)] {
             blocks(list.filter { $0.away || $0.end.timeIntervalSince($0.start) >= 60 }, title: { block in
                 block.away ? block.label : block.title.isEmpty ? block.app : block.title
             }, detail: { block in
@@ -34,7 +35,7 @@ struct TimelineCategoryItem: Identifiable {
                     .compactMap { $0 }.joined(separator: " · ")
             })
         }
-        let lines: [(Date, Date?, String, String, String?, Bool)]
+        let lines: [(Date, Date?, String, String, TimelineTint, Bool)]
         switch lane {
         case .windows: lines = windowLines(model.windows)
         case .app(let name): lines = windowLines(model.appBlocks[name] ?? [])
@@ -51,16 +52,17 @@ struct TimelineCategoryItem: Identifiable {
             }) + model.proposals.map { proposal in
                 (proposal.start, proposal.end, proposal.client,
                  "Voorstel · " + Billing.formatHours(TimelineModel.hours(proposal)) + " u · " + proposal.what,
-                 proposal.client, true)
+                 TimelineTint.client(proposal.client), true)
             }
         case .clips:
-            lines = model.clips.map { clip in
+            lines = model.clips.enumerated().map { index, clip in
                 (clip.time, nil, clip.concealed ? "•••••••• verborgen" : clip.text ?? "•••••••• niet gelezen",
-                 [clip.app, clip.title].filter { !$0.isEmpty }.joined(separator: " · "), nil, false)
+                 [clip.app, clip.title].filter { !$0.isEmpty }.joined(separator: " · "),
+                 model.clipTints.indices.contains(index) ? model.clipTints[index] : .none, false)
             }
         }
         return lines.sorted { $0.0 < $1.0 }.enumerated().map { index, line in
-            TimelineCategoryItem(id: index, start: line.0, end: line.1, title: line.2, detail: line.3, client: line.4,
+            TimelineCategoryItem(id: index, start: line.0, end: line.1, title: line.2, detail: line.3, tint: line.4,
                                  proposal: line.5)
         }
     }
@@ -71,12 +73,32 @@ struct TimelineCategoryItem: Identifiable {
 struct TimelineCategoryColumn: View {
     let lane: TimelineLane
     let model: TimelineModel
-    let playhead: Date
+    /// Voor het tijdstip: de kolom leest het zelf, zodat door de tijd gaan niet het hele venster opnieuw opbouwt.
+    let viewport: TimelineViewport
     let onPick: (Date) -> Void
     let onClose: () -> Void
+    @State private var memo = Memo()
+
+    /// De regels van de baan, bewaard tot de dag of de baan verandert: door de tijd gaan vroeg ze anders bij elk beeld
+    /// opnieuw op (op een drukke dag meer dan duizend vensters sorteren).
+    @MainActor private final class Memo {
+        var lane: TimelineLane?
+        var revision = -1
+        var items: [TimelineCategoryItem] = []
+
+        func items(_ lane: TimelineLane, _ model: TimelineModel) -> [TimelineCategoryItem] {
+            if lane != self.lane || model.revision != revision {
+                items = TimelineCategoryItem.items(lane, model)
+                self.lane = lane
+                revision = model.revision
+            }
+            return items
+        }
+    }
 
     var body: some View {
-        let items = TimelineCategoryItem.items(lane, model)
+        let playhead = viewport.playhead
+        let items = memo.items(lane, model)
         // Wat op het tijdstip loopt (oranje vlak); anders het laatste ervoor (oranje tijd), om naartoe te scrollen.
         let running = items.last { $0.contains(playhead) }?.id
         let current = running ?? items.last { $0.start <= playhead }?.id
@@ -145,7 +167,7 @@ struct TimelineCategoryColumn: View {
             TimelineLanes(model: model, lanes: [lane], range: day, vertical: false)
                 .equatable()
                 .frame(height: lane.height)
-                .overlay { TimelinePlayhead(time: playhead, range: day, vertical: false) }
+                .overlay { TimelinePlayhead(time: viewport.playhead, range: day, vertical: false) }
                 .overlay {
                     GeometryReader { geo in
                         Color.clear
@@ -160,7 +182,6 @@ struct TimelineCategoryColumn: View {
     }
 
     private func row(_ item: TimelineCategoryItem, isOn: Bool, isRunning: Bool) -> some View {
-        let tint = TimelineTint.colors(item.client)
         let showsEnd = item.end.map { $0.timeIntervalSince(item.start) >= 60 } ?? false
         return Button { onPick(item.start) } label: {
             HStack(alignment: .top, spacing: 10) {
@@ -177,7 +198,7 @@ struct TimelineCategoryColumn: View {
                 .monospacedDigit()
                 .frame(width: 40, alignment: .trailing)
                 Circle()
-                    .fill(isOn ? ThingsColor.accent : item.client == nil ? ThingsColor.textSecondary.opacity(0.45) : tint.fg)
+                    .fill(isOn ? ThingsColor.accent : item.tint == .none ? ThingsColor.textSecondary.opacity(0.45) : item.tint.dot)
                     .frame(width: 9, height: 9)
                     .padding(.top, 4)
                 VStack(alignment: .leading, spacing: 2) {

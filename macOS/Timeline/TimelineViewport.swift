@@ -2,14 +2,19 @@ import AppKit
 import SwiftUI
 
 /// Wat er van de dag in beeld is. Traploos zoomen rond de muis: knijpen op het trackpad, of ⌘ en scrollen met de muis.
-/// Scrollen zonder ⌘ schuift door de dag. De knoppen springen naar 3 uur, 1 uur, 15 min en 5 min.
+/// Scrollen zonder ⌘ schuift door de dag. De knoppen springen naar de werkdag (8 tot 18 uur, als de dag langer is),
+/// 3 uur, 1 uur, 15 min en 5 min.
 @MainActor
 @Observable
 final class TimelineViewport {
     /// Lengte van wat in beeld is; nil is de hele dag.
     var span: TimeInterval?
     var center = Date.now
+    /// Het gekozen tijdstip (de oranje lijn).
+    var playhead = Date.now
     var day: ClosedRange<Date> = Date.now...Date.now.addingTimeInterval(3600)
+    /// De werkdag van die dag (8 tot 18 uur): valt altijd binnen `day`.
+    var workday: ClosedRange<Date> = Date.now...Date.now.addingTimeInterval(3600)
     /// Waar de muis over de banen staat (0…1 langs de tijd); nil als hij er niet staat.
     @ObservationIgnored var hover: CGFloat?
     /// Lengte van de banen in punten (voor schuiven met het scrollwiel).
@@ -19,6 +24,8 @@ final class TimelineViewport {
     @ObservationIgnored var listScrolls = false
     @ObservationIgnored private var monitor: Any?
     @ObservationIgnored private var flight: Task<Void, Never>?
+    /// De open tijdlijn, voor de beeldmeter (`-frameMeterAlleen tijdlijn`).
+    static weak var active: TimelineViewport?
 
     /// Tot op de minuut: kleiner dan vijf minuten in beeld heeft geen zin.
     static let minimum: TimeInterval = 5 * 60
@@ -33,11 +40,27 @@ final class TimelineViewport {
     }
 
     private var visibleLength: TimeInterval { visible.upperBound.timeIntervalSince(visible.lowerBound) }
+    private var workLength: TimeInterval { workday.upperBound.timeIntervalSince(workday.lowerBound) }
+
+    /// Er ligt iets vast buiten de werkdag: dan is de werkdag een eigen stand, tussen de hele dag en 3 uur.
+    var hasWorkday: Bool { dayLength > workLength + 1 }
+    /// Precies de werkdag in beeld.
+    var showsWorkday: Bool {
+        abs(visible.lowerBound.timeIntervalSince(workday.lowerBound)) < 1 && abs(visibleLength - workLength) < 1
+    }
+
+    /// De werkdag in beeld, van 8 tot 18 uur.
+    func showWorkday() {
+        flight?.cancel()
+        span = hasWorkday ? workLength : nil
+        center = workday.lowerBound.addingTimeInterval(workLength / 2)
+    }
 
     var canZoomIn: Bool { visibleLength > Self.minimum + 1 }
     var canZoomOut: Bool { span != nil }
 
     var name: String {
+        if showsWorkday { return "Werkdag" }
         guard span != nil else { return "Dag" }
         let minutes = Int((visibleLength / 60).rounded())
         if minutes < 60 { return "\(minutes) min" }
@@ -68,6 +91,11 @@ final class TimelineViewport {
     func step(zoomIn: Bool, around time: Date) {
         flight?.cancel()
         let current = visibleLength
+        // Tussen de hele dag en 3 uur ligt de werkdag.
+        if hasWorkday, zoomIn ? current > workLength + 1 : current < workLength - 1 && current > Self.presets[0] - 1 {
+            showWorkday()
+            return
+        }
         span = zoomIn ? Self.presets.first { $0 < current - 1 } ?? Self.minimum
             : Self.presets.last { $0 > current + 1 }.flatMap { $0 < dayLength ? $0 : nil }
         center = time
@@ -90,7 +118,7 @@ final class TimelineViewport {
         }
     }
 
-    private func pan(points: CGFloat) {
+    func pan(points: CGFloat) {
         flight?.cancel()
         let length = visibleLength
         center = visible.lowerBound.addingTimeInterval(length / 2 + Double(points / max(self.length, 1)) * length)
@@ -100,6 +128,7 @@ final class TimelineViewport {
 
     func startMonitor() {
         guard monitor == nil else { return }
+        Self.active = self
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.scrollWheel, .magnify]) { [weak self] event in
             let used = MainActor.assumeIsolated { self?.handle(event) ?? false }
             return used ? nil : event
