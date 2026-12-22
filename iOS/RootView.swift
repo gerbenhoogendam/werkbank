@@ -52,17 +52,18 @@ struct RootView: View {
                 .modifier(PhArriving(value: navigation.tab))
                 // Glas: na versturen of archiveren ongedaan maken op de plek van de grote knop rechtsonder.
                 .overlay(alignment: .bottomTrailing) {
+                    // In een open mail op de hoogte van zijn rij knoppen.
+                    let inMail = navigation.tab == .mail && PhoneUndo.shared.mailOpen
                     if Ph.isGlas, let pending = outbox.pending {
                         PhoneOutboxBar(pending: pending)
-                            .padding(.trailing, PhSize.pad + 14)
-                            .padding(.bottom, 14)
+                            .padding(.trailing, inMail ? PhSize.pad : PhSize.pad + 14)
+                            .padding(.bottom, inMail ? 3 : 14)
                             .transition(.scale(scale: 0.6).combined(with: .opacity))
                     } else if Ph.isGlas, let item = PhoneUndo.shared.pending {
-                        // In een open mail links naast de archiveerknop, op dezelfde hoogte: doortikken blijft archiveren.
-                        let beside = navigation.tab == .mail && PhoneUndo.shared.mailOpen
+                        // In een open mail links naast de archiveerknop: doortikken blijft archiveren.
                         PhoneUndoBar(item: item)
-                            .padding(.trailing, beside ? PhSize.pad + PhSize.row + 12 : PhSize.pad + 14)
-                            .padding(.bottom, beside ? 3 : 14)
+                            .padding(.trailing, inMail ? PhSize.pad + PhSize.row + 12 : PhSize.pad + 14)
+                            .padding(.bottom, inMail ? 3 : 14)
                             .transition(.scale(scale: 0.6).combined(with: .opacity))
                     }
                 }

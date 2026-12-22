@@ -299,10 +299,16 @@ struct PhoneThreadView: View {
             .buttonStyle(.plain)
             PhRect().fill(Ph.hair).frame(height: 1)
             if let content {
+                // Glas, donker: het lichte papier loopt tot de rand van de kaart. Ligt de mail onderaan de kaart, dan
+                // volgt hij de ronde hoeken.
+                let bleeds = Ph.isGlas && Ph.isDark
+                let corner = Ph.isGlas && !isNewest && content.files.isEmpty ? PhSize.card - (bleeds ? 0 : 8) : 0
                 PhoneMailWebView(html: content.displayHTML, remoteImages: allowsImages(from: message.from),
                                  placeholder: content.quotableText)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
+                    .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: corner, bottomTrailingRadius: corner, style: .continuous))
+                    .padding(.horizontal, bleeds ? 0 : 8)
+                    .padding(.top, bleeds ? 0 : 6)
+                    .padding(.bottom, bleeds ? (content.files.isEmpty ? 0 : 14) : 6)
                 if !content.files.isEmpty {
                     VStack(spacing: 6) {
                         ForEach(Array(content.files.enumerated()), id: \.offset) { _, file in
@@ -322,8 +328,8 @@ struct PhoneThreadView: View {
                             .buttonStyle(.plain)
                         }
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 6)
+                    .padding(.horizontal, Ph.isGlas ? 14 : 12)
+                    .padding(.bottom, Ph.isGlas ? (isNewest ? 0 : 14) : 6)
                 }
             } else {
                 ProgressView().tint(Ph.ink).frame(maxWidth: .infinity, minHeight: 80)
@@ -460,10 +466,12 @@ struct PhoneThreadView: View {
                 dismiss()
             }
         }
+        let drop = PhoneWaterDrop.current
         let starred: Set<String> = PhoneStars.shared.contains(thread.threadID) ? [thread.threadID] : []
         let detail = mail.item.subject.isEmpty ? mail.item.senderDisplay : mail.item.subject
         Task {
             guard await gmail.archive([thread]) > 0 else { return appState.showToast("Archiveren mislukt") }
+            await PhoneWaterDrop.settled(drop)   // de val ligt over het knopje: pas daarna aftellen
             PhoneUndo.shared.show("Gearchiveerd", detail: detail) {
                 await PhoneGmail.shared.unarchive([thread], starred: starred)
             }
@@ -527,17 +535,22 @@ struct PhoneMailWebView: View {
             if height == nil {
                 Text(placeholder.isEmpty ? " " : placeholder)
                     .font(Ph.mail(15))
-                    .lineSpacing(4)
+                    // Regels van 22,5 zoals in de webweergave: dan verspringt de tekst niet als die het overneemt.
+                    .lineSpacing(5.25)
                     .foregroundStyle(Color(hex: 0x0B0B0B))
                     .lineLimit(14)
-                    .padding(.horizontal, Ph.isDark ? 12 : 6)
-                    .padding(.vertical, Ph.isDark ? 10 : 6)
-                    .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
-                    .background(Ph.isDark ? Color(hex: 0xF6F6F1) : .clear)
+                    .padding(.horizontal, Ph.isDark ? 14 : 6)
+                    .padding(.vertical, (Ph.isDark ? 10 : 6) + 2.6)
+                    .frame(maxWidth: .infinity, minHeight: placeholder.isEmpty ? 120 : nil, alignment: .topLeading)
                     .transition(.opacity)
             }
         }
         .frame(height: height)
+        // Donker: de mail zelf blijft op licht papier (mails hebben hun eigen, meestal donkere, tekstkleuren).
+        .background(Ph.isDark ? Color(hex: 0xF6F6F1) : .clear)
+        // Buiten het webvlak: anders telt deze ruimte mee als de mail opnieuw laadt (licht of donker) en groeit hij.
+        // Donker: niets, daar zie je de rand van het papier.
+        .padding(.bottom, Ph.isDark ? 0 : 16)
     }
 
     /// Er ligt altijd één webvlak klaar met een lopend proces, voor de volgende mail: een nieuw proces starten kost veel
@@ -565,7 +578,6 @@ private struct PhoneMailWebRepresentable: UIViewRepresentable {
     let html: String
     let remoteImages: Bool
     let onHeight: (CGFloat) -> Void
-    /// Donker: de mail zelf blijft op licht papier (mails hebben hun eigen, meestal donkere, tekstkleuren).
     var dark: Bool = Ph.isDark
 
     func makeCoordinator() -> Coordinator { Coordinator(onHeight: onHeight) }
@@ -573,9 +585,8 @@ private struct PhoneMailWebRepresentable: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let view = PhoneMailWebView.take()
         view.isOpaque = false
-        // Donker: meteen het lichte papier, anders staat er even een leeg donker vlak voordat de mail er is.
-        view.backgroundColor = dark ? UIColor(red: 0xF6 / 255, green: 0xF6 / 255, blue: 0xF1 / 255, alpha: 1) : .clear
-        view.scrollView.backgroundColor = view.backgroundColor
+        view.backgroundColor = .clear
+        view.scrollView.backgroundColor = .clear
         view.scrollView.isScrollEnabled = false
         view.navigationDelegate = context.coordinator
         return view
@@ -587,7 +598,7 @@ private struct PhoneMailWebRepresentable: UIViewRepresentable {
         <html><head><meta name="viewport" content="width=device-width, initial-scale=1">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src \(images); style-src 'unsafe-inline'; font-src data: https:">
         <style>body{margin:6px;font:15px/1.5 Helvetica,Arial,sans-serif;color:#0B0B0B;word-wrap:break-word}
-        \(dark ? "html{background:#F6F6F1}body{margin:0;padding:10px 12px}" : "")
+        \(dark ? "body{margin:0;padding:10px 14px}" : "")
         img{max-width:100%;height:auto}table{max-width:100%}pre{white-space:pre-wrap;font:inherit}
         blockquote{margin:0 0 0 8px;padding-left:8px;border-left:2px solid #DADAD2;color:#55554F}</style></head>
         <body>\(html)</body></html>
@@ -608,9 +619,9 @@ private struct PhoneMailWebRepresentable: UIViewRepresentable {
             guard navigation === self.navigation else { return }   // de lege pagina van het klaarliggende vlak
             webView.evaluateJavaScript("document.body.scrollHeight") { value, _ in
                 if let number = value as? CGFloat {
-                    DispatchQueue.main.async { self.onHeight(number + 16) }
+                    DispatchQueue.main.async { self.onHeight(number) }
                 } else if let number = value as? Double {
-                    DispatchQueue.main.async { self.onHeight(CGFloat(number) + 16) }
+                    DispatchQueue.main.async { self.onHeight(CGFloat(number)) }
                 }
             }
         }

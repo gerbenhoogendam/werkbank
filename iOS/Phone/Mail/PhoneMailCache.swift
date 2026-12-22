@@ -9,6 +9,8 @@ enum PhoneMailCache {
     private static let folder: URL = {
         let base = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         let url = base.appendingPathComponent(TestMode.isOn ? "PhoneMail-test" : "PhoneMail", isDirectory: true)
+        // De verzonnen mails krijgen bij elke start dezelfde id's: zonder dit staat er de inhoud van een vorige keer.
+        if TestMode.isOn { try? FileManager.default.removeItem(at: url) }
         for sub in ["threads", "raw"] {
             try? FileManager.default.createDirectory(at: url.appendingPathComponent(sub), withIntermediateDirectories: true)
         }

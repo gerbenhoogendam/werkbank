@@ -2193,3 +2193,12 @@ onbekend); plan mijn dag.
    - **Niet sneller**: de agenda groot en klein maken (40 tot 57 gemiste beelden op tien keer, oud en nieuw gelijk).
    - **Meten**: `-frameMeterAlleen mail` wisselt vijf keer naar mail en terug, net als `agenda` en `week` ook in de testmodus.
    In de echte app bekeken (alleen gekeken, met al gelezen mails): de mails staan er meteen goed bij, met afbeeldingen, geschiedenis en de juiste hoogte. Niet op het scherm bekeken: de voorbeelden van bijlagen.
+
+407. **iPhone: mail in donker tot de rand van de kaart, aftellen na het wegzakken (22 dec)**. Zelf gezien bij het nalopen van 400 tot 405.
+   - **Donker**: een bericht lag als licht blok met rechte hoeken los in zijn donkere kaart. Het papier loopt nu van rand tot rand, met de tekst op de lijn van de afzender en onder net zoveel ruimte als boven; een ouder bericht volgt onderaan de ronde hoeken. Hetzelfde bij het citaat in een antwoord.
+   - **Openen**: de tekst die er staat tot de opmaak klaar is, staat op dezelfde regels als de mail zelf, en het papier ligt er vast onder. De tekst verspringt niet meer en het papier knippert niet meer.
+   - **Wisselen tussen licht en donker** met een open mail maakte het bericht elke keer 16 punten langer; dat is weg.
+   - **Bijlagen** staan op dezelfde lijn als de rest van de kaart.
+   - **Aftellen**: na het archiveren van een open mail begint de 2,5 s om ongedaan te maken pas als het water stil is (`PhoneWaterDrop.settled`). Eerst was ruim de helft al om voordat het knopje in beeld kwam. De knoppen na versturen staan in een open mail op de hoogte van de rij ernaast.
+   - **Testmodus**: de mailcache begint leeg (de verzonnen mails hebben elke keer dezelfde id's) en "Kassa start niet op" heeft een echte bijlage.
+   In de simulator gezien, licht en donker, met een gesprek van twee berichten en beide keuzes bij "Na archiveren". Niet op een toestel gezien.

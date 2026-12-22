@@ -25,7 +25,7 @@ enum PhoneWaterDrop {
                                                                 size: CGSize(width: window.bounds.width, height: height),
                                                                 capture: { [weak window] rect in
                                                                     window.flatMap { snapshot(rect, of: $0) }
-                                                                }))
+                                                                }, done: { [weak layer] in finished(layer) }))
         host.view.backgroundColor = .clear
         layer.rootViewController = host
         layer.isHidden = false
@@ -33,13 +33,19 @@ enum PhoneWaterDrop {
         then()
     }
 
-    static func finished(_ layer: UIWindow?) {
+    private static func finished(_ layer: UIWindow?) {
         guard let layer, layer === overlay else { return }
         layer.isHidden = true
         overlay = nil
     }
 
-    fileprivate static var current: UIWindow? { overlay }
+    /// De val die nu speelt, voor `settled`.
+    static var current: UIWindow? { overlay }
+
+    /// Wacht tot het water van deze val stil is, of tot een volgende mail zakt.
+    static func settled(_ drop: UIWindow?) async {
+        while let drop, drop === overlay { try? await Task.sleep(for: .milliseconds(50)) }
+    }
 
     private static func keyWindow() -> UIWindow? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
@@ -63,6 +69,7 @@ private struct PhoneWaterView: View {
     let frame: CGRect
     let size: CGSize
     let capture: (CGRect) -> CGImage?
+    let done: () -> Void
     /// Eerst zonder ondergrond (het scherm eronder wisselt nog); vlak voor de val met wat er dan ligt.
     @State private var landing: Waterlanding?
 
@@ -102,7 +109,7 @@ private struct PhoneWaterView: View {
         .task {
             let start = CACurrentMediaTime()
             guard let first = Waterlanding(kaart: frame, in: size, start: start, opname: { _ in nil }) else {
-                return PhoneWaterDrop.finished(PhoneWaterDrop.current)
+                return done()
             }
             landing = first
             PhSounds.play(PhSounds.splash, hittingWaterAfter: first.contact)
@@ -110,7 +117,7 @@ private struct PhoneWaterView: View {
             try? await Task.sleep(for: .seconds(max(0, first.contact - 0.06)))
             landing = Waterlanding(kaart: frame, in: size, start: start, opname: capture) ?? first
             try? await Task.sleep(for: .seconds(max(0, first.einde - (CACurrentMediaTime() - start))))
-            PhoneWaterDrop.finished(PhoneWaterDrop.current)
+            done()
         }
     }
 }

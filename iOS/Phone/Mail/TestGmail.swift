@@ -165,18 +165,31 @@ final class TestGmail {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "EEE, d MMM yyyy HH:mm:ss Z"
+        var content = "Content-Type: text/plain; charset=utf-8\n\n\(message.body)"
+        if message.attachment {
+            content = """
+            Content-Type: multipart/mixed; boundary="deel"
+
+            --deel
+            \(content)
+            --deel
+            Content-Type: text/plain; name="Foutmelding.txt"
+            Content-Disposition: attachment; filename="Foutmelding.txt"
+
+            E-204: geen beeld
+            --deel--
+            """
+        }
         let text = """
-        From: \(message.from)\r
-        To: \(message.to)\r
-        Subject: \(message.subject)\r
-        Date: \(formatter.string(from: message.date))\r
-        Message-ID: \(message.messageID)\r
-        MIME-Version: 1.0\r
-        Content-Type: text/plain; charset=utf-8\r
-        \r
-        \(message.body.replacingOccurrences(of: "\n", with: "\r\n"))
+        From: \(message.from)
+        To: \(message.to)
+        Subject: \(message.subject)
+        Date: \(formatter.string(from: message.date))
+        Message-ID: \(message.messageID)
+        MIME-Version: 1.0
+        \(content)
         """
-        return Data(text.utf8)
+        return Data(text.replacingOccurrences(of: "\n", with: "\r\n").utf8)
     }
 
     private func change(account: String, body: Data?, where match: (Message) -> Bool) {

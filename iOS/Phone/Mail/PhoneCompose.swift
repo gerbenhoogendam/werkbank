@@ -249,9 +249,11 @@ struct PhoneComposeView: View {
                 }
                 .buttonStyle(.plain)
                 if showQuote {
+                    // Glas, donker: het lichte papier vult het hele vak.
                     PhoneMailWebView(html: content.displayHTML)
-                        .padding(6)
+                        .padding(Ph.isGlas && Ph.isDark ? 0 : 6)
                         .phWell(Ph.paper)
+                        .clipShape(PhRect(radius: 22))
                 }
                 if request.mode == .forward, !content.files.isEmpty {
                     ForEach(Array(content.files.enumerated()), id: \.offset) { _, file in
