@@ -485,7 +485,7 @@ struct ComposeView: View {
                         .foregroundStyle(ThingsColor.textPrimary)
                         .lineLimit(1)
                     Spacer()
-                    Text(original.date)
+                    Text(EMLParser.date(original.date).map(DutchDate.dayAndTime) ?? original.date)
                         .thingsFont(.metadata)
                         .foregroundStyle(ThingsColor.textTertiary)
                         .lineLimit(1)

@@ -407,7 +407,11 @@ public enum ReplyBuilder {
         return (toList, ccList)
     }
 
-    public static func quoteIntro(date: String, from: String, forward: Bool, subject: String = "") -> String {
+    /// `date`: de datum uit de kop van de mail. In de aanhef staat hij in het Nederlands en in de eigen tijd; wat niet te
+    /// lezen is, blijft zoals het er staat.
+    public static func quoteIntro(date: String, from: String, forward: Bool, subject: String = "",
+                                  calendar: Calendar = .current) -> String {
+        let date = EMLParser.date(date).map { MailPrintHTML.fullDate($0, calendar: calendar) } ?? date
         if forward {
             return "---------- Doorgestuurd bericht ----------\nVan: \(from)\nDatum: \(date)\nOnderwerp: \(subject)\n"
         }

@@ -97,6 +97,24 @@ final class MailComposerTests: XCTestCase {
         XCTAssertFalse(parsed.displayHTML.contains("[cid:image001"))
     }
 
+    /// De datum uit de kop is Engels; boven een citaat staat hij in het Nederlands en in de eigen tijd.
+    func testQuoteIntroDateInDutch() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Europe/Amsterdam")!
+        func intro(_ date: String, forward: Bool = false) -> String {
+            ReplyBuilder.quoteIntro(date: date, from: "Jan <jan@x.nl>", forward: forward, subject: "Kassa", calendar: calendar)
+        }
+        for header in ["Tue, 22 Dec 2026 18:47:13 +0100", "22 Dec 2026 18:47:13 +0100 (CET)", "Tue, 22 Dec 2026 17:47 +0000",
+                       "Tue, 22 Dec 2026 17:47:13 GMT", "Tue,  22 Dec 2026 12:47:13 -0500 (Eastern Time, US)"] {
+            XCTAssertEqual(intro(header), "Op 22 december 2026 om 18:47 schreef Jan <jan@x.nl>:", header)
+        }
+        XCTAssertEqual(intro("Wed, 1 Jul 2026 22:05:00 +0000"), "Op 2 juli 2026 om 00:05 schreef Jan <jan@x.nl>:")
+        XCTAssertEqual(intro("Tue, 22 Dec 2026 18:47:13 +0100", forward: true),
+                       "---------- Doorgestuurd bericht ----------\nVan: Jan <jan@x.nl>\nDatum: 22 december 2026 om 18:47\nOnderwerp: Kassa\n")
+        XCTAssertEqual(intro("onbekend"), "Op onbekend schreef Jan <jan@x.nl>:")
+        XCTAssertEqual(intro(""), "Jan <jan@x.nl> schreef:")
+    }
+
     func testIntroHTMLEscapesAndBreaksLines() {
         XCTAssertEqual(MailComposer.introHTML("Van: A <a@x.nl>\nDatum: 1 nov\n"), "Van: A &lt;a@x.nl&gt;<br>\nDatum: 1 nov")
     }

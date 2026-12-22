@@ -104,6 +104,11 @@ public enum MailPrintHTML {
         format(date, "EEE d MMM yyyy · HH:mm", calendar: calendar)
     }
 
+    /// "15 december 2026 om 09:42"
+    static func fullDate(_ date: Date, calendar: Calendar = .current) -> String {
+        format(date, "d MMMM yyyy 'om' HH:mm", calendar: calendar)
+    }
+
     /// "za 12 dec · 16:20"
     public static func shortDate(_ date: Date, calendar: Calendar = .current) -> String {
         format(date, "EEE d MMM · HH:mm", calendar: calendar)

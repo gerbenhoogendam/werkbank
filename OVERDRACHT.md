@@ -2202,3 +2202,8 @@ onbekend); plan mijn dag.
    - **Aftellen**: na het archiveren van een open mail begint de 2,5 s om ongedaan te maken pas als het water stil is (`PhoneWaterDrop.settled`). Eerst was ruim de helft al om voordat het knopje in beeld kwam. De knoppen na versturen staan in een open mail op de hoogte van de rij ernaast.
    - **Testmodus**: de mailcache begint leeg (de verzonnen mails hebben elke keer dezelfde id's) en "Kassa start niet op" heeft een echte bijlage.
    In de simulator gezien, licht en donker, met een gesprek van twee berichten en beide keuzes bij "Na archiveren". Niet op een toestel gezien.
+
+408. **Mac en iPhone: datum boven een citaat in het Nederlands (22 dec)**. Op verzoek van de eigenaar. Boven het citaat in een antwoord stond de datum zoals hij in de kop van de mail staat ("Op Tue, 22 Dec 2026 18:47:13 +0100 schreef …"). Nu "Op 22 december 2026 om 18:47 schreef …", in de eigen tijd, en bij doorsturen net zo achter "Datum:" (`ReplyBuilder.quoteIntro`).
+   - Het inlezen staat op één plek (`EMLParser.date`): ook zonder weekdag of seconden, met GMT of met "(CET)" erachter. Een datum die niet te lezen is, blijft staan zoals hij is. Het adresboek had een eigen lezer; die is weg.
+   - Op de Mac stond dezelfde ruwe datum op de kaart met de oorspronkelijke mail in het opstelvenster en achter "Datum" in het voorbeeld van een zoekresultaat (mailmodus); daar staat nu "22 dec · 18:47".
+   Getest in WerkbankCore; in de simulator een antwoord verstuurd en de mailtekst teruggelezen. Niet op het scherm bekeken: de twee plekken op de Mac (de testmodus heeft daar geen mail). Niet op een toestel gezien.

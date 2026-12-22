@@ -105,6 +105,22 @@ public enum EMLParser {
         return result
     }
 
+    // MARK: - Datum
+
+    /// De datum uit de kop ("Tue, 22 Dec 2026 18:47:13 +0100"), ook zonder weekdag of seconden en met "(CET)" erachter.
+    public static func date(_ header: String) -> Date? {
+        let day = header.prefix { $0 != "(" }.split(separator: ",").last ?? ""
+        let text = day.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return dateFormatters.lazy.compactMap { $0.date(from: text) }.first
+    }
+
+    private static let dateFormatters = ["d MMM yyyy HH:mm:ss Z", "d MMM yyyy HH:mm Z"].map { pattern in
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = pattern
+        return formatter
+    }
+
     // MARK: - Adres
 
     /// Splitst een From-header in weergavenaam en e-mailadres.

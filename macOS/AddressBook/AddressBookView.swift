@@ -1519,21 +1519,11 @@ struct UpdateFromMailTab: View {
     private func sourceText(_ address: String, info: (Int, Bool)?) -> String {
         let source = store.mailSources[address]
         if let source, source.signature {
-            let date = Self.mailDate(source.date).map { ABLook.when($0, time: false) } ?? ""
+            let date = EMLParser.date(source.date).map { ABLook.when($0, time: false) } ?? ""
             return ["Handtekening", source.subject, date].filter { !$0.isEmpty }.joined(separator: " · ")
         }
         let count = info?.0 ?? 0
         return info?.1 == true ? "Afzender · \(count) mails" : "Ontvanger · \(count) mails van jou"
-    }
-
-    static func mailDate(_ header: String) -> Date? {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        for format in ["EEE, d MMM yyyy HH:mm:ss Z", "d MMM yyyy HH:mm:ss Z"] {
-            formatter.dateFormat = format
-            if let date = formatter.date(from: header.components(separatedBy: " (").first ?? header) { return date }
-        }
-        return nil
     }
 
     /// Per veld een regel: aanvullen (leeg), gewijzigd (de oude waarde naar de notitie) of een nieuwe persoon.

@@ -1500,7 +1500,7 @@ private struct MailSearchPreview: View {
                     row("Van", content.from)
                     if !content.to.isEmpty { row("Aan", content.to) }
                     if !content.cc.isEmpty { row("Cc", content.cc) }
-                    row("Datum", content.date)
+                    row("Datum", EMLParser.date(content.date).map(DutchDate.dayAndTime) ?? content.date)
                 }
                 Text(highlighted(excerpt(content)))
                     .font(.werk(size: 13))
