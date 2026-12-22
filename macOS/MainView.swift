@@ -609,18 +609,22 @@ extension View {
         } else {
             // Glas: zonder rand, de tegels erin dragen zichzelf.
             let shape = RoundedRectangle(cornerRadius: max(ThemeStore.shared.look.panelRadius, 12), style: .continuous)
-            clipShape(shape)
+            panelClip(shape)
                 .overlay(shape.strokeBorder(ThemeStore.shared.look == .glas ? Color.clear : ThingsColor.separator, lineWidth: 1)
                     .swapBackdrop().allowsHitTesting(false))
         }
     }
+
+    /// Een heel paneel afknippen op zijn vorm. Eerst samenvoegen: anders knipt SwiftUI elk onderdeel van het paneel apart
+    /// af (de agenda dertien keer, over het hele vlak), en dat rekent macOS bij elk beeld van een beweging opnieuw uit.
+    func panelClip(_ shape: some Shape) -> some View { compositingGroup().clipShape(shape) }
 
     /// `inset`: Glas geeft het paneel extra lucht langs de rand, in de kleur van het paneel (agenda, Tijd schrijven).
     @ViewBuilder func themePanel(inset: Color? = nil) -> some View {
         let radius = ThemeStore.shared.look.panelRadius
         if ThemeStore.shared.look == .glas, let inset {
             padding(10).background(WindowGradient.paneBackground(inset))
-                .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+                .panelClip(RoundedRectangle(cornerRadius: radius, style: .continuous))
         } else if ThemeStore.shared.look == .telemetrie {
             clipShape(ChamferedRect(cut: 16))
                 .overlay(ChamferedRect(cut: 16).strokeBorder(ThingsColor.separator, lineWidth: 1).allowsHitTesting(false))
@@ -631,7 +635,7 @@ extension View {
             clipShape(shape)
                 .overlay(shape.strokeBorder(ThingsColor.separator, lineWidth: 1).allowsHitTesting(false))
         } else if radius > 0 {
-            clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+            panelClip(RoundedRectangle(cornerRadius: radius, style: .continuous))
         } else {
             self
         }

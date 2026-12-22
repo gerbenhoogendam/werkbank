@@ -1038,31 +1038,33 @@ private struct ThreadAnalysisView: View {
 
 // MARK: - HTML met meegroeiende hoogte
 
-/// Het eerste webvlak in de app start WebKit op (framework en hulpprocessen); dat kostte bij de eerste mail merkbaar
-/// tijd. Kort na het starten één leeg, verborgen vlak laden, en dat weer loslaten als de mails hun eigen vlakken hebben.
+/// Er ligt altijd één leeg webvlak klaar met een lopend proces, voor de volgende mail: met een nieuw proces duurt het
+/// 70 tot 100 ms voor een mail er staat (de eerste keer 350), met een klaarliggend vlak 15 (gemeten).
 @MainActor
 enum WebKitWarmup {
-    private static var view: WKWebView?
-    private static var releasing = false
+    private static var view: PassthroughWebView?
 
     static func start() {
-        guard view == nil, !releasing else { return }
-        let configuration = WKWebViewConfiguration()
-        configuration.defaultWebpagePreferences.allowsContentJavaScript = false
-        let warm = WKWebView(frame: NSRect(x: 0, y: 0, width: 10, height: 10), configuration: configuration)
+        guard view == nil else { return }
+        let warm = make()
         warm.loadHTMLString("<html><body></body></html>", baseURL: nil)
         view = warm
     }
 
-    /// Een mail heeft een eigen vlak: niet meer voorverwarmen, en het lege vlak na even loslaten.
-    static func firstViewCreated() {
-        guard !releasing else { return }
-        releasing = true
-        guard view != nil else { return }
+    static func take() -> PassthroughWebView {
+        let ready = view ?? make()
+        view = nil
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(10))
-            view = nil
+            try? await Task.sleep(for: .seconds(1))   // niet tijdens het openen
+            start()
         }
+        return ready
+    }
+
+    private static func make() -> PassthroughWebView {
+        let configuration = WKWebViewConfiguration.mail()
+        configuration.setURLSchemeHandler(MailImageLoader(), forURLScheme: MailImageLoader.scheme)
+        return PassthroughWebView(frame: NSRect(x: 0, y: 0, width: 10, height: 10), configuration: configuration)
     }
 }
 
@@ -1081,14 +1083,10 @@ struct AutoHeightMailWebView: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeNSView(context: Context) -> PassthroughWebView {
-        let configuration = WKWebViewConfiguration()
-        configuration.defaultWebpagePreferences.allowsContentJavaScript = false
-        configuration.setURLSchemeHandler(MailImageLoader(), forURLScheme: MailImageLoader.scheme)
-        let view = PassthroughWebView(frame: .zero, configuration: configuration)
+        let view = WebKitWarmup.take()
         view.navigationDelegate = context.coordinator
         view.postsFrameChangedNotifications = true
         context.coordinator.observe(view)
-        WebKitWarmup.firstViewCreated()
         return view
     }
 
@@ -1100,14 +1098,17 @@ struct AutoHeightMailWebView: NSViewRepresentable {
         guard context.coordinator.lastHTML != html || context.coordinator.lastStyle != style else { return }
         context.coordinator.lastHTML = html
         context.coordinator.lastStyle = style
-        view.loadHTMLString(MailWebView.document(html, allowRemote: true, margin: margin, fitsContent: true, paper: paper),
-                            baseURL: nil)
+        context.coordinator.navigation = view.loadHTMLString(
+            MailWebView.document(html, allowRemote: true, margin: margin, fitsContent: true, paper: paper), baseURL: nil)
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
         var parent: AutoHeightMailWebView
         var lastHTML: String?
         var lastStyle: String?
+        /// Het laden van de mail zelf. Tot dat klaar is niet meten: het klaarliggende vlak toont dan nog zijn lege pagina.
+        var navigation: WKNavigation?
+        private var isLoaded = false
         private weak var webView: WKWebView?
         private var lastWidth: CGFloat = 0
         private var observer: NSObjectProtocol?
@@ -1127,6 +1128,7 @@ struct AutoHeightMailWebView: NSViewRepresentable {
         }
 
         func measure() {
+            guard isLoaded else { return }
             // Script van de app zelf (niet van de mail): mag ook als JavaScript voor de inhoud uit staat.
             // Inclusief de marges (body.scrollHeight telt die niet mee): anders blijft er een scrollbalk over.
             let script = "Math.ceil(Math.max(document.body.scrollHeight, document.documentElement.scrollHeight))"
@@ -1140,6 +1142,8 @@ struct AutoHeightMailWebView: NSViewRepresentable {
         }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            guard navigation === self.navigation else { return }
+            isLoaded = true
             measure()
             // Afbeeldingen en lettertypen kunnen de hoogte nog veranderen.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.measure() }
@@ -1197,8 +1201,7 @@ struct MailWebView: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeNSView(context: Context) -> WKWebView {
-        let configuration = WKWebViewConfiguration()
-        configuration.defaultWebpagePreferences.allowsContentJavaScript = false
+        let configuration = WKWebViewConfiguration.mail()
         configuration.setURLSchemeHandler(MailImageLoader(), forURLScheme: MailImageLoader.scheme)
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = context.coordinator

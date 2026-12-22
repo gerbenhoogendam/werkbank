@@ -39,26 +39,28 @@ private struct SwapSlide: ViewModifier {
         let shown = side == .mail ? toMail : !toMail
         let step = toMail ? index : count - 1 - index
         let order = step + (shown ? 2 : 0)
-        // Alleen het getekende beeld verschuiven (`transformEffect`, geen `offset`: dat rekent elk beeld de layout van
-        // het hele venster opnieuw uit). Geen doorzichtigheid: op grote onderdelen kost dat elk beeld te veel.
+        // Alleen het getekende beeld verschuiven (`SlideX`, geen `offset`: dat rekent elk beeld de layout van het hele
+        // venster opnieuw uit). Geen doorzichtigheid: op grote onderdelen kost dat elk beeld te veel.
         // Met "Verminder beweging" vervagen in plaats van schuiven.
         content
-            .modifier(SlideX(x: shown || reduceMotion ? 0 : (side == .bank ? -distance : distance)))
+            .modifier(SlideX(x: shown || reduceMotion ? 0 : (side == .bank ? -distance : distance)).ignoredByLayout())
             .opacity(shown || !reduceMotion ? 1 : 0)
             .animation(ScreenSwap.curve.delay(Double(order) * ScreenSwap.stagger), value: toMail)
     }
 }
 
-/// Verschuift alleen het getekende beeld; animeerbaar, zodat SwiftUI per beeld alleen dit getal bijwerkt.
-struct SlideX: ViewModifier, Animatable {
+/// Verschuift alleen het getekende beeld; animeerbaar, zodat SwiftUI per beeld alleen dit getal bijwerkt. Altijd met
+/// `ignoredByLayout()`: anders ziet alles wat zijn plek volgt (lijsten, glazen knoppen, de maten voor het slepen) elk
+/// beeld een nieuwe plek en rekent het zich opnieuw uit.
+struct SlideX: GeometryEffect {
     var x: CGFloat
     var animatableData: CGFloat {
         get { x }
         set { x = newValue }
     }
 
-    func body(content: Content) -> some View {
-        content.transformEffect(CGAffineTransform(translationX: x, y: 0))
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: x, y: 0))
     }
 }
 
@@ -146,7 +148,7 @@ private struct WeekSlideItem: ViewModifier {
             .delay(step * ScreenSwap.stagger * slide.pace)
         }
         content
-            .modifier(SlideX(x: reduceMotion ? 0 : x))
+            .modifier(SlideX(x: reduceMotion ? 0 : x).ignoredByLayout())
             .opacity(reduceMotion && slide.phase != .rest ? 0 : 1)
             .animation(animation, value: slide.phase)
     }

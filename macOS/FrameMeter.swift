@@ -45,7 +45,11 @@ final class FrameMeter: NSObject {
             self?.write("\(kind) \(place)")
             return event
         }
-        if UserDefaults.standard.bool(forKey: "frameMeterRonde") { Task { TestMode.isOn ? await round() : await lookRound() } }
+        if UserDefaults.standard.bool(forKey: "frameMeterRonde") {
+            // Eén ding tien keer (`-frameMeterAlleen`): in de testmodus hetzelfde als in de echte app.
+            let one = ["agenda", "week", "mail"].contains(UserDefaults.standard.string(forKey: "frameMeterAlleen") ?? "")
+            Task { TestMode.isOn && !one ? await round() : await lookRound() }
+        }
     }
 
     /// De agenda een week verder (`object`: +1) of terug (-1), voor de kijkronde.
@@ -56,13 +60,17 @@ final class FrameMeter: NSObject {
     private func lookRound() async {
         try? await Task.sleep(for: .seconds(12))
         // `-frameMeterAlleen agenda`: alleen tien keer de agenda groot en klein (om één ding nauwkeurig te meten).
-        // `-frameMeterAlleen week`: vijf weken vooruit en vijf terug.
+        // `-frameMeterAlleen week`: vijf weken vooruit en vijf terug. `-frameMeterAlleen mail`: vijf keer naar mail en terug.
         let only = UserDefaults.standard.string(forKey: "frameMeterAlleen")
-        if only == "agenda" || only == "week" {
+        if only == "agenda" || only == "week" || only == "mail" {
             for i in 0..<10 {
                 if only == "agenda" {
                     write("ronde agenda vergroten of verkleinen")
                     AgendaResize.shared.toggle()
+                } else if only == "mail" {
+                    write("ronde \(i % 2 == 0 ? "naar mail" : "naar zwoegbank")")
+                    WindowRouter.show(mail: i % 2 == 0)
+                    try? await Task.sleep(for: .milliseconds(800))
                 } else {
                     write("ronde agenda week \(i < 5 ? 1 : -1)")
                     NotificationCenter.default.post(name: Self.weekStep, object: i < 5 ? 1 : -1)

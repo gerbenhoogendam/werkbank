@@ -63,6 +63,9 @@ final class MailThreadRowsStore {
         if known == nil, let stored = await gmail.storedThread(threadID: threadID, account: account) {
             thread.messages = stored
         }
+        // Bij snel scrollen komt een regel maar kort langs: dan hoeft Gmail er niets voor te doen.
+        try? await Task.sleep(for: .milliseconds(400))
+        guard !Task.isCancelled else { return }
         guard let fresh = try? await gmail.threadMessages(threadID: threadID, account: account, peek: true) else { return }
         fetchedAt[threadID] = Date()
         if fresh != thread.messages { thread.messages = fresh }

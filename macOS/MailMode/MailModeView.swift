@@ -1298,7 +1298,7 @@ private extension View {
     @ViewBuilder func mailTile(glasOnly: Bool = false) -> some View {
         let look = ThemeStore.shared.look
         if look == .glas {
-            clipShape(RoundedRectangle(cornerRadius: look.panelRadius, style: .continuous))
+            panelClip(RoundedRectangle(cornerRadius: look.panelRadius, style: .continuous))
         } else if look == .puls && !glasOnly {
             clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         } else {

@@ -119,8 +119,7 @@ private final class MailPrintRenderer: NSObject, WKNavigationDelegate {
     private var printed: CheckedContinuation<Bool, Never>?
 
     override init() {
-        let configuration = WKWebViewConfiguration()
-        configuration.defaultWebpagePreferences.allowsContentJavaScript = false
+        let configuration = WKWebViewConfiguration.mail()
         configuration.setURLSchemeHandler(MailImageLoader(), forURLScheme: MailImageLoader.scheme)
         web = WKWebView(frame: NSRect(origin: .zero, size: Self.a4), configuration: configuration)
         window = NSWindow(contentRect: NSRect(x: -20_000, y: -20_000, width: Self.a4.width, height: Self.a4.height),

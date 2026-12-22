@@ -221,8 +221,13 @@ final class MailModeStore {
         refreshLoop = nil
         for observer in wakeObservers { observer.center.removeObserver(observer.token) }
         wakeObservers = []
-        isActive = false
-        isSlidIn = false
+        // Niet geanimeerd: anders schuift de zwoegbank onder de kolommen onzichtbaar nog 0,7 s naar binnen.
+        var transaction = Transaction()
+        transaction.disablesAnimations = !animated
+        withTransaction(transaction) {
+            isActive = false
+            isSlidIn = false
+        }
         swapTask?.cancel()
         let finish = { [weak self] in
             guard let self else { return }

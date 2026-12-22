@@ -460,10 +460,11 @@ final class SearchStore {
         // Vanaf het begin van vandaag: dezelfde periode bij elke toets, zodat hij uit het geheugen van de agenda komt
         // (met `now` was het elke toets een nieuwe vraag aan EventKit op de hoofddraad).
         let today = Calendar.current.startOfDay(for: Date())
-        // Twee jaar terug en een half jaar vooruit; de eerste keer buiten de hoofddraad (dat kost een paar seconden).
-        let events = await CalendarService.shared.eventsInBackground(from: today.addingTimeInterval(-730 * 86400),
-                                                                     to: today.addingTimeInterval(180 * 86400),
-                                                                     hiddenCalendarIDs: [])
+        // Twee jaar terug en een half jaar vooruit; de eerste keer buiten de hoofddraad (dat kost een paar seconden). Wat
+        // er dan al is, komt alvast in beeld.
+        let from = today.addingTimeInterval(-730 * 86400), to = today.addingTimeInterval(180 * 86400)
+        if !Task.isCancelled, !CalendarService.shared.isReady(from: from, to: to, hiddenCalendarIDs: []) { localHits = hits }
+        let events = await CalendarService.shared.eventsInBackground(from: from, to: to, hiddenCalendarIDs: [])
         var found: [(event: AgendaEvent, score: Int)] = []
         for event in events where mentions(event.title, event.location) && kept(event.title, event.location) {
             guard let score = match(q, title: event.title, other: [event.location ?? ""]) else { continue }

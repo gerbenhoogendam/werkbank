@@ -116,16 +116,32 @@ private struct AttachmentItem: View {
 
     // MARK: Voorbeeld
 
+    /// Uitpakken en verkleinen buiten de hoofddraad: een grote foto of pdf liet de mail anders even stilstaan.
     private func makePreview() async {
+        let data = file.data
         switch kind {
         case .image:
-            preview = NSImage(data: file.data)
+            let small = await Task.detached(priority: .userInitiated) { ScreenshotEncoding.thumbnail(data, maxPixels: 720) }.value
+            guard let image = NSImage(data: data) else { return }
+            if let small {
+                // Zo groot als het plaatje zelf (in punten), met de verhouding van het voorbeeld (dat staat al rechtop).
+                let scale = max(image.size.width, image.size.height) / CGFloat(max(small.width, small.height))
+                preview = NSImage(cgImage: small, size: NSSize(width: CGFloat(small.width) * scale,
+                                                               height: CGFloat(small.height) * scale))
+            } else {
+                preview = image
+            }
         case .pdf:
-            guard let document = PDFDocument(data: file.data), let page = document.page(at: 0) else { return }
-            pageCount = document.pageCount
-            let bounds = page.bounds(for: .mediaBox)
-            let scale = 720 / max(bounds.width, 1)
-            preview = page.thumbnail(of: NSSize(width: bounds.width * scale, height: bounds.height * scale), for: .mediaBox)
+            let first = await Task.detached(priority: .userInitiated) { () -> (image: NSImage, pages: Int)? in
+                guard let document = PDFDocument(data: data), let page = document.page(at: 0) else { return nil }
+                let bounds = page.bounds(for: .mediaBox)
+                let scale = 720 / max(bounds.width, 1)
+                return (page.thumbnail(of: NSSize(width: bounds.width * scale, height: bounds.height * scale), for: .mediaBox),
+                        document.pageCount)
+            }.value
+            guard let first else { return }
+            pageCount = first.pages
+            preview = first.image
         case .other:
             break
         }

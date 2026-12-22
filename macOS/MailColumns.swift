@@ -164,8 +164,7 @@ final class MailColumnsStore {
         let mailMode = MailModeStore.store(for: WindowViews.shared.here)
         if mailMode.isActive { mailMode.close(animated: false) }
         WindowViews.shared.mail = WindowViews.shared.here
-        withAnimation(.easeOut(duration: 0.2)) { isActive = true }
-        Task { await reloadAll() }
+        withAnimation(.easeOut(duration: 0.2)) { isActive = true }   // de weergave laadt de lijsten (`.task`)
         // Zolang de kolommen open staan elke minuut verversen: wat elders (telefoon, Gmail) gebeurde komt zo vanzelf mee.
         refreshLoop?.cancel()
         refreshLoop = Task { [weak self] in
@@ -224,8 +223,10 @@ final class MailColumnsStore {
             } else if nextPages[account] != page.next {
                 nextPages[account] = page.next
             }
-            lists[account] = folder(account) == nil ? withoutRemoved(fresh) : fresh
-            errors[account] = nil
+            if folder(account) == nil { fresh = withoutRemoved(fresh) }
+            // Alleen als er iets veranderde: alle kolommen kijken naar `lists` en tekenden anders elke minuut opnieuw.
+            if lists[account] != fresh { lists[account] = fresh }
+            if errors[account] != nil { errors[account] = nil }
         } catch {
             errors[account] = error.localizedDescription
         }
