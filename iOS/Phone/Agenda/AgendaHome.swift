@@ -52,9 +52,11 @@ struct AgendaHome: View {
                         .padding(.leading, 6)
                         .padding(.trailing, 12)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                        .background(Ph.card)
                         .clipShape(PhRect(radius: PhSize.card))
-                        .shadow(color: Ph.shade.opacity(0.06), radius: 6, y: 4)
+                        // De schaduw hoort bij het vlak erachter: op het rooster zelf tekent iOS het bij elk beeld van het
+                        // scrollen apart.
+                        .background(PhRect(radius: PhSize.card).fill(Ph.card)
+                            .shadow(color: Ph.shade.opacity(0.06), radius: 6, y: 4))
                         .padding(.horizontal, PhSize.pad)
                         .phFabClearance()
                 } else {

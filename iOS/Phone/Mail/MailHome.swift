@@ -147,7 +147,10 @@ struct MailHome: View {
             .background(PhSwipeBack())
             .navigationDestination(for: PhoneMailRoute.self) { route in
                 switch route {
-                case .thread(let mail): PhoneThreadView(mail: mail, onArchived: { openNext(after: $0) })
+                // Met id: anders houdt de volgende mail (na archiveren) de inhoud van de vorige, en zou een antwoord
+                // naar de verkeerde gaan.
+                case .thread(let mail):
+                    PhoneThreadView(mail: mail, onArchived: { openNext(after: $0) }).id(mail.id)
                 case .folders(let account): PhoneFoldersView(account: account)
                 case .folder(let ref): PhoneFolderView(ref: ref)
                 }
@@ -172,6 +175,9 @@ struct MailHome: View {
             startInGH()
             if gmail.accounts.isEmpty { welcomeActive = true }
             if gmail.lastRefresh == nil { await gmail.reloadAll() }  // de bewaarde inbox staat er al
+        }
+        .onChange(of: path, initial: true) { _, path in
+            if case .thread = path.last { PhoneUndo.shared.mailOpen = true } else { PhoneUndo.shared.mailOpen = false }
         }
         .onChange(of: gmail.accounts.count) { _, _ in startInGH() }
         .onChange(of: PhoneNavigation.shared.inboxRequest) { _, _ in
@@ -811,7 +817,8 @@ struct MailHome: View {
     private func openNext(after mail: PhoneMail) {
         guard !path.isEmpty else { return }
         let list = lists.visible
-        guard let index = list.firstIndex(of: mail) else {
+        // Op id: door het openen is hij gelezen, dus zijn labels zijn veranderd (`==` telt die mee).
+        guard let index = list.firstIndex(where: { $0.id == mail.id }) else {
             path.removeLast()
             return
         }

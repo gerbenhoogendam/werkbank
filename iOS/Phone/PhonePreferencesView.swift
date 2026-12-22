@@ -54,12 +54,11 @@ struct PhonePreferencesView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
                         mailboxes
-                        inbox
+                        pages
                         privacy
                         agenda
                         time
                         claude
-                        appIcon
                     }
                     .padding(.horizontal, 16)
                     .padding(.bottom, 24)
@@ -70,6 +69,15 @@ struct PhonePreferencesView: View {
             .background(PhSwipeBack())
             .navigationDestination(for: String.self) { account in
                 PhoneMailboxPreferences(account: account)
+            }
+            .navigationDestination(for: Page.self) { page in
+                PhonePreferencesPage(title: page.title) {
+                    switch page {
+                    case .inbox: inbox
+                    case .sound: sounds
+                    case .look: appIcon
+                    }
+                }
             }
         }
         .onChange(of: starRows) { _, value in sync.set(value, forKey: PhoneMailSettings.starRowsKey) }
@@ -94,6 +102,52 @@ struct PhonePreferencesView: View {
     }
 
     // MARK: Onderdelen
+
+    /// Onderdelen met veel opties hebben een eigen scherm.
+    private enum Page: CaseIterable {
+        case inbox, sound, look
+
+        var title: String {
+            switch self {
+            case .inbox: "Inbox"
+            case .sound: "Geluid"
+            case .look: "Weergave"
+            }
+        }
+
+        var icon: String {
+            switch self {
+            case .inbox: "tray"
+            case .sound: "speaker.wave.2"
+            case .look: "circle.lefthalf.filled"
+            }
+        }
+    }
+
+    private var pages: some View {
+        VStack(spacing: 0) {
+            ForEach(Page.allCases, id: \.self) { page in
+                NavigationLink(value: page) {
+                    HStack(spacing: 12) {
+                        Image(systemName: page.icon).font(.system(size: 16, weight: .medium)).frame(width: 24)
+                        Text(page.title).font(Ph.text(15))
+                        Spacer()
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Ph.ink3)
+                    }
+                    .foregroundStyle(Ph.ink)
+                    .padding(.horizontal, Ph.isGlas ? 20 : 14)
+                    .frame(minHeight: 50)
+                    .contentShape(PhRect())
+                    .phRowLine()
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .phFieldCard()
+        .padding(.top, 10)
+    }
 
     private var mailboxes: some View {
         let hidden = PhoneMailSettings.hiddenInAll(hiddenRaw)
@@ -151,25 +205,22 @@ struct PhonePreferencesView: View {
     }
 
     private var inbox: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            section("Inbox")
-            VStack(spacing: 0) {
-                choice("Weergave", selection: $density, options: [("ruim", "Ruim"), ("compact", "Compact")])
-                toggle("Logo's bij afzenders", isOn: Binding(get: { mailLogos }, set: { value in
-                    mailLogos = value
-                    sync.set(value, forKey: SettingsKey.mailLogos)
-                }))
-                choice("Vegen naar links", selection: $swipeLeft,
-                       options: [("archief", "Archief"), ("taak", "Taak"), ("ster", "Ster")])
-                choice("Vegen naar rechts", selection: $swipeRight,
-                       options: [("gelezen", "Gelezen"), ("tijd", "Tijd"), ("ster", "Ster")])
-                choice("Na archiveren", selection: $afterArchive, options: [("volgende", "Volgende"), ("lijst", "Lijst")])
-                stepper("Regels met ster zichtbaar", value: $starRows, range: 1...8)
-                stepper("Oranje na dagen", value: $lateDays, range: 1...30)
-                stepper("Rood na dagen", value: $urgentDays, range: 2...60)
-            }
-            .phFieldCard()
+        VStack(spacing: 0) {
+            choice("Weergave", selection: $density, options: [("ruim", "Ruim"), ("compact", "Compact")])
+            toggle("Logo's bij afzenders", isOn: Binding(get: { mailLogos }, set: { value in
+                mailLogos = value
+                sync.set(value, forKey: SettingsKey.mailLogos)
+            }))
+            choice("Vegen naar links", selection: $swipeLeft,
+                   options: [("archief", "Archief"), ("taak", "Taak"), ("ster", "Ster")])
+            choice("Vegen naar rechts", selection: $swipeRight,
+                   options: [("gelezen", "Gelezen"), ("tijd", "Tijd"), ("ster", "Ster")])
+            choice("Na archiveren", selection: $afterArchive, options: [("volgende", "Volgende"), ("lijst", "Lijst")])
+            stepper("Regels met ster zichtbaar", value: $starRows, range: 1...8)
+            stepper("Oranje na dagen", value: $lateDays, range: 1...30)
+            stepper("Rood na dagen", value: $urgentDays, range: 2...60)
         }
+        .phFieldCard()
     }
 
     private var privacy: some View {
@@ -215,6 +266,16 @@ struct PhonePreferencesView: View {
             }
             .phFieldCard()
         }
+    }
+
+    private var sounds: some View {
+        VStack(spacing: 0) {
+            PhoneSoundRow(title: "Mail versturen", name: PhSounds.sent)
+            PhoneSoundRow(title: "Geopende mail archiveren", name: PhSounds.splash)
+            PhoneSoundRow(title: "Archiveren in de lijst", name: PhSounds.poof)
+            PhoneSoundRow(title: "Nieuwe afspraak", name: PhSounds.added)
+        }
+        .phFieldCard()
     }
 
     private var agenda: some View {
@@ -329,27 +390,24 @@ struct PhonePreferencesView: View {
     /// Kleur (via iCloud) en het app-icoon (alleen deze telefoon: iOS meldt de wissel zelf). Het is de keuze voor
     /// licht; staat het systeem op donker, dan is het Donker (`PhThemeStore`), en het icoon ook (donkere variant).
     private var appIcon: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            section("Weergave")
-            VStack(alignment: .leading, spacing: 0) {
-                choice("Kleur", selection: Binding(get: { PhThemeStore.shared.chosen.rawValue }, set: { value in
-                    PhThemeStore.shared.set(PhAccent(rawValue: value) ?? .limoen)
-                    sync.set(value, forKey: PhThemeStore.key)
-                }), options: PhThemeStore.lightChoices.map { ($0.rawValue, $0.title) })
-                choice("App-icoon", selection: Binding(get: { icon }, set: setIcon),
-                       // Het gewone icoon ("") is Glas: iOS wisselt zelf tussen licht en donker, zonder melding.
-                       options: [("", "Glas"), ("AppIconPapier", "Papier"), ("AppIconLimoen", "Limoen"),
-                                ("AppIconOranje", "Oranje"), ("AppIconBlauw", "Blauw")])
-                if let iconError {
-                    Text(iconError)
-                        .font(Ph.text(13))
-                        .foregroundStyle(Ph.urgent)
-                        .padding(.horizontal, Ph.isGlas ? 20 : 14)
-                        .padding(.vertical, 10)
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            choice("Kleur", selection: Binding(get: { PhThemeStore.shared.chosen.rawValue }, set: { value in
+                PhThemeStore.shared.set(PhAccent(rawValue: value) ?? .limoen)
+                sync.set(value, forKey: PhThemeStore.key)
+            }), options: PhThemeStore.lightChoices.map { ($0.rawValue, $0.title) })
+            choice("App-icoon", selection: Binding(get: { icon }, set: setIcon),
+                   // Het gewone icoon ("") is Glas: iOS wisselt zelf tussen licht en donker, zonder melding.
+                   options: [("", "Glas"), ("AppIconPapier", "Papier"), ("AppIconLimoen", "Limoen"),
+                            ("AppIconOranje", "Oranje"), ("AppIconBlauw", "Blauw")])
+            if let iconError {
+                Text(iconError)
+                    .font(Ph.text(13))
+                    .foregroundStyle(Ph.urgent)
+                    .padding(.horizontal, Ph.isGlas ? 20 : 14)
+                    .padding(.vertical, 10)
             }
-            .phFieldCard()
         }
+        .phFieldCard()
     }
 
     private func setIcon(_ name: String) {
@@ -413,6 +471,72 @@ struct PhonePreferencesView: View {
     }
 }
 
+/// Een onderdeel van Voorkeuren op een eigen scherm.
+private struct PhonePreferencesPage<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(spacing: 0) {
+            PhBackBar(title: "Voorkeuren", action: { dismiss() })
+                .padding(.top, Ph.isGlas ? 12 : 0)   // in de ronde hoek even ver van boven als van opzij
+            PhHeader(eyebrow: nil, title: title, size: 46)
+                .padding(.bottom, 14)
+            ScrollView {
+                content
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 24)
+            }
+        }
+        .phScreen()
+        .toolbar(.hidden, for: .navigationBar)
+        .background(PhSwipeBack())
+    }
+}
+
+/// Eén geluid: hoe hard (50% klinkt half zo hard als 100%). Na het schuiven klinkt het vanzelf, en nog eens met de knop.
+private struct PhoneSoundRow: View {
+    let title: String
+    let name: String
+    @AppStorage private var volume: Double
+    @State private var example: Task<Void, Never>?
+
+    init(title: String, name: String) {
+        self.title = title
+        self.name = name
+        _volume = AppStorage(wrappedValue: PhSounds.standardVolume, PhSounds.volumeKey(name))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title).foregroundStyle(Ph.ink)
+                Spacer()
+                Text("\(Int((volume * 100).rounded()))%").monospacedDigit().foregroundStyle(Ph.ink2)
+            }
+            .font(Ph.text(15))
+            HStack(spacing: PhSize.rowGap) {
+                Slider(value: $volume, in: 0...1, step: 0.05) { Text(title) }.tint(Ph.lime)
+                Button { PhSounds.play(name) } label: { Image(systemName: "play.fill") }
+                    .buttonStyle(PhIconButtonStyle(size: PhSize.rowSmall))
+                    .accessibilityLabel("Laat horen")
+            }
+        }
+        .padding(.horizontal, Ph.isGlas ? 20 : 14)
+        .padding(.vertical, 10)
+        .phRowLine()
+        .onChange(of: volume) { _, value in
+            PhonePreferencesSync.shared.set(value, forKey: PhSounds.volumeKey(name))
+            example?.cancel()
+            example = Task {
+                try? await Task.sleep(for: .milliseconds(300))
+                if !Task.isCancelled { PhSounds.play(name) }
+            }
+        }
+    }
+}
+
 /// Eén mailbox: de korte naam, de afzendernaam (dezelfde als op de Mac), of hij in Alle staat, en verwijderen.
 struct PhoneMailboxPreferences: View {
     let account: String
@@ -438,6 +562,7 @@ struct PhoneMailboxPreferences: View {
     var body: some View {
         VStack(spacing: 0) {
             PhBackBar(title: "Voorkeuren", action: { dismiss() })
+                .padding(.top, Ph.isGlas ? 12 : 0)   // in de ronde hoek even ver van boven als van opzij
             PhHeader(eyebrow: "Mailbox", title: gmail.displayName(account), size: 46)
                 .padding(.bottom, 14)
             ScrollView {

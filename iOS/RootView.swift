@@ -50,12 +50,19 @@ struct RootView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .modifier(PhArriving(value: navigation.tab))
-                // Glas: na versturen ongedaan maken (en archiveren) op de plek van de grote knop rechtsonder.
+                // Glas: na versturen of archiveren ongedaan maken op de plek van de grote knop rechtsonder.
                 .overlay(alignment: .bottomTrailing) {
                     if Ph.isGlas, let pending = outbox.pending {
                         PhoneOutboxBar(pending: pending)
                             .padding(.trailing, PhSize.pad + 14)
                             .padding(.bottom, 14)
+                            .transition(.scale(scale: 0.6).combined(with: .opacity))
+                    } else if Ph.isGlas, let item = PhoneUndo.shared.pending {
+                        // In een open mail links naast de archiveerknop, op dezelfde hoogte: doortikken blijft archiveren.
+                        let beside = navigation.tab == .mail && PhoneUndo.shared.mailOpen
+                        PhoneUndoBar(item: item)
+                            .padding(.trailing, beside ? PhSize.pad + PhSize.row + 12 : PhSize.pad + 14)
+                            .padding(.bottom, beside ? 3 : 14)
                             .transition(.scale(scale: 0.6).combined(with: .opacity))
                     }
                 }
@@ -70,14 +77,14 @@ struct RootView: View {
             // Wisselen van onderdeel: het vorige scherm klapt hierboven naar achter.
             PhFoldOverlay()
 
-            // Verstuurd of gearchiveerd, met ongedaan maken: boven de tabbalk.
-            if (outbox.pending != nil && !Ph.isGlas) || PhoneUndo.shared.pending != nil {
+            // Etiket: verstuurd of gearchiveerd, met ongedaan maken, boven de tabbalk.
+            if !Ph.isGlas, outbox.pending != nil || PhoneUndo.shared.pending != nil {
                 VStack(spacing: 8) {
                     Spacer()
                     if let item = PhoneUndo.shared.pending {
                         PhoneUndoBar(item: item)
                     }
-                    if !Ph.isGlas, let pending = outbox.pending {
+                    if let pending = outbox.pending {
                         PhoneOutboxBar(pending: pending)
                     }
                 }

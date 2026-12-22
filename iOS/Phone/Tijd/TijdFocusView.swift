@@ -81,7 +81,6 @@ struct TijdFocusView: View {
                 .trim(from: 0, to: max(0.002, fraction))
                 .stroke(running ? Ph.lime : Ph.ink3, style: StrokeStyle(lineWidth: 14, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-                .animation(.linear(duration: 1), value: fraction)
             Text(Billing.formatHMS(elapsed))
                 .font(.geist(54, .semibold))
                 .tracking(-2)

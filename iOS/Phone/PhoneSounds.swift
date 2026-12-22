@@ -1,8 +1,9 @@
 import AudioToolbox
 import Foundation
+import WerkbankCore
 
 /// Vouw na versturen en Plof na een nieuwe afspraak, dezelfde bestanden als op de Mac (`macOS/Sounds`). Als
-/// systeemgeluid: volgt de stilschakelaar en laat de audiosessie van het inspreken met rust.
+/// systeemgeluid: volgt de stilschakelaar en het volume van de beltoon, en laat de audiosessie van het inspreken met rust.
 @MainActor
 enum PhSounds {
     static let sent = "Vouw"
@@ -15,19 +16,35 @@ enum PhSounds {
     static let poof = "Poef"
     static let splashHit = 0.12
 
+    /// Hoe hard, per geluid te kiezen in Voorkeuren: 0…1 (`WAVVolume`). Hij begint op de helft.
+    static let standardVolume = 0.5
+    static func volumeKey(_ name: String) -> String { "phone.sound.volume." + name }
+
+    private static var sounds: [String: (volume: Double, id: SystemSoundID)] = [:]
+
     static func play(_ name: String, hittingWaterAfter contact: Double) {
         play(name, after: max(0, contact - splashHit))
     }
-    private static var ids: [String: SystemSoundID] = [:]
 
     static func play(_ name: String, after delay: Double = 0) {
+        let volume = UserDefaults.standard.object(forKey: volumeKey(name)) as? Double ?? standardVolume
+        guard volume > 0, let id = sound(name, volume: volume) else { return }
         Task { @MainActor in
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
-            if ids[name] == nil, let url = Bundle.main.url(forResource: name, withExtension: "wav") {
-                var id: SystemSoundID = 0
-                if AudioServicesCreateSystemSoundID(url as CFURL, &id) == noErr { ids[name] = id }
-            }
-            if let id = ids[name] { AudioServicesPlaySystemSound(id) }
+            AudioServicesPlaySystemSound(id)
         }
+    }
+
+    private static func sound(_ name: String, volume: Double) -> SystemSoundID? {
+        if let made = sounds[name], made.volume == volume { return made.id }
+        // Elke stand een eigen bestand: iOS kan het vorige nog aan het afspelen zijn.
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent("\(name)-\(Int(volume * 100)).wav")
+        var id: SystemSoundID = 0
+        guard let url = Bundle.main.url(forResource: name, withExtension: "wav"), let wav = try? Data(contentsOf: url),
+              let quiet = WAVVolume.copy(of: wav, volume: volume), (try? quiet.write(to: copy)) != nil,
+              AudioServicesCreateSystemSoundID(copy as CFURL, &id) == noErr else { return nil }
+        if let old = sounds[name] { AudioServicesDisposeSystemSoundID(old.id) }
+        sounds[name] = (volume, id)
+        return id
     }
 }

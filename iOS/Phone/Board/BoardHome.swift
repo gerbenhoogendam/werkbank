@@ -86,6 +86,8 @@ struct BoardHome: View {
                 }
                 .buttonStyle(PhSwellStyle())
                 .accessibilityLabel("Taak toevoegen aan \(shown.title)")
+                // Groter dan het rondje Ongedaan maken dat er even op staat: weg, anders steekt zijn rand eronderuit.
+                .opacity(PhoneUndo.shared.pending == nil && PhoneOutbox.shared.pending == nil ? 1 : 0)
                 .padding(.trailing, PhSize.pad + 14)
                 .padding(.bottom, 14)
             }
@@ -357,7 +359,7 @@ struct BoardHome: View {
                 let title = card.title
                 let before = CardPlace(card)
                 withAnimation { BoardService.complete(card, in: context) }
-                // Zes seconden om het terug te draaien: de kaart gaat terug naar dezelfde plek in dezelfde kolom.
+                // Even om het terug te draaien: de kaart gaat terug naar dezelfde plek in dezelfde kolom.
                 PhoneUndo.shared.show("Afgerond", detail: title, icon: "checkmark") {
                     guard let card = BoardService.card(withID: id, in: context) else { return }
                     withAnimation { before.restore(card) }

@@ -68,6 +68,8 @@ final class CalendarService {
     @ObservationIgnored private var cacheOrder: [EventQuery] = []
     @ObservationIgnored private var changeTask: Task<Void, Never>?
     @ObservationIgnored private var prefetchTask: Task<Void, Never>?
+    /// Wat `eventsInBackground` nu ophaalt: wie intussen hetzelfde vraagt (doortypen in het zoeken) wacht mee.
+    @ObservationIgnored private var fetching: [EventQuery: (revision: Int, task: Task<[AgendaEvent], Never>)] = [:]
 
     private struct EventQuery: Hashable {
         let start: Date
@@ -227,9 +229,18 @@ final class CalendarService {
         let key = EventQuery(start: start, end: end, hidden: hiddenCalendarIDs)
         if let cached = eventCache[key] { return cached }
         let revisionAtStart = revision
-        let found = await fetchEventsInBackground(from: start, to: end, hiddenCalendarIDs: hiddenCalendarIDs)
+        if let running = fetching[key], running.revision == revisionAtStart { return await running.task.value }
+        let task = Task { await fetchEventsInBackground(from: start, to: end, hiddenCalendarIDs: hiddenCalendarIDs) }
+        fetching[key] = (revisionAtStart, task)
+        let found = await task.value
+        if fetching[key]?.revision == revisionAtStart { fetching[key] = nil }
         if revision == revisionAtStart { remember(key, found) }
         return found
+    }
+
+    /// Komt deze periode meteen (uit het geheugen, of niets zonder toegang)? Zo niet, dan duurt `eventsInBackground` even.
+    func isReady(from start: Date, to end: Date, hiddenCalendarIDs: Set<String>) -> Bool {
+        !hasAccess || eventCache[EventQuery(start: start, end: end, hidden: hiddenCalendarIDs)] != nil
     }
 
     private func remember(_ key: EventQuery, _ events: [AgendaEvent]) {

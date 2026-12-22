@@ -1,13 +1,13 @@
 import Observation
 import SwiftUI
 
-/// Ongedaan maken na archiveren of afronden: een balk boven de tabbalk, zes seconden, met een lijn die krimpt (zoals
-/// Verstuurd).
+/// Ongedaan maken na archiveren of afronden, 2,5 seconde (zoals na versturen): in Glas een rond knopje rechtsonder, in
+/// Etiket een balk boven de tabbalk.
 @MainActor
 @Observable
 final class PhoneUndo {
     static let shared = PhoneUndo()
-    static let delay: TimeInterval = 6
+    static let delay: TimeInterval = 2.5
 
     struct Item: Identifiable {
         let id = UUID()
@@ -19,6 +19,8 @@ final class PhoneUndo {
     }
 
     private(set) var pending: Item?
+    /// Er staat een mail open in Mail (`MailHome`): dan staat rechtsonder zijn archiveerknop.
+    var mailOpen = false
     @ObservationIgnored private var timer: Task<Void, Never>?
 
     func show(_ title: String, detail: String = "", icon: String = "archivebox",
@@ -42,13 +44,27 @@ final class PhoneUndo {
     }
 }
 
-/// De balk: wat er gebeurde, waarover, en ONGEDAAN MAKEN met de seconden.
+/// Glas: hetzelfde rondje als na versturen (`PhoneOutboxBar`). Etiket: een balk met wat er gebeurde, waarover, en
+/// ONGEDAAN MAKEN met de seconden.
 struct PhoneUndoBar: View {
     let item: PhoneUndo.Item
 
     var body: some View {
-        // Eén keer per seconde (het getal); de lijn krimpt via Core Animation. Zes seconden lang elk beeld opnieuw
-        // tekenen nam de hoofdthread in beslag terwijl je na een handeling door de lijst wilt.
+        if Ph.isGlas { glas } else { etiket }
+    }
+
+    private var glas: some View {
+        Button { PhoneUndo.shared.undo() } label: {
+            Image(systemName: "arrow.uturn.backward").font(.system(size: 21, weight: .semibold))
+        }
+        .buttonStyle(PhOutboxGlassStyle())
+        .overlay { PhCountdownRing(deadline: item.deadline, total: PhoneUndo.delay).id(item.id) }
+        .accessibilityLabel("\(item.title), ongedaan maken")
+    }
+
+    private var etiket: some View {
+        // Eén keer per seconde (het getal); de lijn krimpt via Core Animation: elk beeld opnieuw tekenen nam de
+        // hoofdthread in beslag terwijl je na een handeling door de lijst wilt.
         TimelineView(.periodic(from: item.deadline.addingTimeInterval(-PhoneUndo.delay), by: 1)) { timeline in
             let left = max(0, item.deadline.timeIntervalSince(timeline.date))
             VStack(spacing: 0) {
@@ -74,16 +90,14 @@ struct PhoneUndoBar: View {
                             Text("\(Int(left.rounded(.up)))").monospacedDigit()
                         }
                         .font(Ph.text(11, .semibold))
-                        .foregroundStyle(Ph.isGlas ? Color(hex: 0x141416) : Ph.onAccent)
+                        .foregroundStyle(Ph.onAccent)
                         .lineLimit(1)
                         .fixedSize()
-                        .padding(.horizontal, Ph.isGlas ? 14 : 12)
+                        .padding(.horizontal, 12)
                         .frame(height: 40)
                         // De schaduw op het vlak, niet op de tekst (anders staat de tekst er dubbel).
-                        // Glas: een witte capsule op de donkere pil.
-                        .background(PhRect(radius: 99).fill(Ph.isGlas ? AnyShapeStyle(Color.white)
-                                                                      : AnyShapeStyle(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1))))
-                            .shadow(color: .black.opacity(Ph.isGlas ? 0 : 0.6), radius: 0, y: 2))
+                        .background(PhRect(radius: 99).fill(Ph.lime.shadow(.inner(color: .white.opacity(0.6), radius: 0, y: 1)))
+                            .shadow(color: .black.opacity(0.6), radius: 0, y: 2))
                     }
                     .buttonStyle(.plain)
                 }
@@ -94,8 +108,8 @@ struct PhoneUndoBar: View {
             }
             // Schaduw op het vlak, niet op de inhoud: anders staat alle tekst er 2 pt lager nog eens.
             .clipShape(PhRect(radius: 22))
-            .background(PhRect(radius: 22).fill(Ph.isGlas ? Color(hex: 0x1C1D21) : Ph.bar)
-                .shadow(color: .black.opacity(Ph.isGlas ? 0 : 0.5), radius: 0, y: 2)
+            .background(PhRect(radius: 22).fill(Ph.bar)
+                .shadow(color: .black.opacity(0.5), radius: 0, y: 2)
                 .shadow(color: Ph.shade.opacity(0.32), radius: 12, y: 10))
         }
     }

@@ -14,9 +14,13 @@ enum WhisperModel {
 
     /// De bewaarde map van het model (werkt offline), als die er nog is.
     static func savedFolder() -> URL? {
-        guard let path = UserDefaults.standard.string(forKey: folderKey),
-              FileManager.default.fileExists(atPath: path) else { return nil }
-        return URL(fileURLWithPath: path)
+        guard let path = UserDefaults.standard.string(forKey: folderKey) else { return nil }
+        if FileManager.default.fileExists(atPath: path) { return URL(fileURLWithPath: path) }
+        // iPhone: na elke update heeft de app een andere map; het model staat daar op dezelfde plek in.
+        guard let inside = path.range(of: "/Whisper/"),
+              let folder = try? storage().appendingPathComponent(String(path[inside.upperBound...])),
+              FileManager.default.fileExists(atPath: folder.path) else { return nil }
+        return folder
     }
 
     /// Kapot of onvolledig model: de volgende poging downloadt opnieuw.

@@ -540,12 +540,23 @@ struct PhoneMailWebView: View {
         .frame(height: height)
     }
 
-    /// Eén keer bij het starten: het webproces opwarmen, zodat de eerste mail niet op WebKit wacht.
+    /// Er ligt altijd één webvlak klaar met een lopend proces, voor de volgende mail: een nieuw proces starten kost veel
+    /// meer dan de mail tonen.
     @MainActor static func warmUp() {
         guard warm == nil else { return }
-        let view = WKWebView(frame: .zero)
+        let view = WKWebView(frame: .zero, configuration: .mail())
         view.loadHTMLString("<html><body></body></html>", baseURL: nil)
         warm = view
+    }
+
+    @MainActor fileprivate static func take() -> WKWebView {
+        let view = warm ?? WKWebView(frame: .zero, configuration: .mail())
+        warm = nil
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1))   // niet tijdens het openen
+            warmUp()
+        }
+        return view
     }
     @MainActor private static var warm: WKWebView?
 }
@@ -560,9 +571,7 @@ private struct PhoneMailWebRepresentable: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(onHeight: onHeight) }
 
     func makeUIView(context: Context) -> WKWebView {
-        let configuration = WKWebViewConfiguration()
-        configuration.defaultWebpagePreferences.allowsContentJavaScript = false
-        let view = WKWebView(frame: .zero, configuration: configuration)
+        let view = PhoneMailWebView.take()
         view.isOpaque = false
         // Donker: meteen het lichte papier, anders staat er even een leeg donker vlak voordat de mail er is.
         view.backgroundColor = dark ? UIColor(red: 0xF6 / 255, green: 0xF6 / 255, blue: 0xF1 / 255, alpha: 1) : .clear
@@ -585,16 +594,18 @@ private struct PhoneMailWebRepresentable: UIViewRepresentable {
         """
         guard context.coordinator.loaded != page else { return }
         context.coordinator.loaded = page
-        view.loadHTMLString(page, baseURL: nil)
+        context.coordinator.navigation = view.loadHTMLString(page, baseURL: nil)
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
         let onHeight: (CGFloat) -> Void
         var loaded: String?
+        var navigation: WKNavigation?
 
         init(onHeight: @escaping (CGFloat) -> Void) { self.onHeight = onHeight }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            guard navigation === self.navigation else { return }   // de lege pagina van het klaarliggende vlak
             webView.evaluateJavaScript("document.body.scrollHeight") { value, _ in
                 if let number = value as? CGFloat {
                     DispatchQueue.main.async { self.onHeight(number + 16) }

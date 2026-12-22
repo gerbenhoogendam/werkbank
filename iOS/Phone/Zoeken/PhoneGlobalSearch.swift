@@ -245,9 +245,10 @@ final class PhoneSearchStore {
         // Afspraken: twee jaar terug en een half jaar vooruit, nieuwste bovenaan, in de gemengde lijst onder de beste
         // andere treffers.
         let today = Calendar.current.startOfDay(for: .now)
-        let events = await CalendarService.shared.eventsInBackground(from: today.addingTimeInterval(-730 * 86400),
-                                                                     to: today.addingTimeInterval(180 * 86400),
-                                                                     hiddenCalendarIDs: [])
+        let from = today.addingTimeInterval(-730 * 86400), to = today.addingTimeInterval(180 * 86400)
+        // De eerste keer duurt de agenda even: wat er al is, komt alvast in beeld.
+        if !Task.isCancelled, !CalendarService.shared.isReady(from: from, to: to, hiddenCalendarIDs: []) { localHits = hits }
+        let events = await CalendarService.shared.eventsInBackground(from: from, to: to, hiddenCalendarIDs: [])
         var found: [(event: AgendaEvent, score: Int)] = []
         for event in events where kept(event.title, event.location) {
             guard let score = FuzzyMatch.best(q, title: event.title, other: [event.location ?? ""]) else { continue }

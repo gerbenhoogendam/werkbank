@@ -71,9 +71,10 @@ enum PhoneMailCache {
 
     // MARK: Hulp
 
-    private static func write(_ data: Data?, to url: URL) {
-        guard let data else { return }
-        queue.async { try? data.write(to: url, options: .atomic) }
+    /// Ook het omzetten naar JSON gebeurt in de wachtrij: de hele inbox, bij elke mail die weggaat, is te veel voor de
+    /// hoofddraad.
+    private static func write(_ data: @autoclosure @escaping () -> Data?, to url: URL) {
+        queue.async { try? data()?.write(to: url, options: .atomic) }
     }
 
     /// Gmail-id's zijn hexadecimaal; voor de zekerheid alleen letters en cijfers in een bestandsnaam.

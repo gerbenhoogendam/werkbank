@@ -2,46 +2,30 @@ import SwiftData
 import SwiftUI
 import WerkbankCore
 
-/// "+ TIJD": eerst kiezen tussen inspreken (de bestaande tijdinvoer) en typen (het formulier hieronder).
+/// Tijd schrijven zonder timer. Glas: meteen het formulier hieronder, met inspreken onderin. Etiket: eerst kiezen tussen
+/// inspreken (de bestaande tijdinvoer) en typen.
 struct TijdAddSheet: View {
+    /// Wat er op de startkaart al stond.
+    let client: String
+    let caseTitle: String
+    let minutes: Int
+    let onSaved: () -> Void
     /// Inspreken gekozen: de lijst sluit dit blad en opent daarna de tijdinvoer met inspreken.
     let onVoice: () -> Void
 
-    @State private var manual = false
-    @Environment(\.dismiss) private var systemDismiss
-    @Environment(\.phClose) private var phClose
+    @State private var manual = Ph.isGlas
 
     var body: some View {
         Group {
             if manual {
-                TijdManualEntry()
+                TijdManualEntry(client: client, caseTitle: caseTitle, minutes: minutes, onSaved: onSaved, onVoice: onVoice)
             } else {
                 chooser
             }
         }
     }
 
-    @ViewBuilder private var chooser: some View {
-        if Ph.isGlas { glasChooser } else { etiketChooser }
-    }
-
-    /// Glas: één rij bij de duim: kruisje links, rechts typen (glas) en inspreken (de blauwe handeling).
-    private var glasChooser: some View {
-        PhSheetBar(actionIcon: "mic.fill", actionLabel: "Inspreken",
-                   close: { if let phClose { phClose() } else { systemDismiss() } }, action: onVoice) {
-            Button {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { manual = true }
-            } label: { Image(systemName: "keyboard") }
-            .buttonStyle(PhIconButtonStyle(size: 48))
-            .accessibilityLabel("Typen")
-        }
-        .padding(.top, 14)
-        .frame(maxWidth: .infinity)
-        .phSheetFrame()
-        .background(Ph.sheet.ignoresSafeArea())
-    }
-
-    private var etiketChooser: some View {
+    private var chooser: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(Ph.caps("TIJD SCHRIJVEN"))
                 .font(Ph.poster(32))
@@ -77,6 +61,8 @@ struct TijdAddSheet: View {
 /// Tijd met de hand invoeren: klant (met suggesties), case, dag, begin en einde, de duur (afgerond zoals in de
 /// voorkeuren) en wat er gedaan is. Bewaart een afgeronde regel.
 struct TijdManualEntry: View {
+    private let onSaved: () -> Void
+    private let onVoice: () -> Void
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var systemDismiss
     /// In `phFlipCover`: de kaart klapt terug in plaats van weg te schuiven.
@@ -87,8 +73,8 @@ struct TijdManualEntry: View {
     }
     @Environment(AppState.self) private var appState
 
-    @State private var client = ""
-    @State private var caseTitle = ""
+    @State private var client: String
+    @State private var caseTitle: String
     @State private var performed = ""
     @State private var day: Date
     @State private var start: Date
@@ -96,15 +82,20 @@ struct TijdManualEntry: View {
     @State private var names: [String] = []
     @State private var failure: String?
 
-    init() {
+    /// `minutes`: hoe lang je al bezig bent (de schuif op de startkaart); 0 is niet gekozen.
+    init(client: String, caseTitle: String, minutes: Int, onSaved: @escaping () -> Void, onVoice: @escaping () -> Void) {
+        self.onSaved = onSaved
+        self.onVoice = onVoice
+        _client = State(initialValue: client)
+        _caseTitle = State(initialValue: caseTitle)
         let calendar = TijdDates.calendar
         let now = Date()
-        // Einde nu (op vijf minuten), begin een half uur eerder.
+        // Einde nu (op vijf minuten), begin zoveel eerder; zonder keuze een half uur.
         let minute = calendar.component(.minute, from: now)
         let rounded = calendar.dateInterval(of: .minute, for: now)?.start ?? now
         let finish = rounded.addingTimeInterval(-Double(minute % 5) * 60)
         _day = State(initialValue: calendar.startOfDay(for: now))
-        _start = State(initialValue: finish.addingTimeInterval(-30 * 60))
+        _start = State(initialValue: finish.addingTimeInterval(-Double(minutes > 0 ? minutes : 30) * 60))
         _end = State(initialValue: finish)
     }
 
@@ -152,7 +143,7 @@ struct TijdManualEntry: View {
     var body: some View {
         VStack(spacing: 0) {
             if Ph.isGlas {
-                PhSheetTitle(title: "Tijd invoeren", detail: Billing.formatHM(TimeInterval(billedMinutes * 60)))
+                PhSheetTitle(title: "Tijd schrijven", detail: Billing.formatHM(TimeInterval(billedMinutes * 60)))
             }
             PhSheetBody {
                 VStack(alignment: .leading, spacing: 14) {
@@ -203,7 +194,11 @@ struct TijdManualEntry: View {
             }
             if Ph.isGlas {
                 PhSheetBar(actionIcon: "checkmark", actionLabel: "Bewaar", enabled: measured > 0,
-                           close: dismiss, action: save)
+                           close: dismiss, action: save) {
+                    Button(action: onVoice) { Image(systemName: "mic.fill") }
+                        .buttonStyle(PhIconButtonStyle(size: PhSize.row))
+                        .accessibilityLabel("Inspreken")
+                }
             } else {
                 buttons
             }
@@ -493,6 +488,7 @@ struct TijdManualEntry: View {
         entry.createdAt = begin
         TimerService.save(context)
         appState.showToast("Tijd bewaard: \(Billing.formatHM(TimeInterval(billedMinutes * 60)))")
+        onSaved()
         dismiss()
     }
 }

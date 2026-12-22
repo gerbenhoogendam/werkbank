@@ -19,11 +19,12 @@ struct TijdHome: View {
     @State private var focused: TimeEntry?
     /// Stop gekozen op het volle scherm: na het sluiten de stopsheet openen (twee bladen tegelijk kan niet).
     @State private var stopAfterFocus: TimeEntry?
-    /// "+ TIJD": kiezen tussen inspreken en typen.
+    /// Tijd schrijven zonder timer (in Etiket eerst kiezen tussen inspreken en typen).
     @State private var adding = false
-    /// Glas: klant en case op de startkaart.
+    /// Glas: klant en case op de startkaart, en hoeveel minuten je al bezig bent (de schuif).
     @State private var startClient = ""
     @State private var startCase = ""
+    @State private var startMinutes = 0.0
     @FocusState private var startFocus: StartField?
     private enum StartField { case client, caseTitle }
     /// Inspreken gekozen: na het sluiten van het keuzeblad de tijdinvoer openen.
@@ -87,7 +88,7 @@ struct TijdHome: View {
         // Glas: tijd toevoegen is de ronde blauwe plus rechtsonder, op dezelfde plek als in Mail en Agenda.
         .overlay(alignment: .bottomTrailing) {
             if Ph.isGlas {
-                Button { adding = true } label: {
+                Button(action: write) {
                     Image(systemName: "plus").font(.system(size: 22, weight: .medium))
                 }
                 .buttonStyle(PhFabStyle())
@@ -109,7 +110,8 @@ struct TijdHome: View {
             voiceAfterAdd = false
             appState.timeEntry = .voice
         }) {
-            TijdAddSheet {
+            TijdAddSheet(client: startClient, caseTitle: startCase, minutes: Int(startMinutes),
+                         onSaved: clearStart) {
                 voiceAfterAdd = true
                 adding = false
             }
@@ -132,7 +134,19 @@ struct TijdHome: View {
         if Ph.isGlas { glasStartCard } else { etiketIdleCard }
     }
 
-    /// Glas: tijd starten in drie stappen op één kaart: klant, case, en dan schuiven om te starten.
+    /// Tijd schrijven met wat er al op de startkaart staat.
+    private func write() {
+        startFocus = nil
+        adding = true
+    }
+
+    private func clearStart() {
+        startClient = ""
+        startCase = ""
+        startMinutes = 0
+    }
+
+    /// Glas: klant, case en sinds wanneer op één kaart; daaronder schuiven om te starten, of met de pen meteen schrijven.
     private var glasStartCard: some View {
         let ready = !startClient.trimmingCharacters(in: .whitespaces).isEmpty
             || !startCase.trimmingCharacters(in: .whitespaces).isEmpty
@@ -155,15 +169,47 @@ struct TijdHome: View {
                         .submitLabel(.done)
                         .focused($startFocus, equals: .caseTitle)
                 }
+                sinceRow
             }
             .phFieldCard()
-            PhSlideToConfirm(label: "Schuif om te starten", enabled: ready) {
-                startFocus = nil
-                TimerService.startSupport(client: startClient, caseTitle: startCase, in: context)
-                startClient = ""
-                startCase = ""
+            HStack(spacing: PhSize.gap) {
+                Button(action: write) { Image(systemName: "pencil") }
+                    .buttonStyle(PhIconButtonStyle(size: PhSize.row))
+                    .accessibilityLabel("Tijd schrijven")
+                PhSlideToConfirm(label: "Schuif om te starten", enabled: ready) {
+                    startFocus = nil
+                    TimerService.startSupport(client: startClient, caseTitle: startCase,
+                                              alreadyMinutes: Int(startMinutes), in: context)
+                    clearStart()
+                }
             }
         }
+    }
+
+    /// Te laat gestart: de schuif zet het begin tot twee uur terug, in stappen van vijf minuten.
+    private var sinceRow: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                PhFieldLabel(text: "Sinds")
+                TimelineView(.periodic(from: .now, by: 15)) { timeline in
+                    Text(startMinutes == 0 ? "Nu" : DutchDate.time(timeline.date.addingTimeInterval(-startMinutes * 60)))
+                        .foregroundStyle(Ph.ink)
+                }
+                Spacer(minLength: 8)
+                if startMinutes > 0 {
+                    Text("+\(Int(startMinutes)) min").foregroundStyle(Ph.lime)
+                }
+            }
+            .font(Ph.text(PhSize.body))
+            .monospacedDigit()
+            .frame(minHeight: PhSize.row)
+            Slider(value: $startMinutes, in: 0...120, step: 5) { Text("Minuten eerder begonnen") }
+                .accessibilityValue("\(Int(startMinutes)) minuten")
+                .tint(Ph.lime)
+                .padding(.bottom, 12)
+        }
+        .padding(.horizontal, 20)
+        .sensoryFeedback(.selection, trigger: startMinutes)
     }
 
     private var etiketIdleCard: some View {

@@ -411,22 +411,28 @@ extension View {
 
 /// Het papier: crème, of bruin met lichte korrel (Donker).
 struct PhPaper: View {
+    /// Als invoer, niet alleen gelezen in `body`: op de telefoon bleef het papier onder de tabbalk licht staan terwijl de
+    /// knoppen erop al donker waren. Zo tekent het altijd opnieuw als wat erop ligt dat doet.
+    var accent = PhThemeStore.shared.accent
+
     var body: some View {
         ZStack {
             Ph.paper
-            if Ph.isGlas { PhGrid() } else if Ph.isDark { PhGrain() }
+            if accent.isGlas { PhGrid(dark: accent.isDark) } else if accent.isDark { PhGrain() }
         }
     }
 }
 
 /// Glas: het raster op de grond, bovenin het sterkst (zoals op de Mac).
 struct PhGrid: View {
+    let dark: Bool
+
     var body: some View {
         Canvas { context, size in
             var path = Path()
             for x in stride(from: 0, through: size.width, by: 40) { path.addRect(CGRect(x: x, y: 0, width: 1, height: size.height)) }
             for y in stride(from: 0, through: size.height, by: 40) { path.addRect(CGRect(x: 0, y: y, width: size.width, height: 1)) }
-            context.fill(path, with: .color(Ph.isDark ? .white.opacity(0.05) : Color(hex: 0x14161E).opacity(0.075)))
+            context.fill(path, with: .color(dark ? .white.opacity(0.05) : Color(hex: 0x14161E).opacity(0.075)))
         }
         .mask(RadialGradient(colors: [.black, .black.opacity(0)], center: UnitPoint(x: 0.5, y: 0.12),
                              startRadius: 60, endRadius: 520))
@@ -1609,7 +1615,8 @@ final class PhThemeStore {
     /// De kleur uit Voorkeuren, voor licht (Limoen of Blauw). Donker is geen keuze meer: dat komt vanzelf met het
     /// systeem; een oude keuze Donker wordt Limoen.
     private(set) var chosen: PhAccent = PhThemeStore.lightChoice(UserDefaults.standard.string(forKey: PhThemeStore.key))
-    private(set) var systemDark = false
+    /// Meteen goed bij het starten: anders wisselt het thema midden in het opbouwen van het eerste beeld.
+    private(set) var systemDark = UITraitCollection.current.userInterfaceStyle == .dark
     @ObservationIgnored private var poll: Timer?
 
     /// De kleuren om uit te kiezen (voor licht).
@@ -1642,22 +1649,28 @@ final class PhThemeStore {
 
     /// Licht of donker van het systeem. Het scherm, niet de scène of het venster: die staan via `preferredColorScheme`
     /// vast op het thema en melden daarom ook geen wissel. Bij het starten, elke keer dat de app vooraan komt (ook na
-    /// het Bedieningspaneel) en elke halve minuut zolang de app open staat (iOS wisselt bij zonsondergang; het scherm
-    /// meldt dat niet, `registerForTraitChanges` bestaat niet voor `UIScreen`).
+    /// het Bedieningspaneel) en elke seconde zolang de app open staat (het scherm meldt een wissel niet,
+    /// `registerForTraitChanges` bestaat niet voor `UIScreen`). Bij het openen loopt het scherm soms nog achter: met elke
+    /// halve minuut bleef de app dan zo lang licht terwijl iOS al donker was.
     @MainActor
     func followSystem() {
-        guard let screen = PhFold.window?.windowScene?.screen else { return }
-        let dark = screen.traitCollection.userInterfaceStyle == .dark
-        if dark != systemDark { systemDark = dark }
+        readSystem()
         if poll == nil {
-            poll = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { _ in
+            poll = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
                 MainActor.assumeIsolated {
                     guard UIApplication.shared.applicationState == .active else { return }
-                    PhThemeStore.shared.followSystem()
+                    PhThemeStore.shared.readSystem()
                 }
             }
         }
         applyIcon()
+    }
+
+    @MainActor
+    private func readSystem() {
+        guard let screen = PhFold.window?.windowScene?.screen else { return }
+        let dark = screen.traitCollection.userInterfaceStyle == .dark
+        if dark != systemDark { systemDark = dark }
     }
 
     /// Zet het gekozen icoon terug als een oudere build het in donker op Donker had gezet (eenmalig, iOS meldt het).
