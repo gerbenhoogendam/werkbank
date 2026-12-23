@@ -97,6 +97,12 @@ targets:
           plist="$TARGET_BUILD_DIR/$INFOPLIST_PATH"
           /usr/libexec/PlistBuddy -c "Delete :WerkbankCommit" "$plist" >/dev/null 2>&1 || true
           /usr/libexec/PlistBuddy -c "Add :WerkbankCommit string $commit" "$plist" || true
+          # Van kopieën met dezelfde bundle-id opent macOS (melding, maillink) de hoogste CFBundleVersion, bij gelijke
+          # versies de eerste map op alfabet. Alleen de Debug-app in de hoofdmap telt mee met de commits; werkmappen
+          # (daar is .git een bestand), Klant en proefbuilds blijven op 1.
+          if [ -d "$SRCROOT/.git" ] && [ "$TARGET_BUILD_DIR" = "$SRCROOT/DerivedData/Build/Products/Debug" ]; then
+            /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(git -C "$SRCROOT" rev-list --count HEAD)" "$plist" || true
+          fi
     info:
       path: macOS/Info.plist
       properties:

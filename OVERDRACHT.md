@@ -2244,3 +2244,8 @@ onbekend); plan mijn dag.
    - **iPhone**: na Enter typte je onder de knoppen door. De bladen schuiven nu mee met de cursor (`phFollowsCaret`). In Afronden en het typblad staat de tekst op de lijn van de andere velden; de cursor is daar en in Tijdregel oranje, zoals op de andere bladen.
    - **`TimeEntry.workLine`**: waar maar plek is voor een of twee regels (tijdlijn, dagafsluiting, de lijst en de lopende tijd op de iPhone) staan de regels achter elkaar met " · ".
    Nagelopen met de echte schermen in een onzichtbare testkopie (Mac, ook met echte toetsen, zoals een half getypt accent en dan Enter) en in de simulator, licht en donker, met verzonnen gegevens. Niet gezien: de popup in de gewone Mac-app, het concept in de mailmodus en de tijdlijn met zo'n regel. Niet op een toestel gezien.
+
+415. **Mac: een melding opent altijd de goede Zwoegbank (23 dec)**. Onderweg gezien, met akkoord van de eigenaar: een klik op een mailmelding startte een kopie van 17 dec uit een werkmap (`.claude/worktrees`), naast de lopende app en op dezelfde database.
+   - **Oorzaak**: elke build heeft dezelfde bundle-id en had versie 1. macOS kiest dan de eerste map op alfabet, en `.claude` komt vóór `DerivedData`. Voor maillinks gold hetzelfde.
+   - **Nu** zet de bouwstap `Bouwversie` (`project.yml`) het aantal commits als `CFBundleVersion` in de Debug-app van de hoofdmap. Werkmappen, de klantversie en proefbuilds blijven op 1 en gaan nooit voor; oude kopieën mogen dus blijven staan.
+   Nagegaan met een verzonnen proefapp en daarna bij Zwoegbank zelf: de app in `DerivedData` is eerste keus, ook voor maillinks en na een klantbouw. Niet op een echte melding geklikt.
