@@ -136,17 +136,12 @@ final class PhoneSearchStore {
 
     // MARK: Zoeken
 
-    func schedule() {
+    /// Alles behalve de mail; ook als de agenda verandert (een afspraak afgevinkt, gewijzigd of weggegooid).
+    func scheduleLocal() {
         localTask?.cancel()
-        mailTask?.cancel()
-        moreTask?.cancel()
-        moreTask = nil
-        mailNext = nil
-        let q = query, without = exclusions, direction = mailDirection, boxes = mailboxes
+        let q = query, without = exclusions
         guard !q.isEmpty else {
             localHits = []
-            mailHits = []
-            mailLoading = false
             return
         }
         localTask = Task {
@@ -155,6 +150,20 @@ final class PhoneSearchStore {
             let found = await searchLocal(q, without: without)
             guard !Task.isCancelled else { return }
             localHits = found
+        }
+    }
+
+    func schedule() {
+        scheduleLocal()
+        mailTask?.cancel()
+        moreTask?.cancel()
+        moreTask = nil
+        mailNext = nil
+        let q = query, without = exclusions, direction = mailDirection, boxes = mailboxes
+        guard !q.isEmpty else {
+            mailHits = []
+            mailLoading = false
+            return
         }
         mailLoading = true
         mailTask = Task {
@@ -352,6 +361,7 @@ struct PhoneGlobalSearch: View {
             store.context = context
             focused = true
         }
+        .onChange(of: CalendarService.shared.revision) { store.scheduleLocal() }
         .phPanel(item: $openCard) { card in
             PhoneTaskDetailView(card: card)
                 .phDetents([.medium, .large])

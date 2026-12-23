@@ -268,8 +268,9 @@ struct AgendaBlock: View {
     var small = false
 
     private var isPast: Bool { event.end <= .now }
+    private var radius: CGFloat { Self.radius(height: height, small: small) }
     /// Glas: ruim rond op de dag, klein in de smalle weekkolommen; een lage afspraak wordt een capsule.
-    private var radius: CGFloat { Ph.isGlas && !small ? min(12, height / 2) : 6 }
+    static func radius(height: CGFloat, small: Bool) -> CGFloat { Ph.isGlas && !small ? min(12, height / 2) : 6 }
 
     var body: some View {
         content
@@ -354,6 +355,184 @@ struct AgendaBlock: View {
         let time = "\(DutchDate.time(event.start)) – \(DutchDate.time(event.end))"
         if let location = event.location { return "\(time) · \(location)" }
         return time
+    }
+}
+
+/// De tijd als pilletje bij de uren: nu, en het nieuwe begin van een afspraak die je verschuift.
+struct AgendaTimeTag: View {
+    let date: Date
+    /// In de smalle urenkolom van de week: ":45", en op het hele uur het uur zelf.
+    var short = false
+
+    private var text: String {
+        let time = DutchDate.time(date)
+        guard short else { return time }
+        return String(time.hasSuffix(":00") ? time.prefix(2) : time.suffix(3))
+    }
+
+    var body: some View {
+        Text(text)
+            .font(Ph.text(8.5, .bold))
+            .monospacedDigit()
+            .contentTransition(.identity)
+            .foregroundStyle(Ph.isGlas ? .white : Ph.paper)
+            .padding(.horizontal, Ph.isGlas ? 3 : 1)
+            .padding(.vertical, 1)
+            .background(PhRect(radius: 99).fill(Ph.isGlas ? Ph.lime : Ph.ink))
+            .fixedSize()
+    }
+}
+
+// MARK: - Een afspraak verschuiven
+
+/// Een bestaande afspraak vasthouden en langs de uren schuiven, per kwartier (`EventDragMath`, zoals op de Mac).
+/// Loslaten legt hem vast; een herhalende afspraak vraagt eerst of de volgende meegaan. Vasthouden zonder te schuiven
+/// opent hem, zoals een tik.
+@MainActor @Observable
+final class AgendaShift {
+    struct Move {
+        let from: AgendaEvent
+        /// Dezelfde afspraak op de tijd waar hij nu hangt.
+        var to: AgendaEvent
+    }
+
+    private(set) var move: Move?
+    /// Losgelaten en herhalend: de vraag staat open.
+    private(set) var asks = false
+    @ObservationIgnored private var grabbedAt: CGFloat = 0
+    @ObservationIgnored private var slid = false
+
+    /// `y`: de hoogte van je vinger in het blok zelf, dat tijdens het schuiven blijft staan.
+    func press(_ event: AgendaEvent, _ state: UIGestureRecognizer.State, at y: CGFloat, hourHeight: CGFloat,
+               onOpen: (AgendaEvent) -> Void) {
+        if state == .began {
+            guard CalendarService.shared.writableCalendars.contains(where: { $0.id == event.calendarID }) else { return }
+            grabbedAt = y
+            slid = false
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            withAnimation(PhMotion.press) { move = Move(from: event, to: event) }
+            return
+        }
+        guard let move, move.from.id == event.id else {
+            // Niet te wijzigen: loslaten is dan gewoon een tik.
+            if state == .ended { onOpen(event) }
+            return
+        }
+        switch state {
+        case .changed:
+            // Pas na een stukje: een trillende vinger verschuift niets.
+            guard slid || abs(y - grabbedAt) > 6 else { return }
+            slid = true
+            let day = AgendaDates.startOfDay(event.start)
+            let start = Int(event.start.timeIntervalSince(day) / 60)
+            let new = EventDragMath.moved(start: start, end: Int(event.end.timeIntervalSince(day) / 60),
+                                          delta: Int((y - grabbedAt) / hourHeight * 60),
+                                          visible: AgendaDates.startHour * 60 ... AgendaDates.endHour * 60)
+            let difference = TimeInterval(new.start - start) * 60
+            let to = event.with(start: event.start + difference, end: event.end + difference)
+            guard to.start != move.to.start else { return }
+            UISelectionFeedbackGenerator().selectionChanged()
+            withAnimation(.easeOut(duration: 0.1)) { self.move?.to = to }
+        case .ended:
+            if !slid {
+                cancel()
+                onOpen(event)
+            } else if move.to.start == event.start {
+                cancel()
+            } else if event.isRecurring {
+                asks = true
+            } else {
+                commit(move, thisAndFuture: false)
+            }
+        default:
+            cancel()
+        }
+    }
+
+    func commit(_ move: Move, thisAndFuture: Bool) {
+        do {
+            let undo = try CalendarService.shared.reschedule(move.from, start: move.to.start, end: move.to.end,
+                                                             thisAndFuture: thisAndFuture)
+            if let undo { PhoneUndo.shared.show("Verschoven", detail: move.from.title, icon: "clock", undo: undo) }
+        } catch {
+            AppState.shared.announce("Verschuiven mislukt: \(error.localizedDescription)", seconds: 6)
+        }
+        cancel()
+    }
+
+    /// Neerleggen: de schaduw gaat weg; wie nog niet vastligt, glijdt terug.
+    func cancel() {
+        asks = false
+        withAnimation(PhMotion.close) { move = nil }
+    }
+}
+
+/// Het uurgrid knipt alleen boven en onder af: opzij lopen de schaduw van een opgetilde afspraak en het tijdpilletje
+/// door tot de rand van de kaart.
+struct AgendaGridClip: ViewModifier {
+    func body(content: Content) -> some View {
+        content.scrollClipDisabled().padding(.horizontal, 12).clipped().padding(.horizontal, -12)
+    }
+}
+
+/// Optillen en neerleggen: de schaduw komt op en gaat weg. Gaat de afspraak terug, dan glijdt hij naar waar hij stond.
+/// (Een overgang ligt om het blok mét zijn verschuiving; een vlak hierin zou boven aan het raster komen.)
+private struct AgendaLift: ViewModifier {
+    let up: Bool
+    var back: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .shadow(color: Ph.shade.opacity(up ? (Ph.isDark ? 0.6 : 0.25) : 0), radius: 10, y: 5)
+            .offset(y: back)
+    }
+}
+
+/// Op een blok in het uurgrid: vasthouden tilt de afspraak op. Het blok zelf blijft bleek staan; het opgetilde
+/// (`lifted`) ligt erboven met een schaduw en, bij een herhaling, de vraag eraan.
+struct AgendaShifting: ViewModifier {
+    let shift: AgendaShift
+    /// De afspraak zoals hij in de agenda staat.
+    let origin: AgendaEvent
+    /// Dezelfde, op de tijd waar dit blok hem laat zien.
+    let event: AgendaEvent
+    let hourHeight: CGFloat
+    /// De hoeken van het blok.
+    let radius: CGFloat
+    let lifted: Bool
+    let onOpen: (AgendaEvent) -> Void
+
+    func body(content: Content) -> some View {
+        if lifted {
+            content
+                // De tijd springt mee; anders vloeien de oude en de nieuwe bij elk kwartier door elkaar.
+                .contentTransition(.identity)
+                // Dekkend: een voorbije afspraak is half doorzichtig en liet de schaduw en het origineel doorschijnen.
+                .background(PhRect(radius: radius).fill(Ph.card))
+                // Eén laag, één schaduw.
+                .compositingGroup()
+                .allowsHitTesting(false)
+                .confirmationDialog("Afspraak verschuiven?",
+                                    isPresented: Binding(get: { shift.asks }, set: { if !$0 { shift.cancel() } }),
+                                    titleVisibility: .visible, presenting: shift.move) { move in
+                    Button("Alleen deze") { shift.commit(move, thisAndFuture: false) }
+                    Button("Deze en alle volgende") { shift.commit(move, thisAndFuture: true) }
+                    Button("Annuleer", role: .cancel) {}
+                }
+                .transition(.modifier(
+                    active: AgendaLift(up: false, back: origin.start.timeIntervalSince(event.start) / 3600 * hourHeight),
+                    identity: AgendaLift(up: true)))
+                // Ook tijdens het terugglijden boven de andere afspraken.
+                .zIndex(1)
+        } else {
+            content
+                .opacity(shift.move?.from.id == event.id ? 0.3 : 1)
+                .gesture(AgendaPressGesture(duration: 0.3) { state, location in
+                    shift.press(event, state, at: location.y, hourHeight: hourHeight, onOpen: onOpen)
+                })
+                // Intussen weg uit de agenda (een synchronisatie): dan is er niets meer om te verschuiven.
+                .onDisappear { if shift.move?.from.id == event.id { shift.cancel() } }
+        }
     }
 }
 

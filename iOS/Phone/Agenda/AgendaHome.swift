@@ -13,6 +13,8 @@ struct AgendaHome: View {
     @State private var mode: AgendaMode = .dag
     @State private var selected = AgendaDates.startOfDay(.now)
     @State private var openEvent: AgendaEvent?
+    /// Een bestaande afspraak vasthouden en verschuiven.
+    @State private var shift = AgendaShift()
     @State private var creating = false
     /// Begin van een nieuwe afspraak die in de dagweergave is aangetikt.
     @State private var createAt: Date?
@@ -338,7 +340,7 @@ struct AgendaHome: View {
         }
     }
 
-    /// Vegen over het raster: naar links vooruit, naar rechts terug.
+    /// Vegen over het raster: naar links vooruit, naar rechts terug (niet terwijl je een afspraak verschuift).
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 20)
             .onEnded { value in
@@ -397,7 +399,7 @@ struct AgendaHome: View {
                     AgendaPersonalBand(events: dayEvents.filter(\.isAllDay), onOpen: open)
                 }
                 AgendaDayGrid(day: selected, events: dayEvents.filter { !$0.isAllDay }, unitHeight: hourHeight,
-                              zoom: $zoom, onOpen: open, onCreate: { start in
+                              zoom: $zoom, shift: shift, onOpen: open, onCreate: { start in
                                   guard !AgendaPinchZoom.justPinched else { return }
                                   createAt = start
                                   creating = true
@@ -406,7 +408,7 @@ struct AgendaHome: View {
             .id(selected)
             .transition(.push(from: slideEdge))
             .contentShape(PhRect())
-            .simultaneousGesture(swipe)
+            .simultaneousGesture(swipe, including: shift.move == nil ? .all : .subviews)
         case .drie:
             columns(threeDays, header: true)
         case .week:
@@ -431,10 +433,10 @@ struct AgendaHome: View {
                 AgendaPersonalBand(events: events.filter(\.isAllDay), onOpen: open)
             }
             AgendaWeekGrid(days: days, events: events.filter { !$0.isAllDay }, weights: weights, showsHeader: header,
-                           unitHeight: hourHeight, zoom: $zoom, onOpen: open, onSelectDay: select)
+                           unitHeight: hourHeight, zoom: $zoom, shift: shift, onOpen: open, onSelectDay: select)
         }
         .id(first)
         .transition(.push(from: slideEdge))
-        .simultaneousGesture(swipe)
+        .simultaneousGesture(swipe, including: shift.move == nil ? .all : .subviews)
     }
 }

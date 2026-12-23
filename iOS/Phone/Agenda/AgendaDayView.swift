@@ -129,6 +129,7 @@ struct AgendaDayGrid: View {
     var zoom: Binding<Double> = .constant(1)
     @State private var liveZoom: Double?
     private var hourHeight: CGFloat { unitHeight * (liveZoom ?? zoom.wrappedValue) }
+    let shift: AgendaShift
     let onOpen: (AgendaEvent) -> Void
     /// Een tijd aangetikt (en eventueel versleept): een nieuwe afspraak vanaf dat begin.
     var onCreate: ((Date) -> Void)? = nil
@@ -151,6 +152,7 @@ struct AgendaDayGrid: View {
                     .padding(.trailing, 2)
                     .padding(.bottom, 80)
             }
+            .modifier(AgendaGridClip())
             .modifier(AgendaPinchZoom(zoom: zoom, live: $liveZoom, unitHeight: unitHeight, topInset: Ph.isGlas ? 16 : 8))
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewHeight = $0 }
             .onAppear {
@@ -193,11 +195,16 @@ struct AgendaDayGrid: View {
             GeometryReader { geo in
                 let width = max(0, geo.size.width - labelWidth - gap)
                 ZStack(alignment: .topLeading) {
-                    ForEach(AgendaPlacedEvent.place(events)) { placed in
-                        block(placed, width: width)
-                    }
+                    let placed = AgendaPlacedEvent.place(events)
+                    ForEach(placed) { block($0, showing: $0.event, width: width) }
                     if let draft { draftBlock(draft, width: width) }
                     nowLine
+                    if let move = shift.move, let origin = placed.first(where: { $0.id == move.from.id }) {
+                        block(origin, showing: move.to, width: width, lifted: true)
+                        AgendaTimeTag(date: move.to.start)
+                            .frame(width: labelWidth, height: 16, alignment: .trailing)
+                            .offset(y: AgendaDates.offset(of: move.to.start, on: day, hourHeight: hourHeight) - 8)
+                    }
                 }
             }
         }
@@ -215,8 +222,8 @@ struct AgendaDayGrid: View {
         }
     }
 
-    private func block(_ placed: AgendaPlacedEvent, width: CGFloat) -> some View {
-        let event = placed.event
+    /// `event` is de afspraak zelf of, opgetild, dezelfde op de tijd waar hij nu hangt.
+    private func block(_ placed: AgendaPlacedEvent, showing event: AgendaEvent, width: CGFloat, lifted: Bool = false) -> some View {
         let top = AgendaDates.offset(of: event.start, on: day, hourHeight: hourHeight)
         let bottom = AgendaDates.offset(of: event.end, on: day, hourHeight: hourHeight)
         let height = max(20, bottom - top - 2)
@@ -228,6 +235,8 @@ struct AgendaDayGrid: View {
             .onTapGesture { onOpen(event) }
             .accessibilityAddTraits(.isButton)
         .frame(width: max(0, laneWidth * CGFloat(placed.span) - 2), height: height)
+        .modifier(AgendaShifting(shift: shift, origin: placed.event, event: event, hourHeight: hourHeight,
+                                 radius: AgendaBlock.radius(height: height, small: false), lifted: lifted, onOpen: onOpen))
         .offset(x: labelWidth + gap + laneWidth * CGFloat(placed.lane), y: top + 1)
     }
 
@@ -261,6 +270,7 @@ struct AgendaDayGrid: View {
     private func draftBlock(_ start: Date, width: CGFloat) -> some View {
         let top = AgendaDates.offset(of: start, on: day, hourHeight: hourHeight)
         let end = start.addingTimeInterval(3600)
+        let shape = PhRect(radius: AgendaBlock.radius(height: hourHeight - 2, small: false))
         return Text("\(DutchDate.time(start)) – \(DutchDate.time(end))")
             .font(Ph.text(11, .semibold))
             .monospacedDigit()
@@ -268,8 +278,8 @@ struct AgendaDayGrid: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .frame(width: max(0, width - 2), height: hourHeight - 2, alignment: .topLeading)
-            .background(Ph.lime.opacity(0.5))
-            .overlay(PhRect().strokeBorder(Ph.ink, lineWidth: 1.5))
+            .background(shape.fill(Ph.lime.opacity(0.5)))
+            .overlay(shape.strokeBorder(Ph.ink, lineWidth: 1.5))
             .offset(x: labelWidth + gap, y: top + 1)
             .allowsHitTesting(false)
     }
@@ -291,14 +301,7 @@ struct AgendaDayGrid: View {
                                 .offset(y: (hour - Double(AgendaDates.startHour)) * hourHeight - 7)
                         }
                         HStack(spacing: 0) {
-                            Text(DutchDate.time(now))
-                                .font(Ph.text(8.5, .bold))
-                                .monospacedDigit()
-                                .foregroundStyle(Ph.isGlas ? .white : Ph.paper)
-                                .padding(.horizontal, Ph.isGlas ? 3 : 1)
-                                .padding(.vertical, 1)
-                                .background(PhRect(radius: 99).fill(nowColor))
-                                .fixedSize()
+                            AgendaTimeTag(date: now)
                                 .frame(width: labelWidth, alignment: .trailing)
                             PhRect(radius: 99).fill(nowColor).frame(width: 8, height: 8)
                             PhRect().fill(nowColor).frame(height: Ph.isGlas ? 1.5 : 2)
@@ -315,12 +318,13 @@ struct AgendaDayGrid: View {
 
 /// Vasthouden en slepen in het uurgrid. Een `UILongPressGestureRecognizer`: die meldt de plek al bij het begin
 /// (SwiftUI's `LongPressGesture` niet), en een veeg die eerder beweegt blijft gewoon scrollen.
-private struct AgendaPressGesture: UIGestureRecognizerRepresentable {
+struct AgendaPressGesture: UIGestureRecognizerRepresentable {
+    var duration = 0.2
     let action: (UIGestureRecognizer.State, CGPoint) -> Void
 
     func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
         let recognizer = UILongPressGestureRecognizer()
-        recognizer.minimumPressDuration = 0.2
+        recognizer.minimumPressDuration = duration
         return recognizer
     }
 

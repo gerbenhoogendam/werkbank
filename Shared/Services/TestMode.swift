@@ -124,6 +124,7 @@ enum TestData {
     static let calendars: [AgendaCalendar] = [
         AgendaCalendar(id: "test-werk", title: "Werk", color: Color(red: 0.2, green: 0.5, blue: 0.9), allowsModifications: true),
         AgendaCalendar(id: "test-prive", title: "Privé", color: Color(red: 0.6, green: 0.35, blue: 0.85), allowsModifications: true),
+        AgendaCalendar(id: "test-gedaan", title: "Gedaan", color: Color(red: 0.5, green: 0.5, blue: 0.5), allowsModifications: true),
     ]
 
     /// Afspraken in de week van vandaag, de week ervoor en erna (op werkdagen), plus één op zaterdag en een paar hele dagen.
@@ -149,7 +150,8 @@ enum TestData {
                 let start = day.addingTimeInterval(item.start * 3600)
                 let end = day.addingTimeInterval(item.end * 3600)
                 events.append(event(title: item.title, start: start, end: end, place: item.place,
-                                    calendar: calendars[item.calendar]))
+                                    calendar: calendars[item.calendar], recurring: item.title == "GH Stand-up",
+                                    attendees: item.title == "Studio Licht" ? ["Robin de Wit", "Lotte Smit"] : []))
             }
             // Hele dagen: twee dagen achter elkaar (di en wo) en twee op vrijdag.
             let allDay: [(from: Int, to: Int, title: String, calendar: Int)] = [
@@ -166,12 +168,13 @@ enum TestData {
     }
 
     static func event(title: String, start: Date, end: Date, allDay: Bool = false, place: String?,
-                      calendar: AgendaCalendar, notes: String? = nil) -> AgendaEvent {
+                      calendar: AgendaCalendar, notes: String? = nil, recurring: Bool = false,
+                      attendees: [String] = []) -> AgendaEvent {
         let identifier = "test-\(UUID().uuidString)"
         return AgendaEvent(id: "\(identifier)|\(start.timeIntervalSince1970)", title: title, start: start, end: end,
                            isAllDay: allDay, calendarID: calendar.id, calendarTitle: calendar.title,
-                           color: calendar.color, eventIdentifier: identifier, isRecurring: false, location: place,
-                           notes: notes, url: nil, organizer: nil, attendees: [],
+                           color: calendar.color, eventIdentifier: identifier, isRecurring: recurring, location: place,
+                           notes: notes, url: nil, organizer: nil, attendees: attendees,
                            googleLink: GoogleCalendarLink.event(uid: identifier, calendarID: "gh@voorbeeld.nl"))
     }
 }

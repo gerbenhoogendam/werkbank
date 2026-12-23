@@ -22,6 +22,7 @@ struct AgendaEventSheet: View {
     /// Bewaard in het bewerkblad: dit blad toont dan oude gegevens en gaat ook dicht.
     @State private var savedInEditor = false
     @State private var confirmDelete = false
+    @State private var confirmDone = false
     @State private var failure: String?
 
     /// Staat de afspraak in een agenda die je kunt wijzigen?
@@ -108,6 +109,17 @@ struct AgendaEventSheet: View {
         do {
             try CalendarService.shared.deleteEvent(event, thisAndFuture: thisAndFuture)
             appState.showToast("Afspraak verwijderd")
+            dismiss()
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+
+    /// Het vinkje: deze afspraak (bij een herhaling alleen deze keer) naar de agenda "Gedaan".
+    private func markDone(in calendar: AgendaCalendar) {
+        do {
+            let undo = try CalendarService.shared.moveEvent(event, toCalendarID: calendar.id, thisAndFuture: false)
+            if let undo { PhoneUndo.shared.show("Gedaan", detail: event.title, icon: "checkmark", undo: undo) }
             dismiss()
         } catch {
             failure = error.localizedDescription
@@ -262,8 +274,22 @@ struct AgendaEventSheet: View {
             } label: { Image(systemName: "calendar") }
             .buttonStyle(PhIconButtonStyle(size: PhSize.row))
             .accessibilityLabel("In Agenda openen")
-            // Een afspraak uit een Google-agenda: dezelfde link als op de Mac (`GoogleCalendarLink`).
-            if let link = event.googleLink {
+            // Zonder agenda "Gedaan" (de klantversie) hier de link naar Google Agenda, zoals op de Mac.
+            if let done = CalendarService.shared.doneCalendar(for: event) {
+                if canModify, event.calendarID != done.id {
+                    Button {
+                        // Deelnemers kunnen van hun agenda een afzegging krijgen: dan eerst vragen.
+                        if event.attendees.isEmpty { markDone(in: done) } else { confirmDone = true }
+                    } label: { Image(systemName: "checkmark") }
+                    .buttonStyle(PhIconButtonStyle(size: PhSize.row))
+                    .accessibilityLabel("Gedaan")
+                    .confirmationDialog("Afspraak met deelnemers naar \(done.title)?", isPresented: $confirmDone,
+                                        titleVisibility: .visible) {
+                        Button("Naar \(done.title)") { markDone(in: done) }
+                        Button("Annuleer", role: .cancel) {}
+                    }
+                }
+            } else if let link = event.googleLink {
                 Button { openURL(link) } label: { Image(systemName: "arrow.up.right.square") }
                     .buttonStyle(PhIconButtonStyle(size: PhSize.row))
                     .accessibilityLabel("Openen in Google Agenda")

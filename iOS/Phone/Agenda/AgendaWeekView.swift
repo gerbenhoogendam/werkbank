@@ -15,6 +15,7 @@ struct AgendaWeekGrid: View {
     var zoom: Binding<Double> = .constant(1)
     @State private var liveZoom: Double?
     private var hourHeight: CGFloat { unitHeight * (liveZoom ?? zoom.wrappedValue) }
+    let shift: AgendaShift
     let onOpen: (AgendaEvent) -> Void
     /// Tik op een dag in de kop.
     let onSelectDay: (Date) -> Void
@@ -34,6 +35,7 @@ struct AgendaWeekGrid: View {
                         .padding(.top, 8)
                         .padding(.bottom, 80)
                 }
+                .modifier(AgendaGridClip())
                 .modifier(AgendaPinchZoom(zoom: zoom, live: $liveZoom, unitHeight: unitHeight, topInset: 8))
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewHeight = $0 }
                 .onAppear {
@@ -133,6 +135,20 @@ struct AgendaWeekGrid: View {
                             .offset(x: labelWidth + gap + columns[index].x)
                     }
                     nowLine
+                    // Het opgetilde blok over de kolommen heen: anders vallen de buren over zijn schaduw.
+                    ForEach(Array(days.enumerated()), id: \.offset) { index, day in
+                        if let move = shift.move, let origin = placed(on: day).first(where: { $0.id == move.from.id }) {
+                            block(origin, showing: move.to, on: day, width: columns[index].width, lifted: true)
+                                .offset(x: labelWidth + gap + columns[index].x)
+                        }
+                    }
+                    if let start = shift.move?.to.start {
+                        // Je vinger ligt op de smalle kolom: het nieuwe begin staat daarom bij de uren, met de cijfers
+                        // onder die van het uur.
+                        AgendaTimeTag(date: start, short: true)
+                            .frame(width: labelWidth + 3, height: 16, alignment: .trailing)
+                            .offset(y: AgendaDates.offset(of: start, on: start, hourHeight: hourHeight) - 8)
+                    }
                 }
             }
         }
@@ -150,8 +166,11 @@ struct AgendaWeekGrid: View {
         }
     }
 
+    private func placed(on day: Date) -> [AgendaPlacedEvent] {
+        AgendaPlacedEvent.place(events.filter { $0.overlaps(day: day) })
+    }
+
     private func column(_ day: Date, width: CGFloat) -> some View {
-        let dayEvents = events.filter { $0.overlaps(day: day) }
         let today = AgendaDates.isToday(day)
         let height = AgendaDates.gridHeight(hourHeight)
         return ZStack(alignment: .topLeading) {
@@ -159,40 +178,46 @@ struct AgendaWeekGrid: View {
                 .fill((today ? (Ph.isDark ? Ph.lime.opacity(0.07) : Color.white.opacity(0.55)) : Color.clear)
                     .shadow(.inner(color: Ph.shade.opacity(0.05), radius: 1, y: 1)))
                 .frame(width: width, height: height)
-            ForEach(AgendaPlacedEvent.place(dayEvents)) { placed in
-                let event = placed.event
-                let top = AgendaDates.offset(of: event.start, on: day, hourHeight: hourHeight)
-                let bottom = AgendaDates.offset(of: event.end, on: day, hourHeight: hourHeight)
-                let blockHeight = max(14, bottom - top - 2)
-                let laneWidth = width / CGFloat(placed.lanes)
-                let blockWidth = laneWidth * CGFloat(placed.span)
-                Group {
-                    if blockWidth < 34 {
-                        // Te smal voor tekst (liggend het weekend): alleen het blokje met de kleur van de agenda.
-                        if Ph.isGlas {
-                            // Glas: op de witte kaart een getint rond blokje (een losse streep leest niet als afspraak).
-                            PhRect(radius: 6).fill(event.color.opacity(Ph.isDark ? 0.45 : 0.32))
-                                .opacity(event.end <= .now ? 0.55 : 1)
-                        } else {
-                        PhRect().fill(Ph.card)
-                            .overlay(alignment: .leading) { PhRect().fill(event.color).frame(width: 3) }
-                            .opacity(event.end <= .now ? 0.55 : 1)
-                        }
-                    } else {
-                        AgendaBlock(event: event, height: blockHeight, small: width < 110)
-                            .eventLanding(title: event.title, start: event.start, accent: Ph.lime, radius: 6)
-                    }
-                }
-                // Een tik opent de afspraak; een veeg niet.
-                .contentShape(PhRect())
-                .onTapGesture { onOpen(event) }
-                .accessibilityLabel(event.title)
-                .accessibilityAddTraits(.isButton)
-                .frame(width: max(0, blockWidth - 2), height: blockHeight)
-                .offset(x: 1 + laneWidth * CGFloat(placed.lane), y: top + 1)
-            }
+            ForEach(placed(on: day)) { block($0, showing: $0.event, on: day, width: width) }
         }
         .frame(width: width, height: height, alignment: .topLeading)
+    }
+
+    /// `event` is de afspraak zelf of, opgetild, dezelfde op de tijd waar hij nu hangt.
+    private func block(_ placed: AgendaPlacedEvent, showing event: AgendaEvent, on day: Date, width: CGFloat,
+                       lifted: Bool = false) -> some View {
+        let top = AgendaDates.offset(of: event.start, on: day, hourHeight: hourHeight)
+        let bottom = AgendaDates.offset(of: event.end, on: day, hourHeight: hourHeight)
+        let blockHeight = max(14, bottom - top - 2)
+        let laneWidth = width / CGFloat(placed.lanes)
+        let blockWidth = laneWidth * CGFloat(placed.span)
+        return Group {
+            if blockWidth < 34 {
+                // Te smal voor tekst (liggend het weekend): alleen het blokje met de kleur van de agenda.
+                if Ph.isGlas {
+                    // Glas: op de witte kaart een getint rond blokje (een losse streep leest niet als afspraak).
+                    PhRect(radius: 6).fill(event.color.opacity(Ph.isDark ? 0.45 : 0.32))
+                        .opacity(event.end <= .now ? 0.55 : 1)
+                } else {
+                PhRect().fill(Ph.card)
+                    .overlay(alignment: .leading) { PhRect().fill(event.color).frame(width: 3) }
+                    .opacity(event.end <= .now ? 0.55 : 1)
+                }
+            } else {
+                AgendaBlock(event: event, height: blockHeight, small: width < 110)
+                    .eventLanding(title: event.title, start: event.start, accent: Ph.lime, radius: 6)
+            }
+        }
+        // Een tik opent de afspraak; een veeg niet.
+        .contentShape(PhRect())
+        .onTapGesture { onOpen(event) }
+        .accessibilityLabel(event.title)
+        .accessibilityAddTraits(.isButton)
+        .frame(width: max(0, blockWidth - 2), height: blockHeight)
+        .modifier(AgendaShifting(shift: shift, origin: placed.event, event: event, hourHeight: hourHeight,
+                                 radius: AgendaBlock.radius(height: blockHeight, small: width < 110 || blockWidth < 34),
+                                 lifted: lifted, onOpen: onOpen))
+        .offset(x: 1 + laneWidth * CGFloat(placed.lane), y: top + 1)
     }
 
     @ViewBuilder private var nowLine: some View {

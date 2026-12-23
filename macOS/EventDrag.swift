@@ -247,16 +247,6 @@ final class EventDrag {
     }
 }
 
-extension AgendaEvent {
-    /// Dezelfde afspraak op een andere tijd (het voorbeeldblok tijdens het slepen).
-    func with(start: Date, end: Date) -> AgendaEvent {
-        AgendaEvent(id: id, title: title, start: start, end: end, isAllDay: isAllDay, calendarID: calendarID,
-                    calendarTitle: calendarTitle, color: color, eventIdentifier: eventIdentifier,
-                    isRecurring: isRecurring, location: location, notes: notes, url: url, organizer: organizer,
-                    attendees: attendees)
-    }
-}
-
 // MARK: - Zwevende laag
 
 extension View {

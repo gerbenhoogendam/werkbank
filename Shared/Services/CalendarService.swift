@@ -47,6 +47,16 @@ struct AgendaEvent: Identifiable, Hashable {
     }
 }
 
+extension AgendaEvent {
+    /// Dezelfde afspraak op een andere tijd (het voorbeeldblok tijdens het slepen).
+    func with(start: Date, end: Date) -> AgendaEvent {
+        AgendaEvent(id: id, title: title, start: start, end: end, isAllDay: isAllDay, calendarID: calendarID,
+                    calendarTitle: calendarTitle, color: color, eventIdentifier: eventIdentifier,
+                    isRecurring: isRecurring, location: location, notes: notes, url: url, organizer: organizer,
+                    attendees: attendees)
+    }
+}
+
 /// EventKit-laag. `revision` verhoogt bij elke `EKEventStoreChanged`, zodat views live meebewegen.
 @MainActor
 @Observable
@@ -172,10 +182,12 @@ final class CalendarService {
                        notes: edit.notes.isEmpty ? nil : edit.notes)
     }
 
-    private func testReplace(_ event: AgendaEvent, with new: AgendaEvent?) {
+    @discardableResult
+    private func testReplace(_ event: AgendaEvent, with new: AgendaEvent?) -> (@MainActor () -> Void)? {
         testEvents.removeAll { $0.eventIdentifier == event.eventIdentifier }
         if let new { testEvents.append(new) }
         revision += 1
+        return new.map { new in { [weak self] in self?.testReplace(new, with: event) } }
     }
 
     private func reloadCalendars() {
@@ -367,6 +379,17 @@ final class CalendarService {
 
     var writableCalendars: [AgendaCalendar] { calendars.filter(\.allowsModifications) }
 
+    /// De agenda "Gedaan", waar een afgevinkte afspraak heen gaat (nil als die er niet is). Staan er twee, dan die van
+    /// het account van de afspraak.
+    func doneCalendar(for event: AgendaEvent) -> AgendaCalendar? {
+        let found = writableCalendars.filter { calendar in
+            [calendar.title, calendar.originalTitle].contains { $0.caseInsensitiveCompare("Gedaan") == .orderedSame }
+        }
+        guard found.count > 1 else { return found.first }
+        let account = store.calendar(withIdentifier: event.calendarID)?.source?.sourceIdentifier
+        return found.first { store.calendar(withIdentifier: $0.id)?.source?.sourceIdentifier == account } ?? found.first
+    }
+
     /// Standaard doelagenda: de ingestelde, anders "Werk", anders de eerste zichtbare schrijfbare.
     func defaultTargetCalendarID(hiddenCalendarIDs: Set<String>) -> String? {
         let writable = writableCalendars
@@ -398,44 +421,81 @@ final class CalendarService {
 
     /// Zet een afspraak in een andere agenda. Bij een herhalende afspraak kiest `thisAndFuture` of alleen
     /// dit voorkomen verhuist of ook alle volgende. EventKit weigert dit soms (andere account, uitnodiging van
-    /// iemand anders); die fout komt ongewijzigd terug, en niet-opgeslagen wijzigingen worden weggegooid.
-    func moveEvent(_ event: AgendaEvent, toCalendarID: String, thisAndFuture: Bool) throws {
+    /// iemand anders); die fout komt ongewijzigd terug, en niet-opgeslagen wijzigingen worden weggegooid. Geeft terug
+    /// hoe je het ongedaan maakt (nil als dat niet kan).
+    @discardableResult
+    func moveEvent(_ event: AgendaEvent, toCalendarID: String, thisAndFuture: Bool) throws -> (@MainActor () -> Void)? {
         if TestMode.isOn {
-            testReplace(event, with: TestData.event(title: event.title, start: event.start, end: event.end,
-                                                    allDay: event.isAllDay, place: event.location,
-                                                    calendar: testCalendar(toCalendarID), notes: event.notes))
-            return
+            return testReplace(event, with: TestData.event(title: event.title, start: event.start, end: event.end,
+                                                           allDay: event.isAllDay, place: event.location,
+                                                           calendar: testCalendar(toCalendarID), notes: event.notes))
         }
         guard let target = store.calendar(withIdentifier: toCalendarID) else { throw CalendarError.calendarNotFound }
         guard target.allowsContentModifications else { throw CalendarError.targetReadOnly }
         guard let ek = ekEvent(for: event) else { throw CalendarError.eventNotFound }
         guard ek.calendar.allowsContentModifications else { throw CalendarError.eventReadOnly }
         let oldCalendarID = ek.calendar.calendarIdentifier
-        let undoable = !thisAndFuture && !ek.hasRecurrenceRules
-        ek.calendar = target
+        let moved: EKEvent
         do {
-            try store.save(ek, span: thisAndFuture ? .futureEvents : .thisEvent)
+            moved = try place(ek, in: target, thisAndFuture: thisAndFuture)
+            try store.save(moved, span: thisAndFuture ? .futureEvents : .thisEvent, commit: false)
+            try store.commit()
         } catch {
             store.reset()
             throw error
         }
         revision += 1
-        if undoable, let identifier = ek.eventIdentifier {
-            UndoCenter.shared.record("Andere agenda kiezen", undo: { [weak self] in
-                self?.moveBack(identifier: identifier, toCalendarID: oldCalendarID)
-            })
+        guard !thisAndFuture, let identifier = moved.eventIdentifier else { return nil }
+        let undo: @MainActor () -> Void = { [weak self] in self?.moveBack(identifier: identifier, toCalendarID: oldCalendarID) }
+        UndoCenter.shared.record("Andere agenda kiezen", undo: undo)
+        return undo
+    }
+
+    /// De afspraak om in `target` op te slaan. EventKit neemt bij een andere agenda altijd de hele reeks mee, ook bij
+    /// één keer en ook als die keer al eerder los is verschoven. Daarom gaat één keer als losse afspraak mee (zonder
+    /// deelnemers, die kan EventKit niet zetten) en verdwijnt hij uit de reeks; voor deze en alle volgende wordt de
+    /// reeks eerst gesplitst. De aanroeper slaat op en legt vast (of zet alles terug met `store.reset()`).
+    private func place(_ ek: EKEvent, in target: EKCalendar, thisAndFuture: Bool) throws -> EKEvent {
+        if thisAndFuture {
+            // Een wijziging splitst de reeks; daarna staat de notitie er weer zoals hij was.
+            let notes = ek.notes
+            ek.notes = (notes ?? "") + " "
+            try store.save(ek, span: .futureEvents, commit: false)
+            ek.notes = notes
+        } else if ek.hasRecurrenceRules || ek.isDetached {
+            let single = EKEvent(eventStore: store)
+            single.calendar = target
+            single.title = ek.title
+            single.isAllDay = ek.isAllDay
+            single.timeZone = ek.timeZone
+            single.startDate = ek.startDate
+            single.endDate = ek.endDate
+            single.location = ek.location
+            single.notes = ek.notes
+            single.url = ek.url
+            single.availability = ek.availability
+            // Nieuwe herinneringen (en hierboven alleen de tekst van de plek): geef je die van de reeks door, dan raakt
+            // de hele reeks ze kwijt.
+            single.alarms = ek.alarms?.map { alarm in
+                alarm.absoluteDate.map { EKAlarm(absoluteDate: $0) } ?? EKAlarm(relativeOffset: alarm.relativeOffset)
+            }
+            try store.remove(ek, span: .thisEvent, commit: false)
+            return single
         }
+        ek.calendar = target
+        return ek
     }
 
     /// Andere begin- en eindtijd (een afspraak verslepen in de agenda). Bij een herhalende afspraak kiest
-    /// `thisAndFuture` of alleen dit voorkomen verschuift of ook alle volgende.
-    func reschedule(_ event: AgendaEvent, start: Date, end: Date, thisAndFuture: Bool) throws {
+    /// `thisAndFuture` of alleen dit voorkomen verschuift of ook alle volgende. Geeft terug hoe je het ongedaan maakt
+    /// (nil als dat niet kan).
+    @discardableResult
+    func reschedule(_ event: AgendaEvent, start: Date, end: Date, thisAndFuture: Bool) throws -> (@MainActor () -> Void)? {
         guard end > start else { throw CalendarError.invalidRange }
         if TestMode.isOn {
-            testReplace(event, with: TestData.event(title: event.title, start: start, end: end, allDay: event.isAllDay,
-                                                    place: event.location, calendar: testCalendar(event.calendarID),
-                                                    notes: event.notes))
-            return
+            return testReplace(event, with: TestData.event(title: event.title, start: start, end: end,
+                                                           allDay: event.isAllDay, place: event.location,
+                                                           calendar: testCalendar(event.calendarID), notes: event.notes))
         }
         guard let ek = ekEvent(for: event) else { throw CalendarError.eventNotFound }
         guard ek.calendar.allowsContentModifications else { throw CalendarError.eventReadOnly }
@@ -451,13 +511,12 @@ final class CalendarService {
             throw error
         }
         revision += 1
-        if undoable, let identifier = ek.eventIdentifier {
-            UndoCenter.shared.record("Afspraak verschuiven", undo: { [weak self] in
-                self?.setTimes(identifier: identifier, start: oldStart, end: oldEnd)
-            }, redo: { [weak self] in
-                self?.setTimes(identifier: identifier, start: start, end: end)
-            })
-        }
+        guard undoable, let identifier = ek.eventIdentifier else { return nil }
+        let undo: @MainActor () -> Void = { [weak self] in self?.setTimes(identifier: identifier, start: oldStart, end: oldEnd) }
+        UndoCenter.shared.record("Afspraak verschuiven", undo: undo, redo: { [weak self] in
+            self?.setTimes(identifier: identifier, start: start, end: end)
+        })
+        return undo
     }
 
     // MARK: Ongedaan maken (alleen afspraken die niet herhalen)
@@ -577,17 +636,18 @@ final class CalendarService {
             testReplace(event, with: testEvent(edit))
             return
         }
-        guard let ek = ekEvent(for: event) else { throw CalendarError.eventNotFound }
+        guard var ek = ekEvent(for: event) else { throw CalendarError.eventNotFound }
         guard ek.calendar.allowsContentModifications else { throw CalendarError.eventReadOnly }
         let undoable = !thisAndFuture && original.repeatOption == .none && edit.repeatOption == .none
-        if edit.calendarID != ek.calendar.calendarIdentifier {
-            guard let target = store.calendar(withIdentifier: edit.calendarID) else { throw CalendarError.calendarNotFound }
-            guard target.allowsContentModifications else { throw CalendarError.targetReadOnly }
-            ek.calendar = target
-        }
-        try apply(edit, to: ek, originalRepeat: original.repeatOption, originalAlert: original.alert)
         do {
-            try store.save(ek, span: thisAndFuture ? .futureEvents : .thisEvent)
+            if edit.calendarID != ek.calendar.calendarIdentifier {
+                guard let target = store.calendar(withIdentifier: edit.calendarID) else { throw CalendarError.calendarNotFound }
+                guard target.allowsContentModifications else { throw CalendarError.targetReadOnly }
+                ek = try place(ek, in: target, thisAndFuture: thisAndFuture)
+            }
+            try apply(edit, to: ek, originalRepeat: original.repeatOption, originalAlert: original.alert)
+            try store.save(ek, span: thisAndFuture ? .futureEvents : .thisEvent, commit: false)
+            try store.commit()
         } catch {
             store.reset()
             throw error

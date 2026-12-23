@@ -39,6 +39,8 @@ struct EventDetailView: View {
     @State private var askSpan: SpanAction?
     /// Verwijderen van een afspraak met deelnemers: eerst bevestigen.
     @State private var confirmDelete = false
+    /// Het vinkje bij een afspraak met deelnemers: eerst vragen, dan pas naar deze agenda ("Gedaan").
+    @State private var confirmDone: AgendaCalendar?
     /// Delete (⌫) verwijdert de afspraak waarvan de details open staan (alleen in het venster van deze details).
     @State private var keyMonitor: Any?
     @State private var window: NSWindow?
@@ -161,6 +163,21 @@ struct EventDetailView: View {
             }
             Button("Annuleer", role: .cancel) {}
         }
+        // Hier en niet bij het lezen: een klik op een afspraak opent meteen de bewerker, en daar kwam de vraag niet.
+        .confirmationDialog("Afspraak met deelnemers verwijderen?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Verwijderen", role: .destructive) { commit(.delete, future: false) }
+            Button("Annuleer", role: .cancel) {}
+        } message: {
+            Text("\(event.title) · \(event.attendees.count) deelnemers")
+        }
+        .confirmationDialog("Afspraak met deelnemers naar \(confirmDone?.title ?? "")?",
+                            isPresented: Binding(get: { confirmDone != nil }, set: { if !$0 { confirmDone = nil } }),
+                            titleVisibility: .visible, presenting: confirmDone) { target in
+            Button("Naar \(target.title)") { markDone(target) }
+            Button("Annuleer", role: .cancel) {}
+        } message: { _ in
+            Text("\(event.title) · \(event.attendees.count) deelnemers")
+        }
         .background(WindowReader(window: $window))
         .onAppear(perform: installKeys)
         .onDisappear {
@@ -255,6 +272,36 @@ struct EventDetailView: View {
         }
     }
 
+    // MARK: Gedaan
+
+    /// De agenda "Gedaan" voor het vinkje; nil als die er niet is, de afspraak er al in staat of alleen te lezen is.
+    private var doneTarget: AgendaCalendar? {
+        guard canDelete, let existing, let done = service.doneCalendar(for: existing), done.id != existing.calendarID
+        else { return nil }
+        return done
+    }
+
+    /// Zonder agenda "Gedaan" (de klantversie) staat op de plek van het vinkje de link naar Google Agenda.
+    private var googleLink: URL? {
+        guard let existing, service.doneCalendar(for: existing) == nil else { return nil }
+        return existing.googleLink
+    }
+
+    private func requestDone(_ target: AgendaCalendar) {
+        // Deelnemers kunnen van hun agenda een afzegging krijgen: dan eerst vragen.
+        if event.attendees.isEmpty { markDone(target) } else { confirmDone = target }
+    }
+
+    /// Naar de agenda "Gedaan", bij een herhaling alleen deze keer; wat je net wijzigde gaat mee.
+    private func markDone(_ target: AgendaCalendar) {
+        if isEditing, draft != original {
+            draft?.calendarID = target.id
+            commit(.save, future: false)
+        } else {
+            commit(.move(target), future: false)
+        }
+    }
+
     private func installKeys() {
         guard keyMonitor == nil else { return }
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
@@ -271,7 +318,7 @@ struct EventDetailView: View {
     /// ⌘↩ bewaart en sluit (bij bewerken), ⌫ of ⌦ verwijdert (bij lezen, niet in een tekstveld). Esc sluit klantsuggesties,
     /// anders het venster: bij bewerken met iets ingevuld of gewijzigd bewaart hij eerst (zoals Bewaren).
     private func handleKey(_ event: NSEvent) -> Bool {
-        guard askSpan == nil, !confirmDelete, let window, event.window === window, window.attachedSheet == nil
+        guard askSpan == nil, !confirmDelete, confirmDone == nil, let window, event.window === window, window.attachedSheet == nil
         else { return false }
         let flags = event.modifierFlags.intersection([.shift, .option, .control, .command])
         if isEditing {
@@ -341,12 +388,6 @@ struct EventDetailView: View {
             }
             readerFooter
         }
-        .confirmationDialog("Afspraak met deelnemers verwijderen?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Verwijderen", role: .destructive) { commit(.delete, future: false) }
-            Button("Annuleer", role: .cancel) {}
-        } message: {
-            Text("\(event.title) · \(event.attendees.count) deelnemers")
-        }
     }
 
     @ViewBuilder private var readerRows: some View {
@@ -380,7 +421,7 @@ struct EventDetailView: View {
                     Label("Toevoegen aan Tijd schrijven", systemImage: "clock.badge.checkmark")
                 }
             }
-            if let link = event.googleLink {
+            if let link = googleLink {
                 Button { NSWorkspace.shared.open(link) } label: {
                     Label("Google Agenda", systemImage: "arrow.up.right.square")
                 }
@@ -490,7 +531,15 @@ struct EventDetailView: View {
                             .help("Toevoegen aan Tijd schrijven")
                         }
                     }
-                    if let link = existing?.googleLink {
+                    if let doneTarget {
+                        Button { requestDone(doneTarget) } label: {
+                            Image(systemName: "checkmark.circle")
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(ThingsColor.textSecondary)
+                        .help("Naar agenda \(doneTarget.title)")
+                    }
+                    if let link = googleLink {
                         Button { NSWorkspace.shared.open(link) } label: {
                             Image(systemName: "arrow.up.right.square")
                         }
