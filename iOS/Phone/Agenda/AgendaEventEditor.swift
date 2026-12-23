@@ -279,17 +279,20 @@ struct AgendaEventEditor: View {
         let matches = titleFocused && title != settledTitle ? ClientDirectory.shared.titleSuggestions(title) : []
         if !matches.isEmpty {
             ScrollView(.horizontal) {
-                HStack(spacing: 6) {
-                    ForEach(matches, id: \.self) { record in
-                        PhChip(title: record.name, isOn: false) { pick(record) }
+                HStack(spacing: 12) {
+                    // Een lege veldnaam: de namen staan zo recht onder de titel.
+                    PhFieldLabel(text: "").phNameColumn()
+                    HStack(spacing: 6) {
+                        ForEach(matches, id: \.self) { record in
+                            PhChip(title: record.name, isOn: false) { pick(record) }
+                        }
                     }
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, Ph.isGlas ? 20 : 14)
                 .padding(.vertical, 6)
             }
             .scrollIndicators(.never)
-            .background(Ph.well)
-            .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
+            .phRowLine()
         }
     }
 

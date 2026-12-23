@@ -393,7 +393,7 @@ struct StopSheet: View {
 
     /// Zoals de regel in het boekhoudpakket komt: klant, case (zeer kort) en wat er is uitgevoerd.
     private var bookingFields: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
             bookingRow("Klant") {
                 ClientField(text: $clientName)
             }
@@ -405,11 +405,10 @@ struct StopSheet: View {
     }
 
     private func bookingRow<Field: View>(_ label: String, @ViewBuilder field: () -> Field) -> some View {
-        HStack(alignment: .center, spacing: 8) {
+        GridRow {
             Text(label)
                 .font(.werk(size: 13, weight: .semibold))
                 .foregroundStyle(Color.fieldLabel)
-                .frame(width: 84, alignment: .leading)
             field()
         }
     }

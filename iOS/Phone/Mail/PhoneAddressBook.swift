@@ -89,18 +89,22 @@ struct PhoneAddressSuggestions: View {
         VStack(spacing: 0) {
             ForEach(matches, id: \.address) { candidate in
                 Button { pick(candidate) } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        if let name = candidate.name {
-                            Text(name).font(Ph.text(15, .semibold)).foregroundStyle(Ph.ink)
+                    HStack(spacing: 12) {
+                        // Een lege veldnaam: het voorstel staat zo recht onder wat je typt.
+                        PhFieldLabel(text: "").phNameColumn()
+                        VStack(alignment: .leading, spacing: 2) {
+                            if let name = candidate.name {
+                                Text(name).font(Ph.text(15, .semibold)).foregroundStyle(Ph.ink)
+                            }
+                            Text(candidate.address).font(Ph.text(13)).foregroundStyle(Ph.ink2)
                         }
-                        Text(candidate.address).font(Ph.text(13)).foregroundStyle(Ph.ink2)
                     }
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, Ph.isGlas ? 20 : 14)
                     .contentShape(PhRect())
                 }
                 .buttonStyle(.plain)
-                .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
+                .phRowLine()
             }
         }
         .task { await PhoneAddressBook.shared.prepare() }

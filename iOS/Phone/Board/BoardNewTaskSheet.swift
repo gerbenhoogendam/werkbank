@@ -294,9 +294,9 @@ struct BoardNewTaskSheet: View {
             }
         } label: {
             Image(systemName: on ? "stop.fill" : "mic.fill")
-                .font(.system(size: 15, weight: .semibold))
+                .font(.system(size: 17, weight: .medium))
                 .foregroundStyle(on ? .white : Ph.ink)
-                .frame(width: 40, height: 40)
+                .frame(width: PhSize.row, height: PhSize.row)
                 .background {
                     if on {
                         Circle().fill(Ph.lime).shadow(color: Ph.lime.opacity(0.4), radius: 5, y: 2)

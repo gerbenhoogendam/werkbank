@@ -133,8 +133,8 @@ struct AgendaDayGrid: View {
     /// Een tijd aangetikt (en eventueel versleept): een nieuwe afspraak vanaf dat begin.
     var onCreate: ((Date) -> Void)? = nil
 
-    /// In Glas breder: Geist is breder en het label van de nu-lijn is een pil.
-    private var labelWidth: CGFloat { Ph.isGlas ? 30 : 24 }
+    /// In Glas breder: Geist is breder en het label van de nu-lijn is een pil, die er helemaal in past.
+    private var labelWidth: CGFloat { Ph.isGlas ? 37 : 24 }
     private let gap: CGFloat = 4
     /// Het halfdoorzichtige blokje van een nieuwe afspraak (een uur), zolang je tikt of vasthoudt.
     @State private var draft: Date?
@@ -283,21 +283,29 @@ struct AgendaDayGrid: View {
                 let now = timeline.date
                 let hours = now.timeIntervalSince(AgendaDates.startOfDay(now)) / 3600
                 if hours >= Double(AgendaDates.startHour) && hours <= Double(AgendaDates.endHour) {
-                    HStack(spacing: 0) {
-                        Text(DutchDate.time(now))
-                            .font(Ph.text(8.5, .bold))
-                            .monospacedDigit()
-                            .foregroundStyle(Ph.isGlas ? .white : Ph.paper)
-                            .padding(.horizontal, Ph.isGlas ? 3 : 1)
-                            .padding(.vertical, 1)
-                            .background(PhRect(radius: 99).fill(nowColor))
-                            .fixedSize()
-                            .frame(width: labelWidth, alignment: .trailing)
-                        PhRect(radius: 99).fill(nowColor).frame(width: 8, height: 8)
-                        PhRect().fill(nowColor).frame(height: Ph.isGlas ? 1.5 : 2)
+                    let hour = hours.rounded()
+                    ZStack(alignment: .topLeading) {
+                        if abs(hours - hour) * hourHeight < 14 {
+                            // Het label valt over een uur: dat uur gaat weg, anders steken de cijfers erachter uit.
+                            PhRect().fill(Ph.card).frame(width: labelWidth, height: 16)
+                                .offset(y: (hour - Double(AgendaDates.startHour)) * hourHeight - 7)
+                        }
+                        HStack(spacing: 0) {
+                            Text(DutchDate.time(now))
+                                .font(Ph.text(8.5, .bold))
+                                .monospacedDigit()
+                                .foregroundStyle(Ph.isGlas ? .white : Ph.paper)
+                                .padding(.horizontal, Ph.isGlas ? 3 : 1)
+                                .padding(.vertical, 1)
+                                .background(PhRect(radius: 99).fill(nowColor))
+                                .fixedSize()
+                                .frame(width: labelWidth, alignment: .trailing)
+                            PhRect(radius: 99).fill(nowColor).frame(width: 8, height: 8)
+                            PhRect().fill(nowColor).frame(height: Ph.isGlas ? 1.5 : 2)
+                        }
+                        .frame(height: 16)
+                        .offset(y: AgendaDates.offset(of: now, on: now, hourHeight: hourHeight) - 8)
                     }
-                    .frame(height: 16)
-                    .offset(y: AgendaDates.offset(of: now, on: now, hourHeight: hourHeight) - 8)
                     .allowsHitTesting(false)
                 }
             }

@@ -168,7 +168,7 @@ struct AgendaListView: View {
 
     /// Begin en einde voor deze dag: een afspraak die op een andere dag begint of eindigt krijgt een streepje.
     private func times(_ event: AgendaEvent, on day: Date) -> (start: String, end: String) {
-        if event.isAllDay { return ("HELE", "DAG") }
+        if event.isAllDay { return Ph.isGlas ? ("Hele", "dag") : ("HELE", "DAG") }
         let start = AgendaDates.sameDay(event.start, day) ? DutchDate.time(event.start) : "–"
         let end = AgendaDates.sameDay(event.end, day) ? DutchDate.time(event.end) : "–"
         return (start, end)

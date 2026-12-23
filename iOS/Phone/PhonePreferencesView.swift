@@ -313,7 +313,7 @@ struct PhonePreferencesView: View {
                         }
                         .padding(.horizontal, 16)
                         .frame(height: PhSize.rowSmall)
-                        .background(Capsule().fill(Ph.well))
+                        .background(Capsule().fill(Ph.pill))
                         Button {
                             PhoneClaude.setAPIKey(claudeKey)
                             claudeKey = ""

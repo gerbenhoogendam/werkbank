@@ -61,6 +61,9 @@ enum Ph {
     /// Kleine tekst bij iets (een klant, een aantal). In Glas grijs: blauw is daar alleen de ene handeling.
     static var tag: Color { isGlas ? ink2 : olive }
     static var well: Color { pick(0xECECE5, 0x131110, glas: 0xDEDFE3, glasDark: 0x1A1B1F) }
+    /// Een pil in een kaart (datum, tijd, sleutel). In donker Glas is `well` bijna de kleur van de kaart: dan zie je de pil
+    /// niet en lijkt de tekst erin scheef onder de velden erboven te staan.
+    static var pill: Color { isGlas && isDark ? paper : well }
     static var band: Color { pick(0xF0F0E9, 0x1E1B16, glas: 0xF1F1F4, glasDark: 0x232428) }
     static var chosen: Color { PhThemeStore.shared.accent.chosen }
     /// Datum van een mail met ster die blijft liggen: na meer dan 4 dagen, na meer dan 6 dagen.
@@ -342,7 +345,7 @@ extension View {
     /// Een kaart met `PhFieldRow`s: in Glas geknipt op de ronde hoeken, zonder lijn onder de laatste rij.
     func phFieldCard() -> some View {
         // 24: bij één regel van 48 hoog is de kaart een capsule.
-        clipShape(PhRect(radius: Ph.isGlas ? 24 : 0)).phCard(radius: 24)
+        phNameScope().clipShape(PhRect(radius: Ph.isGlas ? 24 : 0)).phCard(radius: 24)
     }
 
     /// `radius` geldt in Glas (Etiket is rechthoekig): 18 voor een gewone kaart, groter voor een veld dat rond moet ogen.
@@ -927,7 +930,8 @@ struct PhSheetBody<Content: View>: View {
     var body: some View {
         if Ph.isGlas && !fills {
             ScrollView {
-                content().onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                content().phNameScope()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
             }
             // Altijd een stuitertje: zo voel je dat er niets meer onder zit.
             .scrollBounceBehavior(.always)
@@ -1369,14 +1373,58 @@ struct PhBoxTag: View {
     }
 }
 
+extension EnvironmentValues {
+    /// Hoe breed de kolom met veldnamen hier is.
+    @Entry fileprivate var phNameWidth: CGFloat = 0
+}
+
+private struct PhNameWidth: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// De veldnamen hierbinnen krijgen één kolom, zo breed als de langste: elk veld begint er vlak achter en de velden lijnen
+/// onder elkaar. Per kaart (`phFieldCard`), en op een blad over al zijn kaarten samen (`PhSheetBody`).
+private struct PhNameScope: ViewModifier {
+    @Environment(\.phNameWidth) private var outer
+    @State private var longest: CGFloat = 0
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.phNameWidth, max(outer, longest))
+            .onPreferenceChange(PhNameWidth.self) { longest = $0 }
+    }
+}
+
+private struct PhNameColumn: ViewModifier {
+    @Environment(\.phNameWidth) private var width
+
+    func body(content: Content) -> some View {
+        content
+            // Een lange naam (Onderwerp) telt niet mee: die duwt alleen zijn eigen veld op.
+            .background(GeometryReader { geo in
+                Color.clear.preference(key: PhNameWidth.self, value: geo.size.width < 64 ? geo.size.width : 0)
+            })
+            .frame(minWidth: width, alignment: .leading)
+            .fixedSize()
+    }
+}
+
+extension View {
+    func phNameScope() -> some View { modifier(PhNameScope()) }
+
+    /// Een veldnaam vóór zijn veld, in de kolom van `phNameScope`.
+    func phNameColumn() -> some View { modifier(PhNameColumn()) }
+}
+
 /// Een veld met een naam ervoor, als regel in een witte kaart.
 struct PhFieldRow<Content: View>: View {
     let label: String
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        HStack(spacing: 10) {
-            PhFieldLabel(text: label)
+        HStack(spacing: 12) {
+            PhFieldLabel(text: label).phNameColumn()
             content()
         }
         .padding(.horizontal, Ph.isGlas ? 20 : 14)
@@ -1447,7 +1495,6 @@ struct PhFieldLabel: View {
             }
         }
         .fixedSize()
-        .frame(minWidth: 96, alignment: .leading)
     }
 }
 

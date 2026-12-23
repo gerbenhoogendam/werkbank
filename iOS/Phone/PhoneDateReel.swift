@@ -258,8 +258,8 @@ struct PhReelRow: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                PhFieldLabel(text: label)
+            HStack(spacing: 12) {
+                PhFieldLabel(text: label).phNameColumn()
                 Button {
                     withAnimation(PhMotion.open) { open = isOpen ? nil : label }
                 } label: {
@@ -270,7 +270,7 @@ struct PhReelRow: View {
                         .contentTransition(.numericText())
                         .padding(.horizontal, 14)
                         .frame(height: 36)
-                        .background(Capsule().fill(isOpen ? Ph.lime.opacity(0.14) : Ph.well))
+                        .background(Capsule().fill(isOpen ? Ph.lime.opacity(0.14) : Ph.pill))
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -382,7 +382,7 @@ struct PhTimeSpan: View {
             }
             .frame(maxWidth: .infinity)
             .frame(height: 44)
-            .background(Capsule().fill(isOpen ? Ph.lime.opacity(0.14) : Ph.well))
+            .background(Capsule().fill(isOpen ? Ph.lime.opacity(0.14) : Ph.pill))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

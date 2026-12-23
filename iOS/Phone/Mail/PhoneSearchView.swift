@@ -210,14 +210,14 @@ struct PhoneSearchView: View {
                                 Spacer()
                             }
                             .font(Ph.text(14))
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 44)
-                            .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
+                            .padding(.horizontal, Ph.isGlas ? 20 : 14)
+                            .frame(minHeight: PhSize.row)
+                            .phRowLine()
                         }
                         .buttonStyle(.plain)
                     }
                 }
-                .phCard()
+                .phFieldCard()
             }
         }
     }

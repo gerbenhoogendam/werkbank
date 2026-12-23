@@ -115,11 +115,6 @@ enum AgendaDates {
 
     static func dayNumber(_ date: Date) -> Int { calendar.component(.day, from: date) }
 
-    /// "07:15 – 07:45", of "HELE DAG".
-    static func timeRange(_ event: AgendaEvent) -> String {
-        event.isAllDay ? "HELE DAG" : "\(DutchDate.time(event.start)) – \(DutchDate.time(event.end))"
-    }
-
     /// Positie in het grid (00:00 = 0), begrensd op het grid. `hourHeight`: liggend is een uur lager.
     static func offset(of date: Date, on day: Date, hourHeight: CGFloat = hourHeight) -> CGFloat {
         let hours = date.timeIntervalSince(startOfDay(day)) / 3600
@@ -227,30 +222,38 @@ struct AgendaPersonalBand: View {
                                 .font(Ph.text(9.5, .semibold))
                                 .phTracking(0.8)
                                 .foregroundStyle(Ph.ink2)
-                                .frame(width: 20, alignment: .leading)
-                            Text(AgendaDates.timeRange(event))
+                                .phNameColumn()
+                            Text(Ph.caps("HELE DAG"))
                                 .font(Ph.text(11))
-                                .monospacedDigit()
                                 .foregroundStyle(Ph.ink2)
-                                .frame(width: 80, alignment: .leading)
                             Text(event.title)
                                 .font(Ph.text(11, .medium))
                                 .foregroundStyle(event.end < .now ? Ph.ink3 : Ph.ink)
                                 .lineLimit(1)
                             Spacer(minLength: 0)
                         }
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, Ph.isGlas ? 14 : 8)
                         .frame(height: 22)
-                        .overlay(alignment: .bottom) { PhRect().fill(Ph.line).frame(height: 1) }
+                        .overlay(alignment: .bottom) {
+                            // Glas: een lijn alleen tússen de regels.
+                            PhRect().fill(Ph.line.opacity(Ph.isGlas && event.id == events.last?.id ? 0 : 1)).frame(height: 1)
+                                .padding(.leading, Ph.isGlas ? 14 : 0)
+                        }
                         .contentShape(PhRect())
                     }
                     .onTapGesture { onOpen(event) }
                     .accessibilityAddTraits(.isButton)
                 }
             }
-            .phWell(Ph.band)
-            .overlay(alignment: .bottom) { PhRect().fill(Ph.rule).frame(height: 2) }
-            .padding(.horizontal, 16)
+            .phNameScope()
+            .phWell(Ph.band, radius: 14)
+            .overlay(alignment: .bottom) { if !Ph.isGlas { PhRect().fill(Ph.rule).frame(height: 2) } }
+            // Glas: aan drie kanten 14 van de rand van de kaart (die zelf links 6 en rechts 12 inspringt), zo loopt de
+            // hoek mee met die van de kaart.
+            .padding(.leading, Ph.isGlas ? 8 : 16)
+            .padding(.trailing, Ph.isGlas ? 2 : 16)
+            .padding(.top, Ph.isGlas ? 14 : 6)
+            .padding(.bottom, Ph.isGlas ? 8 : 0)
         }
     }
 }

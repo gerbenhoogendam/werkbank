@@ -189,8 +189,8 @@ struct TijdHome: View {
     /// Te laat gestart: de schuif zet het begin tot twee uur terug, in stappen van vijf minuten.
     private var sinceRow: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                PhFieldLabel(text: "Sinds")
+            HStack(spacing: 12) {
+                PhFieldLabel(text: "Sinds").phNameColumn()
                 TimelineView(.periodic(from: .now, by: 15)) { timeline in
                     Text(startMinutes == 0 ? "Nu" : DutchDate.time(timeline.date.addingTimeInterval(-startMinutes * 60)))
                         .foregroundStyle(Ph.ink)

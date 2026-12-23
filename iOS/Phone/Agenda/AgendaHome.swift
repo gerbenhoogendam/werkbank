@@ -395,7 +395,6 @@ struct AgendaHome: View {
             VStack(alignment: .leading, spacing: 0) {
                 if dayEvents.contains(where: \.isAllDay) {
                     AgendaPersonalBand(events: dayEvents.filter(\.isAllDay), onOpen: open)
-                        .padding(.top, 6)
                 }
                 AgendaDayGrid(day: selected, events: dayEvents.filter { !$0.isAllDay }, unitHeight: hourHeight,
                               zoom: $zoom, onOpen: open, onCreate: { start in
@@ -430,7 +429,6 @@ struct AgendaHome: View {
         VStack(spacing: 0) {
             if events.contains(where: \.isAllDay) {
                 AgendaPersonalBand(events: events.filter(\.isAllDay), onOpen: open)
-                    .padding(.top, 6)
             }
             AgendaWeekGrid(days: days, events: events.filter { !$0.isAllDay }, weights: weights, showsHeader: header,
                            unitHeight: hourHeight, zoom: $zoom, onOpen: open, onSelectDay: select)
