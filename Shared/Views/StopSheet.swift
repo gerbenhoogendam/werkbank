@@ -94,20 +94,24 @@ struct StopSheet: View {
                 clientName = entry.client == TimerService.noClient ? "" : entry.client
                 descriptionFocused = true
             }
-            .confirmationDialog("Tijdregel verwijderen?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Verwijder tijdregel", role: .destructive) { discard() }
-                Button("Annuleer", role: .cancel) {}
-            } message: {
-                Text("De gemeten tijd van \"\(entry.title)\" wordt niet bewaard.")
-            }
     }
 
     @ViewBuilder private var content: some View {
         #if os(iOS)
         phoneForm
         #else
-        form
+        asksDelete(form)
         #endif
+    }
+
+    /// Op de iPhone hangt de vraag aan de knop zelf en groeit hij daaruit, bij de duim.
+    private func asksDelete(_ view: some View) -> some View {
+        view.confirmationDialog("Tijdregel verwijderen?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Verwijder tijdregel", role: .destructive) { discard() }
+            Button("Annuleer", role: .cancel) {}
+        } message: {
+            Text("De gemeten tijd van \"\(entry.title)\" wordt niet bewaard.")
+        }
     }
 
     private var form: some View {
@@ -520,10 +524,10 @@ extension StopSheet {
                     phoneDescription
                     phoneSummary
                     if !Ph.isGlas {
-                        Button { confirmDelete = true } label: {
+                        asksDelete(Button { confirmDelete = true } label: {
                             PhCaps(text: "Tijdregel verwijderen", size: 11, color: Ph.danger)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.plain))
                         .padding(.top, 4)
                     }
                 }
@@ -538,11 +542,11 @@ extension StopSheet {
                 // Glas: kruisje, prullenbak en de ene blauwe handeling, rond en bij de duim.
                 PhSheetBar(actionIcon: "checkmark", actionLabel: "Bewaar \(Billing.formatHours(billed)) uur",
                            close: { appState.stopContext = nil }, action: save) {
-                    Button { confirmDelete = true } label: {
+                    asksDelete(Button { confirmDelete = true } label: {
                         Image(systemName: "trash").font(.system(size: 16, weight: .medium)).foregroundStyle(Ph.danger)
                     }
                     .buttonStyle(PhIconButtonStyle(size: 48))
-                    .accessibilityLabel("Tijdregel verwijderen")
+                    .accessibilityLabel("Tijdregel verwijderen"))
                     .padding(.trailing, 4)
                 }
             } else {
@@ -609,11 +613,14 @@ extension StopSheet {
                         startText = DutchDate.time(firstStart)
                         endText = DutchDate.time(defaultEnd)
                     } label: {
-                        Label("Terug naar standaard", systemImage: "arrow.uturn.backward")
+                        // Glas: de tijden waar je naar teruggaat, zoals de uren bij Te factureren.
+                        Label(Ph.isGlas ? DutchDate.range(firstStart, defaultEnd) : "Terug naar standaard",
+                              systemImage: "arrow.uturn.backward")
                             .font(Ph.text(12, .semibold))
                             .foregroundStyle(Ph.ink)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Terug naar standaard")
                 }
                 if !Ph.isGlas { phoneNote(infoText) }
                 if showsStartRange {

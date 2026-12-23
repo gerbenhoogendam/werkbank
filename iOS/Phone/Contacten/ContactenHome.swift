@@ -33,7 +33,7 @@ struct ContactenHome: View {
         let shown = self.shown
         let doubles = self.doubles
         VStack(alignment: .leading, spacing: 12) {
-            PhHeader(eyebrow: "\(shown.count) contacten", title: "Contacten") {
+            PhHeader(eyebrow: shown.count == 1 ? "1 contact" : "\(shown.count) contacten", title: "Contacten") {
                 if !doubles.isEmpty {
                     Button { mergeAll = true } label: {
                         Image(systemName: "arrow.triangle.merge")
@@ -272,6 +272,7 @@ struct ContactDetail: View {
                     }
                 }
                 .padding(.horizontal, PhSize.pad)
+                .padding(.bottom, 16)
             }
             PhSheetBar(actionIcon: "checkmark", actionLabel: "Bijwerken",
                        enabled: !saving && !(plan.update.isEmpty && plan.remove.isEmpty),
@@ -363,6 +364,7 @@ private struct MergeAllSheet: View {
                 }
                 .phFieldCard()
                 .padding(.horizontal, PhSize.pad)
+                .padding(.bottom, 16)
             }
             PhSheetBar(actionIcon: "arrow.triangle.merge", actionLabel: "Samenvoegen", enabled: !saving && !chosen.isEmpty,
                        close: { close() }, action: save)

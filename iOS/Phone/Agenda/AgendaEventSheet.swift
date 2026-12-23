@@ -39,13 +39,13 @@ struct AgendaEventSheet: View {
                             PhEyebrow(text: event.calendarTitle)
                             Spacer(minLength: 8)
                             if canModify {
-                                Button {
+                                asksDelete(Button {
                                     confirmDelete = true
                                 } label: {
                                     Image(systemName: "trash")
                                 }
                                 .buttonStyle(PhIconButtonStyle(size: 40))
-                                .accessibilityLabel("Verwijder")
+                                .accessibilityLabel("Verwijder"))
                             }
                         } }
                         Text(event.title.phCaps)
@@ -89,7 +89,11 @@ struct AgendaEventSheet: View {
                 .phDetents([.large])
                 .presentationBackground { PhPaper() }
         }
-        .confirmationDialog("Afspraak verwijderen?", isPresented: $confirmDelete, titleVisibility: .visible) {
+    }
+
+    /// De vraag hangt aan de knop en groeit daaruit, bij de duim.
+    private func asksDelete(_ button: some View) -> some View {
+        button.confirmationDialog("Afspraak verwijderen?", isPresented: $confirmDelete, titleVisibility: .visible) {
             if event.isRecurring {
                 Button("Alleen deze", role: .destructive) { delete(thisAndFuture: false) }
                 Button("Deze en alle volgende", role: .destructive) { delete(thisAndFuture: true) }
@@ -241,9 +245,11 @@ struct AgendaEventSheet: View {
     private var glasActions: some View {
         HStack(spacing: PhSize.gap) {
             if canModify {
-                Button { confirmDelete = true } label: { Image(systemName: "trash") }
-                    .buttonStyle(PhIconButtonStyle(size: PhSize.row))
-                    .accessibilityLabel("Verwijder")
+                asksDelete(Button { confirmDelete = true } label: {
+                    Image(systemName: "trash").foregroundStyle(Ph.danger)
+                }
+                .buttonStyle(PhIconButtonStyle(size: PhSize.row))
+                .accessibilityLabel("Verwijder"))
             }
             Button { editor = AgendaEditorStart(mode: .duplicate(event)) } label: {
                 Image(systemName: "plus.square.on.square")

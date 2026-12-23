@@ -193,6 +193,10 @@ struct PhDateReel: View {
             }
         }
         .phReelBand()
+        // Een wiel draai je zonder toetsenbord; dat zou het wiel afdekken.
+        .onAppear {
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        }
     }
 
     // MARK: Waarden
@@ -306,6 +310,8 @@ extension View {
                                          .init(color: .black, location: 0.84), .init(color: .clear, location: 1)],
                                  startPoint: .top, endPoint: .bottom))
             .clipped()
+            // Het schuifvlak is hoger dan wat je ziet: zonder dit vangt het ook tikken op de regel erboven.
+            .contentShape(Rectangle())
     }
 }
 

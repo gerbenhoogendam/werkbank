@@ -12,6 +12,10 @@ struct SupportEntryView: View {
     var dictation: DictatedTimeEntry? = nil
     /// Welke velden van `dictation` echt ingesproken zijn (iPhone: de rest is getypt); nil: alle ingevulde.
     var spokenFields: Set<DictatedField>? = nil
+    /// iPhone, Glas: wat er bij het inspreken misging, boven de velden.
+    var notice: String? = nil
+    /// iPhone, Glas: de microfoon onderin, met wat er al getypt is; nil is geen microfoon.
+    var onVoice: ((DictatedTimeEntry) -> Void)? = nil
     var onFinished: () -> Void = {}
 
     @Environment(\.modelContext) private var context
@@ -271,7 +275,43 @@ struct SupportEntryView: View {
 // MARK: - iPhone (Etiket-stijl, `Ph`)
 
 extension SupportEntryView {
-    var phoneForm: some View {
+    @ViewBuilder var phoneForm: some View {
+        if Ph.isGlas { glasSheet } else { phoneFields }
+    }
+
+    /// Glas: het hele blad, zo hoog als de velden. De gekozen duur staat onder de titel; onderin rond het kruisje,
+    /// inspreken, de timer starten en de ene blauwe handeling: loggen.
+    private var glasSheet: some View {
+        VStack(spacing: 0) {
+            PhSheetTitle(title: "Tijd schrijven", detail: Billing.formatHM(TimeInterval(minutes * 60)))
+            PhSheetBody {
+                VStack(alignment: .leading, spacing: 16) {
+                    if let notice { phoneError(notice) }
+                    phoneFields
+                }
+                .padding(.horizontal, PhSize.pad)
+                .padding(.top, 8)
+                .padding(.bottom, 16)
+            }
+            PhSheetBar(closeLabel: "Sluit", actionIcon: "checkmark", actionLabel: "Log \(minutes) min",
+                       close: onFinished, action: { submit(startTimer: false) }) {
+                if let onVoice {
+                    Button {
+                        onVoice(DictatedTimeEntry(client: client, caseTitle: caseTitle, performed: performed,
+                                                  minutes: minutes == 15 ? nil : minutes))
+                    } label: { Image(systemName: "mic.fill") }
+                        .buttonStyle(PhIconButtonStyle(size: PhSize.row))
+                        .accessibilityLabel("Inspreken")
+                }
+                Button { submit(startTimer: true) } label: { Image(systemName: "play.fill") }
+                    .buttonStyle(PhIconButtonStyle(size: PhSize.row))
+                    .accessibilityLabel("Start timer")
+            }
+        }
+    }
+
+    /// Klant, case, uitgevoerd en duur; buiten Glas met de knoppen eronder.
+    private var phoneFields: some View {
         VStack(alignment: .leading, spacing: 16) {
             phoneLabeled("Klant") { PhClientField(text: $client, autofocus: autofocusClient) }
             phoneLabeled("Case") {
@@ -305,15 +345,17 @@ extension SupportEntryView {
                     }
                 }
             }
-            HStack(spacing: 8) {
-                Button { submit(startTimer: true) } label: {
-                    Label(Ph.caps("START TIMER"), systemImage: "play.fill")
+            if !Ph.isGlas {
+                HStack(spacing: 8) {
+                    Button { submit(startTimer: true) } label: {
+                        Label(Ph.caps("START TIMER"), systemImage: "play.fill")
+                    }
+                    .buttonStyle(PhSecondaryStyle(height: 52))
+                    Button(Ph.caps("LOG \(minutes) MIN")) { submit(startTimer: false) }
+                        .buttonStyle(PhPrimaryStyle())
                 }
-                .buttonStyle(PhSecondaryStyle(height: 52))
-                Button(Ph.caps("LOG \(minutes) MIN")) { submit(startTimer: false) }
-                    .buttonStyle(PhPrimaryStyle())
+                .padding(.top, 4)
             }
-            .padding(.top, 4)
         }
         .tint(Ph.isGlas ? Ph.lime : Ph.ink)
     }
@@ -345,8 +387,8 @@ extension SupportEntryView {
         .padding(.horizontal, 10)
         .frame(height: 40)
         .phWell()
-        // Glas: een capsule zoals de keuzes ernaast, blauw omrand als hij telt.
-        .overlay(PhRect(radius: 99).strokeBorder(usesCustom || minutesFocused ? (Ph.isGlas ? Ph.action : Ph.bar) : Ph.line,
+        // Glas: een capsule zoals de keuzes ernaast, oranje omrand als hij telt.
+        .overlay(PhRect(radius: 99).strokeBorder(usesCustom || minutesFocused ? (Ph.isGlas ? Ph.lime : Ph.bar) : Ph.line,
                                                   lineWidth: usesCustom || minutesFocused ? 2 : 1))
         .clipShape(PhRect(radius: 99))
         .accessibilityLabel("Eigen aantal minuten")

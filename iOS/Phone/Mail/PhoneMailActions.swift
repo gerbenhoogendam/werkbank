@@ -54,7 +54,7 @@ struct PhActionFrame<Content: View, Extra: View>: View {
             PhSheetBody {
                 VStack(alignment: .leading, spacing: PhSize.rowGap) { content() }
                     .padding(.horizontal, PhSize.pad)
-                    .padding(.bottom, 8)
+                    .padding(.bottom, 16)
             }
             PhSheetBar(actionIcon: actionIcon, actionLabel: actionLabel, enabled: enabled, close: { dismiss() },
                        action: action, extra: extra)
@@ -515,7 +515,7 @@ private struct PhoneSenderSheet: View {
             }
         }
         .sheet(isPresented: $addingContact) {
-            PhoneNewContact(card: fullCard)
+            PhoneNewContact(card: fullCard).ignoresSafeArea()
         }
         .phFlipCover(item: $compose) { request in
             PhoneComposeView(request: request)
@@ -648,7 +648,10 @@ struct PhoneNewContact: UIViewControllerRepresentable {
         let controller = CNContactViewController(forNewContact: contact)
         controller.contactStore = CNContactStore()
         controller.delegate = context.coordinator
-        return UINavigationController(rootViewController: controller)
+        let navigation = UINavigationController(rootViewController: controller)
+        // Het vinkje is de handeling, dus blauw; de cursor houdt het accent.
+        if Ph.isGlas { navigation.navigationBar.tintColor = UIColor(Ph.action) }
+        return navigation
     }
 
     func updateUIViewController(_ controller: UINavigationController, context: Context) {}

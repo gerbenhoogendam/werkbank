@@ -11,13 +11,13 @@ struct TimerLiveActivity: Widget {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(context.state.client).font(W.text(13, .semibold)).foregroundStyle(W.runningDot).lineLimit(1)
                     if !context.state.title.isEmpty {
-                        Text(context.state.title).font(W.text(16, .semibold)).foregroundStyle(.white).lineLimit(1)
+                        Text(context.state.title).font(W.text(16, .semibold)).foregroundStyle(.white).lineLimit(2)
                     }
                     if context.state.others > 0 {
                         Text("+\(context.state.others)").font(W.text(12, .medium)).foregroundStyle(.white.opacity(0.6))
                     }
                 }
-                Spacer(minLength: 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 clock(context.state, size: 30)
             }
             .padding(.horizontal, 18)
@@ -36,7 +36,7 @@ struct TimerLiveActivity: Widget {
                     }
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, 4)
                 }
             } compactLeading: {
                 Image(systemName: "timer").foregroundStyle(W.runningDot)
@@ -55,10 +55,17 @@ struct TimerLiveActivity: Widget {
             .frame(width: size, height: size).background(Circle().fill(W.runningDot))
     }
 
-    /// De klok telt zelf door, ook als de app niet draait.
+    /// De klok telt zelf door, ook als de app niet draait. Zo'n doorlopende tekst vraagt veel meer breedte dan hij nodig
+    /// heeft (dan bleef er te weinig over voor de case), daarom krijgt hij die van "0:00:00".
     private func clock(_ state: TimerActivityAttributes.ContentState, size: CGFloat) -> some View {
-        Text(timerInterval: state.zero...Date.distantFuture, countsDown: false)
-            .font(W.text(size, .semibold)).monospacedDigit().foregroundStyle(.white)
-            .multilineTextAlignment(.trailing)
+        Text("0:00:00").hidden()
+            .overlay(alignment: .trailing) {
+                Text(timerInterval: state.zero...Date.distantFuture, countsDown: false)
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.trailing)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .font(W.text(size, .semibold)).monospacedDigit()
     }
 }

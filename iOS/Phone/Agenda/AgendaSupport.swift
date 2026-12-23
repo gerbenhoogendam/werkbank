@@ -363,19 +363,30 @@ struct AgendaBlock: View {
 struct AgendaAccessCard: View {
     let service: CalendarService
 
+    private var denied: Bool { service.isDenied || service.status == .writeOnly }
+
+    private func open() {
+        if denied { SystemSettings.openCalendarPrivacy() } else { Task { await service.requestAccess() } }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Image(systemName: "calendar")
                 .font(.system(size: 28, weight: .medium))
                 .foregroundStyle(Ph.ink)
-            Text(Ph.caps("GEEN TOEGANG TOT AGENDA'S"))
-                .font(Ph.poster(28))
-                .foregroundStyle(Ph.ink)
-            if service.isDenied || service.status == .writeOnly {
-                Button(Ph.caps("INSTELLINGEN")) { SystemSettings.openCalendarPrivacy() }
-                    .buttonStyle(PhPrimaryStyle())
-            } else {
-                Button(Ph.caps("TOEGANG GEVEN")) { Task { await service.requestAccess() } }
+            HStack(alignment: .bottom, spacing: 12) {
+                Text(Ph.caps("GEEN TOEGANG TOT AGENDA'S"))
+                    .font(Ph.poster(28))
+                    .foregroundStyle(Ph.ink)
+                if Ph.isGlas {
+                    Spacer(minLength: 0)
+                    Button(action: open) { Image(systemName: denied ? "gearshape" : "checkmark") }
+                        .buttonStyle(PhActionCircleStyle())
+                        .accessibilityLabel(denied ? "Instellingen" : "Toegang geven")
+                }
+            }
+            if !Ph.isGlas {
+                Button(Ph.caps(denied ? "INSTELLINGEN" : "TOEGANG GEVEN"), action: open)
                     .buttonStyle(PhPrimaryStyle())
             }
         }

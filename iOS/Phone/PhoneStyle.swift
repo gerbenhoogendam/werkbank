@@ -578,13 +578,14 @@ struct PhInkStyle: ButtonStyle {
 /// Een vierkant knopje met een icoon (zoeken, mappen, voorkeuren).
 struct PhIconButtonStyle: ButtonStyle {
     var size: CGFloat = 44
+    @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
         if Ph.isGlas {
             configuration.label
                 // De gewone maat (44 in Etiket) is in Glas die van een rij: 48.
                 .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(Ph.ink)
+                .foregroundStyle(enabled ? Ph.ink : Ph.ink3)
                 .frame(width: size == 44 ? PhSize.row : size, height: size == 44 ? PhSize.row : size)
                 .background(PhGlass())
                 .scaleEffect(configuration.isPressed ? 1.1 : 1)
@@ -598,7 +599,7 @@ struct PhIconButtonStyle: ButtonStyle {
     private func etiket(_ configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 17, weight: .medium))
-            .foregroundStyle(Ph.ink)
+            .foregroundStyle(enabled ? Ph.ink : Ph.ink3)
             .frame(width: size, height: size)
             .background(Rectangle().fill(configuration.isPressed ? Ph.band : Ph.card)
                 .shadow(color: Ph.ink.opacity(0.08), radius: 0, y: 1)
@@ -960,19 +961,28 @@ extension View {
             // Na de opmaakronde: dan is het vak gegroeid.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { field.phShowCaret() }
         }
+        // Als het toetsenbord er staat: het hele vak, anders zit de onderkant achter de knoppen.
+        .onReceive(NotificationCenter.default.publisher(for: UITextView.textDidBeginEditingNotification)) { note in
+            guard let field = note.object as? UITextView else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                if field.isFirstResponder { field.phShowCaret(whole: true) }
+            }
+        }
     }
 }
 
 private extension UITextView {
-    /// Schuift het blad tot de cursor in beeld staat, met de onderrand van zijn kaart erbij (30).
-    func phShowCaret() {
+    /// Schuift het blad tot de cursor (of het hele vak, als dat past) in beeld staat, met de onderrand van zijn kaart
+    /// erbij (30).
+    func phShowCaret(whole: Bool = false) {
         guard let end = selectedTextRange?.end else { return }
         let caret = caretRect(for: end)
         var parent = superview
         while let view = parent, !(view is UIScrollView) { parent = view.superview }
         guard caret.maxY.isFinite, let sheet = parent as? UIScrollView else { return }
         sheet.layoutIfNeeded()
-        sheet.scrollRectToVisible(convert(caret, to: sheet).insetBy(dx: 0, dy: -30), animated: true)
+        let shown = whole && bounds.height + 60 < sheet.bounds.height ? bounds : caret
+        sheet.scrollRectToVisible(convert(shown, to: sheet).insetBy(dx: 0, dy: -30), animated: true)
     }
 }
 
@@ -1002,7 +1012,7 @@ extension EnvironmentValues {
 
 private struct PhSheetFrame: ViewModifier {
     @Environment(\.phInCover) private var inCover
-    /// De hoogte van de inhoud: zo hoog wordt een blad van iOS (met Groot als tweede stand).
+    /// De hoogte van de inhoud: zo hoog wordt een blad van iOS.
     @State private var height: CGFloat = 0
     @State private var overflow: CGFloat = 0
     @State private var detent: PresentationDetent = .medium
@@ -1016,13 +1026,14 @@ private struct PhSheetFrame: ViewModifier {
             let value = (height + overflow).rounded(.up)
             guard value > 0, value != needed else { return }
             needed = value
-            if detent != .large { detent = .height(value) }
+            detent = .height(value)
         }
     }
 
     func body(content: Content) -> some View {
         // In een opstelscherm van de app is de kaart zelf zo hoog als de inhoud. Een blad van iOS krijgt die hoogte als
-        // stand, zodat er geen leeg vlak boven de inhoud staat; de inhoud ligt onderaan.
+        // enige stand, zodat er geen leeg vlak boven de inhoud staat; de inhoud ligt onderaan. Zonder Groot: daar springt
+        // iOS heen zodra het toetsenbord komt.
         if Ph.isGlas && !inCover {
             content
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
@@ -1034,7 +1045,7 @@ private struct PhSheetFrame: ViewModifier {
                     settle()
                 }
                 .frame(maxHeight: .infinity, alignment: .bottom)
-                .presentationDetents(needed > 0 ? [.height(needed), .large] : [.medium, .large], selection: $detent)
+                .presentationDetents(needed > 0 ? [.height(needed)] : [.medium], selection: $detent)
                 .presentationDragIndicator(.visible)
         } else {
             content

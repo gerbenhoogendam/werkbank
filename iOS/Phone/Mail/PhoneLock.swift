@@ -56,6 +56,8 @@ final class PhoneLock {
 struct PhoneLockScreen: View {
     private let lock = PhoneLock.shared
 
+    private func unlock() { Task { await lock.unlock() } }
+
     var body: some View {
         VStack(spacing: 18) {
             Spacer()
@@ -63,19 +65,25 @@ struct PhoneLockScreen: View {
                 .font(.system(size: 26, weight: .medium))
                 .foregroundStyle(Ph.onAccent)
                 .frame(width: 58, height: 58)
-                .background(Ph.lime)
-                .overlay(PhRect().strokeBorder(Ph.rule, lineWidth: 2))
+                .background(PhRect(radius: 29).fill(Ph.lime))
+                .overlay { if !Ph.isGlas { PhRect().strokeBorder(Ph.rule, lineWidth: 2) } }
             Text(Ph.caps("WERKBANK")).font(Ph.poster(72)).foregroundStyle(Ph.ink)
             Spacer()
-            Button {
-                Task { await lock.unlock() }
-            } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "faceid")
-                    Text(Ph.caps("ONTGRENDELEN"))
+            Group {
+                if Ph.isGlas {
+                    Button(action: unlock) { Image(systemName: "faceid").font(.system(size: 24, weight: .medium)) }
+                        .buttonStyle(PhFabStyle())
+                        .accessibilityLabel("Ontgrendelen")
+                } else {
+                    Button(action: unlock) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "faceid")
+                            Text(Ph.caps("ONTGRENDELEN"))
+                        }
+                    }
+                    .buttonStyle(PhPrimaryStyle(height: 54))
                 }
             }
-            .buttonStyle(PhPrimaryStyle(height: 54))
             .disabled(lock.isEvaluating)
             .padding(.horizontal, 16)
             .padding(.bottom, 24)

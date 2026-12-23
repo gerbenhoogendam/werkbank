@@ -2249,3 +2249,14 @@ onbekend); plan mijn dag.
    - **Oorzaak**: elke build heeft dezelfde bundle-id en had versie 1. macOS kiest dan de eerste map op alfabet, en `.claude` komt vóór `DerivedData`. Voor maillinks gold hetzelfde.
    - **Nu** zet de bouwstap `Bouwversie` (`project.yml`) het aantal commits als `CFBundleVersion` in de Debug-app van de hoofdmap. Werkmappen, de klantversie en proefbuilds blijven op 1 en gaan nooit voor; oude kopieën mogen dus blijven staan.
    Nagegaan met een verzonnen proefapp en daarna bij Zwoegbank zelf: de app in `DerivedData` is eerste keus, ook voor maillinks en na een klantbouw. Niet op een echte melding geklikt.
+
+416. **iPhone: oranje cursor en ronde knoppen in heel Glas (23 dec)**. Op verzoek van de eigenaar, vervolg op 413.
+   - **Tekstcursor** (en wat je selecteert) is overal oranje: één tint op `RootView`, die ook geldt in alles wat daarboven opent.
+   - **Typblad** (`TimeEntrySheet`; vanuit een afspraak, de widget en de snelle acties) opent in Glas meteen op het formulier en is zo hoog als de velden. Onderin rond: sluiten, inspreken, timer starten en blauw loggen; de duur staat onder de titel. Ga je alsnog inspreken, dan blijft staan wat je al typte en neemt het eerste lege veld op.
+   - **De andere tekstknoppen** zijn een icoon: terug naar de standaardtijden in Afronden, een mailbox toevoegen of verwijderen in Voorkeuren, agendatoegang, het slot en het welkomscherm (dat nu ook op het raster staat).
+   - **De vraag bij verwijderen** (tijdregel, Afronden, afspraak, mailbox) groeit uit de prullenbak; hij stond bovenaan, ver van de duim.
+   - **Toetsenbord**: een blad van iOS (Tijd, Taak en Inplannen bij een mail) blijft zo hoog als zijn inhoud (`PhSheetFrame`, zonder Groot); het scherm erachter schemert niet meer door onder de toetsen (`PhFlipIn`); een wiel opent zonder toetsenbord en vangt geen tikken meer op de regel erboven; een vak met meer regels en het sleutelveld in Voorkeuren staan helemaal in beeld.
+   - **Lopende timer** op het vergrendelscherm en in het eiland: de klok vraagt niet meer ruimte dan nodig, zodat de case past (op het vergrendelscherm op twee regels).
+   - **Verder**: een melding staat boven de plus, een ronde knop die uit staat is grijs (`PhIconButtonStyle`), "1 contact", en het contactscherm van iOS heeft een blauw vinkje en loopt tot de onderrand.
+   In de simulator gezien, licht en donker, met verzonnen gegevens; het welkomscherm en de agendatoegang met een tijdelijke aanpassing, want de testmodus toont ze niet. Niet op een toestel gezien.
+   Open: teksten van iOS zelf staan in de app in het Engels ("New Contact"), want `CFBundleDevelopmentRegion` is `en`. Tijd schrijven vanuit een afspraak neemt klant en duur niet over.

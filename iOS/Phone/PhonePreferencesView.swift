@@ -61,8 +61,9 @@ struct PhonePreferencesView: View {
                         claude
                     }
                     .padding(.horizontal, 16)
-                    .padding(.bottom, 24)
                 }
+                // Op het schuifvlak, niet op de inhoud: zo staat het sleutelveld ook vrij van het toetsenbord.
+                .safeAreaPadding(.bottom, 24)
             }
             .phScreen()
             .toolbar(.hidden, for: .navigationBar)
@@ -186,7 +187,9 @@ struct PhonePreferencesView: View {
                 } label: {
                     HStack {
                         Image(systemName: "plus")
-                        Text(Ph.caps("MAILBOX TOEVOEGEN")).font(Ph.text(12, .semibold)).phTracking(1.4)
+                        if !Ph.isGlas {
+                            Text(Ph.caps("MAILBOX TOEVOEGEN")).font(Ph.text(12, .semibold)).phTracking(1.4)
+                        }
                         Spacer()
                         if gmail.isSigningIn { ProgressView().tint(Ph.ink) }
                     }
@@ -196,6 +199,7 @@ struct PhonePreferencesView: View {
                     .contentShape(PhRect())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Mailbox toevoegen")
             }
             .phFieldCard()
             if let error = gmail.lastError {
@@ -595,18 +599,40 @@ struct PhoneMailboxPreferences: View {
                         .frame(minHeight: 50)
                         .phFieldCard()
 
-                    Button {
-                        confirmRemove = true
-                    } label: {
-                        Label(Ph.caps("MAILBOX VERWIJDEREN"), systemImage: "trash")
+                    if !Ph.isGlas {
+                        Button {
+                            confirmRemove = true
+                        } label: {
+                            Label(Ph.caps("MAILBOX VERWIJDEREN"), systemImage: "trash")
+                        }
+                        .buttonStyle(PhSecondaryStyle(height: 48, tint: Ph.danger))
+                        .padding(.top, 10)
                     }
-                    .buttonStyle(PhSecondaryStyle(height: 48, tint: Ph.danger))
-                    .padding(.top, 10)
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
             }
         }
+        // Glas: de prullenbak rond, rechtsonder bij de duim; de vraag komt uit die knop.
+        .overlay(alignment: .bottomTrailing) {
+            ZStack {
+                if Ph.isGlas {
+                    Button { confirmRemove = true } label: { Image(systemName: "trash").foregroundStyle(Ph.danger) }
+                        .buttonStyle(PhIconButtonStyle(size: PhSize.row))
+                        .accessibilityLabel("Mailbox verwijderen")
+                }
+            }
+            .confirmationDialog("Mailbox verwijderen", isPresented: $confirmRemove) {
+                Button("Verwijderen", role: .destructive) {
+                    gmail.remove(account)
+                    dismiss()
+                }
+            }
+            .padding(.trailing, PhSize.pad)
+            .padding(.bottom, 14)
+        }
+        // De prullenbak blijft onderin als je typt; de velden staan bovenaan en hoeven niet op te schuiven.
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .phScreen()
         .toolbar(.hidden, for: .navigationBar)
         .background(PhSwipeBack())
@@ -619,12 +645,6 @@ struct PhoneMailboxPreferences: View {
         .onDisappear {
             saveShortName()
             saveSenderName()
-        }
-        .confirmationDialog("Mailbox verwijderen", isPresented: $confirmRemove) {
-            Button("Verwijderen", role: .destructive) {
-                gmail.remove(account)
-                dismiss()
-            }
         }
     }
 

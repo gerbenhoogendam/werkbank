@@ -123,6 +123,7 @@ struct RootView: View {
             if let entry = TimerService.entry(withID: stop.entryID, in: context) {
                 StopSheet(entry: entry, defaultEnd: stop.defaultEnd)
                     .presentationDetents([.large])
+                    .presentationDragIndicator(Ph.isGlas ? .visible : .automatic)
             }
         }
         // Ongedaan maken (of versturen mislukt): het opstelscherm weer open met dezelfde inhoud.
@@ -188,6 +189,8 @@ struct RootView: View {
             default: break
             }
         }
+        // Glas: de tekstcursor (en wat je selecteert) is overal oranje, ook in alles wat hierboven opent.
+        .tint(Ph.isGlas ? Ph.lime : nil)
     }
 }
 
@@ -336,7 +339,9 @@ struct PhToastOverlay: View {
                         .background(.ultraThinMaterial, in: Capsule())
                         .overlay(Capsule().strokeBorder(.white.opacity(Ph.isDark ? 0.12 : 0.7), lineWidth: 1))
                         .shadow(color: Ph.shade.opacity(Ph.isDark ? 0.5 : 0.16), radius: 14, y: 6)
-                        .padding(.bottom, 24)
+                        .padding(.horizontal, PhSize.pad)
+                        // Boven de plus (58 hoog, 14 boven de tabbalk): een lange melding lag er half overheen.
+                        .padding(.bottom, 82)
                         .transition(.phArrive)
                         .id(message)
                 }

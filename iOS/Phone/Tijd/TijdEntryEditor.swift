@@ -90,8 +90,8 @@ struct TijdEntryEditor: View {
                             .foregroundStyle(Ph.danger)
                     }
                     if !Ph.isGlas {
-                        Button(Ph.caps("VERWIJDER")) { confirmDelete = true }
-                            .buttonStyle(PhSecondaryStyle(tint: Ph.danger))
+                        asksDelete(Button(Ph.caps("VERWIJDER")) { confirmDelete = true }
+                            .buttonStyle(PhSecondaryStyle(tint: Ph.danger)))
                     }
                 }
                 .padding(.horizontal, Ph.isGlas ? 16 : 20)
@@ -100,11 +100,11 @@ struct TijdEntryEditor: View {
             }
             if Ph.isGlas {
                 PhSheetBar(actionIcon: "checkmark", actionLabel: "Bewaar", close: { dismiss() }, action: save) {
-                    Button { confirmDelete = true } label: {
+                    asksDelete(Button { confirmDelete = true } label: {
                         Image(systemName: "trash").font(.system(size: 16, weight: .medium)).foregroundStyle(Ph.danger)
                     }
                     .buttonStyle(PhIconButtonStyle(size: 48))
-                    .accessibilityLabel("Verwijder")
+                    .accessibilityLabel("Verwijder"))
                     .padding(.trailing, 4)
                 }
             } else {
@@ -117,7 +117,11 @@ struct TijdEntryEditor: View {
         // Glas: het blad is een kaart óp het scherm; de rest blijft doorzichtig, zodat je de pagina erachter ziet.
         .presentationBackground { if Ph.isGlas { Color.clear } else { PhPaper() } }
         .tint(Ph.isGlas ? Ph.lime : Ph.ink)
-        .confirmationDialog("Tijdregel verwijderen?", isPresented: $confirmDelete, titleVisibility: .visible) {
+    }
+
+    /// De vraag hangt aan de knop en groeit daaruit, bij de duim (aan het blad staat hij helemaal bovenaan).
+    private func asksDelete(_ button: some View) -> some View {
+        button.confirmationDialog("Tijdregel verwijderen?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Verwijder", role: .destructive, action: onDelete)
             Button("Annuleer", role: .cancel) {}
         }

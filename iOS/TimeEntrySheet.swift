@@ -2,8 +2,8 @@ import SwiftUI
 import WerkbankCore
 
 /// Tijd schrijven op de iPhone. Eerst de keuze tussen inspreken en typen (de snelle acties op het beginscherm kiezen
-/// al). Inspreken: klant, case en uitgevoerd na elkaar, met één tik door naar het volgende veld; daarna duur kiezen en
-/// loggen. Typen: meteen het invulformulier.
+/// al); in Glas meteen het formulier, met inspreken onderin. Inspreken: klant, case en uitgevoerd na elkaar, met één tik
+/// door naar het volgende veld; daarna duur kiezen en loggen. Typen: meteen het invulformulier.
 struct TimeEntrySheet: View {
     var onClose: () -> Void
 
@@ -50,24 +50,27 @@ struct TimeEntrySheet: View {
 
     init(start: TimeEntryStart, onClose: @escaping () -> Void) {
         self.onClose = onClose
-        _choosing = State(initialValue: start == .choose)
-        _step = State(initialValue: start == .keyboard ? .review : .client)
+        _choosing = State(initialValue: start == .choose && !Ph.isGlas)
+        _step = State(initialValue: start == .keyboard || (start == .choose && Ph.isGlas) ? .review : .client)
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            if Ph.isGlas { PhSheetTitle(title: "Tijd schrijven") } else { header }
-            Group {
-                if choosing {
-                    chooser
-                } else if step == .review && pending.isEmpty {
-                    form
-                } else {
-                    voiceSteps
+            if Ph.isGlas {
+                if step == .review && pending.isEmpty { glasForm } else { glasVoice }
+            } else {
+                header
+                Group {
+                    if choosing {
+                        chooser
+                    } else if step == .review && pending.isEmpty {
+                        form
+                    } else {
+                        voiceSteps
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            if Ph.isGlas { PhSheetBar(closeLabel: "Sluit", close: close) }
         }
         .background(Ph.sheet.ignoresSafeArea())
         .tint(Ph.isGlas ? Ph.lime : Ph.ink)
@@ -124,34 +127,57 @@ struct TimeEntrySheet: View {
             Image(systemName: symbol).font(.system(size: 30, weight: .medium))
             Text(title.phCaps)
         }
-        let height: CGFloat = Ph.isGlas ? 110 : 150
         if filled {
-            Button(action: action) { label }.buttonStyle(PhPrimaryStyle(height: height))
+            Button(action: action) { label }.buttonStyle(PhPrimaryStyle(height: 150))
         } else {
-            Button(action: action) { label }.buttonStyle(PhSecondaryStyle(height: height))
+            Button(action: action) { label }.buttonStyle(PhSecondaryStyle(height: 150))
         }
     }
 
     // MARK: Inspreken
 
+    /// De drie velden, met eronder wat er misging.
+    @ViewBuilder private var voiceFields: some View {
+        VStack(spacing: 12) {
+            fieldCard(.client)
+            fieldCard(.caseTitle)
+            fieldCard(.performed)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+
+        if let message = error ?? failure {
+            Text(message)
+                .font(Ph.text(13))
+                .foregroundStyle(Ph.danger)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
+        }
+    }
+
+    /// Glas: zo hoog als de velden, met kruisje, typen en verder rond onderin.
+    @ViewBuilder private var glasVoice: some View {
+        PhSheetTitle(title: "Tijd schrijven")
+        PhSheetBody {
+            VStack(spacing: 0) {
+                voiceFields
+                if waiting { download.frame(height: 44).padding(.top, 10) }
+            }
+            .padding(.bottom, 16)
+        }
+        PhSheetBar(closeLabel: "Sluit", actionIcon: step.next == .review ? "checkmark" : "arrow.right",
+                   actionLabel: step.next.title, enabled: step != .review && !waiting, close: close, action: next) {
+            Button(action: typeInstead) { Image(systemName: "keyboard") }
+                .buttonStyle(PhIconButtonStyle(size: PhSize.row))
+                .disabled(step == .review)
+                .accessibilityLabel("Typen")
+        }
+    }
+
     private var voiceSteps: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 12) {
-                fieldCard(.client)
-                fieldCard(.caseTitle)
-                fieldCard(.performed)
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-
-            if let message = error ?? failure {
-                Text(message)
-                    .font(Ph.text(13))
-                    .foregroundStyle(Ph.danger)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 20)
-                    .padding(.top, 10)
-            }
+            voiceFields
 
             Spacer(minLength: 16)
 
@@ -214,7 +240,7 @@ struct TimeEntrySheet: View {
         let active = field == step
         let listening = active && dictation.isRecording
         let value = values[field] ?? ""
-        let shape = PhRect(radius: 18)
+        let shape = PhRect(radius: PhSize.card)
         let bodyHeight: CGFloat = field == .performed ? 76 : 32
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
@@ -246,7 +272,8 @@ struct TimeEntrySheet: View {
             }
             .frame(minHeight: bodyHeight, alignment: .topLeading)
         }
-        .padding(16)
+        .padding(.vertical, 16)
+        .padding(.horizontal, Ph.isGlas ? 20 : 16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(shape.fill(Ph.card))
         .overlay {
@@ -254,7 +281,7 @@ struct TimeEntrySheet: View {
                 VoiceGlow(level: { dictation.level }, motion: voiceMotion, shape: shape)
                     .transition(.opacity)
             } else {
-                shape.strokeBorder(active ? (Ph.isGlas ? Ph.action : Ph.bar) : Ph.line, lineWidth: active ? 2 : 1)
+                shape.strokeBorder(active ? (Ph.isGlas ? Ph.lime : Ph.bar) : Ph.line, lineWidth: active ? 2 : 1)
             }
         }
         .animation(ThingsMotion.enter, value: listening)
@@ -281,6 +308,12 @@ struct TimeEntrySheet: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .phFollowsCaret()
+    }
+
+    /// Glas: het formulier is het hele blad, met zijn eigen knoppen. Is er nog niets ingesproken, dan kan dat alsnog.
+    private var glasForm: some View {
+        SupportEntryView(autofocusClient: entry == nil, dictation: entry, spokenFields: spoken, notice: error,
+                         onVoice: spoken.isEmpty ? speak : nil, onFinished: onClose)
     }
 
     private var entry: DictatedTimeEntry? {
@@ -315,6 +348,15 @@ struct TimeEntrySheet: View {
             error = message
             step = .review
         }
+    }
+
+    /// Van het formulier naar inspreken: wat er al getypt is blijft staan, het eerste lege veld neemt op.
+    private func speak(_ typed: DictatedTimeEntry) {
+        values = [.client: typed.client, .caseTitle: typed.caseTitle, .performed: typed.performed]
+        minutes = typed.minutes
+        error = nil
+        step = [Step.client, .caseTitle].first { values[$0, default: ""].isEmpty } ?? .performed
+        Task { await begin() }
     }
 
     /// Eén tik: wat er voor dit veld is ingesproken gaat naar Whisper, het volgende veld neemt meteen op.

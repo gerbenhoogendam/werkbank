@@ -279,7 +279,7 @@ struct TodayView: View {
                 Spacer(minLength: 0)
                 Text(isToday ? (list.count == 1 ? "1 afspraak" : "\(list.count) afspraken")
                              : (entry.today.isEmpty ? "vandaag niets" : "vandaag klaar"))
-                    .font(W.text(10)).foregroundStyle(W.ink2)
+                    .font(W.text(10)).foregroundStyle(W.ink2).fixedSize()
             }
             .frame(width: 70, alignment: .leading)
             VStack(alignment: .leading, spacing: 3) {

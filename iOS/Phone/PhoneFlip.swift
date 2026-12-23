@@ -258,8 +258,8 @@ struct PhFlipIn<Content: View>: View {
                             }
                             .onDisappear { PhSendFlight.card = .zero }
                         // Onder het toetsenbord loopt het blad door (anders schemert het donkere scherm erachter
-                        // door de toetsen).
-                        Ph.sheet.ignoresSafeArea(.keyboard, edges: .bottom).frame(height: 0).opacity(shown)
+                        // door de toetsen), tot en met de rand van de thuisbalk.
+                        Ph.sheet.ignoresSafeArea(edges: .bottom).frame(height: 0).opacity(shown)
                     }
                     // Alleen de rand onderaan: het toetsenbord duwt de inhoud nog wel omhoog.
                     .ignoresSafeArea(.container, edges: .bottom)

@@ -160,7 +160,6 @@ struct TijdlijnHome: View {
                         .buttonStyle(PhIconButtonStyle())
                         .accessibilityLabel("Volgende dag")
                         .disabled(isToday)
-                        .opacity(isToday ? 0.4 : 1)
                 }
             }
             ScrollViewReader { proxy in
