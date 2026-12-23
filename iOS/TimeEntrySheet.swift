@@ -280,6 +280,7 @@ struct TimeEntrySheet: View {
             .padding(16)
         }
         .scrollDismissesKeyboard(.interactively)
+        .phFollowsCaret()
     }
 
     private var entry: DictatedTimeEntry? {

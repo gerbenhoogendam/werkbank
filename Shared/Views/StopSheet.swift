@@ -378,11 +378,9 @@ struct StopSheet: View {
     }
 
     /// Het vak om Te factureren en Uitgevoerd: in Glas zoals `entryField()` (wit vlak, rand van 8 %), anders een rand.
-    @ViewBuilder static func fieldBox(error: Bool) -> some View {
+    @ViewBuilder static func fieldBox(multiline: Bool = false, error: Bool) -> some View {
         if ThemeStore.shared.look == .glas {
-            let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-            shape.fill(ThingsColor.cardBackground)
-                .overlay(shape.strokeBorder(error ? ThingsColor.error : Color.primary.opacity(0.08), lineWidth: error ? 1.5 : 1))
+            EntryField.glasBox(multiline: multiline, error: error)
         } else {
             RoundedRectangle(cornerRadius: ThingsMetrics.selectionRadius, style: .continuous)
                 .strokeBorder(error ? ThingsColor.error : ThingsColor.separator, lineWidth: 1.5)
@@ -428,8 +426,10 @@ struct StopSheet: View {
                 .scrollIndicators(.never)
                 .focused($descriptionFocused)
                 .frame(minHeight: 110)
-                .padding(6)
-                .background(Self.fieldBox(error: descriptionError))
+                // Glas: de tekst springt net zo ver in als in Klant en Case (14, waarvan 5 van het tekstvak zelf).
+                .padding(.horizontal, ThemeStore.shared.look == .glas ? 9 : 6)
+                .padding(.vertical, ThemeStore.shared.look == .glas ? 8 : 6)
+                .background(Self.fieldBox(multiline: true, error: descriptionError))
                 .modifier(ShakeEffect(shakes: shakes))
                 .onChange(of: workDescription) { _, _ in
                     if descriptionError && TimerService.validDescription(workDescription) { descriptionError = false }
@@ -533,6 +533,7 @@ extension StopSheet {
             }
             // Het blad past met het toetsenbord erbij niet: scrollen, en vegen haalt het toetsenbord weg.
             .scrollDismissesKeyboard(.interactively)
+            .phFollowsCaret()
             if Ph.isGlas {
                 // Glas: kruisje, prullenbak en de ene blauwe handeling, rond en bij de duim.
                 PhSheetBar(actionIcon: "checkmark", actionLabel: "Bewaar \(Billing.formatHours(billed)) uur",
@@ -559,7 +560,7 @@ extension StopSheet {
             }
         }
         .background((Ph.isGlas ? Ph.sheet : Ph.paper).ignoresSafeArea())
-        .tint(Ph.ink)
+        .tint(Ph.isGlas ? Ph.lime : Ph.ink)
     }
 
     private func phoneLabeled<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
@@ -756,7 +757,9 @@ extension StopSheet {
                     .scrollIndicators(.never)
                     .focused($descriptionFocused)
                     .frame(minHeight: 110)
-                    .padding(6)
+                    // Glas: met de eigen inzet van het vak (5) begint de tekst op de lijn van de velden erboven (20).
+                    .padding(.horizontal, Ph.isGlas ? 15 : 6)
+                    .padding(.vertical, Ph.isGlas ? 8 : 6)
                     .phCard(border: descriptionError ? Ph.danger : Ph.edge)
                     .modifier(ShakeEffect(shakes: shakes))
                     .onChange(of: workDescription) { _, _ in

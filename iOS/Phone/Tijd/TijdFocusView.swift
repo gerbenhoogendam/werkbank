@@ -159,7 +159,7 @@ struct TijdFocusView: View {
                     .lineLimit(2)
             }
             if !entry.workDescription.isEmpty {
-                Text(entry.workDescription)
+                Text(entry.workLine)
                     .font(Ph.text(13))
                     .foregroundStyle(Ph.ink2)
                     .multilineTextAlignment(.center)

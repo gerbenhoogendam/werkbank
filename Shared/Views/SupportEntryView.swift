@@ -79,11 +79,7 @@ struct SupportEntryView: View {
             VStack(alignment: .leading, spacing: 4) {
                 label("Case")
                 TextField("", text: $caseTitle)
-                    .entryField()
-                    .overlay(
-                        RoundedRectangle(cornerRadius: EntryField.radius, style: .continuous)
-                            .strokeBorder(caseError ? ThingsColor.error : .clear, lineWidth: 1.5)
-                    )
+                    .entryField(error: caseError)
                 if caseError {
                     Text("Vul een case in.")
                         .thingsFont(.metadata)
@@ -95,11 +91,19 @@ struct SupportEntryView: View {
                 label("Uitgevoerd")
                 TextField("", text: $performed, axis: .vertical)
                     .lineLimit(EntryField.performedLines)
-                    .entryField()
-                    .overlay(
-                        RoundedRectangle(cornerRadius: EntryField.radius, style: .continuous)
-                            .strokeBorder(performedError ? ThingsColor.error : .clear, lineWidth: 1.5)
-                    )
+                    #if os(macOS)
+                    // Enter maakt een nieuwe regel, ook die van het cijferblok; loggen is ⌘↩. Het tekstvak verwerkt de toets
+                    // zelf, even niet als invoerveld: zo blijft een half getypt accent of gedicteerde tekst staan.
+                    .onKeyPress(keys: [.return, "\u{3}"]) { _ in
+                        guard let event = NSApp.currentEvent,
+                              let editor = event.window?.firstResponder as? NSTextView else { return .ignored }
+                        editor.isFieldEditor = false
+                        defer { editor.isFieldEditor = true }
+                        editor.interpretKeyEvents([event])
+                        return .handled
+                    }
+                    #endif
+                    .entryField(multiline: true, error: performedError)
                 if performedError {
                     Text("Vul in wat er is uitgevoerd (minimaal 3 tekens).")
                         .thingsFont(.metadata)
@@ -272,10 +276,10 @@ extension SupportEntryView {
             phoneLabeled("Klant") { PhClientField(text: $client, autofocus: autofocusClient) }
             phoneLabeled("Case") {
                 TextField("", text: $caseTitle)
-                    .font(Ph.text(15))
+                    .font(Ph.text(Ph.isGlas ? 17 : 15))
                     .foregroundStyle(Ph.ink)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 46)
+                    .padding(.horizontal, Ph.isGlas ? 20 : 12)
+                    .frame(minHeight: Ph.isGlas ? 56 : 46)
                     .phCard(border: caseError ? Ph.danger : Ph.edge)
                 if caseError { phoneError("Vul een case in.") }
             }
@@ -284,8 +288,8 @@ extension SupportEntryView {
                     .font(Ph.text(15))
                     .foregroundStyle(Ph.ink)
                     .lineLimit(EntryField.performedLines)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 12)
+                    .padding(.horizontal, Ph.isGlas ? 20 : 12)
+                    .padding(.vertical, Ph.isGlas ? 16 : 12)
                     .frame(minHeight: 46, alignment: .topLeading)
                     .phCard(border: performedError ? Ph.danger : Ph.edge)
                 if performedError { phoneError("Vul in wat er is uitgevoerd (minimaal 3 tekens).") }
@@ -311,7 +315,7 @@ extension SupportEntryView {
             }
             .padding(.top, 4)
         }
-        .tint(Ph.ink)
+        .tint(Ph.isGlas ? Ph.lime : Ph.ink)
     }
 
     private func phoneLabeled<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
@@ -366,36 +370,49 @@ extension SupportEntryView {
 /// Invoervelden van de snelle invoer: op de Mac het gewone kader, op iOS ruim en groot (duim, één hand).
 enum EntryField {
     #if os(iOS)
-    static let radius: CGFloat = 12
     static let performedLines = 3...8
     #else
-    static let radius: CGFloat = 6
-    static let performedLines = 2...6
+    static let performedLines = 2...12
     #endif
+
+    /// Glas: een wit vlak met een rand van 8 %, zoals de velden van het kaart- en afspraakvenster. Eén regel heeft ronde
+    /// einden; een vak met meer regels gewone afgeronde hoeken, zodat de tekst er bij elke hoogte binnen blijft.
+    @ViewBuilder static func glasBox(multiline: Bool, error: Bool) -> some View {
+        if multiline {
+            box(RoundedRectangle(cornerRadius: 14, style: .continuous), error: error)
+        } else {
+            box(Capsule(style: .continuous), error: error)
+        }
+    }
+
+    private static func box(_ shape: some InsettableShape, error: Bool) -> some View {
+        shape.fill(ThingsColor.cardBackground)
+            .overlay(shape.strokeBorder(error ? ThingsColor.error : Color.primary.opacity(0.08), lineWidth: error ? 1.5 : 1))
+    }
 }
 
 extension View {
-    @ViewBuilder func entryField() -> some View {
+    /// `multiline`: het veld groeit mee met zijn tekst (`axis: .vertical`).
+    @ViewBuilder func entryField(multiline: Bool = false, error: Bool = false) -> some View {
         #if os(iOS)
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         self.textFieldStyle(.plain)
             .font(.werk(size: 17))
             .padding(.horizontal, 14)
             .padding(.vertical, 13)
-            .background(RoundedRectangle(cornerRadius: EntryField.radius, style: .continuous)
-                .fill(ThingsColor.backgroundSidebar))
+            .background(shape.fill(ThingsColor.backgroundSidebar))
+            .overlay(shape.strokeBorder(error ? ThingsColor.error : .clear, lineWidth: 1.5))
         #else
         if ThemeStore.shared.look == .glas {
-            // Glas: een wit vlak met een rand van 8 %, zoals de velden van het kaart- en afspraakvenster.
-            // Eén regel: ronde einden (een capsule), zoals elk veld van één regel in Glas.
-            let shape = Capsule(style: .continuous)
             self.textFieldStyle(.plain)
                 .font(.werk(size: 13))
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
-                .background(shape.fill(ThingsColor.cardBackground))
-                .overlay(shape.strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
+                .background(EntryField.glasBox(multiline: multiline, error: error))
         } else {
             self.textFieldStyle(.roundedBorder)
+                .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .strokeBorder(error ? ThingsColor.error : .clear, lineWidth: 1.5))
         }
         #endif
     }

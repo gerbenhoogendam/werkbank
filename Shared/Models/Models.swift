@@ -224,6 +224,9 @@ final class TimeEntry {
         set { dictatedRaw = newValue.map(\.rawValue).sorted().joined(separator: ",") }
     }
 
+    /// Uitgevoerd zonder regeleinden, voor waar maar een of twee regels zijn (tijdlijn, dagafsluiting, lijst op de iPhone).
+    var workLine: String { workDescription.split(whereSeparator: \.isNewline).joined(separator: " · ") }
+
     func elapsed(at now: Date = .now) -> TimeInterval {
         accumulated + (runningSince.map { max(0, now.timeIntervalSince($0)) } ?? 0)
     }

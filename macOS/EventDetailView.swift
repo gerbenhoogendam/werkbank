@@ -591,12 +591,8 @@ struct EventDetailView: View {
                 .focused($editorField, equals: .notes)
                 .font(.werk(size: 13))
                 .scrollContentBackground(.hidden)
-                .padding(6)
-                .frame(minHeight: short ? 56 : 90)
-                .background(RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous)
-                    .fill(ThingsColor.cardBackground))
-                .overlay(RoundedRectangle(cornerRadius: MailModeMetrics.radius, style: .continuous)
-                    .strokeBorder(ThingsColor.separator))
+                .frame(minHeight: short ? 40 : 74)
+                .sheetInput(height: nil)
         }
         .id("notities")
         if !event.attendees.isEmpty {

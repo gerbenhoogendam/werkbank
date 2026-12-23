@@ -166,7 +166,7 @@ struct TimelineModel {
             let client = entry.client.isEmpty ? nil : entry.client
             return TimelineBlock(start: begin, end: max(finish, begin.addingTimeInterval(60)),
                                  label: Billing.formatHours(hours) + " u", client: client, title: entry.title,
-                                 detail: entry.workDescription.isEmpty ? entry.title : entry.workDescription,
+                                 detail: entry.workDescription.isEmpty ? entry.title : entry.workLine,
                                  tint: .client(client))
         }
         let writtenSpans = zip(written, entries.map(TimerService.billedHours)).map { (span: $0.start...$0.end, hours: $1) }

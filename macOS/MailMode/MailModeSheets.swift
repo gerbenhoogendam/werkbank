@@ -243,20 +243,20 @@ struct SheetField<Content: View>: View {
 }
 
 extension View {
-    /// Een tekstveld in de vorm van de mailmodus.
+    /// Een tekstveld in de vorm van de mailmodus; `height` nil: een tekstvak (`TextEditor`) van meer regels.
     func sheetInput(height: CGFloat? = 32) -> some View {
-        textFieldStyle(.plain)
+        let glas = ThemeStore.shared.look == .glas
+        // Glas: een veld van één regel heeft ronde einden (straal 16 bij 32 hoog), een tekstvak gewone afgeronde hoeken.
+        let shape = RoundedRectangle(cornerRadius: glas && height != nil ? 16 : MailModeMetrics.radius, style: .continuous)
+        return textFieldStyle(.plain)
             .font(.werk(size: 13))
-            .padding(.horizontal, ThemeStore.shared.look == .glas ? 14 : 10)
+            // Een tekstvak springt zelf al 5 in: zo begint de tekst op de lijn van de velden erboven.
+            .padding(.horizontal, (glas ? 14 : 10) - (height == nil ? 5 : 0))
             .padding(.vertical, height == nil ? 8 : 0)
             .frame(height: height)
-            .background(RoundedRectangle(cornerRadius: sheetInputRadius, style: .continuous).fill(ThingsColor.cardBackground))
-            .overlay(RoundedRectangle(cornerRadius: sheetInputRadius, style: .continuous)
-                .strokeBorder(ThemeStore.shared.look == .glas ? Color.black.opacity(0.07) : ThingsColor.separator))
+            .background(shape.fill(ThingsColor.cardBackground))
+            .overlay(shape.strokeBorder(glas ? Color.primary.opacity(0.08) : ThingsColor.separator))
     }
-
-    /// Glas: een veld van één regel heeft ronde einden (straal 16 bij 32 hoog); een hoger veld wordt ruim rond.
-    private var sheetInputRadius: CGFloat { ThemeStore.shared.look == .glas ? 16 : MailModeMetrics.radius }
 }
 
 private func plainSubject(_ subject: String) -> String {

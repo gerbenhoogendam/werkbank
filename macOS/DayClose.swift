@@ -99,7 +99,7 @@ struct DayCloseInput {
         for entry in today {
             let minutes = Int((entry.elapsed() / 60).rounded())
             var line = "- \(time.string(from: entry.firstStart ?? entry.createdAt)), \(minutes) min | \(entry.client) | \(entry.title)"
-            if !entry.workDescription.isEmpty { line += " | uitgevoerd: \(entry.workDescription)" }
+            if !entry.workDescription.isEmpty { line += " | uitgevoerd: \(entry.workLine)" }
             if entry.status == .running || entry.status == .paused { line += " | loopt nog" }
             lines.append(line)
         }

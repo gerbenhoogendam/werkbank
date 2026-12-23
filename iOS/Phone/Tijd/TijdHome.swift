@@ -355,7 +355,7 @@ struct TijdTimerCard: View {
                         .lineLimit(2)
                 }
                 if !entry.workDescription.isEmpty {
-                    Text(entry.workDescription)
+                    Text(entry.workLine)
                         .font(Ph.text(13))
                         .foregroundStyle(Ph.ink2)
                         .lineLimit(2)
@@ -418,12 +418,12 @@ struct TijdEntryRow: View {
                         .foregroundStyle(Ph.ink2)
                     PhCaps(text: entry.client, size: 10, color: Ph.tag)
                 }
-                Text(entry.title.isEmpty ? entry.workDescription : entry.title)
+                Text(entry.title.isEmpty ? entry.workLine : entry.title)
                     .font(Ph.text(14, .semibold))
                     .foregroundStyle(Ph.ink)
                     .lineLimit(1)
                 if !entry.title.isEmpty && !entry.workDescription.isEmpty && entry.workDescription != entry.title {
-                    Text(entry.workDescription)
+                    Text(entry.workLine)
                         .font(Ph.text(12))
                         .foregroundStyle(Ph.ink2)
                         .lineLimit(2)

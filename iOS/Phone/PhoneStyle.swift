@@ -937,6 +937,7 @@ struct PhSheetBody<Content: View>: View {
             .scrollBounceBehavior(.always)
             .frame(maxHeight: height)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewport = $0 }
+            .phFollowsCaret()
             .onScrollGeometryChange(for: Bool.self) { geometry in
                 geometry.contentOffset.y <= -geometry.contentInsets.top + 1
                     || geometry.contentSize.height <= geometry.containerSize.height
@@ -946,8 +947,32 @@ struct PhSheetBody<Content: View>: View {
             .preference(key: PhSheetOverflowKey.self, value: viewport > 0 ? max(0, (height ?? 0) - viewport) : 0)
             .preference(key: PhSheetAtTopKey.self, value: atTop)
         } else {
-            ScrollView { content() }
+            ScrollView { content() }.phFollowsCaret()
         }
+    }
+}
+
+extension View {
+    /// Op het schuifvlak van een blad: een vak groeit mee met de tekst, en de regel waarop je typt blijft in beeld.
+    func phFollowsCaret() -> some View {
+        onReceive(NotificationCenter.default.publisher(for: UITextView.textDidChangeNotification)) { note in
+            guard let field = note.object as? UITextView else { return }
+            // Na de opmaakronde: dan is het vak gegroeid.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { field.phShowCaret() }
+        }
+    }
+}
+
+private extension UITextView {
+    /// Schuift het blad tot de cursor in beeld staat, met de onderrand van zijn kaart erbij (30).
+    func phShowCaret() {
+        guard let end = selectedTextRange?.end else { return }
+        let caret = caretRect(for: end)
+        var parent = superview
+        while let view = parent, !(view is UIScrollView) { parent = view.superview }
+        guard caret.maxY.isFinite, let sheet = parent as? UIScrollView else { return }
+        sheet.layoutIfNeeded()
+        sheet.scrollRectToVisible(convert(caret, to: sheet).insetBy(dx: 0, dy: -30), animated: true)
     }
 }
 
