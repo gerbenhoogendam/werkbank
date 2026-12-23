@@ -31,7 +31,7 @@ enum AppearanceSetting: String, CaseIterable, Identifiable {
     }
 
     #if os(macOS)
-    /// Zet het uiterlijk voor de hele app (alle vensters, het menubalkpaneel en de snelle invoer).
+    /// Zet het uiterlijk voor de hele app (alle vensters en de snelle invoer).
     @MainActor
     func applyToApp() {
         if ThemeStore.shared.chosen.forcesDark {

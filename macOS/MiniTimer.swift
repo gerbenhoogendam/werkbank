@@ -6,11 +6,19 @@ import WerkbankCore
 /// Opent en toont vensters van buiten SwiftUI (vanuit het zwevende timerpaneel).
 @MainActor
 enum WindowRouter {
-    /// Wordt gezet door een view die `openWindow` kent (menubalklabel, hoofdvenster).
+    /// Gezet door `install`.
     static var openMain: (() -> Void)?
     static var openMail: ((MailRef) -> Void)?
     static var openCompose: ((DetachedCompose) -> Void)?
     static var openWindow: (() -> Void)?
+
+    /// Bewaart hoe vensters geopend worden; vanuit het menu (`MailFileCommands`).
+    static func install(_ open: OpenWindowAction) {
+        openMain = { open(id: "main") }
+        openMail = { open(value: $0) }
+        openCompose = { open(value: $0) }
+        openWindow = { open(id: "venster", value: UUID()); NSApp.activate(ignoringOtherApps: true) }
+    }
 
     /// Voorkeuren › Mail › Openen: een mail of opstelblok in een eigen venster in plaats van een paneel. `false`: het
     /// paneel opent zoals altijd.

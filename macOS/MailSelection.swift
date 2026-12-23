@@ -136,8 +136,7 @@ enum MailCommands {
         if let ref = openMail {
             gmail.note(account: ref.account, forMessageID: ref.messageID)
             gmail.note(account: ref.account, forMessageID: ref.threadID)
-            WaterDrop.shared.sink("mail-\(ref.messageID)")
-            PanelStore.shared.closeMail(messageID: ref.messageID)
+            PanelStore.shared.closeMail(messageID: ref.messageID, archived: true)
             Task { await gmail.archiveMessage(ref.summary, appState: appState) }
             return
         }

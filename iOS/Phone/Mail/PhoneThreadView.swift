@@ -10,6 +10,9 @@ struct PhoneThreadView: View {
     let mail: PhoneMail
     /// Na archiveren de volgende mail openen (voorkeur "Na archiveren": volgende); zonder dit terug naar de lijst.
     var onArchived: ((PhoneMail) -> Void)? = nil
+    /// In een blad (zoeken, klant): de knoppen staan even ver van de bovenrand als van de zijkant, anders steekt de
+    /// laatste uit de ronde hoek.
+    var inSheet = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(AppState.self) private var appState
@@ -147,7 +150,7 @@ struct PhoneThreadView: View {
                 .accessibilityLabel("Naar de prullenbak")
         }
         .padding(.horizontal, PhSize.pad)
-        .padding(.top, 4)
+        .padding(.top, inSheet ? PhSize.pad : 4)
     }
 
     private var etiketTopBar: some View {

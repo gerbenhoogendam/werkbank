@@ -103,7 +103,7 @@ struct PhoneSearchView: View {
         .phScreen()
         .onAppear { if boxes.isEmpty { boxes = Set(gmail.accounts) } }
         .sheet(item: $opened) { mail in
-            PhoneThreadView(mail: mail)
+            PhoneThreadView(mail: mail, inSheet: true)
                 .presentationBackground { PhPaper() }
                 .presentationDragIndicator(.visible)
         }

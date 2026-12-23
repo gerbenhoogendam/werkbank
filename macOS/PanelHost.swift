@@ -110,10 +110,11 @@ final class PanelStore {
         remove([panel], part: .mailClose)
     }
 
+    /// `archived`: in Glas zakt de mail in het water, zonder vouw.
     /// `snapshot: false` als het paneel net niet in beeld was (slepen naar een andere mailbox): dan geen afbeelding.
-    func closeMail(messageID: String, snapshot: Bool = true) {
+    func closeMail(messageID: String, archived: Bool = false, snapshot: Bool = true) {
         guard let panel = panels.first(where: { $0.id == "mail-\(messageID)" }) else { return }
-        remove([panel], part: .mailClose, snapshot: snapshot)
+        remove([panel], part: .mailClose, archived: archived, snapshot: snapshot)
     }
 
     /// Zonder vouw of overgang weg (losgesleept: het paneel stond al onzichtbaar en wordt een los venster).
@@ -129,7 +130,7 @@ final class PanelStore {
         remove(panels.filter { panel in
             if case .mail(let ref) = panel { return ref.threadID == threadID }
             return false
-        }, part: .mailClose)
+        }, part: .mailClose, archived: true)
     }
 
     /// Na versturen: het gesprek of opstelblok vouwt weg.
@@ -139,13 +140,18 @@ final class PanelStore {
     }
 
     /// Mail en opstellen: eerst een afbeelding laten wegvouwen (echt matglas), anders de benaderde vouw van het paneel.
-    private func remove(_ closing: [PanelKind], part: FoldSpeed, snapshot: Bool = true) {
+    private func remove(_ closing: [PanelKind], part: FoldSpeed, archived: Bool = false, snapshot: Bool = true) {
+        // Al onderweg: na het archiveren verdwijnt de mail ook uit de lijst, en dat sluit het paneel nog eens.
+        let closing = closing.filter { !ghostedIDs.contains($0.id) }
         guard !closing.isEmpty else { return }
         engagedIDs.subtract(closing.map(\.id))
         var ghosted: Set<String> = []
         for panel in closing where snapshot && panel.foldsLikeDuo {
-            // Glas: de mail is al als vlucht vertrokken (`SendFlight`); het paneel is meteen weg, zonder vouw.
-            if part == .send, SendFlight.isFresh {
+            // Glas: verstuurd is de mail al als vlucht vertrokken (`SendFlight`), gearchiveerd zakt hij in het water
+            // (`WaterDrop`); het paneel is meteen weg, zonder vouw.
+            let sinks = archived && ThemeStore.shared.look == .glas
+            if sinks { WaterDrop.shared.sink(panel.id) }
+            if sinks || (part == .send && SendFlight.isFresh) {
                 ghosted.insert(panel.id)
             } else if DuoWindowFold.shared.foldAway(panelID: panel.id, part: part) { ghosted.insert(panel.id) }
         }

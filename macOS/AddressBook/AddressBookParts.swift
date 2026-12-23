@@ -126,41 +126,21 @@ struct ABAvatar: View {
     let contact: ABContact
     var size: CGFloat = 38
     var fill: Color = ThingsColor.cardBackground
-    @State private var logo: NSImage?
 
     /// Het eerste adres met een eigen domein: daar zoekt `SenderLogoService` het logo bij (freemail en standaard-
-    /// favicons zoals WordPress leveren niets op). Zelfde sleutel als `SenderAvatar`, dus één cache met de maillijst.
+    /// favicons zoals WordPress leveren niets op).
     private var address: String {
         contact.emails.first { !ClientNaming.freemailDomains.contains(String($0.value.split(separator: "@").last ?? "").lowercased()) }?
             .value ?? ""
     }
-    private var key: String { "sender:" + address }
 
     var body: some View {
-        ZStack {
-            if let logo = logo ?? (address.isEmpty ? nil : DecodedLogos.image(for: key)) {
-                Circle().fill(Color.white)
-                Image(nsImage: logo)
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-                    .padding(size * 0.16)
-            } else {
-                Text(ABLook.initials(contact))
-                    .font(.werk(size: size * (size > 60 ? 0.33 : 0.34), weight: .semibold))
-                    .foregroundStyle(ThingsColor.textSecondary)
-                    .frame(width: size, height: size)
-                    .background(fill, in: Circle())
-            }
-        }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
-        .task(id: address) {
-            guard !address.isEmpty else { logo = nil; return }
-            if let cached = DecodedLogos.image(for: key) { logo = cached; return }
-            logo = nil
-            guard let data = await SenderLogoService.shared.logo(forAddress: address) else { return }
-            logo = DecodedLogos.image(from: data, for: key)
+        SenderLogo(address: address, size: size) {
+            Text(ABLook.initials(contact))
+                .font(.werk(size: size * (size > 60 ? 0.33 : 0.34), weight: .semibold))
+                .foregroundStyle(ThingsColor.textSecondary)
+                .frame(width: size, height: size)
+                .background(fill, in: Circle())
         }
     }
 }

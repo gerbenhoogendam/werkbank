@@ -1,5 +1,7 @@
 import Foundation
+import ImageIO
 import SwiftUI
+import WerkbankCore
 
 #if canImport(UIKit)
 import UIKit
@@ -178,6 +180,97 @@ enum DecodedLogos {
         guard let image = PlatformImage(data: data) else { return nil }
         cache.setObject(image, forKey: key as NSString)
         return image
+    }
+
+    /// Klaar om een rondje te vullen (`LogoWindow`, `SenderLogo`). Buiten de hoofdthread: het kost een paar milliseconden.
+    static func round(from data: Data, for key: String) async -> PlatformImage? {
+        let sample = 64
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let icon = (0..<CGImageSourceGetCount(source)).compactMap({ CGImageSourceCreateImageAtIndex(source, $0, nil) })
+                  .max(by: { $0.width < $1.width }),
+              let bytes = drawn(icon, in: LogoWindow(), side: sample).flatMap({ context in
+                  context.data.map { [UInt8](UnsafeRawBufferPointer(start: $0, count: sample * sample * 4)) }
+              }),
+              // 144: het grootste rondje (72 punten in het adresboek) op een scherm van 2x.
+              let filled = drawn(icon, in: LogoWindow(rgba: bytes, side: sample), side: 144)?.makeImage() else { return nil }
+        #if canImport(UIKit)
+        let image = UIImage(cgImage: filled)
+        #else
+        let image = NSImage(cgImage: filled, size: .zero)
+        #endif
+        cache.setObject(image, forKey: key as NSString)
+        return image
+    }
+
+    /// Het vierkant om het rondje van `window`, `side` pixels breed.
+    private static func drawn(_ icon: CGImage, in window: LogoWindow, side: Int) -> CGContext? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                                      space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        context.interpolationQuality = .high
+        if let color = window.background?.map({ CGFloat($0) / 255 }) {
+            context.setFillColor(red: color[0], green: color[1], blue: color[2], alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: side, height: side))
+        }
+        // CoreGraphics telt van onder naar boven, `LogoWindow` van boven naar onder.
+        let scale = Double(side) / window.diameter
+        context.translateBy(x: Double(side) / 2 - window.x * scale, y: Double(side) / 2 - (1 - window.y) * scale)
+        context.scaleBy(x: scale, y: scale)
+        let longest = Double(max(icon.width, icon.height))
+        let width = Double(icon.width) / longest, height = Double(icon.height) / longest
+        context.draw(icon, in: CGRect(x: (1 - width) / 2, y: (1 - height) / 2, width: width, height: height))
+        return context
+    }
+}
+
+/// Het logo van de afzender in een rondje: het vult het helemaal en steekt er nergens uit. Zonder logo `fallback`.
+struct SenderLogo<Fallback: View>: View {
+    /// Mag met naam ervoor; leeg: meteen `fallback`.
+    let address: String
+    let size: CGFloat
+    /// Karmijn (Mac): recht en op deze kleur in plaats van een wit rondje.
+    var square: Color?
+    @ViewBuilder let fallback: () -> Fallback
+
+    @State private var loaded: (key: String, image: PlatformImage)?
+
+    private var key: String { "sender:" + address.lowercased() }
+    private var logo: PlatformImage? {
+        guard !address.isEmpty else { return nil }
+        return loaded?.key == key ? loaded?.image : DecodedLogos.image(for: key)
+    }
+    private var ink: Color {
+        #if os(iOS)
+        Ph.ink
+        #else
+        ThingsColor.textPrimary
+        #endif
+    }
+
+    var body: some View {
+        Group {
+            if let logo {
+                let shape = RoundedRectangle(cornerRadius: square == nil ? size / 2 : 0, style: .circular)
+                Image(platformImage: logo)
+                    .resizable()
+                    .interpolation(.high)
+                    .background(square ?? .white)
+                    .clipShape(shape)
+                    .overlay(shape.strokeBorder(ink.opacity(0.1), lineWidth: 1))
+            } else {
+                fallback()
+            }
+        }
+        .frame(width: size, height: size)
+        .task(id: address) {
+            guard !address.isEmpty else { return }
+            // Ook bewaren als het uit de cache komt: die kan leeg raken terwijl het rondje in beeld is.
+            if let logo { loaded = (key, logo); return }
+            guard let data = await SenderLogoService.shared.logo(forAddress: address),
+                  let image = await DecodedLogos.round(from: data, for: key) else { return }
+            loaded = (key, image)
+        }
+        .accessibilityHidden(true)
     }
 }
 

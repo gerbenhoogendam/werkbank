@@ -34,6 +34,8 @@ struct PhoneClientView: View {
     private let gmail = PhoneGmail.shared
 
     @State private var mails: [PhoneMail] = []
+    /// Er is meer mail van dit jaar dan opgehaald (hooguit 100 per mailbox).
+    @State private var hasMore = false
     @State private var loading = true
     @State private var path: [PhoneMail] = []
     @State private var compose: PhoneComposeRequest?
@@ -51,6 +53,10 @@ struct PhoneClientView: View {
     }
     private var query: String {
         byAddress ? "from:\(address) OR to:\(address)" : "from:@\(domain) OR to:@\(domain)"
+    }
+
+    private var isTiming: Bool {
+        entries.contains { $0.status == .running && $0.client.caseInsensitiveCompare(name) == .orderedSame }
     }
 
     private var openCards: [TodoCard] {
@@ -80,8 +86,9 @@ struct PhoneClientView: View {
         }
     }
 
-    private var boxes: [String] {
-        gmail.accounts.filter { account in mails.contains { $0.account == account } }
+    /// De gevonden mails zijn een kopie: wat intussen gelezen is, weet de inbox.
+    private func isUnread(_ mail: PhoneMail) -> Bool {
+        mail.item.isUnread && gmail.inbox[mail.account]?.first { $0.threadID == mail.item.threadID }?.isUnread != false
     }
 
     private struct MonthGroup: Identifiable {
@@ -104,28 +111,28 @@ struct PhoneClientView: View {
     var body: some View {
         NavigationStack(path: $path) {
             VStack(spacing: 0) {
-                topBar
+                if !Ph.isGlas { topBar }
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 10, pinnedViews: [.sectionHeaders]) {
+                    LazyVStack(alignment: .leading, spacing: Ph.isGlas ? PhSize.gap : 10,
+                               pinnedViews: Ph.isGlas ? [] : [.sectionHeaders]) {
                         VStack(alignment: .leading, spacing: 5) {
-                            let kind = person ? "Contact" : "Klant"
-                            PhEyebrow(text: boxes.isEmpty ? kind : "\(kind) · \(boxes.count) \(boxes.count == 1 ? "mailbox" : "mailboxen")")
+                            // Waar de mail hieronder op gezocht is.
+                            let source = byAddress ? address : "@\(domain)"
+                            if source != title { PhEyebrow(text: source) }
                             Text(title.phCaps)
                                 .font(Ph.poster(48))
+                                .tracking(Ph.isGlas ? -48 * 0.032 : 0)
                                 .foregroundStyle(Ph.ink)
                                 .lineLimit(2)
                                 .minimumScaleFactor(0.6)
                         }
-                        .padding(.horizontal, 4)
-                        buttons
+                        .padding(.horizontal, Ph.isGlas ? 0 : 4)
+                        .padding(.top, Ph.isGlas ? 18 : 0)
+                        .padding(.bottom, Ph.isGlas ? 4 : 0)
+                        if !Ph.isGlas { buttons }
                         figures
                         if !openCards.isEmpty { tasks }
-                        HStack {
-                            PhCaps(text: "Mail")
-                            Spacer()
-                            PhCaps(text: boxes.map { gmail.displayName($0) }.joined(separator: " · "), size: 10.5, color: Ph.ink3)
-                        }
-                        .padding(.top, 4)
+                        if !Ph.isGlas { PhCaps(text: "Mail").padding(.top, 4) }
                         if loading && mails.isEmpty {
                             ProgressView().tint(Ph.ink).frame(maxWidth: .infinity, minHeight: 80)
                         } else if mails.isEmpty {
@@ -135,11 +142,14 @@ struct PhoneClientView: View {
                             Section {
                                 VStack(spacing: 0) {
                                     ForEach(month.mails) { mail in
-                                        NavigationLink(value: mail) { mailRow(mail) }
-                                            .buttonStyle(.plain)
+                                        NavigationLink(value: mail) {
+                                            row(mail.item.date, mail.item.subject.isEmpty ? "(geen onderwerp)" : mail.item.subject,
+                                                tag: gmail.displayName(mail.account), isUnread: isUnread(mail))
+                                        }
+                                        .buttonStyle(.plain)
                                     }
                                 }
-                                .phCard()
+                                .phFieldCard()
                             } header: {
                                 monthHeader(month.id, count: month.mails.count)
                             }
@@ -149,11 +159,13 @@ struct PhoneClientView: View {
                     .padding(.bottom, 20)
                 }
             }
+            // Glas: de knoppen zweven bij de duim; de lijst loopt eronder door.
+            .safeAreaInset(edge: .bottom, spacing: 0) { if Ph.isGlas { bottomBar } }
             .phScreen()
             .toolbar(.hidden, for: .navigationBar)
             .background(PhSwipeBack())
             .navigationDestination(for: PhoneMail.self) { mail in
-                PhoneThreadView(mail: mail)
+                PhoneThreadView(mail: mail, inSheet: true)
             }
         }
         .task { await load() }
@@ -181,16 +193,37 @@ struct PhoneClientView: View {
         .padding(.top, 8)
     }
 
+    private var bottomBar: some View {
+        PhSheetBar(closeLabel: "Sluit", actionIcon: "square.and.pencil", actionLabel: "Nieuwe mail",
+                   close: { dismiss() }, action: newMail) {
+            // Oranje: er loopt al tijd voor deze klant (de melding daarover valt achter dit scherm).
+            if isTiming {
+                Button {} label: { Image(systemName: "play.fill") }
+                    .buttonStyle(PhActionCircleStyle(accent: true))
+                    .disabled(true)
+                    .accessibilityLabel("Tijd loopt")
+            } else {
+                Button(action: startTimer) { Image(systemName: "play.fill") }
+                    .buttonStyle(PhIconButtonStyle(size: 48))
+                    .accessibilityLabel("Start tijd")
+            }
+        }
+    }
+
+    private func newMail() {
+        compose = PhoneComposeRequest(mode: .new, account: mails.first?.account, to: address)
+    }
+
+    private func startTimer() {
+        TimerService.startSupport(client: name, caseTitle: mails.first?.item.subject ?? name, in: context)
+        appState.showToast("Tijd loopt · \(name)")
+    }
+
     private var buttons: some View {
         HStack(spacing: 6) {
-            Button(Ph.caps("NIEUWE MAIL")) {
-                compose = PhoneComposeRequest(mode: .new, account: mails.first?.account, to: address)
-            }
-            .buttonStyle(PhPrimaryStyle(height: 42))
-            Button {
-                TimerService.startSupport(client: name, caseTitle: mails.first?.item.subject ?? name, in: context)
-                appState.showToast("Tijd loopt · \(name)")
-            } label: {
+            Button(Ph.caps("NIEUWE MAIL"), action: newMail)
+                .buttonStyle(PhPrimaryStyle(height: 42))
+            Button(action: startTimer) {
                 Label(Ph.caps("TIJD"), systemImage: "play.fill")
             }
             .buttonStyle(PhSecondaryStyle(height: 42))
@@ -201,17 +234,19 @@ struct PhoneClientView: View {
 
     private var figures: some View {
         let monthName = Self.monthFormatter("MMM").string(from: Date()).replacingOccurrences(of: ".", with: "")
-        let unread = thisYear.filter(\.item.isUnread).count
+        let unread = thisYear.filter(isUnread).count
         let late = openCards.filter { card in
             guard let since = card.waitingSince else { return false }
             return PhoneMailSettings.days(since: since) > 6
         }.count
-        return HStack(alignment: .top, spacing: 6) {
+        return HStack(alignment: .top, spacing: Ph.isGlas ? PhSize.gap : 6) {
             figure("Uren \(monthName)", value: Self.hours(monthSeconds), note: nil, noteColor: Ph.olive)
             figure("Open taken", value: "\(openCards.count)", note: late > 0 ? "\(late) te laat" : nil, noteColor: Ph.urgent)
-            figure("Mails \(Calendar.current.component(.year, from: Date()))", value: "\(thisYear.count)",
+            figure("Mails \(Calendar.current.component(.year, from: Date()))", value: "\(thisYear.count)\(hasMore ? "+" : "")",
                    note: unread > 0 ? "\(unread) ongelezen" : nil, noteColor: Ph.olive)
         }
+        // Alle drie zo hoog als de hoogste.
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private func figure(_ title: String, value: String, note: String?, noteColor: Color) -> some View {
@@ -220,74 +255,72 @@ struct PhoneClientView: View {
             Text(value).font(Ph.poster(30)).foregroundStyle(Ph.ink)
             if let note { PhCaps(text: note, size: 10, color: noteColor) }
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 9)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .phCard()
+        .padding(.horizontal, Ph.isGlas ? 16 : 10)
+        .padding(.vertical, Ph.isGlas ? 14 : 9)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .phCard(radius: 24)
     }
 
     private var tasks: some View {
         let titles = Dictionary(BoardService.columns(in: context).map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
-        return VStack(alignment: .leading, spacing: 6) {
-            PhCaps(text: "Open taken")
+        return VStack(alignment: .leading, spacing: PhSize.gap) {
+            PhCaps(text: "Open taken").padding(.top, Ph.isGlas ? PhSize.gap : 0)
             VStack(spacing: 0) {
                 ForEach(openCards) { card in
-                    HStack(spacing: 10) {
-                        Text((titles[card.columnRaw] ?? card.columnRaw).phCaps)
-                            .font(Ph.text(9.5, .semibold))
-                            .phTracking(1.2)
-                            .foregroundStyle(Ph.ink2)
-                            .lineLimit(1)
-                            .frame(width: 56)
-                            .padding(.vertical, 3)
-                            .phWell(Ph.band)
-                        Text(card.title).font(Ph.text(14)).foregroundStyle(Ph.ink).lineLimit(1)
-                        Spacer(minLength: 4)
-                        Text(StarredMail.dayMonth(card.createdAt)).font(Ph.text(12.5)).monospacedDigit().foregroundStyle(Ph.ink2)
-                    }
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 42)
-                    .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
+                    row(card.createdAt, card.title, tag: titles[card.columnRaw] ?? card.columnRaw)
                 }
             }
-            .phCard()
+            .phFieldCard()
         }
     }
 
-    private func monthHeader(_ month: Date, count: Int) -> some View {
-        HStack {
-            Text(Self.monthFormatter("MMMM yyyy").string(from: month).phCaps)
-                .font(Ph.text(10, .semibold))
-                .phTracking(1.6)
-                .foregroundStyle(Ph.tag)
-            Spacer()
-            Text("\(count)").font(Ph.text(10, .semibold)).foregroundStyle(Ph.ink3)
+    @ViewBuilder private func monthHeader(_ month: Date, count: Int) -> some View {
+        let name = Self.monthFormatter("MMMM yyyy").string(from: month)
+        if Ph.isGlas {
+            HStack {
+                PhCaps(text: "Mail \(name)")
+                Spacer()
+                PhCaps(text: "\(count)", color: Ph.ink3)
+            }
+            .padding(.top, PhSize.gap)
+        } else {
+            HStack {
+                Text(name.phCaps)
+                    .font(Ph.text(10, .semibold))
+                    .phTracking(1.6)
+                    .foregroundStyle(Ph.tag)
+                Spacer()
+                Text("\(count)").font(Ph.text(10, .semibold)).foregroundStyle(Ph.ink3)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 26)
+            .phWell(Ph.band)
+            .background(Ph.paper)
         }
-        .padding(.horizontal, 12)
-        .frame(height: 26)
-        .phWell(Ph.band)
-        .background(Ph.paper)
     }
 
-    private func mailRow(_ mail: PhoneMail) -> some View {
+    /// Een taak of een mail op één regel: datum, titel en rechts waar hij staat. Ongelezen: een stip in de kantlijn.
+    private func row(_ date: Date?, _ title: String, tag: String, isUnread: Bool = false) -> some View {
         HStack(spacing: 10) {
-            Circle().fill(mail.item.isUnread ? Ph.olive : .clear).frame(width: 6, height: 6)
-            Text(mail.item.date.map { StarredMail.dayMonth($0) } ?? "")
+            Text(date.map { StarredMail.dayMonth($0) } ?? "")
                 .font(Ph.text(12.5))
                 .monospacedDigit()
                 .foregroundStyle(Ph.ink2)
                 .frame(width: 40, alignment: .leading)
-            Text(mail.item.subject.isEmpty ? "(geen onderwerp)" : mail.item.subject)
-                .font(Ph.text(14, mail.item.isUnread ? .semibold : .regular))
+            Text(title)
+                .font(Ph.text(PhSize.body, isUnread ? .semibold : .regular))
                 .foregroundStyle(Ph.ink)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            PhBoxTag(text: gmail.displayName(mail.account))
+            PhBoxTag(text: tag)
         }
-        .padding(.horizontal, 12)
-        .frame(minHeight: 40)
-        .contentShape(PhRect())
-        .overlay(alignment: .bottom) { PhRect().fill(Ph.hair).frame(height: 1) }
+        .padding(.horizontal, 20)
+        .overlay(alignment: .leading) {
+            if isUnread { Circle().fill(Ph.olive).frame(width: 6, height: 6).padding(.leading, 8).accessibilityLabel("Ongelezen") }
+        }
+        .frame(minHeight: PhSize.row)
+        .contentShape(Rectangle())
+        .phRowLine()
     }
 
     // MARK: Laden
@@ -297,8 +330,9 @@ struct PhoneClientView: View {
         defer { loading = false }
         if ClientDirectory.shared.domainMap.isEmpty { await ClientDirectory.shared.refresh() }
         guard !host.isEmpty else { return }
-        let found = await gmail.search(query, accounts: gmail.accounts, max: 100)
-        mails = found.map { PhoneMail(item: $0.item, account: $0.account) }
+        let found = await gmail.searchPage(query, from: gmail.accounts.map { ($0, nil) }, max: 100)
+        mails = found.results.map { PhoneMail(item: $0.item, account: $0.account) }
+        hasMore = found.next.keys.contains { account in thisYear.filter { $0.account == account }.count >= 100 }
     }
 
     static func hours(_ seconds: TimeInterval) -> String {

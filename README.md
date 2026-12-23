@@ -6,7 +6,7 @@ Functionele specificatie: [`Werkbank-Specificatie.md`](Werkbank-Specificatie.md)
 > **Status: bouwt en de kerntests slagen, maar de app is nog niet uitgeprobeerd.** De code is geschreven zonder
 > Xcode (Linux-omgeving). GitHub Actions (`.github/workflows/werkbank.yml`) bouwt beide targets op een macOS-runner
 > (Werkbank-macOS en Werkbank-iOS voor de simulator, zonder codesigning) en draait de 38 tests van `WerkbankCore`; alles is groen.
-> Niemand heeft de app gestart. Het slepen, de agendatoegang, de menubalk, de snelle invoer en het inplannen zijn dus
+> Niemand heeft de app gestart. Het slepen, de agendatoegang, de snelle invoer en het inplannen zijn dus
 > alleen gecompileerd, niet uitgevoerd. Verwacht gedrags- en visuele afwijkingen bij het eerste gebruik.
 
 ## Bouwen
@@ -46,7 +46,7 @@ eindtijdcorrectie, afronden op 15 min bij inplannen, prefixregel (vdm/ndm/tijd),
 | `Shared/Models/` | SwiftData: `TodoCard`, `TimeEntry`, `ClientMapping` |
 | `Shared/Services/` | Timer, board, agenda (EventKit), logo's, mailimport, instellingen |
 | `Shared/Views/` | Kaart, Tijd schrijven, stopsheet, snelle support, instellingen, inplan-bevestiging |
-| `macOS/` | Hoofdvenster, board met slepen, agenda, snelle invoer (NSPanel), menubalk |
+| `macOS/` | Hoofdvenster, board met slepen, agenda, snelle invoer (NSPanel) |
 | `iOS/` | Tabs (Board, Tijd), Magic Plus en snelle actie (tijdinvoer, inspreken) |
 
 ## Wat er is (macOS)
@@ -60,7 +60,6 @@ eindtijdcorrectie, afronden op 15 min bij inplannen, prefixregel (vdm/ndm/tijd),
 - `.eml` op het venster slepen → kaarten in de Inbox, klantnaam uit domein/koppeltabel/freemail, logo via Google Custom Search met favicon-terugval.
 - Gmail-paneel links (⇧⌘L): inloggen met Google, inbox bekijken, een mail naar een kolom slepen. De mail wordt een kaart (titel, afzender, tekst) en wordt daarna in Gmail gearchiveerd. Zie "Gmail koppelen".
 - Tijd schrijven: één lopende timer, pauze/hervat/stop, verplichte omschrijving, eindtijdcontrole, afronding, "geschreven"-vinkje (een afgevinkte regel gaat naar het uitklapbare onderdeel "Al geschreven" onderaan), CSV-export (`BillingExporter`-protocol).
-- Menubalkknop met lopende tijd, bestaande to-do starten, snelle support (starten of direct loggen).
 - Voorkeuren (⌘,), een eigen venster met tabs: **Agenda's** (welke agenda's zichtbaar zijn, standaard doelagenda), **Weergave** (thema automatisch/licht/donker, werkweek of dag, werkdagen, uren), **Kolommen** (toevoegen, hernoemen, icoon, verwijderen) en **Overig** (sneltoets, afronding, waarschuwingsdrempel, koppeltabel, Google-sleutel).
 
 ## iOS: bewust anders
@@ -71,7 +70,7 @@ Het bureaubladontwerp (board + agenda + tijdlijst tegelijk, slepen tussen panele
 - Kaarten pak je op door ze ingedrukt te houden en sleep je naar een andere kolom of een andere plek in dezelfde kolom (contextmenu "Verplaats naar" blijft als alternatief), timer via veeg of knop. Een nieuwe kaart met de plus in de kolomkop; kolommen hernoem, voeg toe en verwijder je via het menu ernaast.
 - Tijd schrijven: de Magic Plus (beide tabs) laat eerst kiezen tussen **Inspreken** en **Typen**; de snelle acties op het beginscherm (icoon lang indrukken) heten "Tijd inspreken" en "Tijd typen". Inspreken: klant, tik, case, tik, uitgevoerd, tik, dan duur kiezen en loggen of een timer starten (staat inspreken nog uit, dan gaat het aan en downloadt het model eerst). Typen: het invulformulier. Lopende timer als balk onderaan.
 - `.eml` importeren via de menuknop of slepen (iPad).
-- Geen globale sneltoets en geen menubalk (bestaan niet op iOS).
+- Geen globale sneltoets (bestaat niet op iOS).
 
 ## Bekende risico's en open punten
 

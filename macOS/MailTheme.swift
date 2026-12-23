@@ -382,45 +382,22 @@ struct MailSenderIcon: View {
     let address: String
     var size: CGFloat = 30
 
-    @State private var logo: NSImage?
-
-    private var key: String { "sender:" + address }
-
     var body: some View {
         let look = ThemeStore.shared.look
         // Karmijn: recht, zoals de rest van dat thema; elders rond.
-        let shape = RoundedRectangle(cornerRadius: look == .karmijn ? 0 : size / 2, style: .continuous)
-        Group {
-            if let logo = logo ?? DecodedLogos.image(for: key) {
-                shape.fill(look == .karmijn ? ThemeParts.creme : Color.white)
-                    .overlay(Image(nsImage: logo).resizable().interpolation(.high).scaledToFit().padding(size * 0.14))
-                    .clipShape(shape)
-                    .overlay(shape.strokeBorder(ThingsColor.separator, lineWidth: 1))
-            } else {
-                Text(MailLook.initials(name))
-                    .font(.werk(size: 11, weight: .semibold))
-                    .foregroundStyle(ThingsColor.textPrimary)
-                    .frame(width: size, height: size)
-                    .background {
-                        switch look {
-                        case .rekenmachine: RoundKey()
-                        case .karmijn: shape.strokeBorder(ThingsColor.separator, lineWidth: 1)
-                        default: shape.fill(ThingsColor.tagBackground)
-                        }
+        SenderLogo(address: address, size: size, square: look == .karmijn ? ThemeParts.creme : nil) {
+            Text(MailLook.initials(name))
+                .font(.werk(size: 11, weight: .semibold))
+                .foregroundStyle(ThingsColor.textPrimary)
+                .frame(width: size, height: size)
+                .background {
+                    switch look {
+                    case .rekenmachine: RoundKey()
+                    case .karmijn: Rectangle().strokeBorder(ThingsColor.separator, lineWidth: 1)
+                    default: Circle().fill(ThingsColor.tagBackground)
                     }
-            }
+                }
         }
-        .frame(width: size, height: size)
-        .task(id: address) {
-            if let cached = DecodedLogos.image(for: key) {
-                logo = cached
-                return
-            }
-            logo = nil
-            guard !address.isEmpty, let data = await SenderLogoService.shared.logo(forAddress: address) else { return }
-            logo = DecodedLogos.image(from: data, for: key)
-        }
-        .accessibilityHidden(true)
     }
 }
 

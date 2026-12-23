@@ -19,13 +19,15 @@ final class DuoWindowFold {
     /// Blijven staan na sluiten: het hoofdvenster wordt bij opnieuw openen hergebruikt.
     private var fullScreenObservers: [ObjectIdentifier: NSObjectProtocol] = [:]
     private var overlays: [NSWindow] = []
-    /// Gesloten vensters die macOS bij opnieuw openen hergebruikt (Dock, menubalk): dan weer openvouwen.
+    /// Gesloten vensters die macOS bij opnieuw openen hergebruikt (Dock): dan weer openvouwen.
     private var closed: [ObjectIdentifier: ClosedWindow] = [:]
     /// Waar de mail- en opstelpanelen staan (`PanelProbe`).
     private var probes: [String: WeakView] = [:]
     private var isQuitting = false
     /// Het volgende venster dat sluit, sluit na versturen (los opstelvenster).
     private var nextCloseIsSend = false
+    /// Tot dit moment sluiten vensters zonder vouw (`skipFold`).
+    private var noFoldUntil: CFTimeInterval = 0
 
     /// Onder de bureaubladachtergrond.
     private static let hiddenLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)) - 1)
@@ -69,7 +71,7 @@ final class DuoWindowFold {
             ?? closed.values.first { $0.isMain && $0.window != nil }?.window
     }
 
-    /// Vlak voordat macOS een gesloten venster weer toont (Dock, menubalk): alvast achter de bureaubladachtergrond,
+    /// Vlak voordat macOS een gesloten venster weer toont (Dock): alvast achter de bureaubladachtergrond,
     /// zodat het niet eerst even plat in beeld staat. Komt het binnen 1,5 s niet tevoorschijn, dan terug zoals het was.
     func prepareReopen() {
         let waiting = closed.values.compactMap(\.window).filter { !$0.isVisible }
@@ -85,6 +87,11 @@ final class DuoWindowFold {
     /// Vlak voor het sluiten van een los opstelvenster na versturen: dan geldt de duur van Versturen.
     func markSending() {
         nextCloseIsSend = true
+    }
+
+    /// Vlak voor het sluiten van een los mailvenster waarvan de mail net gearchiveerd is: geen vouw.
+    func skipFold() {
+        noFoldUntil = CACurrentMediaTime() + 0.3
     }
 
     /// ⌘Q: eerst het hoofdvenster dichtvouwen, dan `reply`. `false`: niets te vouwen, meteen stoppen.
@@ -176,7 +183,8 @@ final class DuoWindowFold {
         let part: FoldSpeed = nextCloseIsSend ? .send : .windowClose
         nextCloseIsSend = false
         // Glas: de mail is al als vlucht vertrokken (`SendFlight`), dan geen vouw eronder.
-        guard !isQuitting, !SendFlight.isFresh, canFold(window), let image = Self.windowImage(window) else { return }
+        guard !isQuitting, !SendFlight.isFresh, CACurrentMediaTime() > noFoldUntil, canFold(window),
+              let image = Self.windowImage(window) else { return }
         play(image, frame: window.frame, cornerRadius: nil, shadow: .window, opening: false, part: part) {}
     }
 

@@ -36,11 +36,11 @@ enum TimeEntryStart: String, Identifiable {
     var id: String { rawValue }
 }
 
-/// Globale UI-status die door hoofdvenster, menubalk en snelle invoer gedeeld wordt.
+/// Globale UI-status die door hoofdvenster en snelle invoer gedeeld wordt.
 @MainActor
 @Observable
 final class AppState {
-    /// Eén gedeelde instantie: hoofdvenster, menubalk en snelle invoer tonen dezelfde meldingen.
+    /// Eén gedeelde instantie: hoofdvenster en snelle invoer tonen dezelfde meldingen.
     static let shared = AppState()
 
     var toast: String?

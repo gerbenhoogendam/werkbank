@@ -1290,32 +1290,9 @@ struct PhAvatar: View {
     var address: String = ""
 
     @AppStorage(SettingsKey.mailLogos) private var showLogos = true
-    @State private var logo: UIImage?
-
-    private var key: String { "sender:" + address.lowercased() }
 
     var body: some View {
-        Group {
-            if showLogos, !isMe, !address.isEmpty, let image = logo ?? DecodedLogos.image(for: key) {
-                Image(uiImage: image)
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-                    .padding(size * 0.14)
-                    .frame(width: size, height: size)
-                    .background(Circle().fill(Ph.card))
-                    .clipShape(Circle())
-                    .overlay(Circle().strokeBorder(Ph.line, lineWidth: 1))
-                    .accessibilityHidden(true)
-            } else {
-                initialsView
-            }
-        }
-        .task(id: address) {
-            guard showLogos, !isMe, !address.isEmpty, DecodedLogos.image(for: key) == nil else { return }
-            guard let data = await SenderLogoService.shared.logo(forAddress: address) else { return }
-            logo = DecodedLogos.image(from: data, for: key)
-        }
+        SenderLogo(address: showLogos && !isMe ? address : "", size: size) { initialsView }
     }
 
     private var initials: String {
@@ -1369,7 +1346,7 @@ struct PhBoxTag: View {
             .foregroundStyle(Ph.ink2)
             .padding(.horizontal, Ph.isGlas ? (size > 10 ? 9 : 7) : 5)
             .padding(.vertical, Ph.isGlas ? (size > 10 ? 3 : 1) : 2)
-            .background(PhRect(radius: 99).fill(Ph.isGlas ? Ph.well : Ph.band))
+            .background(PhRect(radius: 99).fill(Ph.isGlas ? Ph.pill : Ph.band))
     }
 }
 

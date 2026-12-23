@@ -76,7 +76,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// De app draait door als het hoofdvenster gesloten is (de menubalkknop blijft actief).
+    /// De app draait door als het hoofdvenster gesloten is (nieuwe mail, de zwevende timer, de snelle invoer).
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     /// Klik op het Dock-icoon: altijd het hoofdvenster. Zonder open venster toont macOS het gesloten hoofdvenster
@@ -189,21 +189,6 @@ struct WerkbankApp: App {
             UUID()
         }
         .defaultSize(width: 1440, height: 900)
-
-        // Klantversie: geen timer in de menubalk; de vensters krijgen hun opener dan van `LicentiePoort`.
-        #if !KLANT
-        MenuBarExtra {
-            MenuBarPanel()
-                .glasButtons()
-                .scrollIndicators(.never)
-                .environment(appState)
-                .modelContainer(Persistence.container)
-        } label: {
-            MenuBarLabel()
-                .modelContainer(Persistence.container)
-        }
-        .menuBarExtraStyle(.window)
-        #endif
 
         // Losgehaalde mails (⌘O in een mailpaneel of de mailmodus).
         WindowGroup("Mail", id: "mail", for: MailRef.self) { $ref in

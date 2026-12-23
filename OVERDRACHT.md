@@ -76,7 +76,7 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     zoekt in alle .csv in de map. Na te gaan: werken pijltjes en Tab in het veld (`onKeyPress` op een TextField),
     lezen de CSV's van Excel goed in (UTF-8 of Windows-codering).
 11. **Drie timers tegelijk** (`TimerService.maxRunning`): een vierde pauzeert de langst niet herstarte. Na te gaan:
-    stapelt de zwevende pil netjes (paneel groeit naar beneden), tonen Tijd schrijven en de menubalk alle lopende.
+    stapelt de zwevende pil netjes (paneel groeit naar beneden), toont Tijd schrijven alle lopende.
 12. **Logo's per klant** (`ClientDirectory.logoDomains`, `ClientLogo`): naast het klantveld, in de suggesties en in
     Tijd schrijven; bron is de klantenlijst (kolom Domeinnaam), dan de koppeltabel, dan kaarten.
 13. **Klantenlijst**: klanten met FAILLIET, GEEN KLANT MEER of NIET GEBRUIKEN worden overal weggelaten.
@@ -98,7 +98,7 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     (het staat ±0,3 s achter de bureaubladachtergrond); geen flits, gat of sprong bij de overgang naar de afbeelding;
     klopt de plek van de afbeelding van een paneel (ook met het Gmail-paneel open en met twee panelen). Lukt de
     afbeelding (`CGWindowListCreateImage`) niet, dan sluit een paneel met zijn eigen kanteling en een venster zonder
-    vouw. Een met ⌘W gesloten hoofdvenster hergebruikt macOS bij Dock-klik of menubalk; dat wordt gevolgd
+    vouw. Een met ⌘W gesloten hoofdvenster hergebruikt macOS bij een klik in het Dock; dat wordt gevolgd
     (`watchForReappearance`) en vouwt dan ook open. Na te gaan: geen flits van het venster vóór de vouw.
 15. **Archiveren na versturen** (`macOS/SendFollowUp.swift`). Na een antwoord of doorgestuurde mail telt de pil 4 s af
     (balk naar een archiefdoosje); Enter in die tijd archiveert het gesprek en sluit het mailpaneel. Alleen met een
@@ -1083,7 +1083,7 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
     breedte. Door de eigenaar gezien: weg.
 113. **Mac: mail openen en opstellen in een eigen venster** (11 dec, op verzoek). Voorkeuren › Mail › Openen: "Mail
     openen" en "Opstellen", elk In de app (paneel, zoals altijd) of In een eigen venster. `PanelStore.open` vraagt
-    eerst `WindowRouter.openInWindow`; de vensters opent het menubalklabel (`openWindow`), zoals het hoofdvenster.
+    eerst `WindowRouter.openInWindow`; de vensters gaan open zoals het hoofdvenster (punt 412).
     Gaat mee naar je andere Macs. Volgens de eigenaar werkt het.
 114. **Mac: afgeronde hoeken van de mailmodus** (11 dec, op verzoek). Het paneel van de mailmodus loopt tot de randen
     van het venster; de rechte hoeken (Etiket) staken onder de werkbalk en in de vensterhoeken uit. Nu
@@ -1313,8 +1313,7 @@ Gemaakt, gecompileerd en door CI gekomen, maar nog niet in de app gezien:
      iconen Hugeicons (MIT). Niet overgezet: samensmelten van glazen, spiegeling rond de rand, bewegende vlekken,
      vasthouden-en-slepen bij tabs, de Select met opzwellen en de datumrol; schuif-om-af-te-ronden is een eenvoudige
      eigen versie. Licht en donker in de testmodus bekeken (stilstaand, plus de lens van de tabs onderweg); hover,
-     indrukken en trekken niet op een toestel gezien. Testen: `-glasconcept` opent het venster bij het starten,
-     `-glasPage Taak` begint op die pagina. Bekend: een vulling onder glas verdwijnt soms in de laag zolang er een
+     indrukken en trekken niet op een toestel gezien. Testen: `-glasPage Taak` begint op die pagina. Bekend: een vulling onder glas verdwijnt soms in de laag zolang er een
      lijn overheen getekend wordt; daarom `drawingGroup()` op de laag onder vinkje en schakelaar.
 148. **Mac: thema Glas** (13 dec, Voorkeuren › Weergave). De indeling blijft; het glas uit punt 147 als thema: kleuren
      letterlijk uit de tokens van de site (`styles.css`: background #FBFBFC, stage #ECECEE voor panelen en kolommen,
@@ -2215,4 +2214,26 @@ onbekend); plan mijn dag.
    - **Datum en tijd**: de pil was in donker bijna de kleur van de kaart (`Ph.pill`), waardoor de tijd scheef onder de velden leek te staan.
    - **Agenda**, onderweg gezien: het oranje tijdlabel was links afgesneden en het uur stak erachter uit; de band met hele dagen heeft geen rechte lijn meer onder zijn ronde hoeken, staat aan drie kanten even ver van de rand en heeft geen lege kolom meer tussen "Hele dag" en de afspraak.
    - Ook: de lijn onder de laatste recente zoekopdracht stak buiten de ronde kaart, en de microfoon in Nieuwe taak was kleiner dan de knoppen ernaast.
-   In de simulator elk genoemd scherm gezien, in licht of donker en de belangrijkste in allebei; bij het openen verspringt er niets. Niet in de app gezien: het stopvenster op de Mac (alleen de opbouw nagetekend). Niet op een toestel gezien. Nog niet gedaan: de klantpagina (alle mail van een bedrijf) volgt de regels van Glas als geheel nog niet.
+   In de simulator elk genoemd scherm gezien, in licht of donker en de belangrijkste in allebei; bij het openen verspringt er niets. Niet in de app gezien: het stopvenster op de Mac (alleen de opbouw nagetekend). Niet op een toestel gezien. De klantpagina (alle mail van een bedrijf): punt 413.
+
+410. **Mac en iPhone: het logo van een afzender vult zijn rondje (23 dec)**. Op verzoek van de eigenaar: een vierkant logo stak met zijn hoeken uit het rondje.
+   - **De regel** (`LogoWindow` in WerkbankCore, met tests): een logo met een eigen vlak wordt bijgesneden tot het rondje vol is; een los beeldmerk staat op wit, zo groot dat het net past. Er steekt nooit iets uit. Letters tot in de hoeken van een logo verliezen daar een randje.
+   - **Eén onderdeel** (`SenderLogo`) tekent nu alle rondjes met een logo: maillijst, open mail, mailmodus en adresboek op de Mac, mail en contacten op de iPhone. Dat waren vier eigen versies met elk een eigen marge. De kleine afgeronde klantlogo's (`ClientLogo`) staan nergens in een rondje en zijn gebleven.
+   Nagelopen met 65 logo's van bekende sites, licht en donker, buiten de app getekend; in de simulator gezien in de maillijst en in een open mail. Niet op een toestel gezien.
+
+411. **Mac: archiveren van een open mail zonder klap (23 dec)**. Op verzoek van de eigenaar, met een opname: het paneel zakte in het water en vouwde tegelijk weg. In Glas blijven alleen het zakken en het wegbrokkelen in de lijst over.
+   - Het zakken begint nu op één plek (`PanelStore.remove`, `archived`) en geldt voor de knop, ⇧⌘A, een taak maken, archiveren na versturen (punt 15) en een open mail die uit de lijst verdwijnt. Bij de laatste drie was er eerst alleen de klap. Een los mailvenster gaat zonder vouw dicht (`DuoWindowFold.skipFold`).
+   - Het kruisje, Esc, een klik ernaast en de prullenbak vouwen nog steeds.
+   Gemeten in een onzichtbare testkopie met verzonnen mails: bij archiveren geen enkele vouw, bij het kruisje, de prullenbak en een los venster precies één. Niet met een echte mail geprobeerd.
+
+412. **Mac: geen icoon meer in de menubalk (23 dec)**. Op verzoek van de eigenaar. Het klokje en zijn paneel zijn weg; een timer starten en stoppen kan in het venster, in de zwevende timer en met de snelle invoer.
+   - Het icoon bewaarde ook hoe vensters geopend worden. Dat doet nu het menu (`MailFileCommands`, `WindowRouter.install`), dat net zo lang leeft als de app; de klantversie had daar een eigen oplossing voor en gebruikt nu hetzelfde.
+   - Het startargument `-glasconcept` is mee weg (Venster › Glasconcept blijft).
+   In een losse proef nagegaan: ook zonder open venster gaan het hoofdvenster en een los mailvenster open.
+
+413. **iPhone: de klantpagina in Glas (23 dec)**. Op verzoek van de eigenaar, vervolg op 409. Dit is alle mail van een bedrijf of persoon, vanaf het contactblad.
+   - **Knoppen** rond en onderin: sluiten, tijd starten en nieuwe mail; de lijst loopt eronder door. Loopt er al tijd voor deze klant, dan is de startknop oranje (de melding daarover viel achter dit scherm).
+   - **Raster**: titel, cijfers en lijsten op 16, de drie cijfers even hoog, taken en mails met dezelfde kolommen (datum, titel, waar hij staat) en ongelezen als stip in de kantlijn. De maand is een gewone kop en blijft niet meer staan bij het scrollen. De rij met mailboxen boven de lijst is weg, want die staat al per regel; boven de naam staat het domein of adres.
+   - **Cijfers**: "Mails 2026" krijgt een plus als er meer zijn dan opgehaald (hooguit 100 per mailbox), en een mail die je hier leest telt daarna niet meer als ongelezen.
+   - **Onderweg gezien en hersteld**: het labeltje van de mailbox was in donker onzichtbaar (`PhBoxTag`, nu `Ph.pill`; ook in de maillijst en op het bord), en bij een mail in een blad (klantpagina, zoeken) stak de prullenbak net uit de ronde hoek (`PhoneThreadView.inSheet`).
+   In de simulator gezien, licht en donker, voor een bedrijf en een persoon, met lopende tijd en een geopende mail. Niet gezien: de plus. Niet op een toestel gezien.

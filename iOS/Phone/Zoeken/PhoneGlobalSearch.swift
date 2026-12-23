@@ -368,7 +368,7 @@ struct PhoneGlobalSearch: View {
             ContactDetail(person: person)
         }
         .sheet(item: $openMail) { mail in
-            PhoneThreadView(mail: mail)
+            PhoneThreadView(mail: mail, inSheet: true)
                 .presentationBackground { PhPaper() }
                 .presentationDragIndicator(.visible)
         }

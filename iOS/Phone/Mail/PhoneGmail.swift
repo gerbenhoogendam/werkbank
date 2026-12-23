@@ -294,11 +294,6 @@ final class PhoneGmail {
         }
     }
 
-    /// Zoeken in meer mailboxen tegelijk; nieuwste eerst.
-    func search(_ text: String, accounts chosen: [String], max: Int = 40) async -> [(account: String, item: GmailMailItem)] {
-        await searchPage(text, from: chosen.map { ($0, nil) }, max: max).results
-    }
-
     /// Eén bladzijde zoekresultaten per mailbox (`token` nil: de eerste), nieuwste eerst. `next`: per mailbox waar
     /// het verder gaat; mislukt een mailbox, dan staat daar dezelfde bladzijde weer (de volgende keer opnieuw).
     func searchPage(_ text: String, from pages: [(account: String, token: String?)], max: Int = 40)

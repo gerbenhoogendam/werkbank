@@ -13,16 +13,11 @@ enum KlantLicentie {
 /// Gmail).
 struct LicentiePoort<Inhoud: View>: View {
     private let inhoud: () -> Inhoud
-    @Environment(\.openWindow) private var openWindow
     private let gmail = GmailSession.shared
 
     init(@ViewBuilder inhoud: @escaping () -> Inhoud) { self.inhoud = inhoud }
 
     var body: some View {
-        poort.onAppear { WindowRouter.install(openWindow) }
-    }
-
-    @ViewBuilder private var poort: some View {
         if TestMode.isOn || gmail.accounts.contains(where: { License.allows(email: $0, domains: KlantLicentie.domeinen) }) {
             inhoud()
         } else {

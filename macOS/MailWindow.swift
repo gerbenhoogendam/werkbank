@@ -125,11 +125,9 @@ struct MailWindowView: View {
         }
     }
 
-    /// Een mailpaneel (niet in de mailmodus, niet los): zakt bij archiveren in het water.
-    private var waterKey: String { "mail-\(ref.messageID)" }
-
     var body: some View {
-        content.waterSinkable(embedded || detached ? "" : waterKey)
+        // Een mailpaneel (niet in de mailmodus, niet los) zakt bij archiveren in het water (`PanelStore`).
+        content.waterSinkable(embedded || detached ? "" : PanelKind.mail(ref).id)
     }
 
     @ViewBuilder private var content: some View {
@@ -167,12 +165,24 @@ struct MailWindowView: View {
         .onChange(of: showTaskRow) { _, shown in if shown { markEngaged() } }
         // Is het gesprek gearchiveerd (of via slepen een kaart geworden en gearchiveerd), dan is dit paneel klaar.
         .onChange(of: gmail.messages) { _, new in
-            if wasInList, !new.contains(where: { $0.threadID == ref.threadID }) { dismiss() }
+            guard wasInList, !new.contains(where: { $0.threadID == ref.threadID }) else { return }
+            // Net gesleept: het paneel staat nog onzichtbaar, dus valt er niets te zien zakken.
+            if !detached, MailDragState.shared.isDragging {
+                PanelStore.shared.closeMailInstantly(messageID: ref.messageID)
+            } else {
+                dismiss(archived: true)
+            }
         }
     }
 
-    private func dismiss() {
-        if detached { closeWindow() } else { PanelStore.shared.closeMail(messageID: ref.messageID) }
+    /// `archived`: in Glas zonder vouw (het paneel zakt in het water, een los venster is meteen weg).
+    private func dismiss(archived: Bool = false) {
+        guard detached else {
+            PanelStore.shared.closeMail(messageID: ref.messageID, archived: archived)
+            return
+        }
+        if archived, ThemeStore.shared.look == .glas { DuoWindowFold.shared.skipFold() }
+        closeWindow()
     }
 
     private func markEngaged() { PanelStore.shared.markEngaged(PanelKind.mail(ref).id) }
@@ -294,10 +304,9 @@ struct MailWindowView: View {
             HStack(spacing: 10) {
                 MailActionBar(disabled: isBusy,
                               archive: {
-                                  // Eerst in het water en weg, daarna pas naar Gmail.
-                                  if !detached { WaterDrop.shared.sink(waterKey) }
+                                  // Eerst weg, daarna pas naar Gmail.
                                   gmail.note(account: ref.account, forMessageID: ref.threadID)
-                                  dismiss()
+                                  dismiss(archived: true)
                                   Task { await gmail.archiveMessage(ref.summary, appState: appState) }
                               },
                               trash: {
@@ -364,7 +373,7 @@ struct MailWindowView: View {
                 Task {
                     await gmail.createTask(from: ref.summary, title: taskTitle, minutes: minutes,
                                            column: column, context: context, appState: appState)
-                    dismiss()
+                    dismiss(archived: true)
                 }
             }
             .werkProminent()
@@ -1276,6 +1285,8 @@ struct MailFileCommands: Commands {
     @FocusedValue(\.looseMail) private var looseMail
 
     var body: some Commands {
+        // Het menu leeft zolang de app draait, ook zonder venster: hier leert `WindowRouter` hoe vensters opengaan.
+        let _ = WindowRouter.install(openWindow)
         CommandGroup(replacing: .newItem) {
             Button("Nieuw venster") { WindowRouter.openWindow?() }
                 .keyboardShortcut("n", modifiers: [.option, .command])

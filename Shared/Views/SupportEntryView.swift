@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 import WerkbankCore
 
-/// Snelle support-invoer: klant, case, uitgevoerd en duur (zoals de regel in het boekhoudpakket komt). Wordt gebruikt in de menubalk (macOS),
+/// Snelle support-invoer: klant, case, uitgevoerd en duur (zoals de regel in het boekhoudpakket komt). Wordt gebruikt in de snelle invoer (macOS),
 /// het "+"-popover van Tijd schrijven en het invoerblad op iOS.
 struct SupportEntryView: View {
     /// Snelle invoer (⌥⌘T): meteen in het klantveld beginnen.
